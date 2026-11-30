@@ -10,7 +10,7 @@ export async function loadInventoryReport(period: ReportPeriod) {
       tx.shopArrival.findMany({ where: { date: { lte: period.to } }, orderBy: [{ date: 'asc' }, { id: 'asc' }] }),
       tx.shopExpense.findMany({ where: { date: { lte: period.to } }, orderBy: { date: 'asc' } }),
       tx.incomingRawMaterialAct.findMany({ where: { actDate: { lte: period.to } } }),
-      tx.product.findMany({ select: { id: true, name: true, unit: true, maxStorageDays: true, shelfLifeDays: true, minStockLevel: true, maxRecommendedStock: true } }),
+      tx.product.findMany({ select: { id: true, name: true, type: true, isActive: true, unit: true, maxStorageDays: true, shelfLifeDays: true, minStockLevel: true, maxRecommendedStock: true }, orderBy: { id: 'asc' } }),
     ])
     return calculateInventoryReport({ arrivals, expenses, acts, products }, period)
   }, { isolationLevel: 'RepeatableRead', timeout: 30000 })
@@ -20,7 +20,7 @@ export function inventoryTable(report: Awaited<ReturnType<typeof loadInventoryRe
   if (!report.hasData) return null
   const { period, items, totals } = report
   const start = period.from || items.map(i => i.anchor?.slice(0, 10)).filter(Boolean).sort()[0] || period.to
-  return { id: `${start}_${period.requestedTo}`, type: start === period.requestedTo ? 'daily' : 'weekly', title: `${start} — ${period.requestedTo}`, startDate: start, endDate: period.requestedTo, asOf: period.asOf, sheetName: period.to.slice(0, 7), items, vegetableCount: items.filter(i => i.category === 'PRIMARY').length, totalVegetables: totals, boxes: null, hypochlorite: null, grandTotalSum: totals.sum, notes: [report.methodology, `Hisobot ${period.asOf} gacha.`, ...report.issues.map(i => `${i.code}: ${i.productId || ''} ${i.date || ''} ${i.message}${i.difference !== undefined ? ` (farq: ${i.difference})` : ''}`)], isLiveDb: true }
+  return { id: `${start}_${period.requestedTo}`, type: start === period.requestedTo ? 'daily' : 'weekly', title: `${start} — ${period.requestedTo}`, startDate: start, endDate: period.requestedTo, asOf: period.asOf, sheetName: period.to.slice(0, 7), items, vegetableCount: items.filter(i => i.category === 'PRIMARY').length, totalVegetables: totals, boxes: null, hypochlorite: null, grandTotalSum: totals.sum, notes: [report.methodology, `Hisobot ${period.asOf} gacha.`, `Oxirgi kirim: ${report.freshness.lastInflowDate || 'noma’lum'}; chiqim: ${report.freshness.lastOutflowDate || 'noma’lum'}; kunlik hisobot: ${report.freshness.lastSourceReportDate || 'noma’lum'}; yakunlangan qoldiq: ${report.freshness.lastCompletedSnapshotDate || 'noma’lum'}.`, `Tasdiqlangan mahsulotlar: ${report.reliability.verifiedProducts}/${report.reliability.totalProducts}; qiymati hisoblanadiganlar: ${report.reliability.knownValueProducts}/${report.reliability.totalProducts}; ${report.reliability.completeValue ? 'JAMI to‘liq' : 'JAMI noma’lum'}; qisman summa: ${report.reliability.partialKnownValue ?? 'noma’lum'}.`, ...report.issues.map(i => `${i.code}: ${i.productId || ''} ${i.date || ''} ${i.message}${i.difference !== undefined ? ` (farq: ${i.difference})` : ''}`)], isLiveDb: true }
 }
 
 /** Shared inventory fields for the existing executive UI; unrelated QC fields are preserved. */

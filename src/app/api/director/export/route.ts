@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
       const search = (searchParams.get('search') || '').trim().toLowerCase()
       if (currentTable && search) {
         currentTable.items = currentTable.items.filter(i => `${i.name} ${translateProductName(i.name, lang)}`.toLowerCase().includes(search))
-        currentTable.grandTotalSum = sumKnown(currentTable.items.map(i => i.sum))
+        currentTable.grandTotalSum = currentTable.items.length ? sumKnown(currentTable.items.map(i => i.sum)) : null
       }
 
       if (!currentTable) {
@@ -69,6 +69,7 @@ export async function GET(req: NextRequest) {
         { key: 'weeklyAvg', width: 22 },
         { key: 'weeksRem', width: 22 },
         { key: 'sum', width: 20 },
+        { key: 'dataStatus', width: 24 },
       ]
 
       // Title row
@@ -91,7 +92,8 @@ export async function GET(req: NextRequest) {
             'Остаток (кон)',
             'Средний расход в неделю',
             'На сколько недель хватит',
-            'Сумма'
+            'Сумма',
+            'Статус данных'
           ]
         : [
             '№',
@@ -105,7 +107,8 @@ export async function GET(req: NextRequest) {
             'Yakuniy qoldiq',
             "O'rtacha haftalik sarf",
             'Necha haftaga yetadi',
-            "Summa (so'm)"
+            "Summa (so'm)",
+            "Ma'lumot holati"
           ]
 
       const headerRow = worksheet.addRow(headers)
@@ -162,7 +165,8 @@ export async function GET(req: NextRequest) {
           item.endStock ?? 'Ma’lumot yetarli emas',
           item.weeklyAvg ?? 'Ma’lumot yetarli emas',
           weeksVal,
-          item.sum ?? 'Ma’lumot yetarli emas'
+          item.sum ?? 'Ma’lumot yetarli emas',
+          item.dataStatus
         ])
 
         row.height = 20

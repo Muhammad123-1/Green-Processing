@@ -3,13 +3,35 @@ import assert from 'node:assert/strict'
 import { calculateInventoryReport, stockCoverage, sumKnown } from '../src/lib/inventoryReport'
 import { resolveReportPeriod, tashkentDate } from '../src/lib/reportPeriod'
 import { LatestReportRequest } from '../src/lib/latestReportRequest'
+import { matchReceiptCost, catalogIdentity } from '../src/lib/inventoryEvidence'
+import { inventoryMeta } from '../src/lib/inventoryReport'
+import { sanitizeDayReport } from '../src/lib/shopReport'
 
 const now = new Date('2026-11-30T07:00:00Z')
 const period = (from: string, to = from) => resolveReportPeriod({ from, to }, now)
 const arrival = (id: number, date: string, quantity: number, batch = `B${id}`) => ({ id, date, quantity, nomenclature: 'Томат', batch, supplier: 'Supplier', finalDecision: 'Принято' })
 const expense = (id: number, date: string, out: number, start?: number, end?: number) => ({ id, date, materials: { Томат: out }, balances: { ...(start === undefined ? {} : { start: { tomato: start } }), ...(end === undefined ? {} : { end: { tomato: end } }) } })
-const price = (id: number, date: string, cost: number) => ({ actDate: date, actNumber: `A${id}`, productName: 'Томат', batchNumber: `B${id}`, supplierName: 'Supplier', decisionRating: 4, pricePerKg: cost })
+const price = (id: number, date: string, cost: number) => ({ id, actDate: date, actNumber: `A${id}`, productName: 'Томат', batchNumber: `B${id}`, supplierName: 'Supplier', decisionRating: 4, pricePerKg: cost, warehouseKg: 10 })
 const calc = (arrivals: any[], expenses: any[], from = '2026-11-01', to = '2026-11-30', acts: any[] = []) => calculateInventoryReport({ arrivals, expenses, acts }, period(from, to))
+
+test('receipt cost needs exact quantity and a unique source document', () => {
+  const a = arrival(1, '2026-11-01', 10)
+  const identity = (name: string) => inventoryMeta(name).canonicalId
+  assert.equal(matchReceiptCost(a, [{...price(1,'2026-11-01',3),warehouseKg:9}],identity,[a]).status,'AMBIGUOUS')
+  assert.equal(matchReceiptCost(a, [price(1,'2026-11-01',3)],identity,[a,{...a,id:2}]).status,'AMBIGUOUS')
+  assert.equal(matchReceiptCost(a, [price(1,'2026-11-01',3)],identity,[a]).price,3)
+})
+test('similar raw products and competing catalog IDs stay separate', () => {
+  assert.notEqual(inventoryMeta('Айсберг листовой').canonicalId,inventoryMeta('Салат Айсберг').canonicalId)
+  const products=[{id:216,name:'Томат',type:'FINISHED_GOOD'},{id:226,name:'Tomat',type:'RAW_MATERIAL'},{id:229,name:'Томат',type:'RAW_MATERIAL'}]
+  assert.deepEqual(catalogIdentity('Томат',products,n=>inventoryMeta(n).canonicalId).candidateIds,[226,229])
+})
+test('explicit zero survives daily report sanitization', () => {
+  const report=sanitizeDayReport({balances:{expense:{tomato:0},end:{tomato:0,iceberg:'not a number'}},status:'completed'})
+  assert.equal(report.balances.expense?.tomato,0)
+  assert.equal(report.balances.end?.tomato,0)
+  assert.equal(report.balances.end?.iceberg,undefined)
+})
 
 test('Tashkent midnight and half-open UTC boundaries', () => {
   assert.equal(tashkentDate(new Date('2026-11-29T19:00:00Z')), '2026-11-30')

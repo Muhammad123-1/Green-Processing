@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
-import { syncInventoryBatchesFromDailyBalances } from '@/lib/fifoSync'
 import { matchSyrye12Key, getLatestSyryeClosingBalances } from '@/lib/shopReport'
 
 const SYRYE_12_KEYS = new Set([
@@ -167,15 +166,6 @@ export async function GET(req: NextRequest) {
         orderBy: [{ expirationDate: 'asc' }, { receivedAt: 'asc' }, { id: 'asc' }]
       })
     ])
-
-    if (inventoryBatches.length === 0) {
-      await syncInventoryBatchesFromDailyBalances().catch(() => {})
-      inventoryBatches = await prisma.inventoryBatch.findMany({
-        where: { qcStatus: 'APPROVED', quantity: { gt: 0 } },
-        include: { product: true, supplier: true },
-        orderBy: [{ expirationDate: 'asc' }, { receivedAt: 'asc' }, { id: 'asc' }]
-      })
-    }
 
     const customLevelsMap: Record<string, number> = {}
     stockLevelSettings.forEach((s) => {

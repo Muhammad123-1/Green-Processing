@@ -2,6 +2,8 @@ import { Prisma } from '@prisma/client'
 import { resolveProductMeta } from './productTaxonomy'
 import { KITCHEN_EXPENSE_FIELDS, matchSyrye12Key } from './shopReport'
 import { ReportPeriod, shiftDate, validDate } from './reportPeriod'
+import { catalogIdentity, matchReceiptCost } from './inventoryEvidence'
+import { consumptionEvidence } from './inventoryReliability'
 
 type Row = Record<string, any>
 export interface InventorySource { arrivals: Row[]; expenses: Row[]; acts: Row[]; products?: Row[] }
@@ -9,6 +11,8 @@ export interface InventoryIssue { code: string; productId?: string; date?: strin
 export interface InventoryMovement { id: string; date: string; occurredAt?: string | null; productId: string; type: 'IN' | 'OUT' | 'KITCHEN'; quantity: number; unit: string; batch: string | null; actNumber: string | null; price: number | null; value?: number | null; status: string; source: string; warehouse: string }
 const aliases: Record<string, string> = { iceberg: 'Айсберг', tomato: 'Томат', tomatoes: 'Томат', onion: 'Лук', cabbage: 'Капуста', carrot: 'Морковь', cucumber: 'Огурцы', lemon: 'Лимон', celery: 'Сельдерей', rukkola: 'Руккола', lolloRosso: 'Lollo Rosso', spinach: 'Шпинат', mint: 'Мята' }
 export function inventoryMeta(name: string) {
+  const direct = resolveProductMeta(aliases[name] || name)
+  if (direct.canonicalId !== 'unknown' && !direct.canonicalId.startsWith('custom_')) return direct
   const key = matchSyrye12Key(name)
   return resolveProductMeta(aliases[name] || (key && aliases[key]) || name)
 }
@@ -44,7 +48,8 @@ export function calculateInventoryReport(source: InventorySource, period: Report
   const issues: InventoryIssue[] = []
   const movements: InventoryMovement[] = []
   const outputs: { date: string; productId: string; name: string; quantity: number | null; boxes: number | null; source: string }[] = []
-  const snapshots = new Map<string, { date: string; start: Map<string, number | null>; end: Map<string, number | null> }>()
+  const snapshots = new Map<string, { date: string; sourceId: string; approval: string; start: Map<string, number | null>; end: Map<string, number | null> }>()
+  const reconciliation: { productId: string; date: string; sourceId: string; approval: string; opening: number | null; inflow: number; productionOutflow: number; kitchen: number; recorded: number | null; expected: number | null; difference: number | null; relatedSources: string[]; reason: string }[] = []
   const observed = new Map<string, Set<string>>()
   const metas = new Map<string, ReturnType<typeof inventoryMeta>>()
   const seen = new Set<string>()
@@ -86,11 +91,11 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     const q = realNumber(arrival.quantity)
     if (q === null || q < 0) { issue('INVALID_QUANTITY', 'Kirim miqdori noto‘g‘ri', { sourceId: `ShopArrival:${arrival.id}`, productId: meta.canonicalId, date: arrival.date }); invalidProducts.add(meta.canonicalId); if (!period.from || arrival.date >= period.from) invalidInflows.add(meta.canonicalId); continue }
     // A price belongs to this exact batch, date and supplier; ambiguous links stay unknown.
-    const acts = source.acts.filter(a => a.decisionRating >= 4 && a.actDate === arrival.date && inventoryMeta(a.productName).canonicalId === meta.canonicalId && arrival.batch && a.batchNumber === arrival.batch && a.supplierName?.trim().toLowerCase() === arrival.supplier?.trim().toLowerCase())
-    const price = acts.length === 1 ? realNumber(acts[0].pricePerKg) : null
+    const costMatch = matchReceiptCost(arrival, source.acts, name => inventoryMeta(name).canonicalId, source.arrivals)
+    const price = costMatch.price
     if (!arrival.batch) issue('MISSING_BATCH', 'Kirimda partiya yozilmagan', { productId: meta.canonicalId, sourceId: `ShopArrival:${arrival.id}`, date: arrival.date })
     if (price === null || price < 0) issue('MISSING_BATCH_COST', 'Partiya tannarxi yagona tasdiqlangan akt bilan bog‘lanmagan', { productId: meta.canonicalId, date: arrival.date, sourceId: `ShopArrival:${arrival.id}` })
-    movements.push({ id: `arrival:${arrival.id}`, date: arrival.date, occurredAt, productId: meta.canonicalId, type: 'IN', quantity: q, unit: meta.unit, batch: arrival.batch || null, actNumber: acts.length === 1 ? acts[0].actNumber : null, price: price !== null && price >= 0 && arrival.batch ? price : null, status: arrival.finalDecision, source: `ShopArrival:${arrival.id}`, warehouse: 'Shop ledger (warehouseId mavjud emas)' })
+    movements.push({ id: `arrival:${arrival.id}`, date: arrival.date, occurredAt, productId: meta.canonicalId, type: 'IN', quantity: q, unit: meta.unit, batch: arrival.batch || null, actNumber: costMatch.actNumber, price, status: arrival.finalDecision, source: `ShopArrival:${arrival.id}`, warehouse: 'Shop ledger (warehouseId mavjud emas)' })
   }
   for (const e of source.expenses) {
     if (!unique('ShopExpense', e) || !include(e.date, `ShopExpense:${e.id}`)) continue
@@ -107,7 +112,7 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     }
     const start = readMap(report?.balances?.start ?? b.start, e.date, `ShopExpense:${e.id}:start`)
     const end = readMap(report?.balances?.end ?? b.end, e.date, `ShopExpense:${e.id}:end`)
-    snapshots.set(e.date, { date: e.date, start, end })
+    snapshots.set(e.date, { date: e.date, sourceId: `ShopExpense:${e.id}`, approval: report ? 'COMPLETED_DOCUMENT' : 'LEGACY_SNAPSHOT_UNVERIFIED', start, end })
     const kitchenRaw: Row = {}
     for (const field of KITCHEN_EXPENSE_FIELDS) if (Object.prototype.hasOwnProperty.call(b.kitchen || {}, field.field)) kitchenRaw[aliases[field.field] || field.label] = b.kitchen[field.field]
     const kitchen = readMap(kitchenRaw, e.date, `ShopExpense:${e.id}:kitchen`, true)
@@ -139,6 +144,8 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     let balance: number | null = null
     let opening: number | null = null
     let recorded: number | null = null
+    let recordedClosingDate: string | null = null
+    let expectedAtRecordedDate: number | null = null
     let anchor: string | null = null
     let lots: { quantity: number; price: number | null; source: string }[] = []
     let began = false
@@ -150,7 +157,7 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     if (ambiguousFifo) issue('FIFO_ORDER_UNVERIFIED', 'Bir kundagi turli narxli partiyalarning kirish vaqti yetishmaydi; FIFO qiymati noma’lum', { productId: id })
     for (const date of dates) {
       const snap = snapshots.get(date)
-      if (balance === null && snap?.start.has(id)) { balance = snap.start.get(id)!; anchor = `${date}:start`; lots = balance !== null && balance > 0 ? [{ quantity: balance, price: null, source: `ShopExpense:${date}:start` }] : [] }
+      if (balance === null && snap?.start.has(id)) { balance = snap.start.get(id)!; anchor = `${date}:start`; lots = balance !== null && balance > 0 ? [{ quantity: balance, price: null, source: `${snap.sourceId}:start` }] : [] }
       if (!began && (!period.from || date >= period.from)) { opening = balance; began = true }
       if (balance !== null && snap?.start.has(id) && snap.start.get(id) !== null && Math.abs(balance - snap.start.get(id)!) > 0.0001) issue('OPENING_DISCONTINUITY', 'Oldingi qoldiq va keyingi boshlang‘ich qoldiq mos emas', { productId: id, date, expected: balance, recorded: snap.start.get(id)!, difference: rounded(balance - snap.start.get(id)!) })
       for (const m of own.filter(m => m.date === date).sort((a, b) => (a.type === 'IN' ? 0 : 1) - (b.type === 'IN' ? 0 : 1) || (a.occurredAt || '').localeCompare(b.occurredAt || ''))) {
@@ -166,7 +173,17 @@ export function calculateInventoryReport(source: InventorySource, period: Report
       }
       if (snap?.end.has(id)) {
         recorded = snap.end.get(id)!
-        if (recorded !== null && balance !== null && Math.abs(balance - recorded) > 0.0001) issue('BALANCE_DIFFERENCE', 'Hisoblangan va yozilgan qoldiq orasida izohlanmagan tafovut bor', { productId: id, date, expected: balance, recorded, difference: rounded(balance - recorded), sourceId: `ShopExpense:${date}:end` })
+        recordedClosingDate = date
+        expectedAtRecordedDate = balance
+        const day = own.filter(m => m.date === date)
+        const inflow = day.filter(m => m.type === 'IN').reduce((n,m)=>add(n,m.quantity),0)
+        const productionOutflow = day.filter(m=>m.type==='OUT').reduce((n,m)=>add(n,m.quantity),0)
+        const kitchen = day.filter(m=>m.type==='KITCHEN').reduce((n,m)=>add(n,m.quantity),0)
+        const dayOpening = snap.start.get(id) ?? null
+        const expected = dayOpening === null ? null : add(add(add(dayOpening,inflow),-productionOutflow),-kitchen)
+        const difference = expected !== null && recorded !== null ? rounded(expected-recorded) : null
+        reconciliation.push({ productId:id, date, sourceId:snap.sourceId, approval:snap.approval, opening:dayOpening, inflow, productionOutflow, kitchen, expected, recorded, difference, relatedSources:[...new Set(day.map(m=>m.source))], reason:difference===null ? 'MISSING_DAILY_OPENING' : Math.abs(difference)>0.0001 ? 'UNEXPLAINED_DAILY_DIFFERENCE' : 'DAILY_EQUATION_RECONCILES' })
+        if (recorded !== null && balance !== null && Math.abs(balance - recorded) > 0.0001) issue('BALANCE_DIFFERENCE', 'Hisoblangan va yozilgan qoldiq orasida izohlanmagan tafovut bor', { productId: id, date, expected: balance, recorded, difference: rounded(balance - recorded), sourceId: `${snap.sourceId}:end` })
         if (balance === null && recorded !== null) { balance = recorded; anchor = `${date}:end`; lots = balance > 0 ? [{ quantity: balance, price: null, source: anchor }] : [] }
       }
     }
@@ -184,13 +201,28 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     const conflicting = issues.slice(ownIssuesStart).some(i => i.productId === id && ['BALANCE_DIFFERENCE', 'OPENING_DISCONTINUITY'].includes(i.code))
     const closing = invalidProducts.has(id) || (conflicting && balance !== null && balance >= 0) ? null : rounded(balance)
     const openingUnreliable = Boolean(period.from && issues.some(i => i.productId === id && i.date && i.date < period.from! && ['INVALID_QUANTITY', 'BALANCE_DIFFERENCE', 'OPENING_DISCONTINUITY'].includes(i.code)))
-    const coverage = stockCoverage(closing, weekly)
+    const consumptionDiagnostics = consumptionEvidence(id, source.expenses.filter(e => e.date <= period.to), movements, period, name=>inventoryMeta(name).canonicalId)
+    const coverage = consumptionDiagnostics.reliable ? stockCoverage(closing, weekly) : { weeks: null, days: null, state: 'INSUFFICIENT_COVERAGE' }
     const value = closing === 0 ? 0 : closing !== null && closing > 0 && !broken && !ambiguousFifo && lots.every(l => l.price !== null) && Math.abs(lots.reduce((n, l) => add(n, l.quantity), 0) - closing) < 0.0001 ? lots.reduce((n, l) => add(n, dec(l.quantity).times(l.price!).toNumber()), 0) : null
-    const cfg = (source.products || []).filter(p => inventoryMeta(p.name).canonicalId === id)
+    const identity = catalogIdentity(meta.ru, source.products || [], name=>inventoryMeta(name).canonicalId)
+    const cfg = identity.candidates
+    const dataStatus = conflicting ? 'BALANCE_DIFFERENCE' : closing === null ? 'INSUFFICIENT_DATA' : value === null ? 'COST_UNKNOWN' : identity.status !== 'VERIFIED' || !consumptionDiagnostics.reliable || recordedClosingDate !== period.to || !recordedClosingDate || snapshots.get(recordedClosingDate)?.approval !== 'COMPLETED_DOCUMENT' ? 'PARTIAL' : 'VERIFIED'
     if (cfg.length > 1) issue('AMBIGUOUS_PRODUCT_ID', 'Bir kanonik mahsulotga bir nechta katalog ID bog‘langan', { productId: id })
     if (cfg.length === 1 && cfg[0].unit && ![meta.unit, meta.unit === 'kg' ? 'кг' : 'шт'].includes(cfg[0].unit)) issue('UNIT_MISMATCH', 'Katalog birligi va operatsiya birligi mos emas; konvertatsiya koeffitsiyenti yo‘q', { productId: id })
-    return { configuration: cfg.length === 1 ? cfg[0] : null, productId: cfg.length === 1 ? cfg[0].id : null, canonicalId: id, name: meta.ru, unit: meta.unit, category: meta.category, startStock: openingUnreliable ? null : rounded(opening), expectedOpening: rounded(opening), inflow: invalidInflows.has(id) ? null : rounded(sumType('IN')), outflow: invalidOutflows.has(id) ? null : rounded(sumType('OUT')), kitchenTransfer: invalidOutflows.has(id) || unknownKitchen.has(id) ? null : rounded(sumType('KITCHEN')), endStock: closing, expectedClosing: rounded(balance), recordedClosing: recorded, balanceDifference: balance !== null && recorded !== null ? rounded(balance - recorded) : null, price: value !== null && closing !== null && closing > 0 ? rounded(dec(value).div(closing).toNumber(), 6) : null, sum: rounded(value, 2), weeklyAvg: invalidOutflows.has(id) ? null : rounded(weekly), weeksRemaining: coverage.weeks, coverageDays: coverage.days, coverageState: coverage.state, observedDays: days.length, lookbackStart, lookbackEnd: period.to, anchor, fifoLots: lots, isHighlight: false, isConsumable: meta.category === 'SECONDARY' }
+    return { dataStatus, identityStatus: identity.status, candidateProductIds: identity.candidateIds, consumptionDiagnostics, recordedClosingDate, expectedAtRecordedDate, configuration: cfg.length === 1 ? cfg[0] : null, productId: cfg.length === 1 ? cfg[0].id : null, canonicalId: id, name: meta.ru, unit: meta.unit, category: meta.category, startStock: openingUnreliable ? null : rounded(opening), expectedOpening: rounded(opening), inflow: invalidInflows.has(id) ? null : rounded(sumType('IN')), outflow: invalidOutflows.has(id) ? null : rounded(sumType('OUT')), kitchenTransfer: invalidOutflows.has(id) || unknownKitchen.has(id) ? null : rounded(sumType('KITCHEN')), endStock: closing, expectedClosing: rounded(balance), recordedClosing: recorded, balanceDifference: expectedAtRecordedDate !== null && recorded !== null ? rounded(expectedAtRecordedDate - recorded) : null, price: value !== null && closing !== null && closing > 0 ? rounded(dec(value).div(closing).toNumber(), 6) : null, sum: rounded(value, 2), weeklyAvg: invalidOutflows.has(id) ? null : rounded(weekly), weeksRemaining: coverage.weeks, coverageDays: coverage.days, coverageState: coverage.state, observedDays: days.length, lookbackStart, lookbackEnd: period.to, anchor, fifoLots: lots, isHighlight: false, isConsumable: meta.category === 'SECONDARY' }
   }).filter(i => i.anchor || rangeMovements.some(m => m.productId === i.canonicalId) || issues.some(issue => issue.productId === i.canonicalId && issue.code === 'INVALID_QUANTITY' && (!period.from || (issue.date && issue.date >= period.from))))
-  const totals = { startStock: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.startStock)), endStock: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.endStock)), inflow: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.inflow)), outflow: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.outflow)), kitchenTransfer: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.kitchenTransfer)), sum: rounded(sumKnown(items.map(i => i.sum)), 2) }
-  return { period, items, movements: rangeMovements, outputs: outputs.filter(o => !period.from || o.date >= period.from), issues, totals, hasData: items.length > 0, methodology: '28 kunlik kuzatuv: mahsulot sarfi aniq yozilgan kunlardagi (ishlab chiqarish + oshxona) sarf / shu kunlar soni × 7. Yetishmayotgan kunlar nol deb olinmaydi. Kun ichida FIFO: kirim, so‘ng chiqim; chiqim partiyasi yozilmagan bo‘lsa bu rekonstruksiya.', generatedAt: new Date().toISOString() }
+  const totals = period.future ? { startStock:null, endStock:null, inflow:null, outflow:null, kitchenTransfer:null, sum:null } : { startStock: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.startStock)), endStock: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.endStock)), inflow: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.inflow)), outflow: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.outflow)), kitchenTransfer: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.kitchenTransfer)), sum: rounded(sumKnown(items.map(i => i.sum)), 2) }
+  const lastDate = (values: string[]) => values.filter(validDate).sort().at(-1) || null
+  const freshness = {
+    lastInflowDate: lastDate(movements.filter(m=>m.type==='IN'&&m.quantity>0).map(m=>m.date)),
+    lastOutflowDate: lastDate(movements.filter(m=>m.type!=='IN'&&m.quantity>0).map(m=>m.date)),
+    lastCompletedSnapshotDate: lastDate([...snapshots.values()].filter(s=>s.approval==='COMPLETED_DOCUMENT'&&s.end.size>0).map(s=>s.date)),
+    lastRecordedSnapshotDate: lastDate([...snapshots.values()].filter(s=>s.end.size>0).map(s=>s.date)),
+    lastSourceReportDate: lastDate(source.expenses.filter(e=>e.date<=period.to).map(e=>e.date)),
+    selectedEndInputState: source.expenses.some(e=>e.date===period.to&&actualDayReport(e)) ? 'COMPLETED_DOCUMENT' : 'NOT_CONFIRMED',
+  }
+  const knownItems = items.filter(i=>i.sum!==null)
+  const verifiedItems = items.filter(i=>i.dataStatus==='VERIFIED')
+  const reliability = { knownValueProducts: knownItems.length, verifiedProducts:verifiedItems.length, totalProducts:items.length, verifiedFraction:items.length?verifiedItems.length/items.length:null, partialKnownValue:knownItems.length?rounded(sumKnown(knownItems.map(i=>i.sum)),2):null, completeValue:knownItems.length===items.length&&items.length>0 }
+  return { period, freshness, reliability, reconciliation, items, movements: rangeMovements, outputs: outputs.filter(o => !period.from || o.date >= period.from), issues, totals, hasData: items.length > 0, methodology: '28 kunlik kuzatuv: mahsulot sarfi aniq yozilgan kunlardagi (ishlab chiqarish + oshxona) sarf / shu kunlar soni × 7. Yetishmayotgan kunlar nol deb olinmaydi. Kun ichida FIFO: kirim, so‘ng chiqim; chiqim partiyasi yozilmagan bo‘lsa bu rekonstruksiya.', generatedAt: new Date().toISOString() }
 }

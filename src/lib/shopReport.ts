@@ -729,15 +729,21 @@ export const hasReportData = (r: DayReport | null | undefined) =>
     Object.keys(r.outputs || {}).length > 0 ||
     Object.keys(r.balances || {}).length > 0)
 
-/** Keep only template keys + finite non-zero numbers. Used on the server before saving. */
+/** Keep only template keys with explicitly supplied finite numbers, including real zeros. */
 export function sanitizeDayReport(input: any): DayReport {
   const out = emptyDayReport()
   const src = input || {}
+  const suppliedNumber = (value: unknown): number | null => {
+    if (typeof value !== 'number' && typeof value !== 'string') return null
+    if (typeof value === 'string' && !value.trim()) return null
+    const number = Number(value)
+    return Number.isFinite(number) ? number : null
+  }
 
   for (const row of RAW_ROWS) {
     for (const col of MATRIX_COLS) {
-      const v = toNum(src.matrix?.[row]?.[col.key])
-      if (v !== 0) {
+      const v = suppliedNumber(src.matrix?.[row]?.[col.key])
+      if (v !== null) {
         out.matrix[row] = out.matrix[row] || {}
         out.matrix[row][col.key] = v
       }
@@ -746,8 +752,8 @@ export function sanitizeDayReport(input: any): DayReport {
 
   for (const name of OUTPUT_ROWS) {
     for (const f of OUTPUT_FIELDS) {
-      const v = toNum(src.outputs?.[name]?.[f.key])
-      if (v !== 0) {
+      const v = suppliedNumber(src.outputs?.[name]?.[f.key])
+      if (v !== null) {
         out.outputs[name] = out.outputs[name] || {}
         out.outputs[name][f.key] = v
       }
@@ -756,8 +762,8 @@ export function sanitizeDayReport(input: any): DayReport {
 
   for (const row of BALANCE_ROWS) {
     for (const col of BALANCE_COLS) {
-      const v = toNum(src.balances?.[row.key]?.[col.key])
-      if (v !== 0) {
+      const v = suppliedNumber(src.balances?.[row.key]?.[col.key])
+      if (v !== null) {
         out.balances[row.key] = out.balances[row.key] || {}
         out.balances[row.key][col.key] = v
       }

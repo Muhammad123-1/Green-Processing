@@ -1,0 +1,20 @@
+type Row = Record<string, any>
+export const normalizedName = (value: unknown) => String(value ?? '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
+const number = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && v.trim())) && Number.isFinite(Number(v)) ? Number(v) : null
+
+export function matchReceiptCost(arrival: Row, acts: Row[], identity: (name: string) => string, arrivals: Row[] = []) {
+  const candidates = acts.filter(a => a.decisionRating >= 4 && a.actDate === arrival.date && identity(a.productName) === identity(arrival.nomenclature) && arrival.batch && normalizedName(a.batchNumber) === normalizedName(arrival.batch) && arrival.supplier && normalizedName(a.supplierName) === normalizedName(arrival.supplier))
+  const quantity = number(arrival.quantity)
+  const exact = candidates.filter(a => number(a.warehouseKg) !== null && quantity !== null && Math.abs(Number(a.warehouseKg) - quantity) <= 0.0001)
+  const peers = arrivals.filter(a => a.id !== arrival.id && a.date === arrival.date && identity(a.nomenclature) === identity(arrival.nomenclature) && normalizedName(a.batch) === normalizedName(arrival.batch) && normalizedName(a.supplier) === normalizedName(arrival.supplier) && number(a.quantity) === quantity)
+  const price = exact.length === 1 ? number(exact[0].pricePerKg) : null
+  const status = exact.length === 1 && !peers.length && price !== null && price >= 0 ? 'VERIFIED' : candidates.length || exact.length || peers.length ? 'AMBIGUOUS' : 'MISSING'
+  const reason = status === 'VERIFIED' ? 'PRODUCT_DATE_BATCH_SUPPLIER_QUANTITY' : peers.length ? 'DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT' : exact.length > 1 ? 'MULTIPLE_DOCUMENTS' : candidates.length && !exact.length ? 'QUANTITY_MISMATCH' : exact.length === 1 ? 'MISSING_OR_INVALID_PRICE' : 'NO_DOCUMENT'
+  return { status, reason, price: status === 'VERIFIED' ? price : null, actId: status === 'VERIFIED' ? exact[0].id ?? null : null, actNumber: status === 'VERIFIED' ? exact[0].actNumber : null, candidateActIds: candidates.map(a => a.id), peerArrivalIds: peers.map(a => a.id) }
+}
+
+export function catalogIdentity(name: string, products: Row[], identity: (name: string) => string) {
+  // The shop raw-material ledger cannot silently absorb a finished-good catalog record.
+  const candidates = products.filter(p => p.type !== 'FINISHED_GOOD' && identity(p.name) === identity(name))
+  return { status: candidates.length === 1 ? 'VERIFIED' : candidates.length ? 'AMBIGUOUS' : 'MISSING', productId: candidates.length === 1 ? candidates[0].id : null, candidates, candidateIds: candidates.map(p => p.id) }
+}
