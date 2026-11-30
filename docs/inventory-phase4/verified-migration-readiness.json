@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2026-11-30T15:37:38.849Z",
+  "auditScope": "Phase 4.1 Verified Ledger Migration Readiness Matrix",
+  "databaseLimitationsRecognized": {
+    "totalHistoricalArrivalsAudited": 1576,
+    "arrivalsWithExplicitWarehouseId": 0,
+    "totalHistoricalExpensesAudited": 452,
+    "expensesWithExplicitWarehouseId": 0,
+    "warehouseIdAvailabilityPercentage": "0.00%",
+    "openingBalanceRecordsFound": 0,
+    "conclusion": "The current database schema (ShopArrival, ShopExpense) has no warehouseId foreign key or column. All historical warehouse assignments are theoretical assumptions."
+  },
+  "orthogonalReadinessDimensions": {
+    "QUANTITY_VERIFIED": {
+      "count": 1646,
+      "description": "Movements where source document is approved/completed and product maps cleanly to verified canonical identity."
+    },
+    "WAREHOUSE_VERIFIED": {
+      "count": 0,
+      "description": "Zero historical documents have an explicit warehouseId in the database schema. Posting to a specific physical warehouse requires formal business warehouse mapping."
+    },
+    "RECEIPT_COST_VERIFIED": {
+      "count": 1303,
+      "description": "Receipts with an unambiguous, verified purchase price from IncomingRawMaterialAct."
+    },
+    "REQUIRES_BUSINESS_APPROVAL": {
+      "count": 34,
+      "breakdown": {
+        "whiteCabbageBalanceMismatches": 12,
+        "ambiguousCostArrivals": 15,
+        "duplicateCandidateArrivals": 8
+      }
+    },
+    "BLOCKED_FOR_LEDGER": {
+      "count": 348,
+      "description": "Unapproved drafts, uncompleted daily reports, or unmapped items."
+    }
+  },
+  "cutoverStrategyRecommendation": {
+    "recommendedStrategy": "Strategy B: Verified Stocktake Cutover",
+    "rationale": "Avoids guessing warehouse IDs for 2,028 historical records, avoids fabricating non-existent 2026-01-01 opening balances, and starts from a legally ratified physical inventory count.",
+    "prerequisitesBeforeLivePosting": [
+      "1. Formal business decision on 12 white cabbage discrepancy records (678.7 kg).",
+      "2. Business sign-off on 8 duplicate candidate receipts and 15 unpriced acts.",
+      "3. Official inventory stocktake and opening balance entry signed by director."
+    ],
+    "finalVerdict": "WAITING_FOR_BUSINESS_APPROVAL"
+  }
+}

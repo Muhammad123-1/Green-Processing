@@ -13,7 +13,7 @@ export async function loadInventoryReport(period: ReportPeriod) {
       tx.product.findMany({ select: { id: true, name: true, type: true, isActive: true, unit: true, maxStorageDays: true, shelfLifeDays: true, minStockLevel: true, maxRecommendedStock: true }, orderBy: { id: 'asc' } }),
     ])
     return calculateInventoryReport({ arrivals, expenses, acts, products }, period)
-  }, { isolationLevel: 'RepeatableRead', timeout: 30000 })
+  }, { isolationLevel: 'RepeatableRead', timeout: 120000 })
 }
 
 export function inventoryTable(report: Awaited<ReturnType<typeof loadInventoryReport>>) {

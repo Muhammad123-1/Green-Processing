@@ -285,6 +285,7 @@ export interface LedgerEntry {
   totalValue: number | null
   sourceDocType: string
   sourceDocId: string
+  sourceLineId?: string | null
   actNumber: string | null
   effectiveDate: string
   createdAt: string
@@ -352,6 +353,7 @@ export interface ReconciliationIssue {
   status: ReconciliationStatus
   sourceDocType: string
   sourceDocId: string
+  sourceLineId?: string | null
   actNumber: string | null
   date: string
   productName: string

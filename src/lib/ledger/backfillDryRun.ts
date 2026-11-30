@@ -238,21 +238,38 @@ export function runHistoricalBackfillDryRun(source: AuditSource): BackfillDryRun
     })
   }
 
-  // 3. Process ShopExpense records (451 candidate daily issue packages)
-  const cabbageDiscrepancyRecords = [
-    { shopExpenseId: 2637, date: '2026-07-22', differenceKg: 65 },
-    { shopExpenseId: 2638, date: '2026-07-23', differenceKg: 64 },
-    { shopExpenseId: 2643, date: '2026-07-28', differenceKg: 88 },
-    { shopExpenseId: 2650, date: '2026-08-04', differenceKg: 51 },
-    { shopExpenseId: 2657, date: '2026-08-11', differenceKg: 100 },
-    { shopExpenseId: 2664, date: '2026-08-18', differenceKg: 66 },
-    { shopExpenseId: 2671, date: '2026-08-25', differenceKg: 62 },
-    { shopExpenseId: 2678, date: '2026-09-01', differenceKg: 62 },
-    { shopExpenseId: 2686, date: '2026-09-09', differenceKg: 60 },
-    { shopExpenseId: 2701, date: '2026-09-24', differenceKg: 15.2 },
-    { shopExpenseId: 2707, date: '2026-09-30', differenceKg: 20.5 },
-    { shopExpenseId: 3238, date: '2026-11-18', differenceKg: 25 }
-  ]
+  // 3. Process ShopExpense records (452 candidate daily issue packages)
+  // Dynamically compute white cabbage balance discrepancies from source expenses
+  const cabbageDiscrepancyRecords: Array<{
+    shopExpenseId: number
+    date: string
+    differenceKg: number
+  }> = []
+
+  for (const exp of source.expenses) {
+    const balances = exp.balances as any
+    if (!balances?.start?.cabbage && !balances?.end?.cabbage && !balances?.expense?.cabbage && !balances?.income?.cabbage) {
+      continue
+    }
+    const start = Number(balances?.start?.cabbage ?? 0)
+    const income = Number(balances?.income?.cabbage ?? 0)
+    const expense = Number(balances?.expense?.cabbage ?? 0)
+    const writtenEnd = Number(balances?.end?.cabbage ?? 0)
+    const calculatedEnd = Math.round((start + income - expense) * 100) / 100
+    const diff = Math.round((calculatedEnd - writtenEnd) * 100) / 100
+
+    if (Math.abs(diff) > 0.01) {
+      cabbageDiscrepancyRecords.push({
+        shopExpenseId: exp.id,
+        date: exp.date,
+        differenceKg: diff
+      })
+    }
+  }
+
+  const totalCabbageDiscrepancyKg = Number(
+    cabbageDiscrepancyRecords.reduce((sum, r) => sum + r.differenceKg, 0).toFixed(2)
+  )
 
   for (const exp of source.expenses) {
     const report = (exp.balances as any)?.report
@@ -364,7 +381,7 @@ export function runHistoricalBackfillDryRun(source: AuditSource): BackfillDryRun
         verifiedExplanation: 'Phase 2 dagi 23 ta ambiguous receipt kirimi: 8 tasi DUPLICATE_CANDIDATE (aynan bir xil sana, partiya, miqdor), 15 tasi AMBIGUOUS_COST (narx akti narxsiz yoki bir nechta akt mos kelgan). 8 + 15 = 23.'
       },
       cabbageDiscrepancyAnalysis: {
-        totalDiscrepancyKg: 678.7,
+        totalDiscrepancyKg: totalCabbageDiscrepancyKg,
         affectedDaysCount: cabbageDiscrepancyRecords.length,
         records: cabbageDiscrepancyRecords
       },

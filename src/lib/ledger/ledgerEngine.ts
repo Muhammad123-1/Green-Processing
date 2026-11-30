@@ -25,6 +25,7 @@ export interface CreateLedgerEntryInput {
   unitCost?: number | null
   sourceDocType: string
   sourceDocId: string
+  sourceLineId?: string | null
   actNumber?: string | null
   effectiveDate: string
   userId: string
@@ -47,17 +48,31 @@ export class UnifiedLedgerStore {
   private sequenceCounter = 1
 
   /**
-   * Generates a compound source doc key to prevent accidental duplicate postings
+   * Generates a compound source doc key to prevent accidental duplicate postings.
+   * Discriminates by sourceLineId or movementType to avoid blocking legitimate multi-line movements.
    */
-  private getSourceDocKey(sourceDocType: string, sourceDocId: string, canonicalProductId: string): string {
-    return `${sourceDocType}:${sourceDocId}:${canonicalProductId}`
+  private getSourceDocKey(
+    sourceDocType: string,
+    sourceDocId: string,
+    canonicalProductId: string,
+    sourceLineId?: string | null,
+    movementType?: MovementType
+  ): string {
+    const lineDiscriminator = sourceLineId || movementType || 'GENERAL'
+    return `${sourceDocType}:${sourceDocId}:${lineDiscriminator}:${canonicalProductId}`
   }
 
   /**
    * Checks if an entry from the specified source document and canonical product already exists
    */
-  public hasSourceEntry(sourceDocType: string, sourceDocId: string, canonicalProductId: string): boolean {
-    const key = this.getSourceDocKey(sourceDocType, sourceDocId, canonicalProductId)
+  public hasSourceEntry(
+    sourceDocType: string,
+    sourceDocId: string,
+    canonicalProductId: string,
+    sourceLineId?: string | null,
+    movementType?: MovementType
+  ): boolean {
+    const key = this.getSourceDocKey(sourceDocType, sourceDocId, canonicalProductId, sourceLineId, movementType)
     return this.sourceDocIndex.has(key)
   }
 
@@ -78,7 +93,13 @@ export class UnifiedLedgerStore {
     }
 
     // 2. Compound source document uniqueness check (excluding REVERSAL)
-    const sourceKey = this.getSourceDocKey(input.sourceDocType, input.sourceDocId, input.canonicalProductId)
+    const sourceKey = this.getSourceDocKey(
+      input.sourceDocType,
+      input.sourceDocId,
+      input.canonicalProductId,
+      input.sourceLineId,
+      input.movementType
+    )
     if (input.movementType !== 'REVERSAL' && this.sourceDocIndex.has(sourceKey)) {
       const existingId = this.sourceDocIndex.get(sourceKey)!
       const existingEntry = this.entries.get(existingId)!
@@ -125,6 +146,7 @@ export class UnifiedLedgerStore {
       totalValue,
       sourceDocType: input.sourceDocType,
       sourceDocId: input.sourceDocId,
+      sourceLineId: input.sourceLineId ?? null,
       actNumber: input.actNumber ?? null,
       effectiveDate: input.effectiveDate,
       createdAt: nowIso,
@@ -209,6 +231,7 @@ export class UnifiedLedgerStore {
       totalValue: target.totalValue !== null ? -target.totalValue : null,
       sourceDocType: 'InventoryLedgerEntry',
       sourceDocId: target.id,
+      sourceLineId: target.sourceLineId ?? null,
       actNumber: target.actNumber,
       effectiveDate: params.effectiveDate,
       createdAt: nowIso,

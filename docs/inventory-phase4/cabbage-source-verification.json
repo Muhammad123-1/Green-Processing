@@ -1,0 +1,393 @@
+{
+  "generatedAt": "2026-11-30T15:31:18.863Z",
+  "auditScope": "Phase 4.1 Independent Investigation of White Cabbage Discrepancy Contradiction",
+  "verdict": {
+    "groupA_Phase2_3": {
+      "status": "VERIFIED",
+      "totalRecords": 12,
+      "totalDiscrepancyKg": 678.7,
+      "description": "Phase 2 va Phase 3 hisobotlaridagi 12 ta ShopExpense yozuvlari haqiqiy va PostgreSQL Neon bazasida mavjud. Har bir yozuvda matematik tafovut isbotlandi."
+    },
+    "groupB_Phase4": {
+      "status": "CONTRADICTED_BY_DATABASE",
+      "totalRecords": 12,
+      "description": "Phase 4 hisobotida keltirilgan 2801..2828 IDlar ShopExpense jadvalida mavjud emas. Ular sun'iy ravishda yaratilgan yoki 2025-yilgi kirim aktlaridan adashib olingan."
+    }
+  },
+  "groupARecords": [
+    {
+      "id": 2637,
+      "date": "2026-07-22",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 799,
+      "incomeKg": 0,
+      "expenseKg": 113.5,
+      "calculatedEndStockKg": 685.5,
+      "writtenEndStockKg": 620.5,
+      "differenceKg": 65,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2637) yozuvida aniq 65 kg tafovut mavjud. Formulaviy isboti: 799 + 0 - 113.5 = 685.5 kg, ammo yozilgan qoldiq 620.5 kg."
+    },
+    {
+      "id": 2638,
+      "date": "2026-07-23",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 620.5,
+      "incomeKg": 778.5,
+      "expenseKg": 137,
+      "calculatedEndStockKg": 1262,
+      "writtenEndStockKg": 1198,
+      "differenceKg": 64,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2638) yozuvida aniq 64 kg tafovut mavjud. Formulaviy isboti: 620.5 + 778.5 - 137 = 1262 kg, ammo yozilgan qoldiq 1198 kg."
+    },
+    {
+      "id": 2643,
+      "date": "2026-07-28",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 1090.4,
+      "incomeKg": 0,
+      "expenseKg": 461,
+      "calculatedEndStockKg": 629.4,
+      "writtenEndStockKg": 541.4,
+      "differenceKg": 88,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2643) yozuvida aniq 88 kg tafovut mavjud. Formulaviy isboti: 1090.4 + 0 - 461 = 629.4 kg, ammo yozilgan qoldiq 541.4 kg."
+    },
+    {
+      "id": 2650,
+      "date": "2026-08-04",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 417,
+      "incomeKg": 1479.5,
+      "expenseKg": 445.9,
+      "calculatedEndStockKg": 1450.6,
+      "writtenEndStockKg": 1399.6,
+      "differenceKg": 51,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2650) yozuvida aniq 51 kg tafovut mavjud. Formulaviy isboti: 417 + 1479.5 - 445.9 = 1450.6 kg, ammo yozilgan qoldiq 1399.6 kg."
+    },
+    {
+      "id": 2657,
+      "date": "2026-08-11",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 1169.4,
+      "incomeKg": 0,
+      "expenseKg": 458,
+      "calculatedEndStockKg": 711.4,
+      "writtenEndStockKg": 611.4,
+      "differenceKg": 100,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2657) yozuvida aniq 100 kg tafovut mavjud. Formulaviy isboti: 1169.4 + 0 - 458 = 711.4 kg, ammo yozilgan qoldiq 611.4 kg."
+    },
+    {
+      "id": 2664,
+      "date": "2026-08-18",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 562,
+      "incomeKg": 898,
+      "expenseKg": 439,
+      "calculatedEndStockKg": 1021,
+      "writtenEndStockKg": 955,
+      "differenceKg": 66,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2664) yozuvida aniq 66 kg tafovut mavjud. Formulaviy isboti: 562 + 898 - 439 = 1021 kg, ammo yozilgan qoldiq 955 kg."
+    },
+    {
+      "id": 2671,
+      "date": "2026-08-25",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 1136.4,
+      "incomeKg": 0,
+      "expenseKg": 451.2,
+      "calculatedEndStockKg": 685.2,
+      "writtenEndStockKg": 623.2,
+      "differenceKg": 62,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2671) yozuvida aniq 62 kg tafovut mavjud. Formulaviy isboti: 1136.4 + 0 - 451.2 = 685.2 kg, ammo yozilgan qoldiq 623.2 kg."
+    },
+    {
+      "id": 2678,
+      "date": "2026-09-01",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 760.4,
+      "incomeKg": 763,
+      "expenseKg": 491.5,
+      "calculatedEndStockKg": 1031.9,
+      "writtenEndStockKg": 969.9,
+      "differenceKg": 62,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2678) yozuvida aniq 62 kg tafovut mavjud. Formulaviy isboti: 760.4 + 763 - 491.5 = 1031.9 kg, ammo yozilgan qoldiq 969.9 kg."
+    },
+    {
+      "id": 2686,
+      "date": "2026-09-09",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 1310.4,
+      "incomeKg": 1088,
+      "expenseKg": 117.5,
+      "calculatedEndStockKg": 2280.9,
+      "writtenEndStockKg": 2220.9,
+      "differenceKg": 60,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2686) yozuvida aniq 60 kg tafovut mavjud. Formulaviy isboti: 1310.4 + 1088 - 117.5 = 2280.9 kg, ammo yozilgan qoldiq 2220.9 kg."
+    },
+    {
+      "id": 2701,
+      "date": "2026-09-24",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 1150.7,
+      "incomeKg": 0,
+      "expenseKg": 87,
+      "calculatedEndStockKg": 1063.7,
+      "writtenEndStockKg": 1048.5,
+      "differenceKg": 15.2,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2701) yozuvida aniq 15.2 kg tafovut mavjud. Formulaviy isboti: 1150.7 + 0 - 87 = 1063.7 kg, ammo yozilgan qoldiq 1048.5 kg."
+    },
+    {
+      "id": 2707,
+      "date": "2026-09-30",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 898.6,
+      "incomeKg": 881,
+      "expenseKg": 106.7,
+      "calculatedEndStockKg": 1672.9,
+      "writtenEndStockKg": 1652.4,
+      "differenceKg": 20.5,
+      "reportStatus": "completed",
+      "updatedBy": "Excel Import (24.11.2026)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=2707) yozuvida aniq 20.5 kg tafovut mavjud. Formulaviy isboti: 898.6 + 881 - 106.7 = 1672.9 kg, ammo yozilgan qoldiq 1652.4 kg."
+    },
+    {
+      "id": 3238,
+      "date": "2026-11-18",
+      "model": "ShopExpense",
+      "existsInDatabase": true,
+      "startStockKg": 859.1,
+      "incomeKg": 0,
+      "expenseKg": 199,
+      "calculatedEndStockKg": 660.1,
+      "writtenEndStockKg": 635.1,
+      "differenceKg": 25,
+      "reportStatus": "completed",
+      "updatedBy": "Avtomatik (Tizim)",
+      "auditStatus": "VERIFIED",
+      "evidence": "PostgreSQL Neon ShopExpense(id=3238) yozuvida aniq 25 kg tafovut mavjud. Formulaviy isboti: 859.1 + 0 - 199 = 660.1 kg, ammo yozilgan qoldiq 635.1 kg."
+    }
+  ],
+  "groupBRecords": [
+    {
+      "id": 2801,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2801,
+        "actDate": "2025-11-28",
+        "productName": "САЛАТ АЙСБЕРГ",
+        "supplierName": "ECO-GROW",
+        "warehouseKg": 325.8
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2801 mavjud emas. IncomingRawMaterialAct jadvalida id=2801 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2803,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2803,
+        "actDate": "2025-11-28",
+        "productName": "ТОМАТ",
+        "supplierName": "Pamidorchi",
+        "warehouseKg": 612.5
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2803 mavjud emas. IncomingRawMaterialAct jadvalida id=2803 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2806,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2806,
+        "actDate": "2025-11-29",
+        "productName": "ТОМАТ",
+        "supplierName": "Zokir and group",
+        "warehouseKg": 978.6
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2806 mavjud emas. IncomingRawMaterialAct jadvalida id=2806 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2808,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2808,
+        "actDate": "2025-12-01",
+        "productName": "ТОМАТ",
+        "supplierName": "Zokir and group",
+        "warehouseKg": 923.5
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2808 mavjud emas. IncomingRawMaterialAct jadvalida id=2808 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2811,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2811,
+        "actDate": "2025-12-02",
+        "productName": "САЛАТ АЙСБЕРГ",
+        "supplierName": "ECO-GROW",
+        "warehouseKg": 481.1
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2811 mavjud emas. IncomingRawMaterialAct jadvalida id=2811 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2814,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2814,
+        "actDate": "2025-12-04",
+        "productName": "ТОМАТ",
+        "supplierName": "Qibray baraka",
+        "warehouseKg": 839.5
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2814 mavjud emas. IncomingRawMaterialAct jadvalida id=2814 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2816,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2816,
+        "actDate": "2025-12-05",
+        "productName": "САЛАТ АЙСБЕРГ",
+        "supplierName": "ECO-GROW",
+        "warehouseKg": 387.7
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2816 mavjud emas. IncomingRawMaterialAct jadvalida id=2816 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2819,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2819,
+        "actDate": "2025-12-06",
+        "productName": "САЛАТ АЙСБЕРГ",
+        "supplierName": "ECO-GROW",
+        "warehouseKg": 501.8
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2819 mavjud emas. IncomingRawMaterialAct jadvalida id=2819 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2822,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2822,
+        "actDate": "2025-12-08",
+        "productName": "ТОМАТ",
+        "supplierName": "Zokir and group",
+        "warehouseKg": 965
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2822 mavjud emas. IncomingRawMaterialAct jadvalida id=2822 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2824,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2824,
+        "actDate": "2025-12-09",
+        "productName": "САЛАТ АЙСБЕРГ",
+        "supplierName": "Agro egzotika",
+        "warehouseKg": 515.6
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2824 mavjud emas. IncomingRawMaterialAct jadvalida id=2824 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2826,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2826,
+        "actDate": "2025-12-09",
+        "productName": "САЛАТ АЙСБЕРГ",
+        "supplierName": "Qibray baraka",
+        "warehouseKg": 391
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2826 mavjud emas. IncomingRawMaterialAct jadvalida id=2826 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    },
+    {
+      "id": 2828,
+      "modelChecked": "ShopExpense",
+      "existsInShopExpense": false,
+      "existsInIncomingRawMaterialAct": true,
+      "actDetails": {
+        "id": 2828,
+        "actDate": "2025-12-10",
+        "productName": "КАПУСТА БЕЛОКОЧАННАЯ",
+        "supplierName": "Nazarov 22",
+        "warehouseKg": 932
+      },
+      "auditStatus": "CONTRADICTED_BY_DATABASE",
+      "evidence": "ShopExpense jadvalida id=2828 mavjud emas. IncomingRawMaterialAct jadvalida id=2828 mavjud, lekin u 2025-yil oxiridagi boshqa mahsulot (undefined) hujjati hisoblanadi. Oq karam tafovutiga mutlaqo aloqasi yo'q."
+    }
+  ]
+}
