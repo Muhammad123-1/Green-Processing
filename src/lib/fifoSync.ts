@@ -131,6 +131,17 @@ export function matchNonSyryeGroupKey(rawName: any): string {
 
 export async function syncInventoryBatchesFromDailyBalances() {
   try {
+    // Guard: under UNIFIED LEDGER MODE, legacy batch overwriting is strictly disabled
+    if (process.env.INVENTORY_LEDGER_MODE === 'ledger') {
+      console.log('[fifoSync] INVENTORY_LEDGER_MODE is "ledger". Destructive batch overwrite skipped to protect ledger integrity.')
+      return {
+        success: true,
+        mode: 'ledger',
+        skipped: true,
+        message: 'Legacy destructive batch sync disabled under Unified Ledger Mode'
+      }
+    }
+
     // 1. Load expenses, arrivals, products, and suppliers
     const [allExpenses, allArrivals, existingProducts, suppliers] = await Promise.all([
       prisma.shopExpense.findMany({ orderBy: { date: 'desc' } }),

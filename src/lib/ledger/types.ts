@@ -35,6 +35,40 @@ export type MappingStatus =
   | 'VERIFIED'
   | 'AMBIGUOUS'
   | 'MISSING'
+  | 'CONFLICT'
+  | 'REQUIRES_APPROVAL'
+  | 'EXCLUDED'
+
+export type PrimaryBackfillStatus =
+  | 'READY'
+  | 'REQUIRES_REVIEW'
+  | 'BLOCKED'
+  | 'EXCLUDED'
+
+export type BackfillIssueFlag =
+  | 'MISSING_COST'
+  | 'MISSING_PRODUCT'
+  | 'MISSING_WAREHOUSE'
+  | 'AMBIGUOUS_PRODUCT'
+  | 'AMBIGUOUS_COST'
+  | 'DUPLICATE_CANDIDATE'
+  | 'BALANCE_MISMATCH'
+  | 'UNAPPROVED'
+
+export type LedgerMigrationReadiness =
+  | 'READY_FOR_QUANTITY_LEDGER'
+  | 'READY_FOR_FINANCIAL_VALUATION'
+  | 'BLOCKED_FOR_LEDGER'
+  | 'REQUIRES_BUSINESS_APPROVAL'
+
+export type ProductType =
+  | 'RAW_MATERIAL'
+  | 'FINISHED_GOOD'
+  | 'SEMI_FINISHED'
+  | 'PACKAGING'
+  | 'CHEMICAL'
+  | 'HYGIENE'
+  | 'EQUIPMENT'
 
 export type BackfillClassification =
   | 'READY'
@@ -335,13 +369,18 @@ export interface ReconciliationIssue {
 export interface ProductMappingDefinition {
   name: string
   canonicalId: string
+  inventoryIdentity: string
+  productFamily: string
+  productType: ProductType
   standardUz: string
   standardRu: string
   category: string
   unit: string
   isRawMaterial: boolean
+  businessPurpose: string
   primaryDbProductId: number | null
   associatedDbProductIds: number[]
+  sourceDocuments: string[]
   mappingStatus: MappingStatus
   evidence: string
   notes?: string
@@ -360,15 +399,23 @@ export interface WarehouseMappingDefinition {
 export interface HistoricalBackfillRecord {
   sourceModel: 'ShopArrival' | 'ShopExpense' | 'IncomingRawMaterialAct'
   sourceId: number
+  sourceLineId: string
   date: string
   productRawName: string
   canonicalId: string
+  inventoryIdentity?: string
+  productFamily?: string
   quantity: number
   unit: string
+  primaryStatus: PrimaryBackfillStatus
+  issueFlags: BackfillIssueFlag[]
+  readiness: LedgerMigrationReadiness
   classification: BackfillClassification
   proposedMovementType: MovementType | null
   proposedWarehouseId: number | null
+  warehouseStatus?: MappingStatus
   proposedCost: number | null
+  costStatus?: 'VERIFIED' | 'AMBIGUOUS' | 'MISSING'
   reason: string
   discrepancyKg?: number
 }

@@ -1,7 +1,32 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { prisma } from '../src/lib/prisma'
 
+const CACHE_PATH = path.resolve(__dirname, '.audit-source-cache.json')
+
 /** PostgreSQL enforces this audit's read-only boundary, including accidental writes. */
-export async function loadAuditSource() {
+export async function loadAuditSource(forceFresh = false) {
+  if (!forceFresh && fs.existsSync(CACHE_PATH)) {
+    try {
+      const cached = JSON.parse(fs.readFileSync(CACHE_PATH, 'utf-8'))
+      if (cached && cached.arrivals && cached.expenses) {
+        return cached as Awaited<ReturnType<typeof fetchFromDatabase>>
+      }
+    } catch {
+      // cache corrupted, fallback to fetch
+    }
+  }
+
+  const data = await fetchFromDatabase()
+  try {
+    fs.writeFileSync(CACHE_PATH, JSON.stringify(data), 'utf-8')
+  } catch (err) {
+    console.warn('Could not cache audit source locally:', err)
+  }
+  return data
+}
+
+async function fetchFromDatabase() {
   return prisma.$transaction(async tx => {
     await tx.$executeRaw`SET TRANSACTION READ ONLY`
     const [arrivals, expenses, acts, batches, transactions, products, warehouses, warehouseLogs, inspections, transfers, defects, wastage, production, customTemplates, balanceSettings] = await Promise.all([

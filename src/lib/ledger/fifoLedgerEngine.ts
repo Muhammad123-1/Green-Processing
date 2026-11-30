@@ -60,12 +60,23 @@ export function calculateFifoForProduct(
   let allocationIdCounter = 1
 
   for (const entry of sortedEntries) {
-    if (entry.status !== 'POSTED') {
-      continue // Only POSTED entries participate in verified inventory & FIFO
+    // In an append-only ledger, both POSTED and historically REVERSED entries
+    // participate in the chronological sequence, because the subsequent REVERSAL (Storno)
+    // entry restores the exact lot allocations. DRAFT and unposted entries are skipped.
+    if (entry.status !== 'POSTED' && entry.status !== 'REVERSED') {
+      continue
     }
 
-    // RECEIPT or OPENING BALANCE
-    if (entry.movementType === 'PURCHASE_RECEIPT' || entry.movementType === 'OPENING_BALANCE' || entry.movementType === 'WAREHOUSE_TRANSFER_IN' || entry.movementType === 'CUSTOMER_RETURN') {
+    // RECEIPT or OPENING BALANCE or POSITIVE INVENTORY ADJUSTMENT (SURPLUS)
+    if (
+      entry.movementType === 'PURCHASE_RECEIPT' ||
+      entry.movementType === 'OPENING_BALANCE' ||
+      entry.movementType === 'WAREHOUSE_TRANSFER_IN' ||
+      entry.movementType === 'CUSTOMER_RETURN' ||
+      (entry.movementType === 'INVENTORY_ADJUSTMENT' && entry.quantity > 0)
+    ) {
+      // For stocktake surplus or opening balance, unitCost is strictly entry.unitCost (null if unverified)
+      // Never fallback to arbitrary or last-known purchase prices
       const lot: FifoReceiptLot = {
         receiptEntryId: entry.id,
         effectiveDate: entry.effectiveDate,
@@ -76,7 +87,7 @@ export function calculateFifoForProduct(
         batchNumber: entry.batchNumber,
         initialQuantity: round2(entry.quantity),
         remainingQuantity: round2(entry.quantity),
-        verifiedUnitCost: entry.unitCost,
+        verifiedUnitCost: entry.unitCost ?? null,
         totalAllocatedValue: 0,
         supplierName: null,
         sourceDocId: entry.sourceDocId
@@ -84,8 +95,69 @@ export function calculateFifoForProduct(
       receiptLots.push(lot)
     }
 
-    // ISSUE (Production, Kitchen, Return to Supplier, Defect, Transfer Out)
-    else if (entry.movementType === 'PRODUCTION_ISSUE' || entry.movementType === 'KITCHEN_ISSUE' || entry.movementType === 'SUPPLIER_RETURN' || entry.movementType === 'DEFECT_WRITE_OFF' || entry.movementType === 'WASTAGE' || entry.movementType === 'WAREHOUSE_TRANSFER_OUT') {
+    // REVERSAL (Storno of previous entry)
+    else if (entry.movementType === 'REVERSAL') {
+      if (entry.reversesEntryId) {
+        // Find if this is reversing an issue (positive quantity)
+        if (entry.quantity > 0) {
+          const priorAllocations = allocations.filter(a => a.issueEntryId === entry.reversesEntryId)
+          if (priorAllocations.length > 0) {
+            // Restore exact lot allocations in reverse
+            for (const alloc of priorAllocations) {
+              const targetLot = receiptLots.find(l => l.receiptEntryId === alloc.receiptEntryId)
+              if (targetLot) {
+                targetLot.remainingQuantity = round2(targetLot.remainingQuantity + alloc.allocatedQuantity)
+                if (alloc.allocatedValue !== null) {
+                  targetLot.totalAllocatedValue = round2(Math.max(0, targetLot.totalAllocatedValue - alloc.allocatedValue))
+                }
+              }
+            }
+            diagnostics.push(
+              `Sana ${entry.effectiveDate}: ${entry.reversesEntryId} tranzaksiyasi bekor qilindi (Storno). ${entry.quantity} ${entry.unit} asl partiyalarga to'liq qaytarildi.`
+            )
+          } else {
+            // No tracked allocations: treat as generic adjustment inflow
+            const lot: FifoReceiptLot = {
+              receiptEntryId: entry.id,
+              effectiveDate: entry.effectiveDate,
+              sequenceNumber: entry.sequenceNumber,
+              productId: entry.productId,
+              canonicalProductId: entry.canonicalProductId,
+              batchId: entry.batchId,
+              batchNumber: entry.batchNumber,
+              initialQuantity: round2(entry.quantity),
+              remainingQuantity: round2(entry.quantity),
+              verifiedUnitCost: entry.unitCost ?? null,
+              totalAllocatedValue: 0,
+              supplierName: null,
+              sourceDocId: entry.sourceDocId
+            }
+            receiptLots.push(lot)
+          }
+        } else if (entry.quantity < 0) {
+          // Reversing a receipt lot
+          const targetLot = receiptLots.find(l => l.receiptEntryId === entry.reversesEntryId)
+          const qtyToDeduct = round2(Math.abs(entry.quantity))
+          if (targetLot) {
+            targetLot.remainingQuantity = round2(Math.max(0, targetLot.remainingQuantity - qtyToDeduct))
+            diagnostics.push(
+              `Sana ${entry.effectiveDate}: Kirim partiyasi ${entry.reversesEntryId} bekor qilindi (${qtyToDeduct} ${entry.unit} ayirildi).`
+            )
+          }
+        }
+      }
+    }
+
+    // ISSUE (Production, Kitchen, Return to Supplier, Defect, Wastage, Transfer Out, Negative Adjustment)
+    else if (
+      entry.movementType === 'PRODUCTION_ISSUE' ||
+      entry.movementType === 'KITCHEN_ISSUE' ||
+      entry.movementType === 'SUPPLIER_RETURN' ||
+      entry.movementType === 'DEFECT_WRITE_OFF' ||
+      entry.movementType === 'WASTAGE' ||
+      entry.movementType === 'WAREHOUSE_TRANSFER_OUT' ||
+      (entry.movementType === 'INVENTORY_ADJUSTMENT' && entry.quantity < 0)
+    ) {
       let neededQuantity = round2(Math.abs(entry.quantity))
 
       // Iterate through unexhausted receipt lots in strict FIFO order

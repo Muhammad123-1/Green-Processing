@@ -306,7 +306,7 @@ test('Phase 3 Unified Ledger & FIFO Reliability Suite', async (t) => {
     const source = await getSource()
     const result = runHistoricalBackfillDryRun(source)
 
-    assert.equal(result.summary.totalAnalyzed, 1576 + 451)
+    assert.equal(result.summary.totalAnalyzed, source.arrivals.length + source.expenses.length)
     assert.ok(result.summary.classificationCounts.READY > 1000)
     assert.ok(result.summary.classificationCounts.DUPLICATE_CANDIDATE > 0)
     assert.ok(result.summary.classificationCounts.UNAPPROVED > 0)

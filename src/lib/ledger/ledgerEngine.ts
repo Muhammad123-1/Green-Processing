@@ -43,7 +43,23 @@ export interface PostingResult {
 export class UnifiedLedgerStore {
   private entries: Map<string, LedgerEntry> = new Map()
   private idempotencyIndex: Map<string, string> = new Map()
+  private sourceDocIndex: Map<string, string> = new Map()
   private sequenceCounter = 1
+
+  /**
+   * Generates a compound source doc key to prevent accidental duplicate postings
+   */
+  private getSourceDocKey(sourceDocType: string, sourceDocId: string, canonicalProductId: string): string {
+    return `${sourceDocType}:${sourceDocId}:${canonicalProductId}`
+  }
+
+  /**
+   * Checks if an entry from the specified source document and canonical product already exists
+   */
+  public hasSourceEntry(sourceDocType: string, sourceDocId: string, canonicalProductId: string): boolean {
+    const key = this.getSourceDocKey(sourceDocType, sourceDocId, canonicalProductId)
+    return this.sourceDocIndex.has(key)
+  }
 
   /**
    * Posts an immutable entry to the ledger with idempotency checks
@@ -58,6 +74,19 @@ export class UnifiedLedgerStore {
         entry: existingEntry,
         error: `Bu harakat avval kiritilgan (Idempotency Key: ${input.idempotencyKey})`,
         errorCode: 'DUPLICATE_IDEMPOTENCY'
+      }
+    }
+
+    // 2. Compound source document uniqueness check (excluding REVERSAL)
+    const sourceKey = this.getSourceDocKey(input.sourceDocType, input.sourceDocId, input.canonicalProductId)
+    if (input.movementType !== 'REVERSAL' && this.sourceDocIndex.has(sourceKey)) {
+      const existingId = this.sourceDocIndex.get(sourceKey)!
+      const existingEntry = this.entries.get(existingId)!
+      return {
+        success: false,
+        entry: existingEntry,
+        error: `Ushbu manba hujjati qatori allaqachon posted qilingan (${sourceKey})`,
+        errorCode: 'CONCURRENCY_CONFLICT'
       }
     }
 
@@ -119,6 +148,7 @@ export class UnifiedLedgerStore {
 
     this.entries.set(entryId, entry)
     this.idempotencyIndex.set(input.idempotencyKey, entryId)
+    this.sourceDocIndex.set(sourceKey, entryId)
 
     return {
       success: true,
