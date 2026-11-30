@@ -22,7 +22,7 @@ export async function loadAuditSource() {
       tx.setting.findMany({ where: { OR: [{ key: { contains: 'balance', mode: 'insensitive' } }, { key: { contains: 'opening', mode: 'insensitive' } }, { key: { contains: 'invent', mode: 'insensitive' } }] } }),
     ])
     return { capturedAt: new Date().toISOString(), databaseReadOnly: true, arrivals, expenses, acts, batches, transactions, products, warehouses, warehouseLogs, inspections, transfers, defects, wastage, production, customTemplates, balanceSettings }
-  }, { isolationLevel: 'RepeatableRead', timeout: 90000 })
+  }, { isolationLevel: 'RepeatableRead', timeout: 300000 })
 }
 
 export type AuditSource = Awaited<ReturnType<typeof loadAuditSource>>

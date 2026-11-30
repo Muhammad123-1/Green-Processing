@@ -529,12 +529,12 @@ export default function ProductsPage() {
 
             {/* Desktop View: Full Table */}
             <div className="hidden sm:block overflow-x-auto rounded-2xl border border-dark-750">
-              <table className="w-full min-w-[1250px] text-left border-collapse text-sm">
+              <table className="w-full min-w-[1320px] text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-dark-800/60 border-b border-slate-200 dark:border-dark-750 text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
                     <th className="py-4 px-5 whitespace-nowrap min-w-[260px]">{formatDual("Mahsulot Nomi", "Наименование", "Product Name")}</th>
-                    <th className="py-4 px-5 whitespace-nowrap min-w-[140px] w-[140px]">{formatDual("Kod", "Код", "Code")}</th>
-                    <th className="py-4 px-5 whitespace-nowrap min-w-[180px] w-[180px]">{formatDual("Kategoriya", "Категория", "Category")}</th>
+                    <th className="py-4 px-5 whitespace-nowrap min-w-[160px]">{formatDual("Kod", "Код", "Code")}</th>
+                    <th className="py-4 px-5 whitespace-nowrap min-w-[220px]">{formatDual("Kategoriya", "Категория", "Category")}</th>
                     <th className="py-4 px-5 text-center whitespace-nowrap min-w-[90px]">{formatDual("Birlik", "Ед. изм.", "Unit")}</th>
                     <th className="py-4 px-5 text-center whitespace-nowrap min-w-[140px]">{formatDual("Jami Kirim", "Общий приход", "Total Inflow")}</th>
                     <th className="py-4 px-5 text-center whitespace-nowrap min-w-[110px]">{formatDual("Partiyalar", "Партий", "Batches")}</th>
@@ -575,20 +575,20 @@ export default function ProductsPage() {
                       </td>
 
                       {/* Code */}
-                      <td className="py-4 px-5 font-mono text-xs text-slate-300 whitespace-nowrap min-w-[140px] w-[140px]">
+                      <td className="py-4 px-5 font-mono text-xs text-slate-300 whitespace-nowrap min-w-[160px]">
                         <span 
-                          className="inline-flex items-center px-2 py-0.5 rounded-lg bg-dark-800 border border-dark-700 whitespace-nowrap shrink-0"
-                          style={{ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal' }}
+                          className="inline-flex items-center px-2.5 py-1 rounded-lg bg-dark-800 border border-dark-700 whitespace-nowrap shrink-0 select-none"
+                          style={{ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal', display: 'inline-flex' }}
                         >
                           {p.code || '—'}
                         </span>
                       </td>
 
                       {/* Category */}
-                      <td className="py-4 px-5 whitespace-nowrap min-w-[180px] w-[180px]">
+                      <td className="py-4 px-5 whitespace-nowrap min-w-[220px]">
                         <span 
-                          className="inline-flex items-center px-2.5 py-1 rounded-xl bg-dark-800 border border-dark-700 text-xs font-semibold text-slate-300 whitespace-nowrap shrink-0"
-                          style={{ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal' }}
+                          className="inline-flex items-center px-2.5 py-1 rounded-xl bg-dark-800 border border-dark-700 text-xs font-semibold text-slate-300 whitespace-nowrap shrink-0 select-none"
+                          style={{ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal', display: 'inline-flex' }}
                         >
                           {p.category || '—'}
                         </span>

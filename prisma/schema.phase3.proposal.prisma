@@ -1,0 +1,132 @@
+// =============================================================================
+// ERP Inventory — Phase 3: Schema Evolution Proposal
+// =============================================================================
+// This file is an architectural proposal for the production schema upgrade.
+// It DOES NOT mutate the production database without business confirmation.
+// =============================================================================
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -----------------------------------------------------------------------------
+// 1. UNIFIED INVENTORY LEDGER (Append-Only, Immutable, Idempotent)
+// -----------------------------------------------------------------------------
+model InventoryLedgerEntry {
+  id                  String           @id @default(uuid())
+  sequenceNumber      BigInt           @default(autoincrement())
+  productId           Int
+  canonicalProductId  String
+  productName         String
+  warehouseId         Int
+  zoneId              Int?
+  batchId             Int?
+  batchNumber         String?
+  movementType        String           // MovementType: OPENING_BALANCE, PURCHASE_RECEIPT, PRODUCTION_ISSUE, etc.
+  quantity            Decimal          @db.Decimal(14, 4) // Signed: + for receipts, - for issues
+  unit                String           @default("kg")
+  unitCost            Decimal?         @db.Decimal(14, 4) // Only verified unit cost; null if unverified
+  totalValue          Decimal?         @db.Decimal(14, 2)
+  sourceDocType       String           // ShopArrival, ShopExpense, StockTransfer, etc.
+  sourceDocId         String           // ID of source document
+  actNumber           String?          // TTN or Act #
+  effectiveDate       String           // YYYY-MM-DD (Asia/Tashkent business date)
+  createdAt           DateTime         @default(now())
+  status              String           @default("POSTED") // DRAFT, VALIDATED, POSTED, REVERSED
+  createdBy           String
+  approvedBy          String?
+  idempotencyKey      String           @unique // Prevents duplicate double-posts
+  reversalEntryId     String?          @unique // Points to reversal entry if stornoed
+  reversesEntryId     String?          // Points to original entry if this is a storno
+  notes               String?
+  auditTrail          Json             @default("[]")
+
+  product             Product          @relation(fields: [productId], references: [id])
+  warehouse           Warehouse        @relation(fields: [warehouseId], references: [id])
+  batch               InventoryBatch?  @relation(fields: [batchId], references: [id])
+
+  issueAllocations    FifoAllocation[] @relation("IssueAllocations")
+  receiptAllocations  FifoAllocation[] @relation("ReceiptAllocations")
+
+  @@index([productId, warehouseId, effectiveDate])
+  @@index([sourceDocType, sourceDocId])
+  @@index([effectiveDate])
+}
+
+// -----------------------------------------------------------------------------
+// 2. DETERMINISTIC FIFO ALLOCATION LOG
+// -----------------------------------------------------------------------------
+model FifoAllocation {
+  id                  String               @id @default(uuid())
+  issueEntryId        String
+  receiptEntryId      String
+  productId           Int
+  canonicalProductId  String
+  batchId             Int?
+  batchNumber         String?
+  allocatedQuantity   Decimal              @db.Decimal(14, 4)
+  verifiedUnitCost    Decimal?             @db.Decimal(14, 4)
+  allocatedValue      Decimal?             @db.Decimal(14, 2)
+  allocationDate      String
+  createdAt           DateTime             @default(now())
+
+  issueEntry          InventoryLedgerEntry @relation("IssueAllocations", fields: [issueEntryId], references: [id])
+  receiptEntry        InventoryLedgerEntry @relation("ReceiptAllocations", fields: [receiptEntryId], references: [id])
+
+  @@index([issueEntryId])
+  @@index([receiptEntryId])
+  @@index([productId, allocationDate])
+}
+
+// -----------------------------------------------------------------------------
+// 3. DATA RECONCILIATION CENTER ITEMS
+// -----------------------------------------------------------------------------
+model InventoryReconciliationItem {
+  id                  String               @id @default(uuid())
+  issueType           String               // UNEXPLAINED_GAP, DUPLICATE_CANDIDATE, MISSING_COST, etc.
+  severity            String               @default("WARNING") // CRITICAL, WARNING, INFO
+  status              String               @default("OPEN") // OPEN, UNDER_REVIEW, VERIFIED, RESOLVED
+  sourceDocType       String
+  sourceDocId         String
+  actNumber           String?
+  date                String
+  productName         String
+  canonicalProductId  String
+  recordedValue       String?
+  expectedValue       String?
+  discrepancy         Decimal?             @db.Decimal(14, 4)
+  evidence            String               @db.Text
+  responsiblePerson   String?
+  resolutionNotes     String?              @db.Text
+  resolvedAt          DateTime?
+  resolvedBy          String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@index([status])
+  @@index([canonicalProductId])
+}
+
+// -----------------------------------------------------------------------------
+// 4. AUTHORITATIVE PHYSICAL STOCKTAKE (Opening / Periodic Count)
+// -----------------------------------------------------------------------------
+model InventoryStocktake {
+  id                  Int                  @id @default(autoincrement())
+  stocktakeNumber     String               @unique
+  stocktakeDate       String               // YYYY-MM-DD
+  warehouseId         Int
+  status              String               @default("APPROVED") // DRAFT, SUBMITTED, APPROVED
+  responsiblePerson   String
+  approvedBy          String?
+  notes               String?
+  items               Json                 // Detailed counted quantities and verified costs
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  warehouse           Warehouse            @relation(fields: [warehouseId], references: [id])
+}
