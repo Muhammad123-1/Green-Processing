@@ -67,15 +67,15 @@ export default function ProductLossDrawer({
         <div className="grid grid-cols-5 p-3.5 bg-slate-100/60 dark:bg-dark-800/40 border-b border-slate-200 dark:border-dark-750 text-center text-xs">
           <div>
             <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Принято' : 'Qabul kirim'}</span>
-            <b className="font-mono text-slate-900 dark:text-white">{product.inflowKg.toLocaleString()} kg</b>
+            <b className="font-mono text-slate-900 dark:text-white">{product.inflowKg?.toLocaleString() ?? '—'} kg</b>
           </div>
           <div>
             <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Расход в цех' : 'Sexga sarf'}</span>
-            <b className="font-mono text-blue-600 dark:text-blue-400">{(product.consumedKg ?? 0).toLocaleString()} kg</b>
+            <b className="font-mono text-blue-600 dark:text-blue-400">{product.consumedKg?.toLocaleString() ?? '—'} kg</b>
           </div>
           <div>
             <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Выпуск ГП' : 'Tayyor chiqim'}</span>
-            <b className="font-mono text-emerald-600 dark:text-emerald-400">{product.outputKg.toLocaleString()} kg</b>
+            <b className="font-mono text-emerald-600 dark:text-emerald-400">{product.outputKg?.toLocaleString() ?? '—'} kg</b>
           </div>
           <div>
             <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Факт брак' : 'Haqiqiy brak'}</span>
@@ -83,12 +83,13 @@ export default function ProductLossDrawer({
           </div>
           <div>
             <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Остаток' : 'Joriy qoldiq'}</span>
-            <b className="font-mono text-indigo-600 dark:text-indigo-400">{product.currentStockKg.toLocaleString()} kg</b>
+            <b className="font-mono text-indigo-600 dark:text-indigo-400">{product.currentStockKg?.toLocaleString() ?? '—'} kg</b>
           </div>
         </div>
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 custom-scrollbar">
+          {product.auditIssues && product.auditIssues.length > 0 && <details className="rounded-xl border border-amber-300 p-3 text-xs"><summary className="cursor-pointer font-bold">Ma’lumotlar auditi ({product.auditIssues.length})</summary>{product.auditIssues.map((issue, index) => <p key={index} className="py-1">{issue.code} · {issue.date} · {issue.message} {issue.difference !== undefined ? `Farq: ${issue.difference}` : ''}</p>)}</details>}
           {/* Requirement 3, 4 & 5: Inventory Normalization, Stock Coverage & Production Yield Formulas */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Card A: Inventory Normalization & Coverage */}
@@ -150,12 +151,12 @@ export default function ProductLossDrawer({
               <div className="space-y-1 text-[11px]">
                 <div className="flex justify-between">
                   <span className="text-slate-500">{lang === 'ru' ? 'Начальный остаток:' : "Boshlang'ich qoldiq:"}</span>
-                  <b className="font-mono text-slate-900 dark:text-white">{(product.openingStockKg ?? 0).toLocaleString()} kg</b>
+                  <b className="font-mono text-slate-900 dark:text-white">{product.openingStockKg?.toLocaleString() ?? '—'} kg</b>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">{lang === 'ru' ? 'Всего доступно сырья:' : 'Jami mavjud xomashyo:'}</span>
                   <b className="font-mono text-slate-900 dark:text-white">
-                    {(product.totalAvailableRawKg ?? product.inflowKg).toLocaleString()} kg
+                    {product.totalAvailableRawKg?.toLocaleString() ?? '—'} kg
                   </b>
                 </div>
                 <div className="flex justify-between">
@@ -199,7 +200,7 @@ export default function ProductLossDrawer({
                   {incoming.defectKg.toLocaleString()} kg
                 </span>
                 <span className="text-[10px] font-bold text-slate-400">
-                  {product.inflowKg + incoming.defectKg > 0
+                  {product.inflowKg !== null && product.inflowKg + incoming.defectKg > 0
                     ? `${((incoming.defectKg / (product.inflowKg + incoming.defectKg)) * 100).toFixed(2)}%`
                     : '—'}
                 </span>
@@ -383,7 +384,7 @@ export default function ProductLossDrawer({
               </div>
               <div className="text-right text-xs">
                 <span className="font-black text-emerald-600 dark:text-emerald-400 block">
-                  Tasdiqlangan: {(finalQc?.approvedKg ?? product.outputKg).toLocaleString()} kg
+                  Tasdiqlangan: {(finalQc?.approvedKg ?? product.outputKg)?.toLocaleString() ?? '—'} kg
                 </span>
                 {(finalQc?.rejectedKg || 0) > 0 && (
                   <span className="font-bold text-rose-600 block">

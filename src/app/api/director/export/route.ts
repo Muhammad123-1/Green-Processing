@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
-import path from 'path'
-import fs from 'fs'
+import { sumKnown } from '@/lib/inventoryReport'
+import { loadInventoryDynamics } from '@/lib/inventoryDynamics'
+import { getSession } from '@/app/actions/auth'
+import { loadInventoryReport, inventoryTable } from '@/lib/inventoryReportService'
+import { ReportInputError, resolveReportPeriod } from '@/lib/reportPeriod'
 import {
   translateProductName,
   translateUnit,
@@ -10,11 +13,15 @@ import {
   translateNoteText
 } from '@/lib/directorLocalization'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(req: NextRequest) {
   try {
+    const session = await getSession()
+    if (!session || !['DIRECTOR', 'ADMIN'].includes(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     const { searchParams } = new URL(req.url)
     const exportType = searchParams.get('type') || 'balance'
-    const tableId = searchParams.get('id') || '2026-11-25'
+    const tableId = searchParams.get('id') || ''
     const tab = searchParams.get('tab') || 'expense'
     const period = searchParams.get('period') || 'week'
     const mode = searchParams.get('mode') || 'sum'
@@ -26,15 +33,16 @@ export async function GET(req: NextRequest) {
 
     if (exportType === 'balance') {
       // 1. Export Daily Stock Balance Ledger Table
-      const ledgerPath = path.join(process.cwd(), 'src/data/dailyStockLedger.json')
-      if (!fs.existsSync(ledgerPath)) {
-        return NextResponse.json({ error: 'Ledger data not found' }, { status: 404 })
+      const parts = tableId.split('_')
+      const from = searchParams.get('from') || (parts[0] === 'all' ? '' : parts[0])
+      const to = searchParams.get('to') || (parts[0] === 'all' ? '' : parts[1] || parts[0])
+      const report = await loadInventoryReport(resolveReportPeriod({ from, to, period: tableId === 'all' ? 'all' : searchParams.get('period') || 'all' }))
+      const currentTable = inventoryTable(report)
+      const search = (searchParams.get('search') || '').trim().toLowerCase()
+      if (currentTable && search) {
+        currentTable.items = currentTable.items.filter(i => `${i.name} ${translateProductName(i.name, lang)}`.toLowerCase().includes(search))
+        currentTable.grandTotalSum = sumKnown(currentTable.items.map(i => i.sum))
       }
-
-      const ledgerRaw = fs.readFileSync(ledgerPath, 'utf8')
-      const ledger = JSON.parse(ledgerRaw)
-      const tables: any[] = ledger.tables || []
-      const currentTable = tables.find((t: any) => t.id === tableId) || tables.find((t: any) => t.id === '2026-11-25') || tables[0]
 
       if (!currentTable) {
         return NextResponse.json({ error: 'Table not found' }, { status: 404 })
@@ -146,15 +154,15 @@ export async function GET(req: NextRequest) {
           isHighlight ? '' : idx + 1,
           localizedProductName,
           localizedUnit,
-          item.price > 0 ? item.price : 0,
-          item.startStock || 0,
-          item.inflow && item.inflow > 0 ? item.inflow : '',
-          item.outflow && item.outflow > 0 ? item.outflow : '',
-          item.kitchenTransfer && item.kitchenTransfer > 0 ? item.kitchenTransfer : '',
-          item.endStock || 0,
-          item.weeklyAvg || 0,
+          item.price ?? 'Ma’lumot yetarli emas',
+          item.startStock ?? 'Ma’lumot yetarli emas',
+          item.inflow ?? 'Ma’lumot yetarli emas',
+          item.outflow ?? 'Ma’lumot yetarli emas',
+          item.kitchenTransfer ?? 'Ma’lumot yetarli emas',
+          item.endStock ?? 'Ma’lumot yetarli emas',
+          item.weeklyAvg ?? 'Ma’lumot yetarli emas',
           weeksVal,
-          item.sum || 0
+          item.sum ?? 'Ma’lumot yetarli emas'
         ])
 
         row.height = 20
@@ -209,7 +217,7 @@ export async function GET(req: NextRequest) {
       })
 
       // Grand Total Row
-      const grandTotal = currentTable.grandTotalSum || 0
+      const grandTotal = currentTable.grandTotalSum ?? 'Ma’lumot yetarli emas'
       const totalRow = worksheet.addRow([
         'Σ',
         lang === 'ru' ? 'ИТОГО' : 'JAMI',
@@ -263,18 +271,13 @@ export async function GET(req: NextRequest) {
       })
     } else {
       // 2. Export Dynamics Table (Expense, GP, Waste)
-      const dynPath = path.join(process.cwd(), 'src/data/directorDynamics.json')
-      if (!fs.existsSync(dynPath)) {
-        return NextResponse.json({ error: 'Dynamics data not found' }, { status: 404 })
-      }
-
-      const dynRaw = fs.readFileSync(dynPath, 'utf8')
-      const dynData = JSON.parse(dynRaw)
+      const dynData = await loadInventoryDynamics(resolveReportPeriod({ from: searchParams.get('from'), to: searchParams.get('to'), period: searchParams.get('period') }))
+      if (!dynData.hasData) return NextResponse.json({ error: 'Tanlangan davr uchun real operatsiyalar mavjud emas' }, { status: 404 })
 
       const isWeekly = period === 'week'
       const activePeriods: string[] = isWeekly && dynData.weekly?.periods
         ? dynData.weekly.periods
-        : (dynData.months || []).slice(0, 10)
+        : (dynData.months || [])
 
       let dataset: any[] = []
       let tabTitle = lang === 'ru' ? 'Динамика' : 'Dinamika'
@@ -307,6 +310,8 @@ export async function GET(req: NextRequest) {
         }
       }
 
+      const search = (searchParams.get('search') || '').trim().toLowerCase()
+      if (search) dataset = dataset.filter(item => `${item.name} ${translateProductName(item.name, lang)}`.toLowerCase().includes(search))
       const worksheet = workbook.addWorksheet(tabTitle.slice(0, 31), {
         views: [{ showGridLines: true }]
       })
@@ -435,6 +440,7 @@ export async function GET(req: NextRequest) {
       })
     }
   } catch (err: any) {
+    if (err instanceof ReportInputError) return NextResponse.json({ error: err.message }, { status: 400 })
     console.error('Excel Export Error:', err)
     return NextResponse.json({ error: err.message || 'Export failed' }, { status: 500 })
   }

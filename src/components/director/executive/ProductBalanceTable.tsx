@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import {
   Search,
   CheckCircle2,
@@ -30,15 +30,17 @@ export interface ProductBalanceItem {
   category?: 'PRIMARY' | 'SECONDARY'
   subCategory?: string
   unit: string
-  openingStockKg?: number
-  inflowKg: number
+  openingStockKg?: number | null
+  inflowKg: number | null
   rejectedIncomingKg?: number
-  totalAvailableRawKg?: number
-  consumedKg?: number
-  outputKg: number
+  totalAvailableRawKg?: number | null
+  consumedKg?: number | null
+  outputKg: number | null
   techWasteKg: number
   actualDefectKg: number
-  currentStockKg: number
+  currentStockKg: number | null
+  auditIssues?: { code: string; message: string; date?: string; difference?: number | null }[]
+  inventoryDetails?: { anchor: string | null; expectedClosing: number | null; recordedClosing: number | null; balanceDifference: number | null }
   // Requirement 3 & 4 fields
   approvedMaxStorageDays?: number | null
   minStockThresholdKg?: number | null
@@ -48,7 +50,7 @@ export interface ProductBalanceItem {
   maxRecommendedInventoryKg?: number | null
   stockCoverageDays?: number | null
   stockCoverageWeeks?: number | null
-  inventoryStatus?: 'OUT_OF_STOCK' | 'LOW' | 'SUFFICIENT' | 'EXCESS'
+  inventoryStatus?: 'OUT_OF_STOCK' | 'LOW' | 'SUFFICIENT' | 'EXCESS' | 'UNKNOWN'
   // Requirement 5 fields
   stockRelativeOutputPercent?: number | null
   productionYieldPercent?: number | null
@@ -96,6 +98,7 @@ export default function ProductBalanceTable({
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'NORMAL' | 'WARNING' | 'CRITICAL'>('ALL')
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
   const [selectedCardProduct, setSelectedCardProduct] = useState<ProductBalanceItem | null>(null)
+  useEffect(() => { setSelectedCardProduct(null) }, [products])
 
   const [sortKey, setSortKey] = useState<SortKey>('currentStockKg')
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc')
@@ -191,7 +194,7 @@ export default function ProductBalanceTable({
       if (Math.abs(valB - valA) > 0.0001) {
         return sortOrder === 'desc' ? valB - valA : valA - valB
       }
-      return b.inflowKg - a.inflowKg
+      return (b.inflowKg ?? 0) - (a.inflowKg ?? 0)
     })
   }, [filteredProducts, sortKey, sortOrder])
 
@@ -277,7 +280,7 @@ export default function ProductBalanceTable({
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-            {(totalWeightKg / 1000).toFixed(1)} tn
+            {products.some(p => p.unit === 'kg' && p.currentStockKg === null) ? '—' : (totalWeightKg / 1000).toFixed(1)} tn
           </div>
         </div>
 
@@ -290,7 +293,7 @@ export default function ProductBalanceTable({
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
-            {Math.round(totalDona).toLocaleString('uz-UZ')} dona
+            {products.some(p => p.unit === 'dona' && p.currentStockKg === null) ? '—' : Math.round(totalDona).toLocaleString('uz-UZ')} dona
           </div>
         </div>
 
@@ -556,13 +559,13 @@ export default function ProductBalanceTable({
                   {lang === 'ru' ? 'Текущий остаток' : 'Joriy ombor qoldig‘i'}
                 </span>
                 <div className="mt-1 text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">
-                  {selectedCardProduct.unit === 'dona'
-                    ? `${Math.round(selectedCardProduct.currentStockKg).toLocaleString('uz-UZ')} dona`
-                    : `${(selectedCardProduct.currentStockKg / 1000).toFixed(2)} tn`}
+                  {selectedCardProduct.currentStockKg === null ? '—' : selectedCardProduct.unit === 'dona'
+                    ? `${Math.round(selectedCardProduct.currentStockKg ?? 0).toLocaleString('uz-UZ')} dona`
+                    : `${((selectedCardProduct.currentStockKg ?? 0) / 1000).toFixed(2)} tn`}
                 </div>
                 {selectedCardProduct.unit !== 'dona' && (
                   <span className="text-[10px] text-slate-400 font-medium">
-                    {selectedCardProduct.currentStockKg.toLocaleString()} kg
+                    {selectedCardProduct.currentStockKg?.toLocaleString() ?? '—'} kg
                   </span>
                 )}
               </div>
@@ -631,7 +634,7 @@ export default function ProductBalanceTable({
                   1. Boshlang‘ich qoldiq
                 </span>
                 <b className="mt-1 block text-base font-mono text-slate-700 dark:text-slate-300">
-                  {(selectedCardProduct.openingStockKg || 0).toLocaleString()} {selectedCardProduct.unit}
+                  {selectedCardProduct.openingStockKg?.toLocaleString() ?? '—'} {selectedCardProduct.unit}
                 </b>
                 <span className="text-[10px] text-slate-400">Davr boshida omborda bo‘lgan</span>
               </div>
@@ -642,7 +645,7 @@ export default function ProductBalanceTable({
                   2. Qabul kirim (+)
                 </span>
                 <b className="mt-1 block text-base font-mono text-emerald-700 dark:text-emerald-400">
-                  {selectedCardProduct.inflowKg > 0 ? `+${selectedCardProduct.inflowKg.toLocaleString()}` : '0'}{' '}
+                  {selectedCardProduct.inflowKg?.toLocaleString() ?? '—'}{' '}
                   {selectedCardProduct.unit}
                 </b>
                 <span className="text-[10px] text-emerald-600/80">Partiyalar orqali qabul qilingan</span>
@@ -654,7 +657,7 @@ export default function ProductBalanceTable({
                   3. Sexlarga sarf (-)
                 </span>
                 <b className="mt-1 block text-base font-mono text-blue-700 dark:text-blue-400">
-                  {(selectedCardProduct.consumedKg || 0) > 0 ? `-${(selectedCardProduct.consumedKg || 0).toLocaleString()}` : '0'}{' '}
+                  {selectedCardProduct.consumedKg?.toLocaleString() ?? '—'}{' '}
                   {selectedCardProduct.unit}
                 </b>
                 <span className="text-[10px] text-blue-600/80">Ishlab chiqarishga berilgan</span>
@@ -678,7 +681,7 @@ export default function ProductBalanceTable({
                   5. Joriy Ombor Qoldig‘i (=)
                 </span>
                 <b className="mt-1 block text-base font-mono text-white">
-                  {selectedCardProduct.currentStockKg.toLocaleString()} {selectedCardProduct.unit}
+                  {selectedCardProduct.currentStockKg?.toLocaleString() ?? '—'} {selectedCardProduct.unit}
                 </b>
                 <span className="text-[10px] text-emerald-100">Ayni paytda ombordagi sof qoldiq</span>
               </div>
@@ -819,10 +822,10 @@ export default function ProductBalanceTable({
                           )}
                         </td>
                         <td className="p-3.5 text-right font-mono text-slate-800 dark:text-slate-200">
-                          <div>{item.inflowKg > 0 ? `${item.inflowKg.toLocaleString()} ${item.unit}` : '—'}</div>
+                          <div>{item.inflowKg?.toLocaleString() ?? '—'} {item.unit}</div>
                         </td>
                         <td className="p-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
-                          <div>{(item.consumedKg || 0) > 0 ? `${item.consumedKg?.toLocaleString()} ${item.unit}` : '—'}</div>
+                          <div>{item.consumedKg?.toLocaleString() ?? '—'} {item.unit}</div>
                           {item.avgDailyConsumptionKg !== null && item.avgDailyConsumptionKg !== undefined && (
                             <span className="text-[10px] text-slate-400 block">
                               ~{item.avgDailyConsumptionKg.toLocaleString()} {item.unit}/kun
@@ -830,7 +833,7 @@ export default function ProductBalanceTable({
                           )}
                         </td>
                         <td className="p-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                          <div>{item.outputKg > 0 ? `${item.outputKg.toLocaleString()} ${item.unit}` : '—'}</div>
+                          <div>{item.outputKg?.toLocaleString() ?? '—'} {item.unit}</div>
                           {yieldVal !== null && yieldVal !== undefined && (
                             <span className="text-[10px] text-emerald-700 dark:text-emerald-300 block">
                               {lang === 'ru' ? 'Выход:' : 'Chiqish:'} {yieldVal}%
@@ -845,7 +848,7 @@ export default function ProductBalanceTable({
                         </td>
                         <td className="p-3.5 text-right font-mono text-indigo-600 dark:text-indigo-400">
                           <div className="flex items-center justify-end gap-1.5">
-                            <span>{item.currentStockKg.toLocaleString()} {item.unit}</span>
+                            <span>{item.currentStockKg?.toLocaleString() ?? '—'} {item.unit}</span>
                             {renderInventoryStatusPill(item.inventoryStatus)}
                           </div>
                           {item.stockCoverageDays !== null && item.stockCoverageDays !== undefined && (

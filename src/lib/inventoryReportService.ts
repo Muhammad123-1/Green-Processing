@@ -1,0 +1,58 @@
+import { prisma } from './prisma'
+import { calculateInventoryReport } from './inventoryReport'
+import { ReportPeriod } from './reportPeriod'
+
+export async function loadInventoryReport(period: ReportPeriod) {
+  if (period.future) return calculateInventoryReport({ arrivals: [], expenses: [], acts: [] }, period)
+  // One repeatable database snapshot; historical rows before `from` establish opening stock.
+  return prisma.$transaction(async tx => {
+    const [arrivals, expenses, acts, products] = await Promise.all([
+      tx.shopArrival.findMany({ where: { date: { lte: period.to } }, orderBy: [{ date: 'asc' }, { id: 'asc' }] }),
+      tx.shopExpense.findMany({ where: { date: { lte: period.to } }, orderBy: { date: 'asc' } }),
+      tx.incomingRawMaterialAct.findMany({ where: { actDate: { lte: period.to } } }),
+      tx.product.findMany({ select: { id: true, name: true, unit: true, maxStorageDays: true, shelfLifeDays: true, minStockLevel: true, maxRecommendedStock: true } }),
+    ])
+    return calculateInventoryReport({ arrivals, expenses, acts, products }, period)
+  }, { isolationLevel: 'RepeatableRead', timeout: 30000 })
+}
+
+export function inventoryTable(report: Awaited<ReturnType<typeof loadInventoryReport>>) {
+  if (!report.hasData) return null
+  const { period, items, totals } = report
+  const start = period.from || items.map(i => i.anchor?.slice(0, 10)).filter(Boolean).sort()[0] || period.to
+  return { id: `${start}_${period.requestedTo}`, type: start === period.requestedTo ? 'daily' : 'weekly', title: `${start} — ${period.requestedTo}`, startDate: start, endDate: period.requestedTo, asOf: period.asOf, sheetName: period.to.slice(0, 7), items, vegetableCount: items.filter(i => i.category === 'PRIMARY').length, totalVegetables: totals, boxes: null, hypochlorite: null, grandTotalSum: totals.sum, notes: [report.methodology, `Hisobot ${period.asOf} gacha.`, ...report.issues.map(i => `${i.code}: ${i.productId || ''} ${i.date || ''} ${i.message}${i.difference !== undefined ? ` (farq: ${i.difference})` : ''}`)], isLiveDb: true }
+}
+
+/** Shared inventory fields for the existing executive UI; unrelated QC fields are preserved. */
+export function inventoryProductBalances(report: Awaited<ReturnType<typeof loadInventoryReport>>, existing: any[] = []): any[] {
+  return report.items.map(item => {
+    const old = existing.find(p => p.canonicalId === item.canonicalId) || {}
+    const configured = item.configuration
+    const storageDays = configured?.maxStorageDays ?? configured?.shelfLifeDays ?? null
+    const inventoryStatus = item.endStock === null || item.endStock < 0 ? 'UNKNOWN'
+      : item.endStock === 0 ? 'OUT_OF_STOCK'
+        : configured?.minStockLevel !== undefined && configured.minStockLevel !== null && item.endStock <= configured.minStockLevel ? 'LOW'
+          : (configured?.maxRecommendedStock !== undefined && configured.maxRecommendedStock !== null && item.endStock > configured.maxRecommendedStock) || (storageDays !== null && item.coverageDays !== null && item.coverageDays > storageDays) ? 'EXCESS'
+            : item.coverageDays === null ? 'UNKNOWN' : 'SUFFICIENT'
+    return {
+      techWasteKg: 0, actualDefectKg: 0,
+      standardLossPercent: null, actualLossPercent: null, actualDefectPercent: null, yieldPercent: null, variancePercent: null,
+      stages: { incoming: { defectKg: 0, reasons: {}, suppliers: {} }, processing: { techWasteKg: 0, defectKg: 0, reasons: {} }, storage: { defectKg: 0, reasons: {} } },
+      ...old,
+      outputKg: report.outputs.some(o => o.productId === item.canonicalId) ? report.outputs.filter(o => o.productId === item.canonicalId).reduce<number | null>((n, o) => n === null || o.quantity === null ? null : n + o.quantity, 0) : null,
+      productName: item.name, canonicalId: item.canonicalId, category: item.category, unit: item.unit,
+      approvedMaxStorageDays: item.configuration?.maxStorageDays ?? item.configuration?.shelfLifeDays ?? null,
+      minStockThresholdKg: item.configuration?.minStockLevel ?? null,
+      maxRecommendedInventoryKg: item.configuration?.maxRecommendedStock ?? null,
+      openingStockKg: item.startStock, inflowKg: item.inflow, consumedKg: item.outflow, kitchenTransferKg: item.kitchenTransfer,
+      currentStockKg: item.endStock, inventoryValue: item.sum, unitCost: item.price,
+      avgWeeklyConsumptionKg: item.weeklyAvg, avgDailyConsumptionKg: item.weeklyAvg === null ? null : item.weeklyAvg / 7,
+      stockCoverageWeeks: item.weeksRemaining, stockCoverageDays: item.coverageDays, coverageState: item.coverageState,
+      operationalDaysCount: item.observedDays, inventoryDetails: item,
+      inventoryStatus,
+      status: item.endStock === null ? 'NO_DATA' : item.endStock < 0 ? 'CRITICAL' : old.status || 'NO_DATA',
+      totalAvailableRawKg: item.startStock === null || item.inflow === null ? null : item.startStock + item.inflow,
+      auditIssues: report.issues.filter(i => i.productId === item.canonicalId),
+    }
+  })
+}

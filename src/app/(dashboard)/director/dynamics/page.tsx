@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import {
   Layers, Package, Boxes, AlertTriangle, FileText,
   Search, RefreshCw, Printer, Download, Plus, Trash2,
@@ -10,6 +10,7 @@ import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import DailyStockBalanceTab from '@/components/director/DailyStockBalanceTab'
 import CustomDropdown from '@/components/ui/CustomDropdown'
+import { tashkentDate, resolveReportPeriod } from '@/lib/reportPeriod'
 import {
   translateProductName,
   translateUnit,
@@ -41,15 +42,13 @@ const getWeeksForMonth = (year: number, monthIndex: number): WeekOption[] => {
   const lastDayOfMonth = new Date(year, monthIndex + 1, 0)
 
   let cur = new Date(firstDayOfMonth)
-  while (cur.getDay() !== 1) {
-    cur.setDate(cur.getDate() + 1)
-  }
+  cur.setDate(cur.getDate() - ((cur.getDay() + 6) % 7))
 
   let weekNum = 1
   while (cur <= lastDayOfMonth) {
     const monday = new Date(cur)
     const saturday = new Date(cur)
-    saturday.setDate(saturday.getDate() + 5)
+    saturday.setDate(saturday.getDate() + 6)
 
     const fromStr = toYMD(monday)
     const toStr = toYMD(saturday)
@@ -75,7 +74,7 @@ const getWeeksForMonth = (year: number, monthIndex: number): WeekOption[] => {
   return weeks
 }
 
-const getAllYearMonths = (year = 2026) => {
+const getAllYearMonths = (year = Number(tashkentDate().slice(0, 4))) => {
   const pad = (n: number) => String(n).padStart(2, '0')
   const toYMD = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
@@ -183,35 +182,48 @@ export default function DirectorDynamicsPage() {
   const formatDual = formatDirector
 
   const [loading, setLoading] = useState(true)
-  const [data, setData] = useState<DynamicsData | null>(null)
+  const [rawData, setData] = useState<DynamicsData | null>(null)
+  const [dataKey, setDataKey] = useState('')
+  const [reportError, setReportError] = useState<string | null>(null)
+  const requestVersion = useRef(0)
+  const requestController = useRef<AbortController | null>(null)
 
   const pad = (n: number) => String(n).padStart(2, '0')
-  const todayDateObj = useMemo(() => new Date(), [])
+  const todayDateObj = useMemo(() => new Date(tashkentDate() + 'T12:00:00'), [])
   const todayIso = useMemo(() => `${todayDateObj.getFullYear()}-${pad(todayDateObj.getMonth() + 1)}-${pad(todayDateObj.getDate())}`, [todayDateObj])
   const todayFormatted = useMemo(() => `${pad(todayDateObj.getDate())}.${pad(todayDateObj.getMonth() + 1)}.${todayDateObj.getFullYear()}`, [todayDateObj])
 
   // Navigation & View state - Zaxiralar Balansi is default
   const [activeTab, setActiveTab] = useState<'balance' | 'expense' | 'gp' | 'waste' | 'notes'>('balance')
   const [period, setPeriod] = useState<'today' | 'week' | 'month' | 'year' | 'all' | 'custom'>('week')
-  const [customStartDate, setCustomStartDate] = useState('2026-11-01')
-  const [customEndDate, setCustomEndDate] = useState('2026-11-25')
+  const [customStartDate, setCustomStartDate] = useState(tashkentDate().slice(0, 7) + '-01')
+  const [customEndDate, setCustomEndDate] = useState(tashkentDate())
   const [expenseSubMode, setExpenseSubMode] = useState<'sum' | 'kg'>('sum')
   const [searchQuery, setSearchQuery] = useState('')
 
   // Sub-interval states: all 12 months & monthly weeks
-  const allYearMonths = useMemo(() => getAllYearMonths(2026), [])
+  const allYearMonths = useMemo(() => getAllYearMonths(Number(tashkentDate().slice(0, 4))), [])
   const availableYears = useMemo(() => getAvailableYears(), [])
 
   // Selected month index for the "Hafta" selector (default 10 = Noyabr)
-  const [selectedWeekMonthIndex, setSelectedWeekMonthIndex] = useState(10)
-  const currentMonthWeeks = useMemo(() => getWeeksForMonth(2026, selectedWeekMonthIndex), [selectedWeekMonthIndex])
+  const [selectedWeekMonthIndex, setSelectedWeekMonthIndex] = useState(Number(tashkentDate().slice(5, 7)) - 1)
+  const currentMonthWeeks = useMemo(() => getWeeksForMonth(Number(tashkentDate().slice(0, 4)), selectedWeekMonthIndex), [selectedWeekMonthIndex])
 
   const [selectedWeek, setSelectedWeek] = useState<WeekOption>(() => {
-    const novWeeks = getWeeksForMonth(2026, 10)
-    return novWeeks[novWeeks.length - 1] // Noyabr 3-haftasi (16.11.2026 - 21.11.2026)
+    const novWeeks = getWeeksForMonth(Number(tashkentDate().slice(0, 4)), Number(tashkentDate().slice(5, 7)) - 1)
+    return novWeeks.find(w => w.from <= tashkentDate() && w.to >= tashkentDate()) || novWeeks[0] // Noyabr 3-haftasi (16.11.2026 - 21.11.2026)
   })
-  const [selectedMonth, setSelectedMonth] = useState(() => allYearMonths[10]) // Noyabr 2026
-  const [selectedYear, setSelectedYear] = useState(availableYears[availableYears.length - 1])
+  const [selectedMonth, setSelectedMonth] = useState(() => allYearMonths[Number(tashkentDate().slice(5, 7)) - 1]) // Noyabr 2026
+  const [selectedYear, setSelectedYear] = useState(availableYears.find(y => y.year === Number(tashkentDate().slice(0, 4)))!)
+
+  const dynamicsQuery = useMemo(() => {
+    const p = new URLSearchParams({ period })
+    const range = period === 'today' ? { from: todayIso, to: todayIso } : period === 'week' ? selectedWeek : period === 'month' ? selectedMonth : period === 'year' ? selectedYear : period === 'custom' ? { from: customStartDate, to: customEndDate } : null
+    if (range?.from) p.set('from', range.from)
+    if (range?.to) p.set('to', range.to)
+    return p.toString()
+  }, [period, todayIso, selectedWeek, selectedMonth, selectedYear, customStartDate, customEndDate])
+  const data = dataKey === dynamicsQuery ? rawData : null
 
   // Custom Director notes state
   const [customNotes, setCustomNotes] = useState<NoteItem[]>([])
@@ -225,16 +237,20 @@ export default function DirectorDynamicsPage() {
 
   // Fetch dynamics data
   const fetchDynamicsData = async () => {
+    const version = ++requestVersion.current
+    requestController.current?.abort()
+    const controller = new AbortController()
+    requestController.current = controller
+    setLoading(true); setData(null); setReportError(null)
     try {
-      setLoading(true)
-      const res = await fetch('/api/director/dynamics')
-      if (!res.ok) throw new Error('Failed to load dynamics data')
+      const res = await fetch(`/api/director/dynamics?${dynamicsQuery}`, { cache: 'no-store', signal: controller.signal })
       const json = await res.json()
-      setData(json)
-    } catch (err) {
-      console.error(err)
+      if (!res.ok) throw new Error(json.error || 'Hisobot yuklanmadi')
+      if (version === requestVersion.current) { setData(json); setDataKey(dynamicsQuery) }
+    } catch (err: any) {
+      if (!controller.signal.aborted && version === requestVersion.current) setReportError(err.message)
     } finally {
-      setLoading(false)
+      if (version === requestVersion.current) setLoading(false)
     }
   }
 
@@ -255,8 +271,10 @@ export default function DirectorDynamicsPage() {
 
   useEffect(() => {
     fetchDynamicsData()
-    fetchCustomNotes()
-  }, [])
+    return () => requestController.current?.abort()
+  }, [dynamicsQuery])
+
+  useEffect(() => { fetchCustomNotes() }, [])
 
   useEffect(() => {
     if (!noteModalOpen) return
@@ -449,7 +467,7 @@ export default function DirectorDynamicsPage() {
     if (!currentDataset.length) return
     try {
       setExportingDynamics(true)
-      const res = await fetch(`/api/director/export?type=dynamics&tab=${activeTab}&period=${period}&mode=${expenseSubMode}&lang=${directorLang}`)
+      const res = await fetch(`/api/director/export?type=dynamics&tab=${activeTab}&${dynamicsQuery}&mode=${expenseSubMode}&lang=${directorLang}&search=${encodeURIComponent(searchQuery)}`)
       if (!res.ok) throw new Error('Eksport qilishda xatolik yuz berdi')
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
@@ -634,7 +652,7 @@ export default function DirectorDynamicsPage() {
               onChange={(mIdx) => {
                 const num = Number(mIdx)
                 setSelectedWeekMonthIndex(num)
-                const mWeeks = getWeeksForMonth(2026, num)
+                const mWeeks = getWeeksForMonth(Number(tashkentDate().slice(0, 4)), num)
                 if (mWeeks.length > 0) {
                   setSelectedWeek(mWeeks[mWeeks.length - 1])
                 }
@@ -821,6 +839,7 @@ export default function DirectorDynamicsPage() {
         />
       )}
 
+      {activeTab !== 'balance' && activeTab !== 'notes' && <p role={reportError ? 'alert' : 'status'} className="text-xs text-slate-500">{reportError || (loading || !data ? 'Hisobot yuklanmoqda.' : !currentDataset.length ? 'Tanlangan davr uchun hali real ma’lumotlar mavjud emas.' : '—: ma’lumot yetarli emas.')}</p>}
       {/* TABLES FOR EXPENSE, GP, WASTE */}
       {activeTab !== 'balance' && activeTab !== 'notes' && (
         <div className="space-y-4">

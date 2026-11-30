@@ -19,7 +19,7 @@ interface KpiData {
   rejectedIncomingKg?: number
   totalAvailableRawMaterialsKg?: number
   totalConsumedRawKg?: number
-  totalFinishedGoodsKg: number
+  totalFinishedGoodsKg: number | null
   stockRelativeOutputPercent?: number | null
   productionYieldPercent?: number | null
   overallYieldPercent: number | null
@@ -27,7 +27,7 @@ interface KpiData {
   actualDefectPercent: number | null
   naturalTechWasteKg: number
   naturalTechWastePercent: number | null
-  currentWarehouseStockKg: number
+  currentWarehouseStockKg: number | null
   inventoryStatusSummary?: {
     sufficientCount: number
     lowCount: number
@@ -67,7 +67,8 @@ export default function ExecutiveKpiGrid({ kpis, loading, lang }: Props) {
     )
   }
 
-  const formatWeight = (kg: number) => {
+  const formatWeight = (kg: number | null) => {
+    if (kg === null) return '—'
     if (kg >= 1000) {
       return `${(kg / 1000).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} tn`
     }
@@ -168,7 +169,7 @@ export default function ExecutiveKpiGrid({ kpis, loading, lang }: Props) {
           </div>
           <div className="my-2">
             <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {formatWeight(kpis?.totalFinishedGoodsKg ?? 0)}
+              {formatWeight(kpis?.totalFinishedGoodsKg ?? null)}
             </div>
             <div className="flex flex-col gap-1 mt-1">
               <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-lg w-fit">
@@ -308,7 +309,7 @@ export default function ExecutiveKpiGrid({ kpis, loading, lang }: Props) {
           </div>
           <div className="my-2">
             <div className="text-xl sm:text-2xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
-              {formatWeight(kpis?.currentWarehouseStockKg ?? 0)}
+              {formatWeight(kpis?.currentWarehouseStockKg ?? null)}
             </div>
             {kpis?.inventoryStatusSummary && (
               <div className="flex flex-wrap items-center gap-1 mt-1 text-[10px] font-bold">

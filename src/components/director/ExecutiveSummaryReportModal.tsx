@@ -86,7 +86,7 @@ export default function ExecutiveSummaryReportModal({
 
   const totalBrakKg = financialLoss.totalBrakKg || (rejectedArrivalKg + prodRejectKg)
   const discrepancyKg = warehouse.transfersDiscrepancyKg || 0
-  const totalStockKg = warehouse.totalInventoryKg || 0
+  const totalStockKg = warehouse.totalInventoryKg ?? null
 
   const activeStaff = employees.activeUsersWithActions || 0
   const totalStaff = employees.totalUsers || 0
@@ -341,7 +341,7 @@ export default function ExecutiveSummaryReportModal({
 
                 <div className="mt-2 pt-1.5 border-t border-slate-200 text-[10px] text-slate-500 flex justify-between">
                   <span>{formatDual("Ombordagi jami zaxira:", "Остатки на складе:", "Warehouse stock balance:")}</span>
-                  <span className="font-bold text-slate-900">{(totalStockKg / 1000).toFixed(1)} tn</span>
+                  <span className="font-bold text-slate-900">{totalStockKg === null ? '—' : (totalStockKg / 1000).toFixed(1)} tn</span>
                 </div>
               </div>
 
@@ -430,9 +430,9 @@ export default function ExecutiveSummaryReportModal({
               </span>
               <p className="text-slate-700 text-[10.5px]">
                 {formatDual(
-                  `Hisobot davrida ishlab chiqarish unumdorligi ${yieldPct}% ko'rsatkich bilan belgilangan texnologik me'yordan oshiq bajarildi. Xomashyo kirimi va ombor zaxiralari o'rtasida uzluksiz transfer ta'minlangan. Jami aniqlangan texnologik va saralash chiqindisi ${totalBrakKg.toLocaleString()} kg ni tashkil etdi. Barcha FSSC 22000 me'yorlari buzilishlarsiz bajarildi. Xodimlar va mijozlar qoniqish darajasi yuqori ijobiy baholangan.`,
-                  `За отчетный период производительность выпуска составила ${yieldPct}%, что превышает установленную норму. Обеспечено непрерывное перемещение сырья и готовой продукции. Суммарный объем технологического брака и сортировки составил ${totalBrakKg.toLocaleString()} кг. Критические контрольные точки FSSC 22000 соблюдены без отклонений. Удовлетворенность персонала и клиентов оценивается на высоком уровне.`,
-                  `During the reporting period, manufacturing yield was maintained at ${yieldPct}%, exceeding operational benchmark. Raw material receiving and internal stock transfers operated without critical delays. Total sorting and process scrap was recorded at ${totalBrakKg.toLocaleString()} kg. All FSSC 22000 and HACCP control points were strictly adhered to. Overall staff and customer satisfaction metrics remain in the upper tier.`
+                  `Ishlab chiqarish chiqishi: ${yieldPct}%. Qayd etilgan brak: ${totalBrakKg.toLocaleString()} kg. Ombor qoldig‘i: ${totalStockKg === null ? 'ma’lumot yetarli emas' : `${totalStockKg} kg`}. Noma’lum qiymatlar nol deb olinmagan; tafovutlar ombor auditida ko‘rsatiladi.`,
+                  `Выход продукции: ${yieldPct}%. Зарегистрированный брак: ${totalBrakKg.toLocaleString()} кг. Остаток: ${totalStockKg === null ? 'недостаточно данных' : `${totalStockKg} кг`}. Неизвестные значения не считаются нулевыми; расхождения показаны в аудите склада.`,
+                  `Production yield: ${yieldPct}%. Recorded defects: ${totalBrakKg.toLocaleString()} kg. Inventory: ${totalStockKg === null ? 'insufficient data' : `${totalStockKg} kg`}. Unknown values are not zero; discrepancies appear in the inventory audit.`
                 )}
               </p>
             </div>

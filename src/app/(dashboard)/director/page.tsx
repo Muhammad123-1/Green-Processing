@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import {
@@ -84,6 +84,7 @@ import DefectMaterialsAnalysis from '@/components/director/executive/DefectMater
 import ProductBalanceTable, { ProductBalanceItem } from '@/components/director/executive/ProductBalanceTable'
 import ProductLossDrawer from '@/components/director/executive/ProductLossDrawer'
 import CustomDropdown from '@/components/ui/CustomDropdown'
+import { tashkentDate, resolveReportPeriod } from '@/lib/reportPeriod'
 import { translateProductName } from '@/lib/directorLocalization'
 
 export interface WeekOption {
@@ -110,14 +111,14 @@ const getWeeksForMonth = (year: number, monthIndex: number): WeekOption[] => {
 
   let curr = new Date(year, monthIndex, 1)
   const day = curr.getDay()
-  const diffToMon = day === 0 ? 1 : 1 - day
+  const diffToMon = day === 0 ? -6 : 1 - day
   curr.setDate(curr.getDate() + diffToMon)
 
   let weekNum = 1
   while (true) {
     const mon = new Date(curr)
     const sat = new Date(mon)
-    sat.setDate(mon.getDate() + 5)
+    sat.setDate(mon.getDate() + 6)
 
     if (mon.getMonth() > monthIndex && mon.getFullYear() === year) break
     if (mon.getFullYear() > year) break
@@ -141,15 +142,10 @@ const getWeeksForMonth = (year: number, monthIndex: number): WeekOption[] => {
     if (curr > lastDay && curr.getMonth() !== monthIndex) break
   }
 
-  // Noyabr 2026: user explicitly requested to remove "Joriy hafta 23.11.2026 - 28.11.2026"
-  if (year === 2026 && monthIndex === 10) {
-    return weeks.filter((w) => w.to <= '2026-11-21')
-  }
-
   return weeks
 }
 
-const getAllYearMonths = (year = 2026) => {
+const getAllYearMonths = (year = Number(tashkentDate().slice(0, 4))) => {
   const pad = (n: number) => String(n).padStart(2, '0')
   const toYMD = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
@@ -176,15 +172,13 @@ const getAllYearMonths = (year = 2026) => {
 }
 
 const getAvailableYears = () => {
-  return [
-    { label: '2025', year: 2025, from: '2025-01-01', to: '2025-12-31' },
-    { label: '2026', year: 2026, from: '2026-01-01', to: '2026-12-31' },
-  ]
+  const year = Number(tashkentDate().slice(0, 4))
+  return Array.from({ length: 12 }, (_, i) => year - 10 + i).map(y => ({ label: String(y), year: y, from: `${y}-01-01`, to: `${y}-12-31` }))
 }
 
 const getTodayDateInfo = () => {
   const pad = (n: number) => String(n).padStart(2, '0')
-  const now = new Date()
+  const now = new Date(tashkentDate() + 'T12:00:00')
   const toYMD = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
   const fmt = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}`
   return { from: toYMD, to: toYMD, label: fmt }
@@ -201,19 +195,19 @@ export default function DirectorPage() {
   const [customTo, setCustomTo] = useState('')
 
   // Sub-interval states: all 12 months & monthly weeks
-  const allYearMonths = useMemo(() => getAllYearMonths(2026), [])
+  const allYearMonths = useMemo(() => getAllYearMonths(Number(tashkentDate().slice(0, 4))), [])
   const availableYears = useMemo(() => getAvailableYears(), [])
 
   // Selected month index for the "Hafta" selector (default 10 = Noyabr)
-  const [selectedWeekMonthIndex, setSelectedWeekMonthIndex] = useState(10)
-  const currentMonthWeeks = useMemo(() => getWeeksForMonth(2026, selectedWeekMonthIndex), [selectedWeekMonthIndex])
+  const [selectedWeekMonthIndex, setSelectedWeekMonthIndex] = useState(Number(tashkentDate().slice(5, 7)) - 1)
+  const currentMonthWeeks = useMemo(() => getWeeksForMonth(Number(tashkentDate().slice(0, 4)), selectedWeekMonthIndex), [selectedWeekMonthIndex])
 
   const [selectedWeek, setSelectedWeek] = useState<WeekOption>(() => {
-    const novWeeks = getWeeksForMonth(2026, 10)
-    return novWeeks[novWeeks.length - 1] // Noyabr 3-haftasi (16.11.2026 - 21.11.2026)
+    const novWeeks = getWeeksForMonth(Number(tashkentDate().slice(0, 4)), Number(tashkentDate().slice(5, 7)) - 1)
+    return novWeeks.find(w => w.from <= tashkentDate() && w.to >= tashkentDate()) || novWeeks[0] // Noyabr 3-haftasi (16.11.2026 - 21.11.2026)
   })
-  const [selectedMonth, setSelectedMonth] = useState(() => allYearMonths[10]) // Noyabr 2026
-  const [selectedYear, setSelectedYear] = useState(availableYears[availableYears.length - 1])
+  const [selectedMonth, setSelectedMonth] = useState(() => allYearMonths[Number(tashkentDate().slice(5, 7)) - 1]) // Noyabr 2026
+  const [selectedYear, setSelectedYear] = useState(availableYears.find(y => y.year === Number(tashkentDate().slice(0, 4)))!)
 
   const getEffectiveRange = useCallback(() => {
     if (period === 'today') {
@@ -252,7 +246,13 @@ export default function DirectorPage() {
 
   // Loading & data
   const [loading, setLoading] = useState(true)
-  const [data, setData] = useState<any>(null)
+  const [rawData, setData] = useState<any>(null)
+  const [dataKey, setDataKey] = useState('')
+  const reportKey = JSON.stringify([period, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
+  const data = dataKey === reportKey ? rawData : null
+  const requestVersion = useRef(0)
+  const requestController = useRef<AbortController | null>(null)
+  const [reportError, setReportError] = useState<string | null>(null)
 
   // Drill-down modal state
   const [activeModal, setActiveModal] = useState<
@@ -295,18 +295,7 @@ export default function DirectorPage() {
     setVisibleOperationsLimit(60)
     setActiveModal('operations')
 
-    if (tab === 'ombor' && executiveProductBalances.length === 0) {
-      setLoadingExecutiveBalances(true)
-      fetch('/api/director/executive')
-        .then((res) => res.json())
-        .then((json) => {
-          if (json?.productBalances) {
-            setExecutiveProductBalances(json.productBalances)
-          }
-        })
-        .catch((err) => console.error('Failed to load executive product balances:', err))
-        .finally(() => setLoadingExecutiveBalances(false))
-    }
+
   }
 
   // Mounted state for charts
@@ -346,7 +335,12 @@ export default function DirectorPage() {
 
   // Fetch dashboard data
   const fetchData = async () => {
-    setLoading(true)
+    const version = ++requestVersion.current
+    requestController.current?.abort()
+    const controller = new AbortController()
+    requestController.current = controller
+    setLoading(true); setData(null); setExecutiveProductBalances([]); setReportError(null)
+    setSelectedProduct(null); setSelectedOperationItem(null); setChartDrillModal(null)
     try {
       const { from: effFrom, to: effTo } = getEffectiveRange()
       const params = new URLSearchParams({
@@ -363,18 +357,19 @@ export default function DirectorPage() {
       if (effTo) execParams.append('dateTo', effTo)
 
       const [res, execRes] = await Promise.all([
-        fetch(`/api/director?${params.toString()}`),
-        fetch(`/api/director/executive?${execParams.toString()}`).catch(() => null),
+        fetch(`/api/director?${params.toString()}`, { cache: 'no-store', signal: controller.signal }),
+        fetch(`/api/director/executive?${execParams.toString()}`, { cache: 'no-store', signal: controller.signal }),
       ])
 
-      if (!res.ok) throw new Error('Failed to load')
       const json = await res.json()
-      setData(json)
+      if (!res.ok || !execRes.ok) throw new Error(json.error || 'Hisobot yuklanmadi')
+      if (version !== requestVersion.current) return
+      setData(json); setDataKey(reportKey)
 
       if (execRes && execRes.ok) {
         const execJson = await execRes.json()
         if (execJson?.productBalances) {
-          setExecutiveProductBalances(execJson.productBalances)
+          if (version === requestVersion.current) setExecutiveProductBalances(execJson.productBalances)
         }
       } else if (json?.details?.productBalances) {
         setExecutiveProductBalances(json.details.productBalances)
@@ -382,14 +377,15 @@ export default function DirectorPage() {
         setExecutiveProductBalances(json.operationsSummary.ombor.items)
       }
     } catch (err: any) {
-      toast.error(err.message || 'Xatolik yuz berdi')
+      if (!controller.signal.aborted && version === requestVersion.current) { setReportError(err.message); setData(null); toast.error(err.message) }
     } finally {
-      setLoading(false)
+      if (version === requestVersion.current) setLoading(false)
     }
   }
 
   useEffect(() => {
     fetchData()
+    return () => requestController.current?.abort()
   }, [period, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
 
   // Lazy load archive events for director modal
@@ -1186,6 +1182,21 @@ export default function DirectorPage() {
     return actions.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   }, [selectedEmployee, details, directorLang])
 
+  if (!data || loading || data.hasData === false) {
+    return <div className="space-y-4 max-w-7xl mx-auto p-5">
+      <h1 className="text-2xl font-black">{formatDual('Direktor Paneli', 'Панель Директора', 'Director Dashboard')}</h1>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 dark:border-dark-700 p-4">
+        {(['today', 'week', 'month', 'year', 'all', 'custom'] as const).map(p => <button key={p} onClick={() => setPeriod(p)} className={`px-3 py-2 rounded-xl text-xs font-bold ${period === p ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-dark-800'}`}>{({ today: 'Bugun', week: 'Hafta', month: 'Oy', year: 'Yil', all: 'Barchasi', custom: 'Oraliq' })[p]}</button>)}
+        {period === 'year' && <select aria-label="Hisobot yili" value={selectedYear.year} onChange={e => setSelectedYear(availableYears.find(y => y.year === Number(e.target.value))!)} className="bg-transparent">{availableYears.map(y => <option key={y.year} value={y.year}>{y.label}</option>)}</select>}
+        {period === 'month' && <select aria-label="Hisobot oyi" value={selectedMonth.yearMonth} onChange={e => setSelectedMonth(allYearMonths.find(m => m.yearMonth === e.target.value)!)} className="bg-transparent">{allYearMonths.map(m => <option key={m.yearMonth} value={m.yearMonth}>{m.labelUz}</option>)}</select>}
+        {period === 'custom' && <><input type="date" aria-label="Boshlanish sanasi" value={customFrom} onChange={e => setCustomFrom(e.target.value)} /><input type="date" aria-label="Tugash sanasi" value={customTo} onChange={e => setCustomTo(e.target.value)} /></>}
+        <button onClick={fetchData} disabled={loading} className="text-xs underline">Yangilash</button>
+        <Link href="/director/dynamics" className="text-xs underline">Zaxiralar balansi</Link>
+      </div>
+      <p className="rounded-2xl border border-slate-200 dark:border-dark-700 p-8 text-center" role={reportError ? 'alert' : 'status'}>{reportError || (data?.hasData === false ? 'Tanlangan davr uchun hali real ma’lumotlar mavjud emas.' : 'Ma’lumot yuklanmoqda.')}</p>
+    </div>
+  }
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-enter">
       {/* ========================================================================= */}
@@ -1323,7 +1334,7 @@ export default function DirectorPage() {
               onChange={(mIdx) => {
                 const num = Number(mIdx)
                 setSelectedWeekMonthIndex(num)
-                const mWeeks = getWeeksForMonth(2026, num)
+                const mWeeks = getWeeksForMonth(Number(tashkentDate().slice(0, 4)), num)
                 if (mWeeks.length > 0) {
                   setSelectedWeek(mWeeks[mWeeks.length - 1])
                 }
@@ -2429,7 +2440,7 @@ export default function DirectorPage() {
                         <div className="text-xl font-black text-slate-900 dark:text-white mt-1 font-mono">
                           {kpis?.warehouse?.totalInventoryKg ? `${(kpis.warehouse.totalInventoryKg / 1000).toFixed(1)} tn` : '-'}
                           <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-2 font-sans">
-                            ({kpis?.warehouse?.totalInventoryKg ? kpis.warehouse.totalInventoryKg.toLocaleString() : 0} kg)
+                            ({kpis?.warehouse?.totalInventoryKg?.toLocaleString() ?? '—'} kg)
                           </span>
                         </div>
                       </div>
@@ -2720,7 +2731,7 @@ export default function DirectorPage() {
                       <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1 font-mono">
                         {filteredChecklists.reduce((sum: number, c: any) => sum + (c.totalOutputBox || 0), 0).toLocaleString()} {formatDual("quti", "кор.", "boxes")}
                         <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-2">
-                          ({(filteredChecklists.reduce((sum: number, c: any) => sum + (c.totalOutputKg || (c.totalOutputBox ? c.totalOutputBox * 5 : 0)), 0)).toLocaleString()} kg)
+                          ({filteredChecklists.some((c: any) => c.totalOutputKg == null) ? '—' : filteredChecklists.reduce((sum: number, c: any) => sum + c.totalOutputKg, 0).toLocaleString()} kg)
                         </span>
                       </div>
                     </div>
@@ -2790,7 +2801,7 @@ export default function DirectorPage() {
                                 {(c.totalOutputBox || 0).toLocaleString()}
                               </td>
                               <td className="p-3.5 text-center font-black text-indigo-600 dark:text-indigo-400 font-mono text-sm">
-                                {((c.totalOutputKg || (c.totalOutputBox ? Math.round(c.totalOutputBox * 5) : 0)) || 0).toLocaleString()} kg
+                                {c.totalOutputKg?.toLocaleString() ?? '—'} kg
                               </td>
                               <td className={`p-3.5 text-center font-bold font-mono ${
                                 (c.rejectedKg || 0) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
@@ -3676,7 +3687,7 @@ export default function DirectorPage() {
                                   })
                                   .reduce((s: number, b: any) => s + (Number(b.quantityKg) || 0), 0)
                           ).toLocaleString()} kg`}
-                          {operationsTab === 'ombor' && `${(operationsSummary?.ombor?.totalKg || data?.kpis?.warehouse?.totalInventoryKg || 0).toLocaleString()} kg`}
+                          {operationsTab === 'ombor' && `${operationsSummary?.ombor?.totalKg?.toLocaleString() ?? '—'} kg`}
                         </span>
                       </div>
 
@@ -3702,7 +3713,7 @@ export default function DirectorPage() {
                                   })
                                   .reduce((s: number, b: any) => s + (Number(b.quantityKg) || 0), 0)
                           ).toLocaleString()} dona`}
-                          {operationsTab === 'ombor' && `${(operationsSummary?.ombor?.totalDona || 415275).toLocaleString()} dona`}
+                          {operationsTab === 'ombor' && `${(operationsSummary?.ombor?.totalDona ?? '—').toLocaleString()} dona`}
                         </span>
                       </div>
                     </div>

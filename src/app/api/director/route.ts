@@ -3,7 +3,12 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { detectItemUnit } from '@/lib/units'
 import { getDayReport, hasReportData, PERCENT_COLS, PERCENT_ROWS } from '@/lib/shopReport'
+import { acceptedArrival, sumKnown, actualDayReport } from '@/lib/inventoryReport'
+import { loadInventoryReport, inventoryProductBalances } from '@/lib/inventoryReportService'
+import { resolveReportPeriod, ReportInputError } from '@/lib/reportPeriod'
 import { resolveProductMeta, ProductMeta } from '@/lib/productTaxonomy'
+
+export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,41 +27,19 @@ export async function GET(request: NextRequest) {
     const minYieldThreshold = parseFloat(searchParams.get('minYieldThreshold') || '85') // %
     const maxRejectThreshold = parseFloat(searchParams.get('maxRejectThreshold') || '10') // %
 
-    // Calculate date filter
+    const reportPeriod = resolveReportPeriod({ from, to, period })
     const now = new Date()
-    let startDate: Date | undefined
-    let endDate: Date = new Date()
-
-    if (from) {
-      startDate = new Date(from + 'T00:00:00')
-      if (to) {
-        endDate = new Date(to + 'T23:59:59.999')
-      }
-    } else if (period === 'today') {
-      startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0)
-      endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
-    } else if (period === 'week') {
-      startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-      startDate.setHours(0, 0, 0, 0)
-    } else if (period === 'month') {
-      startDate = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0)
-    } else if (period === 'year') {
-      startDate = new Date(now.getFullYear(), 0, 1, 0, 0, 0)
-    }
-
-    const toYMD = (d: Date) => {
-      const year = d.getFullYear()
-      const month = String(d.getMonth() + 1).padStart(2, '0')
-      const day = String(d.getDate()).padStart(2, '0')
-      return `${year}-${month}-${day}`
-    }
-    const startDateStr = startDate ? toYMD(startDate) : undefined
-    const endDateStr = toYMD(endDate)
-
-    const dateFilter = startDate ? { createdAt: { gte: startDate, lte: endDate } } : {}
-    const stringDateFilter = startDateStr ? { date: { gte: startDateStr, lte: endDateStr } } : {}
-    const actDateFilter = startDateStr ? { actDate: { gte: startDateStr, lte: endDateStr } } : {}
-    const incidentDateFilter = startDateStr ? { incidentDate: { gte: startDateStr, lte: endDateStr } } : {}
+    const startDate = reportPeriod.startInstant
+    const endDate = new Date(reportPeriod.endExclusive.getTime() - 1)
+    const startDateStr = reportPeriod.from
+    const endDateStr = reportPeriod.to
+    const dateFilter = { createdAt: { ...(startDate ? { gte: startDate } : {}), lt: reportPeriod.endExclusive } }
+    const stringRange = { ...(startDateStr ? { gte: startDateStr } : {}), lte: reportPeriod.future ? '0000-00-00' : endDateStr }
+    const stringDateFilter = { date: stringRange }
+    const actDateFilter = { actDate: stringRange }
+    const incidentDateFilter = { incidentDate: stringRange }
+    const toYMD = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+    const inventoryReport = await loadInventoryReport(reportPeriod)
 
     // Parallel queries across real operational tables
     const [
@@ -137,8 +120,10 @@ export async function GET(request: NextRequest) {
       }),
       // 7. Customer Surveys
       prisma.survey.findMany({
+        where: { responses: { some: { submittedAt: { ...(startDate ? { gte: startDate } : {}), lt: reportPeriod.endExclusive } } } },
         include: {
           responses: {
+            where: { submittedAt: { ...(startDate ? { gte: startDate } : {}), lt: reportPeriod.endExclusive } },
             include: { answers: true },
             take: 50,
             orderBy: { submittedAt: 'desc' },
@@ -240,6 +225,7 @@ export async function GET(request: NextRequest) {
 
     // A. Accepted arrivals from ShopArrival
     shopArrivals.forEach((sa) => {
+      if (!acceptedArrival(sa)) return
       const qty = sa.quantity || 0
       const unit = detectItemUnit(sa.nomenclature)
       if (unit === 'kg') {
@@ -525,7 +511,7 @@ export async function GET(request: NextRequest) {
       totalRasxodDona += dayConsumedDona
 
       const outputsSummaryList: string[] = []
-      const outputSource = useDailyReport ? reportOutputs : exp.outputs
+      const outputSource = actualDayReport(exp)?.outputs ?? exp.outputs
       if (outputSource && typeof outputSource === 'object') {
         Object.entries(outputSource).forEach(([prodName, out]: [string, any]) => {
           let pKg = 0
@@ -567,7 +553,7 @@ export async function GET(request: NextRequest) {
         consumedKg: dayConsumedKg,
         outputKg: dayOutputKg,
         outputBoxes: dayOutputBoxes,
-        scrapKg: Math.round(dayScrapKg * 10) / 10,
+        scrapKg: dayOutputKg > 0 ? Math.round(dayScrapKg * 10) / 10 : 0,
       })
 
       const targetProdSummary = outputsSummaryList.slice(0, 3).join(', ') || 'Tayyor mahsulot ishlab chiqarish'
@@ -619,9 +605,6 @@ export async function GET(request: NextRequest) {
       const unit = detectItemUnit(tr.product?.name || '', tr.issuedUnit || '')
       if (unit === 'kg') {
         totalTransfersIssuedKg += qty
-        totalRasxodKg += qty
-      } else {
-        totalRasxodDona += qty
       }
       totalTransfersReceivedKg += tr.receivedQuantity || 0
       totalTransfersDiscrepancyKg += tr.discrepancy || 0
@@ -996,126 +979,44 @@ export async function GET(request: NextRequest) {
     let excessStockCount = 0
     let totalStockRemainingKg = 0
     let totalStockRemainingDona = 0
+    const balances = inventoryProductBalances(inventoryReport)
+    const productStockDetails: any[] = balances.map(p => ({
+      ...p, id: p.canonicalId, name: p.productName, nameUz: resolveProductMeta(p.productName).uz,
+      nameRu: resolveProductMeta(p.productName).ru, nameEn: resolveProductMeta(p.productName).en,
+      currentStock: p.currentStockKg, totalInKg: p.inflowKg, totalOutKg: p.consumedKg,
+      minStock: null, approvedMaxStorageDays: null, maxRecommendedStockKg: null,
+      status: p.inventoryStatus, isNonPerishable: p.category !== 'PRIMARY',
+    }))
+    sufficientCount = balances.filter(p => p.inventoryStatus === 'SUFFICIENT').length
+    lowStockCount = balances.filter(p => p.inventoryStatus === 'LOW').length
+    outOfStockCount = balances.filter(p => p.inventoryStatus === 'OUT_OF_STOCK').length
+    excessStockCount = balances.filter(p => p.inventoryStatus === 'EXCESS').length
+    totalStockRemainingKg = inventoryReport.totals.endStock as any
+    const pieceItems = inventoryReport.items.filter(i => i.unit === 'dona')
+    totalStockRemainingDona = pieceItems.some(i => i.endStock === null) ? null as any : pieceItems.reduce((n, i) => n + i.endStock!, 0)
     const globalOperationalDays = operationalDaysSet.size
+    const sufficiencyRate = balances.length ? Math.round(sufficientCount / balances.length * 100) : null
 
-    const productStockDetails = Array.from(canonicalMap.values())
-      .map((acc, idx) => {
-        const inQty = acc.inQty
-        const outQty = acc.outQty
-        const currentStock =
-          acc.hasRecordedEnd && acc.recordedEndSum !== undefined
-            ? Math.round(acc.recordedEndSum * 10) / 10
-            : Math.max(0, Math.round((inQty - outQty) * 10) / 10)
-
-        // STRICT SEGREGATION: only count kg in totalStockRemainingKg!
-        if (acc.unit === 'kg') {
-          totalStockRemainingKg += currentStock
-        } else {
-          totalStockRemainingDona += Math.round(currentStock)
-        }
-
-        const activeDays = acc.activeDaysSet.size || globalOperationalDays
-        // Formula A: Average Daily & Weekly Consumption
-        const avgDailyConsumptionKg = activeDays > 0 && outQty > 0 ? Number((outQty / activeDays).toFixed(2)) : null
-        const avgWeeklyConsumptionKg = avgDailyConsumptionKg !== null ? Number((avgDailyConsumptionKg * 7).toFixed(2)) : null
-
-        // Formula B: Maximum Recommended Inventory
-        const maxRecommendedStockKg =
-          acc.maxRecommendedStockKg !== null
-            ? acc.maxRecommendedStockKg
-            : avgDailyConsumptionKg !== null && acc.approvedMaxStorageDays !== null
-              ? Number((avgDailyConsumptionKg * acc.approvedMaxStorageDays).toFixed(1))
-              : null
-
-        // Formula C & D: Stock Coverage (days & weeks)
-        const stockCoverageDays =
-          avgDailyConsumptionKg !== null && avgDailyConsumptionKg > 0
-            ? Number((currentStock / avgDailyConsumptionKg).toFixed(1))
-            : null
-        const stockCoverageWeeks =
-          avgWeeklyConsumptionKg !== null && avgWeeklyConsumptionKg > 0
-            ? Number((currentStock / avgWeeklyConsumptionKg).toFixed(2))
-            : null
-
-        const lowCoverageDaysThreshold = acc.approvedMaxStorageDays !== null
-          ? Math.max(1.0, Number((acc.approvedMaxStorageDays * 0.25).toFixed(1)))
-          : 1.5
-
-        let status: 'SUFFICIENT' | 'LOW' | 'OUT_OF_STOCK' | 'EXCESS' = 'SUFFICIENT'
-        if (currentStock <= 0) {
-          status = 'OUT_OF_STOCK'
-          outOfStockCount++
-        } else if (
-          !acc.isNonPerishable &&
-          ((acc.approvedMaxStorageDays !== null && stockCoverageDays !== null && stockCoverageDays > acc.approvedMaxStorageDays * 1.5) ||
-          (maxRecommendedStockKg !== null && currentStock > maxRecommendedStockKg * 1.5))
-        ) {
-          status = 'EXCESS'
-          excessStockCount++
-        } else if (
-          (!acc.isNonPerishable && stockCoverageDays !== null && stockCoverageDays <= lowCoverageDaysThreshold) ||
-          (acc.minStock !== null && currentStock <= acc.minStock) ||
-          (acc.isNonPerishable && currentStock < 100)
-        ) {
-          status = 'LOW'
-          lowStockCount++
-        } else {
-          status = 'SUFFICIENT'
-          sufficientCount++
-        }
-
-        return {
-          id: `stock-${idx + 1}-${acc.canonicalId}`,
-          canonicalId: acc.canonicalId,
-          name: acc.nameUz,
-          nameUz: acc.nameUz,
-          nameRu: acc.nameRu,
-          nameEn: acc.nameEn,
-          category: acc.category,
-          subCategory: acc.subCategory,
-          unit: acc.unit,
-          isNonPerishable: acc.isNonPerishable,
-          currentStock,
-          minStock: acc.minStock,
-          approvedMaxStorageDays: acc.approvedMaxStorageDays,
-          avgDailyConsumptionKg,
-          avgWeeklyConsumptionKg,
-          maxRecommendedStockKg,
-          stockCoverageDays,
-          stockCoverageWeeks,
-          operationalDaysCount: activeDays,
-          status,
-          totalInKg: Math.round(inQty),
-          totalOutKg: Math.round(outQty),
-        }
-      })
-      // SORT: PRIMARY products (fresh produce) FIRST (sorted by stock desc),
-      // SECONDARY products (packaging, chemicals, etc.) LAST (sorted by stock desc)
-      .sort((a, b) => {
-        if (a.category === 'PRIMARY' && b.category !== 'PRIMARY') return -1
-        if (a.category !== 'PRIMARY' && b.category === 'PRIMARY') return 1
-        return b.currentStock - a.currentStock
-      })
-
-    const totalTrackedSKUs = productStockDetails.length || 1
-    const sufficiencyRate = Math.round((sufficientCount / totalTrackedSKUs) * 100)
-    if (totalStockRemainingDona === 0 && acceptedPrixodDona > totalRasxodDona) {
-      totalStockRemainingDona = Math.round(acceptedPrixodDona - totalRasxodDona)
-    }
-
+    const inventoryOutflows = inventoryReport.movements.filter(m => m.type !== 'IN')
+    const stockIssueItems = inventoryOutflows.map(m => ({
+      id: m.id, type: 'RASXOD', productName: inventoryReport.items.find(i => i.canonicalId === m.productId)?.name || m.productId,
+      actNumber: m.actNumber, batchNumber: m.batch, rawBatch: m.batch, quantityKg: m.quantity, unit: m.unit,
+      date: m.date, workshop: m.type === 'KITCHEN' ? 'Oshxona' : 'Ishlab chiqarish', status: m.status,
+      source: m.source,
+    }))
     const operationsSummary = {
       prixod: {
-        totalKg: Math.round(acceptedPrixodKg * 10) / 10,
+        totalKg: inventoryReport.totals.inflow,
         rejectedKg: Math.round(rejectedPrixodKg * 10) / 10,
         totalDona: Math.round(acceptedPrixodDona),
         totalCount: totalPrixodCount,
         items: prixodItems,
       },
       rasxod: {
-        totalKg: Math.round(totalRasxodKg * 10) / 10,
-        totalDona: Math.round(totalRasxodDona),
-        totalCount: shopExpenses.length + stockTransfers.length,
-        items: rasxodItems,
+        totalKg: inventoryReport.totals.outflow === null || inventoryReport.totals.kitchenTransfer === null ? null : inventoryReport.totals.outflow + inventoryReport.totals.kitchenTransfer,
+        totalDona: inventoryOutflows.filter(m => m.unit === 'dona').reduce((n, m) => n + m.quantity, 0),
+        totalCount: stockIssueItems.length,
+        items: stockIssueItems,
       },
       brak: {
         totalKg: Math.round(totalBrakKg * 10) / 10,
@@ -1128,8 +1029,8 @@ export async function GET(request: NextRequest) {
         items: brakItems,
       },
       ombor: {
-        totalKg: Math.round(totalStockRemainingKg * 10) / 10,
-        totalDona: totalStockRemainingDona || 415275,
+        totalKg: inventoryReport.totals.endStock,
+        totalDona: totalStockRemainingDona,
         totalCount: productStockDetails.length,
         sufficientCount,
         lowStockCount,
@@ -1378,14 +1279,14 @@ export async function GET(request: NextRequest) {
 
     // CHART 3: INVENTORY STOCK COVERAGE (Perishable produce prioritized for director operational control)
     const inventoryStockCoverage = productStockDetails
-      .filter((p) => !p.isNonPerishable && (p.currentStock > 0 || p.minStock !== null))
+      .filter((p) => !p.isNonPerishable && p.currentStock !== null && (p.currentStock > 0 || p.minStock !== null))
       .slice(0, 10)
       .map((p) => ({
         id: p.id,
         name: p.name,
         unit: p.unit,
         currentStock: p.currentStock,
-        avgDailyConsumptionKg: p.avgDailyConsumptionKg || 0,
+        avgDailyConsumptionKg: p.avgDailyConsumptionKg,
         stockCoverageDays: p.stockCoverageDays,
         approvedMaxStorageDays: p.approvedMaxStorageDays,
         maxRecommendedStockKg: p.maxRecommendedStockKg,
@@ -1868,16 +1769,19 @@ export async function GET(request: NextRequest) {
     const latestMeal = safeMealLogs[0] || null
 
     // Requirement 5: Production Yield (%) vs Stock-Relative Output (%)
-    const totalAvailableRawMaterialsKg = totalOpeningStockKg + acceptedPrixodKg
-    const avgYieldPercent =
-      totalRasxodKg > 0 ? Math.round((totalOutputKg / totalRasxodKg) * 1000) / 10 : null
+    const totalAvailableRawMaterialsKg = sumKnown([inventoryReport.totals.startStock, inventoryReport.totals.inflow])
+    const actualOutputKg = sumKnown(inventoryReport.outputs.map(o => o.quantity))
+    const actualConsumedKg = inventoryReport.totals.outflow
+    const avgYieldPercent = actualOutputKg !== null && actualConsumedKg !== null && actualConsumedKg > 0 ? Math.round(actualOutputKg / actualConsumedKg * 1000) / 10 : null
     const stockRelativeOutputPercent =
-      totalAvailableRawMaterialsKg > 0
-        ? Math.round((totalOutputKg / totalAvailableRawMaterialsKg) * 1000) / 10
+      totalAvailableRawMaterialsKg !== null && totalAvailableRawMaterialsKg > 0 && actualOutputKg !== null
+        ? Math.round((actualOutputKg / totalAvailableRawMaterialsKg) * 1000) / 10
         : null
 
     return NextResponse.json({
       period,
+      hasData: inventoryReport.hasData,
+      inventoryReport,
       startDate: startDate ? startDate.toISOString() : null,
       endDate: endDate.toISOString(),
       operationalDaysCount: globalOperationalDays,
@@ -1901,7 +1805,7 @@ export async function GET(request: NextRequest) {
       kpis: {
         arrivals: {
           totalKg: Math.round(totalPrixodKg),
-          acceptedKg: Math.round(acceptedPrixodKg),
+          acceptedKg: inventoryReport.totals.inflow,
           rejectedKg: Math.round(rejectedPrixodKg),
           rejectionRate: totalPrixodKg > 0 ? Math.round((rejectedPrixodKg / totalPrixodKg) * 1000) / 10 : 0,
           totalCount: totalPrixodCount,
@@ -1909,10 +1813,10 @@ export async function GET(request: NextRequest) {
         },
         production: {
           totalOutputBoxes: Math.round(totalOutputBoxes),
-          totalOutputKg: Math.round(totalOutputKg),
-          totalConsumedKg: Math.round(totalRasxodKg),
-          openingUsableStockKg: Math.round(totalOpeningStockKg),
-          totalAvailableRawMaterialsKg: Math.round(totalAvailableRawMaterialsKg),
+          totalOutputKg: actualOutputKg,
+          totalConsumedKg: inventoryReport.totals.outflow,
+          openingUsableStockKg: inventoryReport.totals.startStock,
+          totalAvailableRawMaterialsKg,
           rejectedKg: Math.round(totalActualBrakKg),
           naturalTechWasteKg: Math.round(totalNaturalTechWasteKg),
           checklistsCount: shopExpenses.length,
@@ -1921,7 +1825,7 @@ export async function GET(request: NextRequest) {
           productionYieldPercent: avgYieldPercent,
           stockRelativeOutputPercent,
           plannedOutput: Math.round(totalRasxodKg),
-          actualOutput: Math.round(totalOutputKg),
+          actualOutput: actualOutputKg,
         },
         warehouse: {
           totalProductsCount: productStockDetails.length,
@@ -1930,8 +1834,8 @@ export async function GET(request: NextRequest) {
           outOfStockCount,
           excessStockCount,
           sufficiencyRate,
-          totalInventoryKg: Math.round(totalStockRemainingKg),
-          totalInventoryDona: Math.round(totalStockRemainingDona),
+          totalInventoryKg: inventoryReport.totals.endStock,
+          totalInventoryDona: totalStockRemainingDona,
           transfersCount: stockTransfers.length,
           fifoExceptionsCount: stockTransfers.filter((t) => t.isFifoException).length,
           transfersIssuedKg: Math.round(totalTransfersIssuedKg),
@@ -1994,7 +1898,7 @@ export async function GET(request: NextRequest) {
       alerts,
       details: {
         productStockDetails,
-        productBalances: operationsSummary.ombor.items,
+        productBalances: balances,
         recentChecklists: dailyChecklists,
         recentShopArrivals: shopArrivals
           .filter((sa) => {
@@ -2027,6 +1931,7 @@ export async function GET(request: NextRequest) {
       },
     })
   } catch (error: any) {
+    if (error instanceof ReportInputError) return NextResponse.json({ error: error.message }, { status: 400 })
     console.error('Error fetching director dashboard stats:', error)
     return NextResponse.json({ error: error.message || 'Statistikani yuklashda xatolik' }, { status: 500 })
   }

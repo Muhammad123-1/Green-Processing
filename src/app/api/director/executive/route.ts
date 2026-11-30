@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { loadInventoryReport, inventoryProductBalances } from '@/lib/inventoryReportService'
+import { resolveReportPeriod, ReportInputError } from '@/lib/reportPeriod'
+import { sumKnown } from '@/lib/inventoryReport'
 import { toNum } from '@/lib/shopReport'
 import { resolveProductMeta } from '@/lib/productTaxonomy'
+
+export const dynamic = 'force-dynamic'
 
 function norm(s: any): string {
   return String(s ?? '').trim().toLowerCase()
@@ -16,49 +21,19 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url)
-    const dateFrom = searchParams.get('dateFrom') || searchParams.get('from') || ''
-    const dateTo = searchParams.get('dateTo') || searchParams.get('to') || ''
-
-    // 1. Sanalar filtri
-    const arrivalWhere: any = {}
-    const expenseWhere: any = {}
-    const wastageWhere: any = { isCancelled: false }
-    const actWhere: any = {}
-    const inspectionWhere: any = {}
-    const shippingWhere: any = {}
-    const transferWhere: any = {}
-
-    if (dateFrom && dateTo) {
-      arrivalWhere.date = { gte: dateFrom, lte: dateTo }
-      expenseWhere.date = { gte: dateFrom, lte: dateTo }
-      wastageWhere.incidentDate = { gte: dateFrom, lte: dateTo }
-      actWhere.actDate = { gte: dateFrom, lte: dateTo }
-      shippingWhere.date = { gte: dateFrom, lte: dateTo }
-      inspectionWhere.inspectionDate = {
-        gte: new Date(dateFrom + 'T00:00:00'),
-        lte: new Date(dateTo + 'T23:59:59.999'),
-      }
-      transferWhere.createdAt = {
-        gte: new Date(dateFrom + 'T00:00:00'),
-        lte: new Date(dateTo + 'T23:59:59.999'),
-      }
-    } else if (dateFrom) {
-      arrivalWhere.date = { gte: dateFrom }
-      expenseWhere.date = { gte: dateFrom }
-      wastageWhere.incidentDate = { gte: dateFrom }
-      actWhere.actDate = { gte: dateFrom }
-      shippingWhere.date = { gte: dateFrom }
-      inspectionWhere.inspectionDate = { gte: new Date(dateFrom + 'T00:00:00') }
-      transferWhere.createdAt = { gte: new Date(dateFrom + 'T00:00:00') }
-    } else if (dateTo) {
-      arrivalWhere.date = { lte: dateTo }
-      expenseWhere.date = { lte: dateTo }
-      wastageWhere.incidentDate = { lte: dateTo }
-      actWhere.actDate = { lte: dateTo }
-      shippingWhere.date = { lte: dateTo }
-      inspectionWhere.inspectionDate = { lte: new Date(dateTo + 'T23:59:59.999') }
-      transferWhere.createdAt = { lte: new Date(dateTo + 'T23:59:59.999') }
-    }
+    const reportPeriod = resolveReportPeriod({ from: searchParams.get('dateFrom') || searchParams.get('from'), to: searchParams.get('dateTo') || searchParams.get('to'), period: searchParams.get('period') })
+    const dateFrom = reportPeriod.from || ''
+    const dateTo = reportPeriod.to
+    const stringRange = { ...(dateFrom ? { gte: dateFrom } : {}), lte: reportPeriod.future ? '0000-00-00' : dateTo }
+    const instantRange = { ...(reportPeriod.startInstant ? { gte: reportPeriod.startInstant } : {}), lt: reportPeriod.endExclusive }
+    const arrivalWhere = { date: stringRange }
+    const expenseWhere = { date: stringRange }
+    const wastageWhere = { incidentDate: stringRange, isCancelled: false }
+    const actWhere = { actDate: stringRange }
+    const inspectionWhere = { inspectionDate: instantRange }
+    const shippingWhere = { date: stringRange }
+    const transferWhere = { createdAt: instantRange }
+    const inventoryReport = await loadInventoryReport(reportPeriod)
 
     // 2. Parallel ravishda bazadan barcha operatsion ma'lumotlarni olish
     const [
@@ -126,7 +101,7 @@ export async function GET(req: NextRequest) {
         orderBy: { createdAt: 'desc' },
       }),
       prisma.inventoryBatch.findMany({
-        where: { qcStatus: 'APPROVED', quantity: { gt: 0 } },
+        where: { qcStatus: 'APPROVED', quantity: { gt: 0 }, receivedAt: { lt: reportPeriod.endExclusive } },
         include: {
           product: { select: { id: true, name: true, unit: true } },
           supplier: { select: { id: true, name: true } },
@@ -564,7 +539,7 @@ export async function GET(req: NextRequest) {
     let stockSufficientCount = 0
     let stockExcessCount = 0
 
-    const productBalances = Object.values(productStats).map((item) => {
+    const legacyProductBalances = Object.values(productStats).map((item) => {
       const k = norm(item.productName)
       const cfg = productConfigMap.get(k)
       const std = standardsMap.get(k)
@@ -744,6 +719,8 @@ export async function GET(req: NextRequest) {
       return b.currentStockKg - a.currentStockKg
     })
 
+    const productBalances = inventoryProductBalances(inventoryReport, legacyProductBalances)
+
     // Global Yield, Stock-Relative Output & Defect foizlari (Requirement 5)
     const globalTotalAvailableRawKg = totalOpeningStockKg + totalRawInflowKg
     const globalStockRelativeOutputPercent =
@@ -855,35 +832,44 @@ export async function GET(req: NextRequest) {
       return b.inflowKg - a.inflowKg
     })
 
+    const actualOutputKg = sumKnown(inventoryReport.outputs.map(o => o.quantity))
+    const actualConsumedKg = inventoryReport.totals.outflow
+    const availableKg = sumKnown([inventoryReport.totals.startStock, inventoryReport.totals.inflow])
+    const actualYield = actualOutputKg !== null && actualConsumedKg !== null && actualConsumedKg > 0 ? Number((actualOutputKg / actualConsumedKg * 100).toFixed(2)) : null
+    const relativeOutput = actualOutputKg !== null && availableKg !== null && availableKg > 0 ? Number((actualOutputKg / availableKg * 100).toFixed(2)) : null
     return NextResponse.json({
       success: true,
-      hasData: productBalances.length > 0 || totalRawInflowKg > 0,
+      hasData: inventoryReport.hasData,
+      inventoryReport,
       period: {
-        from: dateFrom || 'Boshi',
-        to: dateTo || 'Oxiri',
+        from: dateFrom || null,
+        to: reportPeriod.requestedTo,
+        asOf: reportPeriod.asOf,
         operationalDays: totalOperationalDays,
         calendarDays,
       },
       kpis: {
-        openingUsableStockKg: Number(totalOpeningStockKg.toFixed(1)),
-        totalRawMaterialInKg: Number(totalRawInflowKg.toFixed(1)),
+        openingUsableStockKg: inventoryReport.totals.startStock,
+        totalRawMaterialInKg: inventoryReport.totals.inflow,
         rejectedIncomingKg: Number(totalRejectedIncomingKg.toFixed(1)),
-        totalAvailableRawMaterialsKg: Number(globalTotalAvailableRawKg.toFixed(1)),
-        totalConsumedRawKg: Number(totalConsumedRawKg.toFixed(1)),
-        totalFinishedGoodsKg: Number(totalFinishedGoodsKg.toFixed(1)),
-        stockRelativeOutputPercent: globalStockRelativeOutputPercent,
-        productionYieldPercent: overallYieldPercent,
-        overallYieldPercent,
+        totalAvailableRawMaterialsKg: sumKnown([inventoryReport.totals.startStock, inventoryReport.totals.inflow]),
+        totalConsumedRawKg: inventoryReport.totals.outflow,
+        totalFinishedGoodsKg: actualOutputKg,
+        stockRelativeOutputPercent: relativeOutput,
+        productionYieldPercent: actualYield,
+        overallYieldPercent: actualYield,
         actualDefectKg: Number(totalActualDefectKg.toFixed(1)),
         actualDefectPercent,
         naturalTechWasteKg: Number(totalNaturalTechWasteKg.toFixed(1)),
         naturalTechWastePercent,
-        currentWarehouseStockKg: Number(totalCurrentStockKg.toFixed(1)),
+        currentWarehouseStockKg: inventoryReport.totals.endStock,
+        inventoryValue: inventoryReport.totals.sum,
         inventoryStatusSummary: {
-          sufficientCount: stockSufficientCount,
-          lowCount: stockLowCount,
-          outOfStockCount: stockOutCount,
-          excessCount: stockExcessCount,
+          sufficientCount: productBalances.filter(p => p.inventoryStatus === 'SUFFICIENT').length,
+          lowCount: productBalances.filter(p => p.inventoryStatus === 'LOW').length,
+          outOfStockCount: productBalances.filter(p => p.inventoryStatus === 'OUT_OF_STOCK').length,
+          excessCount: productBalances.filter(p => p.inventoryStatus === 'EXCESS').length,
+          unknownCount: productBalances.filter(p => p.inventoryStatus === 'UNKNOWN').length,
         },
         finalQcSummary: {
           checkedKg: Number(totalFinalQcCheckedKg.toFixed(1)),
@@ -896,7 +882,7 @@ export async function GET(req: NextRequest) {
       productBalances,
       supplierDefectAnalysis,
       fifoExceptions,
-      activeFifoQueue: inventoryBatches.slice(0, 50).map((b) => ({
+      activeFifoQueue: (dateTo === reportPeriod.today && !reportPeriod.future ? inventoryBatches : []).slice(0, 50).map((b) => ({
         batchId: b.id,
         batchNumber: b.batchNumber,
         productName: b.product?.name || 'Xomashyo',
@@ -909,6 +895,7 @@ export async function GET(req: NextRequest) {
       totalCount: productBalances.length,
     })
   } catch (error: any) {
+    if (error instanceof ReportInputError) return NextResponse.json({ error: error.message }, { status: 400 })
     console.error('Executive overview error:', error)
     return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
   }
