@@ -305,11 +305,12 @@ export default function DirectorPage() {
 
   // Fetch dashboard data
   const fetchData = async (forceFresh = false) => {
+    if (period === 'custom' && (!customFrom || !customTo)) return
     const version = ++requestVersion.current
     requestController.current?.abort()
     const controller = new AbortController()
     requestController.current = controller
-    setLoading(true); setData(null); setExecutiveProductBalances([]); setReportError(null)
+    setLoading(true); setReportError(null)
     setSelectedProduct(null); setSelectedOperationItem(null); setChartDrillModal(null)
     try {
       const { from: effFrom, to: effTo } = getEffectiveRange()
@@ -350,7 +351,7 @@ export default function DirectorPage() {
         setExecutiveProductBalances(json.operationsSummary.ombor.items)
       }
     } catch (err: any) {
-      if (!controller.signal.aborted && version === requestVersion.current) { setReportError(err.message); setData(null); toast.error(err.message) }
+      if (!controller.signal.aborted && version === requestVersion.current) { setReportError(err.message); toast.error(err.message) }
     } finally {
       if (version === requestVersion.current) setLoading(false)
     }
@@ -1180,7 +1181,7 @@ export default function DirectorPage() {
     return actions.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   }, [selectedEmployee, details, directorLang])
 
-  if (!data || loading || data.hasData === false) {
+  if (!data || (data.hasData === false && !activeModal)) {
     return (
       <div className="space-y-6 max-w-7xl mx-auto pb-12">
         {/* Styled Header & Interactive Period Bar */}
@@ -1220,7 +1221,6 @@ export default function DirectorPage() {
               { id: 'week', label: formatDual('Hafta', 'Неделя', 'Week') },
               { id: 'month', label: formatDual('Oy', 'Месяц', 'Month') },
               { id: 'year', label: formatDual('Yil', 'Год', 'Year') },
-              { id: 'hierarchy', label: formatDual('Kun tanlash', 'Выбор дня', 'By Day') },
               { id: 'all', label: formatDual('Barchasi', 'Все', 'All') },
               { id: 'custom', label: formatDual('Oraliq', 'Период', 'Custom') },
             ].map((p) => (
@@ -1404,7 +1404,6 @@ export default function DirectorPage() {
             { id: 'week', label: formatDual('Hafta', 'Неделя', 'Week') },
             { id: 'month', label: formatDual('Oy', 'Месяц', 'Month') },
             { id: 'year', label: formatDual('Yil', 'Год', 'Year') },
-            { id: 'hierarchy', label: formatDual('Kun tanlash', 'Выбор дня', 'By Day') },
             { id: 'all', label: formatDual('Barchasi', 'Все', 'All') },
             { id: 'custom', label: formatDual('Oraliq', 'Период', 'Custom') },
           ].map((tab) => (
@@ -1541,18 +1540,6 @@ export default function DirectorPage() {
           </div>
         )}
       </div>
-
-      {/* 7. INTERLINKED YIL -> OY -> HAFTA -> KUN BAR */}
-      {period === 'hierarchy' && (
-        <DateHierarchyFilter
-          value={dateHierarchy}
-          onChange={(next) => {
-            setDateHierarchy(next)
-            setPeriod('hierarchy')
-          }}
-          lang={directorLang}
-        />
-      )}
 
       {/* ========================================================================= */}
       {/* 3. SUSPICIOUS ALERTS BANNER (IF ANY ANOMALIES DETECTED) */}

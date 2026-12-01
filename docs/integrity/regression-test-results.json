@@ -1,5 +1,7 @@
 {
-  "generatedAt": "2026-12-01T08:56:33.000Z",
+  "generatedAt": "2026-12-01T09:15:40.000Z",
+  "commit": "fed3283",
+  "liveAuditScannedAt": "2026-12-01T09:15:06.364Z",
   "command": "npm run test:all",
   "typecheck": "npx tsc --noEmit -> exit 0",
   "summary": {
@@ -8,7 +10,7 @@
     "fail": 0,
     "cancelled": 0,
     "skipped": 0,
-    "durationMs": 5456.55
+    "durationMs": 4460.02
   },
   "suites": [
     { "file": "scripts/integrity-and-documents.test.ts", "cases": 4, "status": "PASS" },
