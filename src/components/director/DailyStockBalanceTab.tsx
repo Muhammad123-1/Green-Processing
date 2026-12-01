@@ -57,9 +57,9 @@ export default function DailyStockBalanceTab({ activePeriod = 'today', startDate
   }, [params, refresh])
   const report = result?.key === params ? result.report : null
   const items = useMemo(() => (report?.items || []).filter(item => !search.trim() || `${item.name} ${translateProductName(item.name, lang)}`.toLowerCase().includes(search.trim().toLowerCase())), [report, search, lang])
-  const visibleTotal = items.length === 0 || items.some(i => i.sum === null) ? null : items.reduce((n, i) => n + Math.round(i.sum! * 100), 0) / 100
+  const visibleTotal = items.length === 0 || items.some(i => i.sum === null || !['VERIFIED', 'CALCULATED'].includes(i.dataStatus)) ? null : items.reduce((n, i) => n + Math.round(i.sum! * 100), 0) / 100
   const fmt = (value: number | null | undefined, digits = 2) => value === null || value === undefined ? '—' : value.toLocaleString('uz-UZ', { maximumFractionDigits: digits })
-  const statusLabel = (status: string) => ({ BALANCE_DIFFERENCE: t('Qoldiq tafovuti', 'Расхождение остатка', 'Balance difference'), INSUFFICIENT_DATA: t('Ma’lumot yetarli emas', 'Недостаточно данных', 'Insufficient data'), COST_UNKNOWN: t('Tannarx noma’lum', 'Себестоимость неизвестна', 'Cost unknown'), PARTIAL: t('Qisman mavjud', 'Частичные данные', 'Partial data'), VERIFIED: t('Tasdiqlangan', 'Подтверждено', 'Verified') } as Record<string,string>)[status] || status
+  const statusLabel = (status: string) => ({ VERIFIED: t('Tasdiqlangan', 'Подтверждено', 'Verified'), RECORDED_UNVERIFIED: t('Yozilgan, tasdiqlanmagan', 'Записано, не проверено', 'Recorded, unverified'), CALCULATED: t('Hisoblangan', 'Рассчитано', 'Calculated'), PARTIAL: t('Qisman mavjud', 'Частичные данные', 'Partial data'), UNKNOWN: t('Noma’lum', 'Неизвестно', 'Unknown'), NO_DATA: t('Ma’lumot yo‘q', 'Нет данных', 'No data') } as Record<string,string>)[status] || status
   const exportExcel = useCallback(async () => {
     if (!report) return
     setExporting(true)

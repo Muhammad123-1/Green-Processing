@@ -145,6 +145,7 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     let opening: number | null = null
     let recorded: number | null = null
     let recordedClosingDate: string | null = null
+    let recordedClosingApproval: string | null = null
     let expectedAtRecordedDate: number | null = null
     let anchor: string | null = null
     let lots: { quantity: number; price: number | null; source: string }[] = []
@@ -174,6 +175,7 @@ export function calculateInventoryReport(source: InventorySource, period: Report
       if (snap?.end.has(id)) {
         recorded = snap.end.get(id)!
         recordedClosingDate = date
+        recordedClosingApproval = snap.approval
         expectedAtRecordedDate = balance
         const day = own.filter(m => m.date === date)
         const inflow = day.filter(m => m.type === 'IN').reduce((n,m)=>add(n,m.quantity),0)
@@ -184,7 +186,15 @@ export function calculateInventoryReport(source: InventorySource, period: Report
         const difference = expected !== null && recorded !== null ? rounded(expected-recorded) : null
         reconciliation.push({ productId:id, date, sourceId:snap.sourceId, approval:snap.approval, opening:dayOpening, inflow, productionOutflow, kitchen, expected, recorded, difference, relatedSources:[...new Set(day.map(m=>m.source))], reason:difference===null ? 'MISSING_DAILY_OPENING' : Math.abs(difference)>0.0001 ? 'UNEXPLAINED_DAILY_DIFFERENCE' : 'DAILY_EQUATION_RECONCILES' })
         if (recorded !== null && balance !== null && Math.abs(balance - recorded) > 0.0001) issue('BALANCE_DIFFERENCE', 'Hisoblangan va yozilgan qoldiq orasida izohlanmagan tafovut bor', { productId: id, date, expected: balance, recorded, difference: rounded(balance - recorded), sourceId: `${snap.sourceId}:end` })
-        if (balance === null && recorded !== null) { balance = recorded; anchor = `${date}:end`; lots = balance > 0 ? [{ quantity: balance, price: null, source: anchor }] : [] }
+        // A completed daily document is the nearest authoritative quantity anchor.
+        // Earlier discontinuities stay visible, but do not erase later recorded stock.
+        if (recorded !== null && (snap.approval === 'COMPLETED_DOCUMENT' || balance === null)) {
+          anchor = `${date}:end`
+          if (balance === null || Math.abs(balance - recorded) > 0.0001) {
+            balance = recorded
+            lots = balance > 0 ? [{ quantity: balance, price: null, source: anchor }] : []
+          }
+        }
       }
     }
     if (!began) opening = balance // Historical day without movements carries a real prior balance.
@@ -196,22 +206,37 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     const days = [...(observed.get(id) || [])].filter(d => d >= lookbackStart && d <= period.to)
     const consumption = own.filter(m => m.type !== 'IN' && days.includes(m.date)).reduce((n, m) => add(n, m.quantity), 0)
     const weekly = days.length ? dec(consumption).div(days.length).times(7).toNumber() : null
-    const broken = issues.slice(ownIssuesStart).some(i => i.productId === id && ['BALANCE_DIFFERENCE', 'OPENING_DISCONTINUITY', 'FIFO_SHORTFALL'].includes(i.code)) || invalidProducts.has(id)
-    // Conflicting snapshots are evidence of an incomplete ledger, never an adjustment.
-    const conflicting = issues.slice(ownIssuesStart).some(i => i.productId === id && ['BALANCE_DIFFERENCE', 'OPENING_DISCONTINUITY'].includes(i.code))
-    const closing = invalidProducts.has(id) || (conflicting && balance !== null && balance >= 0) ? null : rounded(balance)
+    const itemIssues = issues.slice(ownIssuesStart).filter(i => i.productId === id)
+    const currentAnchorDate = anchor?.slice(0, 10) || null
+    const currentAnchorIsEnd = Boolean(anchor?.endsWith(':end'))
+    const invalidAfterAnchor = issues.some(i => i.productId === id && i.code === 'INVALID_QUANTITY' && (!currentAnchorDate || !i.date || i.date > currentAnchorDate || (i.date === currentAnchorDate && !currentAnchorIsEnd)))
+    const broken = itemIssues.some(i => i.code === 'FIFO_SHORTFALL') || invalidAfterAnchor
+    const conflicting = itemIssues.some(i => ['BALANCE_DIFFERENCE', 'OPENING_DISCONTINUITY'].includes(i.code))
+    const closing = invalidAfterAnchor ? null : rounded(balance)
     const openingUnreliable = Boolean(period.from && issues.some(i => i.productId === id && i.date && i.date < period.from! && ['INVALID_QUANTITY', 'BALANCE_DIFFERENCE', 'OPENING_DISCONTINUITY'].includes(i.code)))
     const consumptionDiagnostics = consumptionEvidence(id, source.expenses.filter(e => e.date <= period.to), movements, period, name=>inventoryMeta(name).canonicalId)
     const coverage = consumptionDiagnostics.reliable ? stockCoverage(closing, weekly) : { weeks: null, days: null, state: 'INSUFFICIENT_COVERAGE' }
     const value = closing === 0 ? 0 : closing !== null && closing > 0 && !broken && !ambiguousFifo && lots.every(l => l.price !== null) && Math.abs(lots.reduce((n, l) => add(n, l.quantity), 0) - closing) < 0.0001 ? lots.reduce((n, l) => add(n, dec(l.quantity).times(l.price!).toNumber()), 0) : null
     const identity = catalogIdentity(meta.ru, source.products || [], name=>inventoryMeta(name).canonicalId)
     const cfg = identity.candidates
-    const dataStatus = conflicting ? 'BALANCE_DIFFERENCE' : closing === null ? 'INSUFFICIENT_DATA' : value === null ? 'COST_UNKNOWN' : identity.status !== 'VERIFIED' || !consumptionDiagnostics.reliable || recordedClosingDate !== period.to || !recordedClosingDate || snapshots.get(recordedClosingDate)?.approval !== 'COMPLETED_DOCUMENT' ? 'PARTIAL' : 'VERIFIED'
+    const anchorDate = anchor?.slice(0, 10) || null
+    const anchorApproval = anchorDate ? snapshots.get(anchorDate)?.approval || null : null
+    const hasMovementAfterAnchor = Boolean(anchorDate && own.some(m => m.date > anchorDate && m.date <= period.to))
+    const dataStatus = closing === null ? 'UNKNOWN'
+      : anchorApproval === 'LEGACY_SNAPSHOT_UNVERIFIED' ? 'RECORDED_UNVERIFIED'
+        : conflicting || value === null || identity.status !== 'VERIFIED' || !consumptionDiagnostics.reliable ? 'PARTIAL'
+          : anchorApproval === 'COMPLETED_DOCUMENT' && (anchorDate !== period.to || hasMovementAfterAnchor) ? 'CALCULATED'
+            : anchorApproval === 'COMPLETED_DOCUMENT' && anchorDate === period.to ? 'VERIFIED'
+              : 'UNKNOWN'
     if (cfg.length > 1) issue('AMBIGUOUS_PRODUCT_ID', 'Bir kanonik mahsulotga bir nechta katalog ID bog‘langan', { productId: id })
     if (cfg.length === 1 && cfg[0].unit && ![meta.unit, meta.unit === 'kg' ? 'кг' : 'шт'].includes(cfg[0].unit)) issue('UNIT_MISMATCH', 'Katalog birligi va operatsiya birligi mos emas; konvertatsiya koeffitsiyenti yo‘q', { productId: id })
-    return { dataStatus, identityStatus: identity.status, candidateProductIds: identity.candidateIds, consumptionDiagnostics, recordedClosingDate, expectedAtRecordedDate, configuration: cfg.length === 1 ? cfg[0] : null, productId: cfg.length === 1 ? cfg[0].id : null, canonicalId: id, name: meta.ru, unit: meta.unit, category: meta.category, startStock: openingUnreliable ? null : rounded(opening), expectedOpening: rounded(opening), inflow: invalidInflows.has(id) ? null : rounded(sumType('IN')), outflow: invalidOutflows.has(id) ? null : rounded(sumType('OUT')), kitchenTransfer: invalidOutflows.has(id) || unknownKitchen.has(id) ? null : rounded(sumType('KITCHEN')), endStock: closing, expectedClosing: rounded(balance), recordedClosing: recorded, balanceDifference: expectedAtRecordedDate !== null && recorded !== null ? rounded(expectedAtRecordedDate - recorded) : null, price: value !== null && closing !== null && closing > 0 ? rounded(dec(value).div(closing).toNumber(), 6) : null, sum: rounded(value, 2), weeklyAvg: invalidOutflows.has(id) ? null : rounded(weekly), weeksRemaining: coverage.weeks, coverageDays: coverage.days, coverageState: coverage.state, observedDays: days.length, lookbackStart, lookbackEnd: period.to, anchor, fifoLots: lots, isHighlight: false, isConsumable: meta.category === 'SECONDARY' }
+    return { dataStatus, identityStatus: identity.status, candidateProductIds: identity.candidateIds, consumptionDiagnostics, recordedClosingDate, recordedClosingApproval, balanceSourceDate: anchorDate, balanceSourceApproval: anchorApproval, balanceSourceKind: anchorDate === period.to ? 'RECORDED' : anchorDate ? 'RECORDED_PLUS_MOVEMENTS' : 'UNKNOWN', expectedAtRecordedDate, configuration: cfg.length === 1 ? cfg[0] : null, productId: cfg.length === 1 ? cfg[0].id : null, canonicalId: id, name: meta.ru, unit: meta.unit, category: meta.category, startStock: openingUnreliable ? null : rounded(opening), expectedOpening: rounded(opening), inflow: invalidInflows.has(id) ? null : rounded(sumType('IN')), outflow: invalidOutflows.has(id) ? null : rounded(sumType('OUT')), kitchenTransfer: invalidOutflows.has(id) || unknownKitchen.has(id) ? null : rounded(sumType('KITCHEN')), endStock: closing, expectedClosing: rounded(balance), recordedClosing: recorded, balanceDifference: expectedAtRecordedDate !== null && recorded !== null ? rounded(expectedAtRecordedDate - recorded) : null, price: value !== null && closing !== null && closing > 0 ? rounded(dec(value).div(closing).toNumber(), 6) : null, sum: rounded(value, 2), weeklyAvg: invalidOutflows.has(id) ? null : rounded(weekly), weeksRemaining: coverage.weeks, coverageDays: coverage.days, coverageState: coverage.state, observedDays: days.length, lookbackStart, lookbackEnd: period.to, anchor, fifoLots: lots, isHighlight: false, isConsumable: meta.category === 'SECONDARY' }
   }).filter(i => i.anchor || rangeMovements.some(m => m.productId === i.canonicalId) || issues.some(issue => issue.productId === i.canonicalId && issue.code === 'INVALID_QUANTITY' && (!period.from || (issue.date && issue.date >= period.from))))
-  const totals = period.future ? { startStock:null, endStock:null, inflow:null, outflow:null, kitchenTransfer:null, sum:null } : { startStock: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.startStock)), endStock: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.endStock)), inflow: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.inflow)), outflow: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.outflow)), kitchenTransfer: sumKnown(items.filter(i => i.unit === 'kg').map(i => i.kitchenTransfer)), sum: rounded(sumKnown(items.map(i => i.sum)), 2) }
+  const quantityTotals = (unit: string) => ({ startStock: sumKnown(items.filter(i => i.unit === unit).map(i => i.startStock)), endStock: sumKnown(items.filter(i => i.unit === unit).map(i => i.endStock)), inflow: sumKnown(items.filter(i => i.unit === unit).map(i => i.inflow)), outflow: sumKnown(items.filter(i => i.unit === unit).map(i => i.outflow)), kitchenTransfer: sumKnown(items.filter(i => i.unit === unit).map(i => i.kitchenTransfer)) })
+  const totalsByUnit = Object.fromEntries([...new Set(items.map(i => i.unit))].sort().map(unit => [unit, quantityTotals(unit)]))
+  const financiallyEligible = items.filter(i => ['VERIFIED', 'CALCULATED'].includes(i.dataStatus))
+  const financialComplete = items.length > 0 && financiallyEligible.length === items.length && financiallyEligible.every(i => i.sum !== null)
+  const totals = period.future ? { startStock:null, endStock:null, inflow:null, outflow:null, kitchenTransfer:null, sum:null, byUnit: {} } : { ...quantityTotals('kg'), sum: financialComplete ? rounded(sumKnown(financiallyEligible.map(i => i.sum)), 2) : null, byUnit: totalsByUnit }
   const lastDate = (values: string[]) => values.filter(validDate).sort().at(-1) || null
   const freshness = {
     lastInflowDate: lastDate(movements.filter(m=>m.type==='IN'&&m.quantity>0).map(m=>m.date)),
@@ -223,6 +248,6 @@ export function calculateInventoryReport(source: InventorySource, period: Report
   }
   const knownItems = items.filter(i=>i.sum!==null)
   const verifiedItems = items.filter(i=>i.dataStatus==='VERIFIED')
-  const reliability = { knownValueProducts: knownItems.length, verifiedProducts:verifiedItems.length, totalProducts:items.length, verifiedFraction:items.length?verifiedItems.length/items.length:null, partialKnownValue:knownItems.length?rounded(sumKnown(knownItems.map(i=>i.sum)),2):null, completeValue:knownItems.length===items.length&&items.length>0 }
+  const reliability = { knownValueProducts: knownItems.length, verifiedProducts:verifiedItems.length, totalProducts:items.length, verifiedFraction:items.length?verifiedItems.length/items.length:null, partialKnownValue:knownItems.length?rounded(sumKnown(knownItems.map(i=>i.sum)),2):null, completeValue:knownItems.length===items.length&&items.length>0, financialEligibleProducts: financiallyEligible.length, financialExcludedProducts: items.length - financiallyEligible.length, financialComplete }
   return { period, freshness, reliability, reconciliation, items, movements: rangeMovements, outputs: outputs.filter(o => !period.from || o.date >= period.from), issues, totals, hasData: items.length > 0, methodology: '28 kunlik kuzatuv: mahsulot sarfi aniq yozilgan kunlardagi (ishlab chiqarish + oshxona) sarf / shu kunlar soni × 7. Yetishmayotgan kunlar nol deb olinmaydi. Kun ichida FIFO: kirim, so‘ng chiqim; chiqim partiyasi yozilmagan bo‘lsa bu rekonstruksiya.', generatedAt: new Date().toISOString() }
 }

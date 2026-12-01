@@ -1,0 +1,12 @@
+# Release artifacts only. Audit evidence and dormant migration prototypes are not shipped.
+docs/
+scripts/
+prisma/proposals/
+prisma/schema.phase3.proposal.prisma
+FINAL_EVIDENCE_VERIFICATION.md
+NATIJALAR.md
+
+# Local/generated state.
+backups/
+generated/
+*.log

@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
       const search = (searchParams.get('search') || '').trim().toLowerCase()
       if (currentTable && search) {
         currentTable.items = currentTable.items.filter(i => `${i.name} ${translateProductName(i.name, lang)}`.toLowerCase().includes(search))
-        currentTable.grandTotalSum = currentTable.items.length ? sumKnown(currentTable.items.map(i => i.sum)) : null
+        currentTable.grandTotalSum = currentTable.items.length && currentTable.items.every(i => ['VERIFIED', 'CALCULATED'].includes(i.dataStatus)) ? sumKnown(currentTable.items.map(i => i.sum)) : null
       }
 
       if (!currentTable) {

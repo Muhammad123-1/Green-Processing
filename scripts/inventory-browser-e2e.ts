@@ -1,14 +1,14 @@
 /** Real Chrome against the running ERP. Only GET requests; the browser never writes to the database. */
 import { chromium } from 'playwright-core'
 import { prisma } from '../src/lib/prisma'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { resolveReportPeriod, shiftDate, tashkentDate } from '../src/lib/reportPeriod'
+import { loadInventoryReport } from '../src/lib/inventoryReportService'
 
 const base=process.env.INVENTORY_TEST_URL||'http://localhost:3107'
 const out=join(process.cwd(),'docs','inventory-phase2')
-const baseline=JSON.parse(readFileSync(join(out,'period-reports.json'),'utf8')) as Record<string,any>
 const results: {name:string;expected:string;actual:string;status:'PASS'|'FAIL';detail?:string}[]=[]
 const record=(name:string,expected:string,actual:string,pass:boolean,detail?:string)=>results.push({name,expected,actual,status:pass?'PASS':'FAIL',detail})
 const compareItems=(a:any,b:any)=>{
@@ -18,6 +18,8 @@ const compareItems=(a:any,b:any)=>{
 
 async function main(){
   mkdirSync(out,{recursive:true})
+  const periodKeys = ['today','yesterday','week','lastWeek','month','lastMonth','year','lastYear']
+  const baseline = Object.fromEntries(await Promise.all(periodKeys.map(async key => [key, await loadInventoryReport(resolveReportPeriod({ period: key }))]))) as Record<string,any>
   const user=await prisma.user.findFirst({where:{role:{in:['DIRECTOR','ADMIN']},isActive:true},select:{id:true,role:true,name:true}})
   assert.ok(user,'An existing director account is required')
   const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox']})
@@ -33,7 +35,7 @@ async function main(){
     const select=page.getByLabel('Hisobot davri')
     await select.waitFor({timeout:120000})
     await page.getByLabel('Ma’lumot ishonchliligi').waitFor({timeout:120000})
-    for(const key of ['today','yesterday','week','lastWeek','month','lastMonth','year','lastYear']){
+    for(const key of periodKeys){
       const responsePromise=page.waitForResponse(r=>r.url().includes('/api/director/stock-balance?')&&new URL(r.url()).searchParams.get('period')===key,{timeout:120000})
       await select.selectOption(key)
       const response=await responsePromise
