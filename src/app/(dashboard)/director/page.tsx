@@ -2439,10 +2439,13 @@ export default function DirectorPage() {
       {/* ========================================================================= */}
       {mounted && activeModal && createPortal(
         <div
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null)
+          }}
           className="fixed inset-0 z-[100] w-screen h-screen flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md overflow-y-auto cursor-pointer"
         >
           <div
+            onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             className="bg-white dark:bg-dark-900 rounded-3xl w-full max-w-6xl shadow-2xl border border-slate-200 dark:border-dark-750 flex flex-col max-h-[92vh] overflow-hidden my-auto cursor-default"
           >
@@ -2503,6 +2506,15 @@ export default function DirectorPage() {
               </div>
 
               <div className="flex items-center gap-2">
+                {activeModal === 'operations' && (
+                  <span
+                    className={`w-6 h-6 inline-flex items-center justify-center text-indigo-500 transition-opacity ${loading ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                    aria-hidden={!loading}
+                    title={formatDual("Yangilanmoqda...", "Обновление...", "Updating...")}
+                  >
+                    <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+                  </span>
+                )}
                 <div className="relative hidden sm:block">
                   <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
                   <input

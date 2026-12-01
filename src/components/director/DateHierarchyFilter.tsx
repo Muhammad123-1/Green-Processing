@@ -162,14 +162,14 @@ export default function DateHierarchyFilter({
 
   return (
     <div className={`rounded-2xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 ${compact ? 'p-2.5' : 'p-3.5'} space-y-2.5`}>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5">
         {/* Mode switcher */}
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-dark-800 p-1 rounded-xl text-xs font-bold">
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-dark-800 p-1 rounded-xl text-xs font-bold shrink-0 whitespace-nowrap">
           {allowAllOption && (
             <button
               type="button"
               onClick={() => onChange({ ...value, mode: 'all' })}
-              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 value.mode === 'all'
                   ? 'bg-white dark:bg-dark-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400'
@@ -181,19 +181,19 @@ export default function DateHierarchyFilter({
           <button
             type="button"
             onClick={() => onChange({ ...value, mode: 'hierarchy' })}
-            className={`px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer ${
+            className={`px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
               value.mode === 'hierarchy'
                 ? 'bg-white dark:bg-dark-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                 : 'text-slate-600 dark:text-slate-400'
             }`}
           >
-            <Calendar size={12} />
+            <Calendar size={12} className="shrink-0" />
             <span>{t('Yil → Oy → Hafta → Kun', 'Год → Месяц → Неделя → День', 'Year → Month → Week → Day')}</span>
           </button>
           <button
             type="button"
             onClick={() => onChange({ ...value, mode: 'custom' })}
-            className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+            className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               value.mode === 'custom'
                 ? 'bg-white dark:bg-dark-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                 : 'text-slate-600 dark:text-slate-400'
@@ -205,14 +205,14 @@ export default function DateHierarchyFilter({
 
         {/* Interlinked Year -> Month -> Week -> Day dropdowns */}
         {value.mode === 'hierarchy' && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <label className="flex items-center gap-1.5">
+          <div className="flex flex-nowrap items-center gap-2 text-xs shrink-0">
+            <label className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <span className="text-slate-500 font-semibold">{t('Yil:', 'Год:', 'Year:')}</span>
               <select
                 aria-label={t('Yil', 'Год', 'Year')}
                 value={value.year}
                 onChange={(e) => handleYearChange(Number(e.target.value))}
-                className="bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 dark:text-slate-100"
+                className="w-[88px] shrink-0 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 dark:text-slate-100"
               >
                 {years.map((y) => (
                   <option key={y} value={y}>
@@ -222,15 +222,15 @@ export default function DateHierarchyFilter({
               </select>
             </label>
 
-            <span className="text-slate-300 dark:text-dark-600">→</span>
+            <span className="text-slate-300 dark:text-dark-600 shrink-0">→</span>
 
-            <label className="flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <span className="text-slate-500 font-semibold">{t('Oy:', 'Месяц:', 'Month:')}</span>
               <select
                 aria-label={t('Oy', 'Месяц', 'Month')}
                 value={value.month}
                 onChange={(e) => handleMonthChange(Number(e.target.value))}
-                className="bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 dark:text-slate-100"
+                className="w-[118px] shrink-0 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 dark:text-slate-100"
               >
                 {months.map((m) => (
                   <option key={m.month} value={m.month}>
@@ -240,15 +240,15 @@ export default function DateHierarchyFilter({
               </select>
             </label>
 
-            <span className="text-slate-300 dark:text-dark-600">→</span>
+            <span className="text-slate-300 dark:text-dark-600 shrink-0">→</span>
 
-            <label className="flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <span className="text-slate-500 font-semibold">{t('Hafta:', 'Неделя:', 'Week:')}</span>
               <select
                 aria-label={t('Hafta', 'Неделя', 'Week')}
                 value={value.weekNumber}
                 onChange={(e) => handleWeekChange(Number(e.target.value))}
-                className="bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 dark:text-slate-100"
+                className="w-[185px] shrink-0 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 dark:text-slate-100"
               >
                 {weeks.map((w) => (
                   <option key={w.weekNumber} value={w.weekNumber}>
@@ -258,15 +258,15 @@ export default function DateHierarchyFilter({
               </select>
             </label>
 
-            <span className="text-slate-300 dark:text-dark-600">→</span>
+            <span className="text-slate-300 dark:text-dark-600 shrink-0">→</span>
 
-            <label className="flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <span className="text-slate-500 font-semibold">{t('Kun:', 'День:', 'Day:')}</span>
               <select
                 aria-label={t('Kun', 'День', 'Day')}
                 value={value.day}
                 onChange={(e) => handleDayChange(e.target.value)}
-                className="bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 dark:text-slate-100"
+                className="w-[138px] shrink-0 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 dark:text-slate-100"
               >
                 {currentWeekObj.days.map((d) => {
                   const dayNum = Number(d.slice(8, 10))
@@ -292,25 +292,25 @@ export default function DateHierarchyFilter({
 
         {/* Custom Range Inputs */}
         {value.mode === 'custom' && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <label className="flex items-center gap-1.5">
+          <div className="flex flex-nowrap items-center gap-2 text-xs shrink-0">
+            <label className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <span className="text-slate-500 font-semibold">{t('Dan:', 'От:', 'From:')}</span>
               <input
                 type="date"
                 aria-label={t('Boshlanish sanasi', 'Дата начала', 'Start date')}
                 value={value.customFrom}
                 onChange={(e) => onChange({ ...value, customFrom: e.target.value })}
-                className="bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-mono font-bold text-slate-800 dark:text-slate-100"
+                className="w-[140px] shrink-0 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-mono font-bold text-slate-800 dark:text-slate-100"
               />
             </label>
-            <label className="flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <span className="text-slate-500 font-semibold">{t('Gacha:', 'До:', 'To:')}</span>
               <input
                 type="date"
                 aria-label={t('Tugash sanasi', 'Дата окончания', 'End date')}
                 value={value.customTo}
                 onChange={(e) => onChange({ ...value, customTo: e.target.value })}
-                className="bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-mono font-bold text-slate-800 dark:text-slate-100"
+                className="w-[140px] shrink-0 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1.5 font-mono font-bold text-slate-800 dark:text-slate-100"
               />
             </label>
           </div>
@@ -318,7 +318,7 @@ export default function DateHierarchyFilter({
       </div>
 
       {/* Explicit scope badge */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1 border-t border-slate-100 dark:border-dark-800">
+      <div className="min-h-[24px] flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1 border-t border-slate-100 dark:border-dark-800">
         <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
           <Clock size={12} className="text-indigo-500" />
           <span>{lang === 'ru' ? effective.labelRu : lang === 'en' ? effective.labelEn : effective.labelUz}</span>
