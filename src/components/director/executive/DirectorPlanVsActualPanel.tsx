@@ -29,6 +29,110 @@ import DateHierarchyFilter, {
 import { resolveLocalizedProductName } from '@/lib/productI18n'
 import { tashkentDate } from '@/lib/reportPeriod'
 
+// Frontend-only visual preview (real DB va backend API ga ta'sir qilmaydi).
+// Real DBga ulash uchun FRONTEND_PREVIEW_MODE = false qilib belgilang yoki preview blokini o'chiring.
+const FRONTEND_PREVIEW_MODE = true as boolean
+
+function buildFrontendPlanPreview(params: {
+  periodMode: 'today' | 'week' | 'month' | 'year' | 'custom'
+  selectedYear: number
+  selectedMonth: number
+  todayStr: string
+}) {
+  const scale =
+    params.periodMode === 'today'
+      ? 1
+      : params.periodMode === 'week'
+        ? 6
+        : params.periodMode === 'month'
+          ? 26
+          : params.periodMode === 'year'
+            ? 300
+            : 12
+
+  const monthFactor = 0.92 + ((params.selectedMonth % 5) * 0.04)
+  const baseItems = [
+    { canonicalId: 'prod_tomato', nameUz: 'Tomat', nameRu: 'Томат', nameEn: 'Tomato', unit: 'kg', dailyPlan: 1850, ratio: 1.07, status: 'EXCEEDED' },
+    { canonicalId: 'prod_iceberg', nameUz: 'Salat Aysberg', nameRu: 'Салат Айсберг', nameEn: 'Iceberg Lettuce', unit: 'kg', dailyPlan: 1250, ratio: 1.02, status: 'ACHIEVED' },
+    { canonicalId: 'prod_cabbage', nameUz: 'Oq boshli karam', nameRu: 'Капуста белокочанная', nameEn: 'White Cabbage', unit: 'kg', dailyPlan: 620, ratio: 0.94, status: 'IN_PROGRESS' },
+    { canonicalId: 'prod_onion', nameUz: 'Oq salat piyozi', nameRu: 'Лук салатный белый', nameEn: 'White Salad Onion', unit: 'kg', dailyPlan: 280, ratio: 0.84, status: 'BEHIND' },
+    { canonicalId: 'prod_carrot', nameUz: 'Sabzi', nameRu: 'Морковь', nameEn: 'Carrot', unit: 'kg', dailyPlan: 190, ratio: 1.05, status: 'EXCEEDED' },
+    { canonicalId: 'prod_rukkola', nameUz: 'Rukkola', nameRu: 'Руккола', nameEn: 'Arugula', unit: 'kg', dailyPlan: 85, ratio: 0.78, status: 'BEHIND' },
+    { canonicalId: 'prod_spinach', nameUz: 'Shpinat', nameRu: 'Шпинат', nameEn: 'Spinach', unit: 'kg', dailyPlan: 70, ratio: 1.0, status: 'ACHIEVED' },
+    { canonicalId: 'prod_lemon', nameUz: 'Limon', nameRu: 'Лимон', nameEn: 'Lemon', unit: 'kg', dailyPlan: 55, ratio: 0.91, status: 'IN_PROGRESS' },
+    { canonicalId: 'pkg_box_general', nameUz: 'Karton qutilar', nameRu: 'Коробки картонные', nameEn: 'Cardboard Boxes', unit: 'dona', dailyPlan: 420, ratio: 1.04, status: 'EXCEEDED' },
+  ]
+
+  const rows = baseItems.map((item) => {
+    const plannedQty = Math.round(item.dailyPlan * scale)
+    const actualQty = Math.round(plannedQty * item.ratio * monthFactor)
+    const variance = actualQty - plannedQty
+    const achievementPercent = plannedQty > 0 ? Math.round((actualQty / plannedQty) * 1000) / 10 : 0
+    return {
+      canonicalId: item.canonicalId,
+      productId: null,
+      productName: item.nameRu,
+      nameUz: item.nameUz,
+      nameRu: item.nameRu,
+      nameEn: item.nameEn,
+      unit: item.unit,
+      plannedQty,
+      actualQty,
+      variance,
+      achievementPercent,
+      status: variance >= 0 ? (achievementPercent >= 103 ? 'EXCEEDED' : 'ACHIEVED') : achievementPercent >= 90 ? 'IN_PROGRESS' : 'BEHIND',
+    }
+  })
+
+  const kgRows = rows.filter((r) => r.unit === 'kg')
+  const donaRows = rows.filter((r) => r.unit === 'dona')
+  const kgTotalPlan = kgRows.reduce((s, r) => s + r.plannedQty, 0)
+  const kgActual = kgRows.reduce((s, r) => s + r.actualQty, 0)
+  const donaTotalPlan = donaRows.reduce((s, r) => s + r.plannedQty, 0)
+
+  const seriesCount = params.periodMode === 'today' ? 1 : params.periodMode === 'week' ? 6 : params.periodMode === 'month' ? 6 : params.periodMode === 'year' ? 12 : 7
+  const chartSeries = Array.from({ length: seriesCount }, (_, i) => {
+    const idx = i + 1
+    const baseDaily = 4400 * (params.periodMode === 'year' ? 25 : params.periodMode === 'month' ? 4 : 1)
+    const wave = 0.88 + ((i % 4) * 0.08)
+    const plannedQty = Math.round(baseDaily)
+    const actualQty = Math.round(baseDaily * wave * monthFactor)
+    const prefixUz = params.periodMode === 'year' ? `${idx}-oy` : params.periodMode === 'month' ? `${idx * 5}-kun` : `${idx}-kun`
+    const prefixRu = params.periodMode === 'year' ? `${idx}-мес` : params.periodMode === 'month' ? `${idx * 5}-й д.` : `${idx}-й д.`
+    const prefixEn = params.periodMode === 'year' ? `M${idx}` : params.periodMode === 'month' ? `Day ${idx * 5}` : `Day ${idx}`
+    return {
+      labelUz: prefixUz,
+      labelRu: prefixRu,
+      labelEn: prefixEn,
+      plannedQty,
+      actualQty,
+    }
+  })
+
+  return {
+    success: true,
+    isFrontendPreview: true,
+    summary: {
+      rows,
+      chartSeries,
+      kpisByUnit: {
+        kg: {
+          totalPlan: kgTotalPlan,
+          comparablePlanToDate: kgTotalPlan,
+          actualOutput: kgActual,
+          achievementPercent: kgTotalPlan > 0 ? Math.round((kgActual / kgTotalPlan) * 1000) / 10 : 0,
+          variance: kgActual - kgTotalPlan,
+          remainingPlan: Math.max(0, kgTotalPlan - kgActual),
+          behindCount: kgRows.filter((r) => r.status === 'BEHIND').length,
+        },
+        dona: {
+          totalPlan: donaTotalPlan,
+        },
+      },
+    },
+  }
+}
+
 interface Props {
   lang: string
 }
@@ -47,6 +151,18 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
+      if (FRONTEND_PREVIEW_MODE) {
+        setData(
+          buildFrontendPlanPreview({
+            periodMode,
+            selectedYear,
+            selectedMonth,
+            todayStr,
+          })
+        )
+        return
+      }
+
       const p = new URLSearchParams()
       if (periodMode === 'today') {
         p.set('period', 'today')
@@ -149,6 +265,11 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          {FRONTEND_PREVIEW_MODE && (
+            <span className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300 font-bold text-[11px]">
+              {t('Demo ko‘rinish — faqat frontend', 'Демо-вид — только фронтенд', 'Preview mode — frontend only')}
+            </span>
+          )}
           {(periodMode === 'month' || periodMode === 'year') && (
             <select
               value={selectedYear}
@@ -261,7 +382,7 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
             <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-5 shadow-sm">
               <h4 className="text-sm font-black text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                 <BarChart3 size={16} className="text-indigo-500" />
-                {t('Reja vs Haqiqiy ishlab chiqarish (kg)', 'План vs Факт производства (кг)', 'Plan vs Actual Production (kg)')}
+                {t('Kunlik reja — ishlab chiqarish (kg)', 'Дневной план — производство (кг)', 'Daily Plan — Production (kg)')}
               </h4>
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -274,10 +395,20 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                     <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                     <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#1e293b',
+                        borderColor: '#334155',
+                        borderRadius: '12px',
+                        color: '#fff',
+                        fontSize: '12px',
+                      }}
+                      itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
+                      labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
+                    />
                     <Legend />
                     <Bar dataKey="plannedQty" name={t('Reja (kg)', 'План (кг)', 'Plan (kg)')} fill="#6366f1" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="actualQty" name={t('Haqiqiy (kg)', 'Факт (кг)', 'Actual (kg)')} fill="#10b981" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="actualQty" name={t('Amalda (kg)', 'Выполнение (кг)', 'Output (kg)')} fill="#10b981" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -289,7 +420,7 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
             <div className="p-4 border-b border-slate-200 dark:border-dark-800 flex items-center justify-between">
               <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <Target size={16} className="text-emerald-500" />
-                {t('Mahsulotlar kesimida Reja vs Haqiqiy', 'План vs Факт по продукции', 'Plan vs Actual by Product')}
+                {t('Mahsulotlar kesimida kunlik reja', 'Дневной план по продукции', 'Daily Plan by Product')}
               </h4>
             </div>
             {rows.length === 0 ? (

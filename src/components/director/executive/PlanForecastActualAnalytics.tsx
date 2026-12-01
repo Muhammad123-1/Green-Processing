@@ -12,7 +12,7 @@ export default function PlanForecastActualAnalytics() {
   const viewSwitcher = (
     <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-2xl p-2 flex flex-wrap items-center gap-2 shadow-xs">
       {[
-        { id: 'dailyPlan' as const, label: formatDirector('Kunlik Reja vs Haqiqiy', 'План vs Факт (Производство)', 'Production Plan vs Actual') },
+        { id: 'dailyPlan' as const, label: formatDirector('Kunlik Reja', 'Дневной план', 'Daily Plan') },
         { id: 'prices' as const, label: formatDirector('Mahsulot Narxlari Dinamikasi', 'Аналитика цен закупок', 'Purchase Price Analytics') },
       ].map((v) => (
         <button

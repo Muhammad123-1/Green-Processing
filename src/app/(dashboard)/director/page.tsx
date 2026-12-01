@@ -1181,7 +1181,7 @@ export default function DirectorPage() {
     return actions.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   }, [selectedEmployee, details, directorLang])
 
-  if (!data || (data.hasData === false && !activeModal)) {
+  if (!data) {
     return (
       <div className="space-y-6 max-w-7xl mx-auto pb-12">
         {/* Styled Header & Interactive Period Bar */}
@@ -1607,6 +1607,19 @@ export default function DirectorPage() {
       )}
       </div>
 
+      {data.hasData === false ? (
+        <div
+          className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 p-8 text-center text-sm font-medium text-slate-600 dark:text-slate-300 shadow-sm"
+          role="status"
+        >
+          {formatDual(
+            "Tanlangan davr uchun ma'lumotlar topilmadi.",
+            "Данные за выбранный период не найдены.",
+            "No data found for the selected period."
+          )}
+        </div>
+      ) : (
+        <>
       {/* ========================================================================= */}
       {/* 3.5. PRIMARY OPERATIONAL CONTROLS: PRIXOD, RASXOD & BRAK */}
       {/* ========================================================================= */}
@@ -2445,6 +2458,8 @@ export default function DirectorPage() {
         </div>
       </div>
       </div>
+        </>
+      )}
 
       {/* ========================================================================= */}
       {/* 5. DRILL-DOWN MODAL FOR DEPARTMENTS / AUDIT */}
