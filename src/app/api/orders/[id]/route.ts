@@ -1,11 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getSession } from '@/app/actions/auth'
+import { canLinkSupplyReceipts, canManagePurchaseOrders } from '@/lib/supplyAuth'
 import { invalidateSupplyDashboardCache } from '@/lib/supplyDashboardCache'
+import { tashkentDate } from '@/lib/reportPeriod'
 
 type Params = { params: Promise<{ id: string }> }
 
 export async function PUT(request: NextRequest, { params }: Params) {
   try {
+    const session = await getSession()
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (!canManagePurchaseOrders(session.role) && !canLinkSupplyReceipts(session.role)) {
+      return NextResponse.json({ error: 'Ruxsat yo‘q (RBAC)' }, { status: 403 })
+    }
     const { id } = await params
     const numId = parseInt(id)
     if (isNaN(numId)) {
@@ -54,8 +64,9 @@ export async function PUT(request: NextRequest, { params }: Params) {
       include: { product: true }
     })
 
-    // If syncArrival is requested and quantity is delivered, record into ShopArrival if not exists
-    if (body.syncArrival && updateData.deliveredQuantity && updateData.deliveredQuantity > 0) {
+    // If syncArrival is requested, record ONLY accepted usable quantity into ShopArrival (never rejected qty!)
+    const usableAccepted = updateData.acceptedQuantity ?? order.acceptedQuantity ?? 0
+    if (body.syncArrival && usableAccepted > 0) {
       try {
         const batchTag = body.arrivalBatch?.trim() || `PRX-ORD-${order.id}`
         const existingArr = await prisma.shopArrival.findFirst({
@@ -65,14 +76,16 @@ export async function PUT(request: NextRequest, { params }: Params) {
           }
         })
         if (!existingArr) {
-          const today = new Date().toISOString().split('T')[0]
+          const today = tashkentDate()
           await prisma.shopArrival.create({
             data: {
               date: today,
               nomenclature: order.product.name,
-              quantity: updateData.deliveredQuantity,
+              quantity: usableAccepted,
               supplier: order.supplierName || 'Ta\'minotchi',
-              batch: batchTag
+              batch: batchTag,
+              finalDecision: 'Принято',
+              editReason: (order.rejectedQuantity || 0) > 0 ? `Qabulda rad etilgan: ${order.rejectedQuantity}` : null
             }
           })
         }
@@ -94,10 +107,31 @@ export async function PUT(request: NextRequest, { params }: Params) {
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
+    const session = await getSession()
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (!canManagePurchaseOrders(session.role)) {
+      return NextResponse.json({ error: 'Ruxsat yo‘q (RBAC)' }, { status: 403 })
+    }
     const { id } = await params
     const numId = parseInt(id)
     if (isNaN(numId)) {
       return NextResponse.json({ error: 'Noto\'g\'ri buyurtma ID' }, { status: 400 })
+    }
+
+    const existing = await prisma.order.findUnique({
+      where: { id: numId },
+      include: { inspections: { select: { id: true } } },
+    })
+    if (!existing) {
+      return NextResponse.json({ error: 'Buyurtma topilmadi' }, { status: 404 })
+    }
+    if (existing.inspections.length > 0 || (existing.acceptedQuantity || 0) > 0) {
+      return NextResponse.json(
+        { error: 'Tasdiqlangan qabulga ega buyurtmani o‘chirib bo‘lmaydi; bekor qilish (CANCELLED) dan foydalaning' },
+        { status: 409 }
+      )
     }
 
     await prisma.order.delete({

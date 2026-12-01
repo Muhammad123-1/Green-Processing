@@ -37,6 +37,8 @@ export async function GET(req: NextRequest) {
             select: {
               id: true,
               quantity: true,
+              acceptedQuantity: true,
+              rejectedQuantity: true,
               status: true,
               rating: true,
               conclusion: true,
@@ -64,6 +66,7 @@ export async function GET(req: NextRequest) {
           supplierName: true,
           productName: true,
           warehouseKg: true,
+          rejectionActNumber: true,
           decisionRating: true,
           actDate: true,
           notes: true
@@ -99,68 +102,62 @@ export async function GET(req: NextRequest) {
       const productsMap: Record<string, number> = {}
 
       sup.inspections.forEach((ins: any) => {
-        const qty = ins.quantity || 0
+        if (ins.status === 'PENDING') return
+        const acc = ins.acceptedQuantity ?? (ins.status === 'REJECTED' ? 0 : ins.quantity || 0)
+        const rej = ins.rejectedQuantity ?? (ins.status === 'REJECTED' ? ins.quantity || 0 : 0)
+        const qty = (ins.acceptedQuantity != null || ins.rejectedQuantity != null) ? (acc + rej) : (ins.quantity || 0)
         totalDeliveredKg += qty
-        
+        totalAcceptedKg += acc
+        totalRejectedKg += rej
+
         if (ins.product?.name) {
           productsMap[ins.product.name] = (productsMap[ins.product.name] || 0) + qty
         }
-
         if (ins.rating) {
           totalRating += ins.rating
           ratedDeliveries++
         }
-
-        if (ins.status === 'ACCEPTED') {
-          totalAcceptedKg += qty
-        } else if (ins.status === 'REJECTED') {
-          totalRejectedKg += qty
-        } else if (ins.status === 'CONDITIONAL') {
-          totalAcceptedKg += qty * 0.85
-          totalRejectedKg += qty * 0.15
-        }
       })
 
-      // If no inspections in Inspection table, use IncomingRawMaterialAct
-      const supActs = actsBySup.get(sup.name.trim().toLowerCase()) || 
+      const supActs = actsBySup.get(sup.name.trim().toLowerCase()) ||
                       actsBySup.get((sup.shortName || '').trim().toLowerCase()) || []
 
       if (supActs.length > 0) {
         totalDeliveries += supActs.length
         supActs.forEach((act: any) => {
           const qty = act.warehouseKg || 0
-          totalDeliveredKg += qty
-          if (act.productName) {
+          // Only verified accepted (rating >= 4) or verified rejected (rating === 2); skip conditional/unverified ratings from numerator/denominator guesses
+          if (act.decisionRating === 2) {
+            totalDeliveredKg += qty
+            totalRejectedKg += qty
+          } else if (act.decisionRating >= 4) {
+            totalDeliveredKg += qty
+            totalAcceptedKg += qty
+          }
+          if (act.productName && qty > 0) {
             productsMap[act.productName] = (productsMap[act.productName] || 0) + qty
           }
           if (act.decisionRating) {
             totalRating += act.decisionRating
             ratedDeliveries++
           }
-          if (act.decisionRating === 2) {
-            totalRejectedKg += qty
-          } else if (act.decisionRating === 3) {
-            totalAcceptedKg += qty * 0.85
-            totalRejectedKg += qty * 0.15
-          } else {
-            totalAcceptedKg += qty
-          }
         })
       }
 
-      const avgRating = ratedDeliveries > 0 ? totalRating / ratedDeliveries : null;
+      const avgRating = ratedDeliveries > 0 ? totalRating / ratedDeliveries : null
 
-      // Add defect logs kg
-      const defectKg = sup.defects?.reduce((sum: number, d: any) => sum + (d.quantity || 0), 0) || 0
-      totalRejectedKg += defectKg
+      // Compute qualityScore strictly on verifiable inspected incoming denominator (no fake 100% fallback!)
+      const comparableDenom = totalAcceptedKg + totalRejectedKg
+      const qualityScore = comparableDenom > 0
+        ? parseFloat(Math.max(0, Math.min(100, (totalAcceptedKg / comparableDenom) * 100)).toFixed(2))
+        : null
 
-      const qualityScore = totalDeliveredKg > 0 
-        ? Math.max(0, Math.min(100, (totalAcceptedKg / (totalDeliveredKg + defectKg)) * 100))
-        : 100
-
-      let grade = 'EXCELLENT' // EXCELLENT (>=95), GOOD (85-94), WARNING (<85)
-      if (qualityScore < 85) grade = 'WARNING'
-      else if (qualityScore < 95) grade = 'GOOD'
+      let grade: 'EXCELLENT' | 'GOOD' | 'WARNING' | 'INSUFFICIENT_DATA' = 'INSUFFICIENT_DATA'
+      if (qualityScore !== null) {
+        if (qualityScore < 85) grade = 'WARNING'
+        else if (qualityScore < 95) grade = 'GOOD'
+        else grade = 'EXCELLENT'
+      }
 
       return {
         supplierId: sup.id,
@@ -173,23 +170,28 @@ export async function GET(req: NextRequest) {
         totalAcceptedKg: Math.round(totalAcceptedKg),
         totalRejectedKg: Math.round(totalRejectedKg),
         defectCount: (sup.defects?.length || 0),
-        qualityScore: parseFloat(qualityScore.toFixed(1)),
+        qualityScore,
         avgRating,
         products: Object.keys(productsMap).join(', '),
         grade
       }
     })
 
-    // Sort by qualityScore ascending or descending
+    // Sort by totalDeliveredKg descending
     scores.sort((a, b) => b.totalDeliveredKg - a.totalDeliveredKg)
+    const ratedSuppliers = scores.filter((s) => s.qualityScore !== null)
 
     return NextResponse.json({
       data: scores,
       summary: {
         totalSuppliers: suppliers.length,
+        ratedSuppliersCount: ratedSuppliers.length,
         trustedCount: scores.filter(s => s.grade === 'EXCELLENT').length,
         warningCount: scores.filter(s => s.grade === 'WARNING').length,
-        avgScore: scores.length > 0 ? parseFloat((scores.reduce((acc, s) => acc + s.qualityScore, 0) / scores.length).toFixed(1)) : 100
+        unratedCount: scores.filter(s => s.grade === 'INSUFFICIENT_DATA').length,
+        avgScore: ratedSuppliers.length > 0
+          ? parseFloat((ratedSuppliers.reduce((acc, s) => acc + (s.qualityScore || 0), 0) / ratedSuppliers.length).toFixed(2))
+          : null
       }
     })
   } catch (error) {

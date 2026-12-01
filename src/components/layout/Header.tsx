@@ -104,8 +104,8 @@ const getPageInfo = (pathname: string, t: any, formatDual: any) => {
       subtitle: formatDual("Korxonadan kelgan xarid buyurtmalari ro'yxati", "Список заказов на поставку от предприятия", "Factory purchase orders and delivery status") 
     },
     '/supply': { 
-      title: t('orders'), 
-      subtitle: t('ordersSub') 
+      title: formatDual("Ta'minot Markazi (Supply)", "Центр снабжения (Supply)", "Supply & Procurement Hub"), 
+      subtitle: formatDual("Ehtiyoj, PR/PO, Qabul aktlari va narx analitikasi", "Потребность, PR/PO, приёмка и аналитика цен", "Demand, PR/PO, deliveries & spend analytics") 
     },
     '/custom-tables': { 
       title: t('customTables'), 

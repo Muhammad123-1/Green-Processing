@@ -84,8 +84,22 @@ import DefectMaterialsAnalysis from '@/components/director/executive/DefectMater
 import ProductBalanceTable, { ProductBalanceItem } from '@/components/director/executive/ProductBalanceTable'
 import ProductLossDrawer from '@/components/director/executive/ProductLossDrawer'
 import CustomDropdown from '@/components/ui/CustomDropdown'
+import DateHierarchyFilter, {
+  createInitialDateHierarchyValue,
+  DateHierarchyFilterValue,
+  getDateHierarchyEffectiveRange,
+} from '@/components/director/DateHierarchyFilter'
 import { tashkentDate, resolveReportPeriod } from '@/lib/reportPeriod'
 import { translateProductName } from '@/lib/directorLocalization'
+import { resolveLocalizedProductName } from '@/lib/productI18n'
+import { formatDailyConsumption } from '@/lib/warehouseStockMetrics'
+import {
+  getMonthWeeks,
+  getYearMonths,
+  getDefaultSelectionForYear,
+  getDefaultSelectionForMonth,
+  getDefaultSelectionForWeek,
+} from '@/lib/calendarWeeks'
 
 export interface WeekOption {
   weekNum: number
@@ -98,82 +112,32 @@ export interface WeekOption {
 }
 
 const getWeeksForMonth = (year: number, monthIndex: number): WeekOption[] => {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const fmt = (d: Date) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`
-  const toYMD = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-
-  const monthNamesUz = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr']
-  const monthNamesRu = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
-  const monthNamesEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-  const weeks: WeekOption[] = []
-  const lastDay = new Date(year, monthIndex + 1, 0)
-
-  let curr = new Date(year, monthIndex, 1)
-  const day = curr.getDay()
-  const diffToMon = day === 0 ? -6 : 1 - day
-  curr.setDate(curr.getDate() + diffToMon)
-
-  let weekNum = 1
-  while (true) {
-    const mon = new Date(curr)
-    const sat = new Date(mon)
-    sat.setDate(mon.getDate() + 6)
-
-    if (mon.getMonth() > monthIndex && mon.getFullYear() === year) break
-    if (mon.getFullYear() > year) break
-
-    const mNameUz = monthNamesUz[monthIndex]
-    const mNameRu = monthNamesRu[monthIndex]
-    const mNameEn = monthNamesEn[monthIndex]
-
-    weeks.push({
-      weekNum,
-      labelUz: `${mNameUz} ${weekNum}-haftasi (${fmt(mon)} - ${fmt(sat)})`,
-      labelRu: `${weekNum}-я неделя ${mNameRu} (${fmt(mon)} - ${fmt(sat)})`,
-      labelEn: `${mNameEn} Week ${weekNum} (${fmt(mon)} - ${fmt(sat)})`,
-      shortLabel: `${fmt(mon)} - ${fmt(sat)}`,
-      from: toYMD(mon),
-      to: toYMD(sat),
-    })
-
-    curr.setDate(curr.getDate() + 7)
-    weekNum++
-    if (curr > lastDay && curr.getMonth() !== monthIndex) break
-  }
-
-  return weeks
+  return getMonthWeeks(year, monthIndex + 1).map((w) => ({
+    weekNum: w.weekNumber,
+    labelUz: w.labelUz,
+    labelRu: w.labelRu,
+    labelEn: w.labelEn,
+    shortLabel: w.shortLabel,
+    from: w.from,
+    to: w.to,
+  }))
 }
 
 const getAllYearMonths = (year = Number(tashkentDate().slice(0, 4))) => {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const toYMD = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-
-  const monthNamesUz = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr']
-  const monthNamesRu = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
-  const monthNamesEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-  const months: Array<{ labelUz: string; labelRu: string; labelEn: string; from: string; to: string; yearMonth: string; monthIndex: number }> = []
-
-  for (let m = 0; m < 12; m++) {
-    const d = new Date(year, m, 1)
-    const lastDay = new Date(year, m + 1, 0)
-    months.push({
-      monthIndex: m,
-      labelUz: monthNamesUz[m],
-      labelRu: monthNamesRu[m],
-      labelEn: monthNamesEn[m],
-      from: toYMD(d),
-      to: toYMD(lastDay),
-      yearMonth: `${year}-${pad(m + 1)}`,
-    })
-  }
-  return months
+  return getYearMonths(year).map((m) => ({
+    monthIndex: m.month - 1,
+    labelUz: m.labelUz,
+    labelRu: m.labelRu,
+    labelEn: m.labelEn,
+    from: m.from,
+    to: m.to,
+    yearMonth: m.yearMonth,
+  }))
 }
 
 const getAvailableYears = () => {
   const year = Number(tashkentDate().slice(0, 4))
-  return Array.from({ length: 12 }, (_, i) => year - 10 + i).map(y => ({ label: String(y), year: y, from: `${y}-01-01`, to: `${y}-12-31` }))
+  return Array.from({ length: 6 }, (_, i) => year - 4 + i).map(y => ({ label: String(y), year: y, from: `${y}-01-01`, to: `${y}-12-31` }))
 }
 
 const getTodayDateInfo = () => {
@@ -190,26 +154,32 @@ export default function DirectorPage() {
   const dateLocale: string = directorLang === 'ru' ? 'ru-RU' : directorLang === 'en' ? 'en-US' : 'uz-UZ'
 
   // Period state
-  const [period, setPeriod] = useState<'today' | 'week' | 'month' | 'year' | 'all' | 'custom'>('all')
+  const [period, setPeriod] = useState<'today' | 'week' | 'month' | 'year' | 'all' | 'custom' | 'hierarchy'>('all')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
+  const [dateHierarchy, setDateHierarchy] = useState<DateHierarchyFilterValue>(() => createInitialDateHierarchyValue())
 
-  // Sub-interval states: all 12 months & monthly weeks
+  // Sub-interval states: all 12 months & intra-month weeks
   const allYearMonths = useMemo(() => getAllYearMonths(Number(tashkentDate().slice(0, 4))), [])
   const availableYears = useMemo(() => getAvailableYears(), [])
 
-  // Selected month index for the "Hafta" selector (default 10 = Noyabr)
+  // Selected month index for the "Hafta" selector
   const [selectedWeekMonthIndex, setSelectedWeekMonthIndex] = useState(Number(tashkentDate().slice(5, 7)) - 1)
   const currentMonthWeeks = useMemo(() => getWeeksForMonth(Number(tashkentDate().slice(0, 4)), selectedWeekMonthIndex), [selectedWeekMonthIndex])
 
   const [selectedWeek, setSelectedWeek] = useState<WeekOption>(() => {
-    const novWeeks = getWeeksForMonth(Number(tashkentDate().slice(0, 4)), Number(tashkentDate().slice(5, 7)) - 1)
-    return novWeeks.find(w => w.from <= tashkentDate() && w.to >= tashkentDate()) || novWeeks[0] // Noyabr 3-haftasi (16.11.2026 - 21.11.2026)
+    const curWeeks = getWeeksForMonth(Number(tashkentDate().slice(0, 4)), Number(tashkentDate().slice(5, 7)) - 1)
+    return curWeeks.find(w => w.from <= tashkentDate() && w.to >= tashkentDate()) || curWeeks[curWeeks.length - 1]
   })
-  const [selectedMonth, setSelectedMonth] = useState(() => allYearMonths[Number(tashkentDate().slice(5, 7)) - 1]) // Noyabr 2026
+  const [selectedMonth, setSelectedMonth] = useState(() => allYearMonths[Number(tashkentDate().slice(5, 7)) - 1])
   const [selectedYear, setSelectedYear] = useState(availableYears.find(y => y.year === Number(tashkentDate().slice(0, 4)))!)
 
   const getEffectiveRange = useCallback(() => {
+    if (period === 'hierarchy') {
+      const eff = getDateHierarchyEffectiveRange(dateHierarchy)
+      const label = directorLang === 'ru' ? eff.labelRu : directorLang === 'en' ? eff.labelEn : eff.labelUz
+      return { from: eff.from, to: eff.to, label }
+    }
     if (period === 'today') {
       const today = getTodayDateInfo()
       return { from: today.from, to: today.to, label: today.label }
@@ -229,7 +199,7 @@ export default function DirectorPage() {
       return { from: customFrom, to: customTo, label: `${customFrom} - ${customTo}` }
     }
     return { from: '', to: '', label: formatDual('Barcha davr', 'Все время', 'All time') }
-  }, [period, selectedWeek, selectedMonth, selectedYear, customFrom, customTo, directorLang, formatDual])
+  }, [period, dateHierarchy, selectedWeek, selectedMonth, selectedYear, customFrom, customTo, directorLang, formatDual])
 
   // Executive 1-Page Summary Report Modal State
   const [showSummaryReportModal, setShowSummaryReportModal] = useState(false)
@@ -248,7 +218,7 @@ export default function DirectorPage() {
   const [loading, setLoading] = useState(true)
   const [rawData, setData] = useState<any>(null)
   const [dataKey, setDataKey] = useState('')
-  const reportKey = JSON.stringify([period, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
+  const reportKey = JSON.stringify([period, dateHierarchy, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
   const data = dataKey === reportKey ? rawData : null
   const requestVersion = useRef(0)
   const requestController = useRef<AbortController | null>(null)
@@ -343,8 +313,9 @@ export default function DirectorPage() {
     setSelectedProduct(null); setSelectedOperationItem(null); setChartDrillModal(null)
     try {
       const { from: effFrom, to: effTo } = getEffectiveRange()
+      const apiPeriod = period === 'hierarchy' ? (dateHierarchy.mode === 'all' ? 'all' : 'custom') : period
       const params = new URLSearchParams({
-        period,
+        period: apiPeriod,
         discrepancyThreshold: thresholds.discrepancyThreshold.toString(),
         minYieldThreshold: thresholds.minYieldThreshold.toString(),
         maxRejectThreshold: thresholds.maxRejectThreshold.toString(),
@@ -386,7 +357,7 @@ export default function DirectorPage() {
   useEffect(() => {
     fetchData()
     return () => requestController.current?.abort()
-  }, [period, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
+  }, [period, dateHierarchy, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
 
   // Lazy load archive events for director modal
   useEffect(() => {
@@ -1295,6 +1266,7 @@ export default function DirectorPage() {
             { id: 'week', label: formatDual('Hafta', 'Неделя', 'Week') },
             { id: 'month', label: formatDual('Oy', 'Месяц', 'Month') },
             { id: 'year', label: formatDual('Yil', 'Год', 'Year') },
+            { id: 'hierarchy', label: formatDual('Kun tanlash', 'Выбор дня', 'By Day') },
             { id: 'all', label: formatDual('Barchasi', 'Все', 'All') },
             { id: 'custom', label: formatDual('Oraliq', 'Период', 'Custom') },
           ].map((tab) => (
@@ -1431,6 +1403,18 @@ export default function DirectorPage() {
           </div>
         )}
       </div>
+
+      {/* 7. INTERLINKED YIL -> OY -> HAFTA -> KUN BAR */}
+      {period === 'hierarchy' && (
+        <DateHierarchyFilter
+          value={dateHierarchy}
+          onChange={(next) => {
+            setDateHierarchy(next)
+            setPeriod('hierarchy')
+          }}
+          lang={directorLang}
+        />
+      )}
 
       {/* ========================================================================= */}
       {/* 3. SUSPICIOUS ALERTS BANNER (IF ANY ANOMALIES DETECTED) */}
@@ -2438,19 +2422,45 @@ export default function DirectorPage() {
                           {formatDual("Jami xomashyo qoldig'i", "Всего сырья на складе", "Total Raw Stock")}
                         </span>
                         <div className="text-xl font-black text-slate-900 dark:text-white mt-1 font-mono">
-                          {kpis?.warehouse?.totalInventoryKg ? `${(kpis.warehouse.totalInventoryKg / 1000).toFixed(1)} tn` : '-'}
+                          {kpis?.warehouse?.primaryByUnit?.kg?.knownCount > 0
+                            ? `${(kpis.warehouse.primaryByUnit.kg.partialKnownQty / 1000).toFixed(1)} tn`
+                            : kpis?.warehouse?.totalInventoryKg != null
+                              ? `${(kpis.warehouse.totalInventoryKg / 1000).toFixed(1)} tn`
+                              : '—'}
                           <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-2 font-sans">
-                            ({kpis?.warehouse?.totalInventoryKg?.toLocaleString() ?? '—'} kg)
+                            ({(kpis?.warehouse?.primaryByUnit?.kg?.partialKnownQty ?? kpis?.warehouse?.totalInventoryKg)?.toLocaleString() ?? '—'} kg)
                           </span>
                         </div>
+                        {kpis?.warehouse?.primaryByUnit?.kg?.isPartial && (
+                          <span className="text-[10px] text-amber-600 dark:text-amber-400 block mt-0.5 font-semibold">
+                            {formatDual(
+                              `Qisman: ${kpis.warehouse.primaryByUnit.kg.knownCount}/${kpis.warehouse.primaryByUnit.kg.knownCount + kpis.warehouse.primaryByUnit.kg.unknownCount} ta mahsulot`,
+                              `Частично: ${kpis.warehouse.primaryByUnit.kg.knownCount}/${kpis.warehouse.primaryByUnit.kg.knownCount + kpis.warehouse.primaryByUnit.kg.unknownCount} поз.`,
+                              `Partial: ${kpis.warehouse.primaryByUnit.kg.knownCount}/${kpis.warehouse.primaryByUnit.kg.knownCount + kpis.warehouse.primaryByUnit.kg.unknownCount} items`
+                            )}
+                          </span>
+                        )}
                       </div>
                       <div className="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800/40">
                         <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider block">
                           {formatDual("Ikkilamchi mahsulotlar", "Вторичные материалы", "Secondary Products")}
                         </span>
                         <div className="text-xl font-black text-blue-700 dark:text-blue-300 mt-1 font-mono">
-                          {(kpis?.warehouse?.totalInventoryDona || 0).toLocaleString()} dona
+                          {kpis?.warehouse?.secondaryByUnit?.dona?.knownCount > 0
+                            ? `${kpis.warehouse.secondaryByUnit.dona.partialKnownQty.toLocaleString()} dona`
+                            : kpis?.warehouse?.totalInventoryDona != null
+                              ? `${kpis.warehouse.totalInventoryDona.toLocaleString()} dona`
+                              : '—'}
                         </div>
+                        {kpis?.warehouse?.secondaryByUnit?.dona?.unknownCount > 0 && (
+                          <span className="text-[10px] text-slate-500 block mt-0.5">
+                            {formatDual(
+                              `Noma'lum: ${kpis.warehouse.secondaryByUnit.dona.unknownCount} ta`,
+                              `Неизвестно: ${kpis.warehouse.secondaryByUnit.dona.unknownCount} поз.`,
+                              `Unknown: ${kpis.warehouse.secondaryByUnit.dona.unknownCount} items`
+                            )}
+                          </span>
+                        )}
                       </div>
                       <div className="p-3.5 rounded-2xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800/40">
                         <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider block">
@@ -2466,6 +2476,11 @@ export default function DirectorPage() {
                           <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
                             {kpis?.warehouse?.outOfStockCount || 0} {formatDual("tugagan", "закончилось", "empty")}
                           </span>
+                          {(kpis?.warehouse?.unknownStockCount || 0) > 0 && (
+                            <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-slate-200 text-slate-700 dark:bg-dark-750 dark:text-slate-300">
+                              {kpis.warehouse.unknownStockCount} {formatDual("noma'lum", "неизвестно", "unknown")}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/40">
@@ -2475,6 +2490,13 @@ export default function DirectorPage() {
                         <div className="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-1 font-mono">
                           {filteredProducts.length} {formatDual("xil mahsulot", "вид. сырья", "items")}
                         </div>
+                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                          {directorLang === 'ru'
+                            ? kpis?.warehouse?.scopeLabel?.ru || 'Все позиции активного периода'
+                            : directorLang === 'en'
+                              ? kpis?.warehouse?.scopeLabel?.en || 'All items in active scope'
+                              : kpis?.warehouse?.scopeLabel?.uz || 'Tanlangan davrdagi faol nomenklatura'}
+                        </span>
                       </div>
                     </div>
 
@@ -2554,36 +2576,32 @@ export default function DirectorPage() {
                                     </span>
                                     <div>
                                       <span className="block font-bold text-slate-900 dark:text-white">
-                                        {translateProductName(directorLang === 'ru' ? p.nameRu || p.name : directorLang === 'en' ? p.nameEn || p.name : p.nameUz || p.name, directorLang)}
+                                        {resolveLocalizedProductName({ rawName: p.name, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, lang: directorLang })}
                                       </span>
                                     </div>
                                   </div>
                                 </td>
-                                <td className="p-3 text-center font-bold font-mono">{p.currentStock} {p.unit}</td>
+                                <td className="p-3 text-center font-bold font-mono">
+                                  {p.currentStock != null ? `${p.currentStock.toLocaleString()} ${p.unit}` : '—'}
+                                </td>
                                 <td className="p-3 text-center text-slate-500 text-xs">
                                   {p.approvedMaxStorageDays ? (
-                                    <span className="font-semibold text-slate-700 dark:text-slate-200">{p.approvedMaxStorageDays} kun</span>
-                                  ) : p.unit === 'dona' || p.unit === 'litr' || p.isNonPerishable || /kimyo|tara|qadoq|dezinfek/i.test(p.category || '') || /вода|хлор|уксус|кислот|сорбат|бензоат|соль|туз|divosan|suma|пакет|каробк|коробк|перчатк|бахил|шапка|халат/i.test(p.name || '') ? (
-                                    <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-dark-800 text-slate-400">
-                                      {formatDual("Uzoq muddatli (Tara/Kimyo)", "Долгосрочный (Тара/Химия)", "Long-term (Pkg/Chem)")}
-                                    </span>
+                                    <span className="font-semibold text-slate-700 dark:text-slate-200">{p.approvedMaxStorageDays} {formatDual("kun", "дн.", "days")}</span>
                                   ) : (
                                     <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-dark-800 text-slate-400">
-                                      {formatDual("Standart 30 kun", "Стандарт 30 дней", "Standard 30 days")}
+                                      {formatDual("Saqlash muddati belgilanmagan", "Срок хранения не задан", "Storage limit not set")}
                                     </span>
                                   )}
                                 </td>
                                 <td className="p-3 text-center font-mono text-slate-700 dark:text-slate-300">
-                                  {p.avgDailyConsumptionKg ? `${p.avgDailyConsumptionKg} ${p.unit}/kun` : '—'}
+                                  {p.avgDailyConsumptionKg != null ? `${formatDailyConsumption(p.avgDailyConsumptionKg, directorLang)} ${p.unit}/${formatDual("kun", "день", "day")}` : '—'}
                                 </td>
                                 <td className="p-3 text-center font-mono text-indigo-600 dark:text-indigo-400">
-                                  {p.maxRecommendedStockKg ? `${p.maxRecommendedStockKg} ${p.unit}` : '—'}
+                                  {p.maxRecommendedStockKg != null ? `${p.maxRecommendedStockKg.toLocaleString()} ${p.unit}` : '—'}
                                 </td>
                                 <td className="p-3 text-center font-mono">
                                   {p.stockCoverageDays != null ? (
-                                    `${p.stockCoverageDays} kun (${p.stockCoverageWeeks ?? '-'} hafta)`
-                                  ) : (p.isNonPerishable || p.unit === 'dona' || p.unit === 'litr') && p.currentStock > 0 ? (
-                                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{formatDual("Zaxira yetarli", "Запас достаточный", "Sufficient")}</span>
+                                    `${formatDailyConsumption(p.stockCoverageDays, directorLang)} ${formatDual("kun", "дн.", "d")} (${p.stockCoverageWeeks ?? '—'} ${formatDual("hafta", "нед.", "w")})`
                                   ) : (
                                     '—'
                                   )}
@@ -2593,11 +2611,16 @@ export default function DirectorPage() {
                                     p.status === 'SUFFICIENT' ? 'bg-emerald-100 text-emerald-800' :
                                     p.status === 'EXCESS' ? 'bg-purple-100 text-purple-800' :
                                     p.status === 'LOW' ? 'bg-amber-100 text-amber-800' :
-                                    'bg-red-100 text-red-800'
+                                    p.status === 'OUT_OF_STOCK' ? 'bg-red-100 text-red-800' :
+                                    p.status === 'NEGATIVE_INTEGRITY_ERROR' ? 'bg-rose-200 text-rose-900' :
+                                    'bg-slate-100 text-slate-600 dark:bg-dark-800 dark:text-slate-400'
                                   }`}>
-                                    {p.status === 'SUFFICIENT' ? '🟢 Yetarli' :
-                                     p.status === 'EXCESS' ? '🟣 Ortiqcha (Me’yordan ko‘p)' :
-                                     p.status === 'LOW' ? '🟡 Kam qolgan' : '🔴 Tugagan'}
+                                    {p.status === 'SUFFICIENT' ? formatDual('🟢 Yetarli', '🟢 В норме', '🟢 Sufficient') :
+                                     p.status === 'EXCESS' ? formatDual('🟣 Ortiqcha (Me’yordan ko‘p)', '🟣 Избыток', '🟣 Excess') :
+                                     p.status === 'LOW' ? formatDual('🟡 Kam qolgan', '🟡 Мало', '🟡 Low') :
+                                     p.status === 'OUT_OF_STOCK' ? formatDual('🔴 Tugagan', '🔴 Закончилось', '🔴 Out of stock') :
+                                     p.status === 'NEGATIVE_INTEGRITY_ERROR' ? formatDual('⚠ Manfiy qoldiq', '⚠ Отриц. остаток', '⚠ Negative error') :
+                                     formatDual('⚪ Ma’lumot yetarli emas', '⚪ Мало данных', '⚪ Insufficient data')}
                                   </span>
                                 </td>
                               </tr>
@@ -3633,6 +3656,33 @@ export default function DirectorPage() {
               {/* SECTION: OPERATIONS (DEDICATED VIEW FOR KIRIM, CHIQIM, BRAK, OR OMBOR) */}
               {activeModal === 'operations' && (
                 <div className="space-y-4">
+                  {/* Interlinked Year -> Month -> Week -> Day + Custom Range Filter */}
+                  <DateHierarchyFilter
+                    value={
+                      period === 'hierarchy'
+                        ? dateHierarchy
+                        : period === 'custom'
+                          ? { ...dateHierarchy, mode: 'custom', customFrom, customTo }
+                          : period === 'all'
+                            ? { ...dateHierarchy, mode: 'all' }
+                            : dateHierarchy
+                    }
+                    onChange={(next) => {
+                      setDateHierarchy(next)
+                      if (next.mode === 'all') setPeriod('all')
+                      else if (next.mode === 'custom') {
+                        setCustomFrom(next.customFrom)
+                        setCustomTo(next.customTo)
+                        setPeriod('custom')
+                      } else {
+                        setPeriod('hierarchy')
+                      }
+                    }}
+                    lang={directorLang}
+                    allowAllOption
+                    compact
+                  />
+
                   {/* Dedicated Operation Banner */}
                   <div className="bg-slate-50 dark:bg-dark-800/60 p-4 rounded-2xl border border-slate-200 dark:border-dark-700 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -3737,10 +3787,12 @@ export default function DirectorPage() {
                     />
                   )}
 
-                  {/* 3. BRAK: Dedicated Defect Analysis */}
+                  {/* 3. BRAK: Dedicated Defect Analysis (Product -> Batch -> Act 3-Level Drill-Down) */}
                   {operationsTab === 'brak' && (
                     <DefectMaterialsAnalysis
                       items={operationsSummary?.brak?.items || []}
+                      dateFrom={getEffectiveRange().from}
+                      dateTo={getEffectiveRange().to}
                       lang={directorLang}
                     />
                   )}

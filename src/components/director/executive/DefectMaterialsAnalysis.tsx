@@ -1,30 +1,40 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
-  ChevronLeft,
+  ArrowLeft,
   ChevronRight,
   FileText,
   Layers,
+  Loader2,
+  Package,
+  RefreshCw,
   Search,
   ShieldAlert,
   X,
-  Scale,
-  Boxes,
-  ArrowUp,
-  ArrowDown,
-  ArrowUpDown,
-  Sparkles,
 } from 'lucide-react'
 import {
-  resolveProductMeta,
-  getLocalizedName,
-  getTrilingualInfo,
-  formatTrilingualProductName,
-  ProductMeta,
-  ProductCategory,
-} from '@/lib/productTaxonomy'
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {
+  DefectLevel1Product,
+  DefectLevel2Batch,
+  DefectLevel3Act,
+} from '@/lib/defectAnalyticsService'
+import { matchesMultilingualSearch } from '@/lib/productI18n'
+import DateHierarchyFilter, {
+  createInitialDateHierarchyValue,
+  DateHierarchyFilterValue,
+  getDateHierarchyEffectiveRange,
+} from '@/components/director/DateHierarchyFilter'
+import { tashkentDate } from '@/lib/reportPeriod'
 
 export interface DefectItem {
   id: string
@@ -50,714 +60,486 @@ interface Props {
   lang?: string
 }
 
-export interface DefectProductSummary {
-  canonicalId: string
-  name: string
-  rawNames: Set<string>
-  meta: ProductMeta
-  count: number
-  totalQty: number
-  unit: string
-  category: ProductCategory
-  reasons: Set<string>
-}
+export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', lang = 'uz' }: Props) {
+  const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
+  const todayStr = tashkentDate()
 
-export default function DefectMaterialsAnalysis({ items, dateFrom = '', dateTo = '', lang = 'uz' }: Props) {
-  const [fetchedItems, setFetchedItems] = useState<DefectItem[]>([])
-  const [loading, setLoading] = useState(false)
-  const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'PRIMARY' | 'SECONDARY' | 'kg' | 'dona'>('ALL')
-  const [selectedCanonicalId, setSelectedCanonicalId] = useState<string>('')
-  const [productSearch, setProductSearch] = useState<string>('')
-  const [search, setSearch] = useState<string>('')
-  const [selectedItem, setSelectedItem] = useState<DefectItem | null>(null)
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
-  const [page, setPage] = useState<number>(1)
-  const pageSize = 20
+  const [dateFilter, setDateFilter] = useState<DateHierarchyFilterValue>(() => {
+    const init = createInitialDateHierarchyValue(todayStr)
+    if (dateFrom || dateTo) return { ...init, mode: 'custom', customFrom: dateFrom, customTo: dateTo }
+    return { ...init, mode: 'all' }
+  })
 
-  // Auto-fetch if items are not passed via props
-  React.useEffect(() => {
-    if (items && items.length > 0) return
-    let cancelled = false
-    async function load() {
-      setLoading(true)
-      try {
-        const p = new URLSearchParams()
-        if (dateFrom) p.set('dateFrom', dateFrom)
-        if (dateTo) p.set('dateTo', dateTo)
-        const res = await fetch(`/api/director/wastage-logs?${p}`, { cache: 'no-store' })
-        const json = await res.json()
-        if (!cancelled && json?.records) {
-          const mapped: DefectItem[] = json.records.map((r: any) => ({
-            id: String(r.id),
-            type: 'BRAK',
-            defectNumber: r.incidentNumber || `BRK-${r.id}`,
-            productName: r.productName,
-            batchNumber: r.batchNumber || '',
-            quantityKg: Number(r.weightKg || 0),
-            unit: 'kg',
-            reason: r.reasonCategory || r.detailedComment || 'Sifat chetlanishi',
-            date: r.incidentDate,
-            responsible: r.responsiblePersonName || r.reportedByName || 'Sifat nazorati',
-            status: r.stage,
-          }))
-          setFetchedItems(mapped)
-        }
-      } catch (e) {
-        console.error('Failed to fetch defect items:', e)
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
+  useEffect(() => {
+    if (dateFrom || dateTo) {
+      setDateFilter((prev) => ({ ...prev, mode: 'custom', customFrom: dateFrom, customTo: dateTo }))
     }
-    load()
-    return () => {
-      cancelled = true
+  }, [dateFrom, dateTo])
+
+  const effectiveRange = useMemo(() => getDateHierarchyEffectiveRange(dateFilter, todayStr), [dateFilter, todayStr])
+
+  const [data, setData] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [unitFilter, setUnitFilter] = useState<'ALL' | 'kg' | 'dona'>('ALL')
+
+  // 3-Level Drill-Down States: Level 1 (Products) -> Level 2 (Batches) -> Level 3 (Acts)
+  const [selectedProduct, setSelectedProduct] = useState<DefectLevel1Product | null>(null)
+  const [selectedBatch, setSelectedBatch] = useState<DefectLevel2Batch | null>(null)
+  const [selectedAct, setSelectedAct] = useState<DefectLevel3Act | null>(null)
+
+  const loadAnalytics = useCallback(async () => {
+    setLoading(true)
+    try {
+      const p = new URLSearchParams()
+      if (effectiveRange.from) p.set('from', effectiveRange.from)
+      if (effectiveRange.to) p.set('to', effectiveRange.to)
+      if (dateFilter.mode === 'all') p.set('period', 'all')
+
+      const res = await fetch(`/api/director/defect-analytics?${p.toString()}`, { cache: 'no-store' })
+      const json = await res.json()
+      if (res.ok && json.success) {
+        setData(json)
+        setSelectedProduct(null)
+        setSelectedBatch(null)
+      }
+    } catch (e) {
+      console.error('Failed to load defect analytics:', e)
+    } finally {
+      setLoading(false)
     }
-  }, [items, dateFrom, dateTo])
+  }, [effectiveRange.from, effectiveRange.to, dateFilter.mode])
 
-  const effectiveItems = useMemo(() => {
-    return items && items.length > 0 ? items : fetchedItems
-  }, [items, fetchedItems])
+  useEffect(() => {
+    loadAnalytics()
+  }, [loadAnalytics])
 
-  // 1. Separate totals for KG and DONA
-  const totalKg = useMemo(() => {
-    return effectiveItems
-      .filter((i) => {
-        const meta = resolveProductMeta(i.productName)
-        return meta.unit === 'kg'
-      })
-      .reduce((sum, i) => sum + (i.quantityKg || 0), 0)
-  }, [effectiveItems])
+  const products: DefectLevel1Product[] = data?.products || []
+  const kpis = data?.kpis
 
-  const totalDona = useMemo(() => {
-    return effectiveItems
-      .filter((i) => {
-        const meta = resolveProductMeta(i.productName)
-        return meta.unit === 'dona'
-      })
-      .reduce((sum, i) => sum + (i.quantityKg || 0), 0)
-  }, [effectiveItems])
-
-  // 2. Group items by canonical product
-  const allProductsSummary = useMemo<DefectProductSummary[]>(() => {
-    const map = new Map<
-      string,
-      {
-        canonicalId: string
-        meta: ProductMeta
-        rawNames: Set<string>
-        count: number
-        totalQty: number
-        unit: string
-        category: ProductCategory
-        reasons: Set<string>
-      }
-    >()
-
-    effectiveItems.forEach((item) => {
-      const rawName = (item.productName || '').trim()
-      if (!rawName) return
-
-      const meta = resolveProductMeta(rawName)
-      const canonicalId = meta.canonicalId
-      const unit = meta.unit
-
-      let existing = map.get(canonicalId)
-      if (!existing) {
-        existing = {
-          canonicalId,
-          meta,
-          rawNames: new Set<string>(),
-          count: 0,
-          totalQty: 0,
-          unit,
-          category: meta.category,
-          reasons: new Set<string>(),
-        }
-        map.set(canonicalId, existing)
-      }
-
-      existing.rawNames.add(rawName)
-      existing.count += 1
-      existing.totalQty += item.quantityKg || 0
-      if (item.reason) existing.reasons.add(item.reason)
-    })
-
-    const groups: DefectProductSummary[] = Array.from(map.values()).map((g) => {
-      const localizedName = lang === 'ru' ? g.meta.ru : lang === 'en' ? g.meta.en : g.meta.uz
-      return {
-        canonicalId: g.canonicalId,
-        name: localizedName,
-        rawNames: g.rawNames,
-        meta: g.meta,
-        count: g.count,
-        totalQty: g.totalQty,
-        unit: g.unit,
-        category: g.category,
-        reasons: g.reasons,
-      }
-    })
-
-    // Strict Requirement 6: PRIMARY products first, SECONDARY products below!
-    return groups.sort((a, b) => {
-      if (a.category === 'PRIMARY' && b.category !== 'PRIMARY') return -1
-      if (a.category !== 'PRIMARY' && b.category === 'PRIMARY') return 1
-      return b.totalQty - a.totalQty
-    })
-  }, [effectiveItems, lang])
-
-  // Filter products by category tab & search
-  const visibleProductsSummary = useMemo(() => {
-    let list = allProductsSummary
-    if (categoryFilter === 'PRIMARY') {
-      list = list.filter((p) => p.category === 'PRIMARY')
-    } else if (categoryFilter === 'SECONDARY') {
-      list = list.filter((p) => p.category === 'SECONDARY')
-    } else if (categoryFilter === 'kg') {
-      list = list.filter((p) => p.unit === 'kg')
-    } else if (categoryFilter === 'dona') {
-      list = list.filter((p) => p.unit === 'dona')
-    }
-
-    if (productSearch.trim()) {
-      const q = productSearch.toLowerCase().trim()
-      list = list.filter((p) => {
-        const tri = getTrilingualInfo(p.meta.uz, lang)
-        return (
-          p.name.toLowerCase().includes(q) ||
-          p.meta.uz.toLowerCase().includes(q) ||
-          p.meta.ru.toLowerCase().includes(q) ||
-          p.meta.en.toLowerCase().includes(q) ||
-          tri.secondary.toLowerCase().includes(q)
+  const filteredProducts = useMemo(() => {
+    return products.filter((p) => {
+      if (unitFilter !== 'ALL' && p.unit !== unitFilter) return false
+      if (search.trim()) {
+        return matchesMultilingualSearch(
+          { id: p.productId, name: p.rawName, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, canonicalId: p.canonicalId },
+          search
         )
-      })
-    }
-    return list
-  }, [allProductsSummary, categoryFilter, productSearch, lang])
-
-  // Selected product summary stats
-  const selectedProductSummary = useMemo(() => {
-    if (!selectedCanonicalId) return null
-    return allProductsSummary.find((p) => p.canonicalId === selectedCanonicalId) || null
-  }, [allProductsSummary, selectedCanonicalId])
-
-  // Filtered records when a product is selected (Chronological Ascending Sort)
-  const filteredRecords = useMemo(() => {
-    if (!selectedCanonicalId || !selectedProductSummary) return []
-    const rawSet = selectedProductSummary.rawNames
-
-    const matches = effectiveItems.filter((item) => {
-      const rawName = (item.productName || '').trim()
-      if (!rawSet.has(rawName)) return false
-      if (!search) return true
-      const q = search.toLowerCase()
-      return (
-        item.batchNumber?.toLowerCase().includes(q) ||
-        item.defectNumber?.toLowerCase().includes(q) ||
-        item.reason?.toLowerCase().includes(q) ||
-        item.responsible?.toLowerCase().includes(q) ||
-        item.date?.includes(q)
-      )
-    })
-
-    const extractBatchNum = (str?: string) => {
-      const m = (str || '').match(/\b(\d+)\b/)
-      return m ? parseInt(m[1], 10) : 0
-    }
-
-    return matches.sort((a, b) => {
-      const dateA = a.date || ''
-      const dateB = b.date || ''
-      const dateCmp = dateA.localeCompare(dateB)
-
-      const batchA = extractBatchNum(a.batchNumber)
-      const batchB = extractBatchNum(b.batchNumber)
-      const batchCmp = batchA - batchB
-
-      let result = 0
-      if (dateCmp !== 0) {
-        result = dateCmp
-      } else {
-        result = batchCmp !== 0 ? batchCmp : (a.id || '').localeCompare(b.id || '')
       }
-
-      return sortOrder === 'asc' ? result : -result
+      return true
     })
-  }, [effectiveItems, selectedCanonicalId, selectedProductSummary, search, sortOrder])
+  }, [products, unitFilter, search])
 
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize))
-  const paginatedRecords = useMemo(() => {
-    const start = (page - 1) * pageSize
-    return filteredRecords.slice(start, start + pageSize)
-  }, [filteredRecords, page])
+  const productChartData = useMemo(() => {
+    return filteredProducts
+      .filter((p) => p.unit === 'kg' && (p.productionDefectRate !== null || p.incomingDefectRate !== null || p.techWasteRate !== null))
+      .slice(0, 10)
+      .map((p) => ({
+        name: lang === 'ru' ? p.nameRu : lang === 'en' ? p.nameEn : p.nameUz,
+        incomingRate: p.incomingDefectRate ?? 0,
+        productionRate: p.productionDefectRate ?? 0,
+        techWasteRate: p.techWasteRate ?? 0,
+        canonicalId: p.canonicalId,
+      }))
+  }, [filteredProducts, lang])
 
-  const formatQty = (val: number, unit = 'kg') => {
-    if (unit === 'dona') {
-      return `${Math.round(val).toLocaleString('uz-UZ')} dona`
+  const topBatchesData = useMemo(() => {
+    const list: Array<{ label: string; rate: number; qty: number; base: number; unit: string; product: DefectLevel1Product; batch: DefectLevel2Batch }> = []
+    for (const p of filteredProducts) {
+      for (const b of p.batches) {
+        if (b.defectRatePercent !== null && b.batchTotalQty && b.batchTotalQty > 0) {
+          list.push({
+            label: `${lang === 'ru' ? p.nameRu : p.nameUz} · #${b.batchNumber || '—'}`,
+            rate: b.defectRatePercent,
+            qty: b.totalDefectQty,
+            base: b.batchTotalQty,
+            unit: b.unit,
+            product: p,
+            batch: b,
+          })
+        }
+      }
     }
-    return `${val.toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} kg`
-  }
+    return list.sort((a, b) => b.rate - a.rate).slice(0, 8)
+  }, [filteredProducts, lang])
 
-  const formatKgOnly = (val: number) =>
-    val.toLocaleString('uz-UZ', { maximumFractionDigits: 1 })
+  const getProductLabel = (p: DefectLevel1Product) => (lang === 'ru' ? p.nameRu : lang === 'en' ? p.nameEn : p.nameUz)
+
+  const fmtPct = (v: number | null | undefined) => (v == null ? '—' : `${v.toFixed(2)}%`)
+  const fmtQty = (v: number | null | undefined, unit = 'kg') => (v == null ? '—' : `${v.toLocaleString('uz-UZ', { maximumFractionDigits: 2 })} ${unit}`)
 
   return (
     <div className="space-y-4">
-      {/* 1. Top Stats Cards - Separating KG and DONA */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Card 1: Xomashyo braki (KG) */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
-          <div className="flex justify-between items-center text-[11px] font-bold text-slate-500">
-            <span>{lang === 'ru' ? 'Вес брака (Сырье)' : 'Vazn (Xomashyo braki)'}</span>
-            <div className="w-6 h-6 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center">
-              <Scale size={14} />
-            </div>
-          </div>
-          <div className="mt-2 text-xl font-black text-rose-600 dark:text-rose-400 font-mono">
-            {formatKgOnly(totalKg)} kg
-          </div>
+      {/* Date Filter */}
+      <DateHierarchyFilter value={dateFilter} onChange={setDateFilter} lang={lang} allowAllOption compact />
+
+      {loading ? (
+        <div className="p-12 text-center text-xs text-slate-400">
+          <Loader2 size={28} className="animate-spin mx-auto mb-2 text-rose-500" />
+          {t('Brak va chiqindilar zanjiri hisoblanmoqda...', 'Загрузка аналитики брака...', 'Loading defect analytics...')}
         </div>
-
-        {/* Card 2: Qadoq braki (DONA) */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
-          <div className="flex justify-between items-center text-[11px] font-bold text-slate-500">
-            <span>{lang === 'ru' ? 'Штучный брак (Тара)' : 'Dona (Tara va qadoq)'}</span>
-            <div className="w-6 h-6 rounded-lg bg-purple-500/10 text-purple-600 flex items-center justify-center">
-              <Boxes size={14} />
-            </div>
-          </div>
-          <div className="mt-2 text-xl font-black text-purple-600 dark:text-purple-400 font-mono">
-            {Math.round(totalDona).toLocaleString('uz-UZ')} dona
-          </div>
+      ) : data?.isFuture ? (
+        <div className="p-8 text-center rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 text-xs font-bold text-amber-800">
+          {t('Kelajakdagi davr tanlandi — brak dalolatnomalari mavjud emas.', 'Выбран будущий период — акты брака отсутствуют.', 'Future period selected — no defect records exist.')}
         </div>
-
-        {/* Card 3: Brak dalolatnomalari soni */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
-          <div className="flex justify-between items-center text-[11px] font-bold text-slate-500">
-            <span>{lang === 'ru' ? 'Акты брака' : 'Brak dalolatnomalari'}</span>
-            <div className="w-6 h-6 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center">
-              <FileText size={14} />
-            </div>
-          </div>
-          <div className="mt-2 text-xl font-black text-slate-900 dark:text-white font-mono">
-            {effectiveItems.length.toLocaleString('uz-UZ')} {lang === 'ru' ? 'актов' : 'ta'}
-          </div>
-        </div>
-
-        {/* Card 4: Asosiy sabab */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
-          <div className="flex justify-between items-center text-[11px] font-bold text-slate-500">
-            <span>{lang === 'ru' ? 'Контроль брака' : 'Brak nazorati'}</span>
-            <div className="w-6 h-6 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center">
-              <ShieldAlert size={14} />
-            </div>
-          </div>
-          <div className="mt-2 text-xl font-black text-amber-600 dark:text-amber-400 font-mono">
-            100%
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Filter Toolbar */}
-      <div className="p-3 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-2 flex-wrap">
-          {selectedCanonicalId ? (
-            <button
-              onClick={() => {
-                setSelectedCanonicalId('')
-                setSearch('')
-                setPage(1)
-              }}
-              className="px-3.5 py-1.5 text-xs font-bold rounded-xl bg-rose-600 text-white hover:bg-rose-700 transition-colors flex items-center gap-1.5 shadow-xs"
-            >
-              &larr; {lang === 'ru' ? 'Все продукты' : 'Barcha mahsulotlar'}
-            </button>
-          ) : (
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-dark-800 rounded-xl flex-wrap">
-              <button
-                onClick={() => setCategoryFilter('ALL')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  categoryFilter === 'ALL'
-                    ? 'bg-white dark:bg-dark-900 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                {lang === 'ru' ? 'Все позиции' : 'Barchasi'} ({allProductsSummary.length})
-              </button>
-              <button
-                onClick={() => setCategoryFilter('PRIMARY')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  categoryFilter === 'PRIMARY'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-emerald-600'
-                }`}
-              >
-                <Sparkles size={13} />
-                <span>{lang === 'ru' ? 'Основное сырье' : 'Asosiy xomashyo'}</span>
-                <span className="opacity-80 text-[11px]">
-                  ({allProductsSummary.filter((p) => p.category === 'PRIMARY').length})
-                </span>
-              </button>
-              <button
-                onClick={() => setCategoryFilter('SECONDARY')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  categoryFilter === 'SECONDARY'
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-indigo-600'
-                }`}
-              >
-                <Boxes size={13} />
-                <span>{lang === 'ru' ? 'Вторичные материалы / тара' : 'Ikkilamchi mahsulotlar'}</span>
-                <span className="opacity-80 text-[11px]">
-                  ({allProductsSummary.filter((p) => p.category === 'SECONDARY').length})
-                </span>
-              </button>
-              <button
-                onClick={() => setCategoryFilter('kg')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
-                  categoryFilter === 'kg'
-                    ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <Scale size={12} />
-                <span>kg</span>
-              </button>
-              <button
-                onClick={() => setCategoryFilter('dona')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
-                  categoryFilter === 'dona'
-                    ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <Boxes size={12} />
-                <span>dona</span>
-              </button>
-            </div>
-          )}
-
-          {selectedProductSummary && (
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-black text-slate-900 dark:text-white px-2">
-                {selectedProductSummary.name}
+      ) : (
+        <>
+          {/* KPI Cards — PRIMARY METRIC IS PERCENTAGE (%), QUANTITY IS EVIDENCE */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                {t('Qabuldagi brak %', 'Брак при приемке %', 'Incoming Defect %')}
+              </span>
+              <div className="text-xl font-black font-mono text-rose-600 mt-1">{fmtPct(kpis?.kg?.incomingDefectRate)}</div>
+              <span className="text-[11px] text-slate-500 font-mono block mt-0.5">
+                {fmtQty(kpis?.kg?.incomingDefectQty)} / {fmtQty(kpis?.kg?.incomingBaseQty)}
               </span>
             </div>
-          )}
-        </div>
 
-        {selectedCanonicalId ? (
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
-              <input
-                type="text"
-                placeholder={lang === 'ru' ? 'Поиск по партии / причине...' : 'Partiya / sabab bo‘yicha qidirish...'}
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value)
-                  setPage(1)
-                }}
-                className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500 w-52 sm:w-60"
-              />
+            <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                {t('Ishlab chiqarishdagi brak %', 'Брак в производстве %', 'Production Defect %')}
+              </span>
+              <div className="text-xl font-black font-mono text-rose-600 mt-1">{fmtPct(kpis?.kg?.productionDefectRate)}</div>
+              <span className="text-[11px] text-slate-500 font-mono block mt-0.5">
+                {fmtQty(kpis?.kg?.productionDefectQty)} / {fmtQty(kpis?.kg?.productionBaseQty)}
+              </span>
             </div>
-          </div>
-        ) : (
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
-            <input
-              type="text"
-              placeholder={lang === 'ru' ? 'Поиск продукта (UZ / RU / EN)...' : 'Mahsulotni qidirish (UZ / RU / EN)...'}
-              value={productSearch}
-              onChange={(e) => setProductSearch(e.target.value)}
-              className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500 w-48 sm:w-64"
-            />
-          </div>
-        )}
-      </div>
 
-      {/* 3. Product Cards Grid */}
-      {!selectedCanonicalId ? (
-        <div className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 overflow-hidden shadow-2xs">
-          <div className="p-4 border-b border-slate-100 dark:border-dark-800 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-black text-slate-900 dark:text-white text-sm flex items-center gap-2">
-                <span>
-                  {categoryFilter === 'PRIMARY'
-                    ? lang === 'ru' ? 'Основное сырье и овощи (Брак)' : 'Asosiy xomashyo va sabzavotlar braki'
-                    : categoryFilter === 'SECONDARY'
-                    ? lang === 'ru' ? 'Вторичные материалы и тара (Брак)' : 'Ikkilamchi mahsulotlar va taralar braki'
-                    : lang === 'ru' ? 'Все забракованные материалы (Унифицированные)' : 'Brak qayd etilgan barcha mahsulotlar'}
-                </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
-                  {visibleProductsSummary.length} {lang === 'ru' ? 'позиций' : 'ta mahsulot'}
-                </span>
-              </h3>
+            <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                {t('Texnologik chiqindi %', 'Технологический отход %', 'Tech Waste %')}
+              </span>
+              <div className="text-xl font-black font-mono text-amber-600 mt-1">{fmtPct(kpis?.kg?.techWasteRate)}</div>
+              <span className="text-[11px] text-slate-500 font-mono block mt-0.5">
+                {fmtQty(kpis?.kg?.techWasteQty)} / {fmtQty(kpis?.kg?.productionBaseQty)}
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                {t('Ombordagi brak % & Dalolatnomalar', 'Складской брак % и Акты', 'Storage Defect % & Acts')}
+              </span>
+              <div className="text-xl font-black font-mono text-indigo-600 mt-1">
+                {kpis?.kg?.storageDefectRate != null ? fmtPct(kpis.kg.storageDefectRate) : fmtQty(kpis?.kg?.storageDefectQty)}
+              </div>
+              <span className="text-[11px] text-slate-500 font-mono block mt-0.5">
+                {kpis?.totalActsCount || 0} ta akt · {fmtQty(kpis?.dona?.totalDefectQty, 'dona')}
+              </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 divide-x divide-y divide-slate-100 dark:divide-dark-800">
-            {visibleProductsSummary.map((row) => (
-              <button
-                key={row.canonicalId}
-                onClick={() => {
-                  setSelectedCanonicalId(row.canonicalId)
-                  setSearch('')
-                  setPage(1)
-                }}
-                className="p-4 sm:p-5 text-left hover:bg-slate-50 dark:hover:bg-dark-800/80 transition-colors group flex items-center justify-between gap-4 cursor-pointer min-h-[72px]"
-              >
-                <div className="min-w-0 flex-1">
-                  <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors line-clamp-2">
-                    {formatTrilingualProductName(row.meta, lang)}
-                  </span>
+          {/* Charts (Product Defect % & Top Defect % Batches with denominator context) */}
+          {!selectedProduct && productChartData.length > 0 && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-4">
+                <h4 className="text-xs font-black text-slate-800 dark:text-white mb-3">
+                  {t('Mahsulotlar kesimida brak & chiqindi %', 'Брак и отходы по продуктам %', 'Defect & Waste % by Product')}
+                </h4>
+                <div className="h-56">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={productChartData}>
+                      <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} unit="%" />
+                      <Tooltip />
+                      <Bar dataKey="incomingRate" name={t('Qabul %', 'Приемка %', 'Incoming %')} fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="productionRate" name={t('Ishlab chiqarish %', 'Произв. %', 'Prod %')} fill="#e11d48" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="techWasteRate" name={t('Chiqindi %', 'Отход %', 'Waste %')} fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
+              </div>
 
-                <div className="flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400 shrink-0">
-                  <span>{lang === 'ru' ? 'Подробнее' : 'Batafsil'}</span>
-                  <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform" />
+              {topBatchesData.length > 0 && (
+                <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-4">
+                  <h4 className="text-xs font-black text-slate-800 dark:text-white mb-3">
+                    {t('Eng yuqori brak % li partiyalar (miqdor / maxraj bilan)', 'Партии с наибольшим браком %', 'Highest Defect % Batches (with base qty)')}
+                  </h4>
+                  <div className="space-y-2 max-h-56 overflow-y-auto">
+                    {topBatchesData.map((b, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          setSelectedProduct(b.product)
+                          setSelectedBatch(b.batch)
+                        }}
+                        className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-dark-800 hover:bg-rose-50 dark:hover:bg-rose-950/20 flex items-center justify-between text-xs border border-slate-200 dark:border-dark-700 cursor-pointer"
+                      >
+                        <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{b.label}</span>
+                        <span className="font-mono text-rose-600 font-black shrink-0 ml-2">
+                          {b.rate}% ({b.qty} / {b.base} {b.unit})
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </button>
-            ))}
-          </div>
-
-          {!visibleProductsSummary.length && (
-            <div className="p-12 text-center text-sm text-slate-400">
-              {loading ? (
-                <div className="flex flex-col items-center gap-2">
-                  <span>Brak ma’lumotlari yuklanmoqda...</span>
-                </div>
-              ) : lang === 'ru' ? (
-                'Данные брака не найдены.'
-              ) : (
-                'Brak ma’lumotlari topilmadi.'
               )}
             </div>
           )}
-        </div>
-      ) : (
-        /* 4. Inside Product: Filtered Records Table */
-        <div className="space-y-3">
-          <div className="p-4 rounded-3xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-dark-800 pb-3">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                  {lang === 'ru' ? 'Брак по выбранному продукту' : 'Tanlangan mahsulot braki'}
-                </span>
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-0.5">
-                  {selectedProductSummary?.name}
-                </h2>
-              </div>
-              <span
-                className={`text-xs font-black uppercase px-2.5 py-1 rounded-xl ${
-                  selectedProductSummary?.unit === 'dona'
-                    ? 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-800'
-                    : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
-                }`}
-              >
-                {selectedProductSummary?.unit === 'dona' ? (lang === 'ru' ? 'ШТ' : 'DONA') : (lang === 'ru' ? 'ВЕС' : 'VAZN')}
-              </span>
+
+          {/* Breadcrumb & Toolbar */}
+          <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              {selectedProduct ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedProduct(null)
+                      setSelectedBatch(null)
+                    }}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-dark-800 font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 cursor-pointer"
+                  >
+                    <ArrowLeft size={13} />
+                    {t('Barcha mahsulotlar', 'Все продукты', 'All Products')}
+                  </button>
+                  <ChevronRight size={14} className="text-slate-400" />
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBatch(null)}
+                    className={`px-2.5 py-1 rounded-lg font-bold ${selectedBatch ? 'bg-indigo-50 text-indigo-700' : 'bg-indigo-600 text-white'}`}
+                  >
+                    {getProductLabel(selectedProduct)}
+                  </button>
+                  {selectedBatch && (
+                    <>
+                      <ChevronRight size={14} className="text-slate-400" />
+                      <span className="px-2.5 py-1 rounded-lg font-bold bg-rose-600 text-white font-mono">
+                        {selectedBatch.hasBatchNumber ? `#${selectedBatch.batchNumber}` : t('Partiyasiz', 'Без партии', 'No Batch')}
+                      </span>
+                    </>
+                  )}
+                </>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400" />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder={t('Mahsulot qidirish...', 'Поиск продукта...', 'Search product...')}
+                      className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-xs"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-dark-800 p-1 rounded-xl font-bold">
+                    {(['ALL', 'kg', 'dona'] as const).map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => setUnitFilter(u)}
+                        className={`px-2.5 py-1 rounded-lg ${unitFilter === u ? 'bg-white dark:bg-dark-900 text-indigo-600 shadow-2xs' : 'text-slate-500'}`}
+                      >
+                        {u === 'ALL' ? t('Barchasi', 'Все', 'All') : u}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Общий объем брака' : 'Jami brak miqdori'}
-                </span>
-                <div className="mt-1 text-lg sm:text-xl font-black font-mono text-rose-600 dark:text-rose-400">
-                  {formatQty(selectedProductSummary?.totalQty || 0, selectedProductSummary?.unit)}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Количество актов' : 'Dalolatnomalar soni'}
-                </span>
-                <div className="mt-1 text-lg sm:text-xl font-black font-mono text-slate-900 dark:text-white">
-                  {selectedProductSummary?.count || 0} ta
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Причины брака' : 'Brak sabablari'}
-                </span>
-                <div className="mt-1 text-lg sm:text-xl font-black font-mono text-slate-900 dark:text-white">
-                  {selectedProductSummary?.reasons.size || 0} xil
-                </div>
-              </div>
-            </div>
+            <button type="button" onClick={loadAnalytics} className="p-2 rounded-xl bg-slate-100 dark:bg-dark-800 text-slate-600">
+              <RefreshCw size={13} />
+            </button>
           </div>
 
-          <div className="overflow-x-auto rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 shadow-2xs">
-            <table className="w-full min-w-[760px] text-left text-xs">
-              <thead className="bg-slate-100/80 dark:bg-dark-800 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th
-                    className="p-3.5 cursor-pointer hover:text-slate-900 dark:hover:text-white transition-colors"
-                    onClick={() => setSortOrder((p) => (p === 'asc' ? 'desc' : 'asc'))}
-                  >
-                    <div className="flex items-center gap-1">
-                      <span>{lang === 'ru' ? 'Дата' : 'Sana'}</span>
-                      <ArrowUpDown size={12} />
-                    </div>
-                  </th>
-                  <th className="p-3.5">{lang === 'ru' ? 'Наименование' : 'Nomi'}</th>
-                  <th className="p-3.5">{lang === 'ru' ? 'Причина' : 'Sabab'}</th>
-                  <th className="p-3.5 text-right">{lang === 'ru' ? 'Количество / Вес' : 'Miqdor / Vazn'}</th>
-                  <th className="p-3.5">{lang === 'ru' ? 'Ответственный' : "Mas'ul"}</th>
-                  <th className="p-3.5">{lang === 'ru' ? 'Номер партии / Акт' : 'Partiya / Akt'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
-                {paginatedRecords.map((item) => (
-                  <tr
-                    key={item.id}
-                    onClick={() => setSelectedItem(item)}
-                    className="hover:bg-rose-50/50 dark:hover:bg-dark-800/60 cursor-pointer transition-colors"
-                  >
-                    <td className="p-3.5 font-mono text-slate-900 dark:text-white">
-                      <span className="font-bold">{item.date}</span>
-                    </td>
-                    <td className="p-3.5 font-bold text-slate-900 dark:text-white">
-                      <div>
-                        <span>{getLocalizedName(item.productName, lang)}</span>
-                        {item.productName !== getLocalizedName(item.productName, lang) && (
-                          <span className="text-[10px] text-slate-400 block font-normal">
-                            {item.productName}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="p-3.5 text-rose-600 dark:text-rose-400 font-medium">
-                      <span>{item.reason || 'Sifat chetlanishi'}</span>
-                    </td>
-                    <td className="p-3.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400">
-                      {formatQty(item.quantityKg, item.unit)}
-                    </td>
-                    <td className="p-3.5 text-slate-500 font-medium">
-                      {item.responsible || 'Sifat nazorati'}
-                    </td>
-                    <td className="p-3.5 font-mono font-bold text-slate-700 dark:text-slate-300">
-                      {(() => {
-                        const d = item.defectNumber
-                        const b = item.batchNumber
-                        if (d && !d.startsWith('PKG-BRAK') && !d.startsWith('TECH-')) return d
-                        if (b && !b.startsWith('EXP-') && !b.startsWith('PKG-BRAK') && b !== 'Partiya yozilmagan' && b !== 'Партия не указана') return b
-                        return lang === 'ru' ? 'Партия не указана' : 'Partiya yozilmagan'
-                      })()}
-                    </td>
+          {/* LEVEL 1: PRODUCT TABLE */}
+          {!selectedProduct && (
+            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl overflow-x-auto shadow-xs">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-dark-800 text-slate-500 font-bold uppercase border-b border-slate-200 dark:border-dark-750">
+                  <tr>
+                    <th className="p-3">{t('Mahsulot nomi', 'Продукт', 'Product')}</th>
+                    <th className="p-3 text-right">{t('Tegishli bazaviy miqdor', 'Базовое кол-во', 'Base Qty')}</th>
+                    <th className="p-3 text-right">{t('Qabul braki %', 'Брак приемки %', 'Incoming %')}</th>
+                    <th className="p-3 text-right">{t('Ombor braki %', 'Склад. брак %', 'Storage %')}</th>
+                    <th className="p-3 text-right">{t('Ishlab chiqarish braki %', 'Брак произв. %', 'Prod Defect %')}</th>
+                    <th className="p-3 text-right">{t('Texnologik chiqindi %', 'Тех. отход %', 'Tech Waste %')}</th>
+                    <th className="p-3 text-center">{t('Dalolatnomalar', 'Акты', 'Acts')}</th>
+                    <th className="p-3 text-right">{t('Batafsil', 'Детали', 'Details')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
+                  {filteredProducts.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="p-10 text-center text-slate-400">
+                        {t('Tanlangan davr uchun brak yoki chiqindi qaydlari topilmadi.', 'Записей о браке и отходах не найдено.', 'No defect or waste records found.')}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredProducts.map((p) => (
+                      <tr
+                        key={p.canonicalId}
+                        onClick={() => setSelectedProduct(p)}
+                        className="hover:bg-rose-50/40 dark:hover:bg-dark-800/50 cursor-pointer transition-colors"
+                      >
+                        <td className="p-3 font-bold text-slate-900 dark:text-white">
+                          <div className="flex items-center gap-2">
+                            <Package size={14} className="text-indigo-500 shrink-0" />
+                            <span>{getProductLabel(p)}</span>
+                          </div>
+                          {p.category === 'UNLINKED' && (
+                            <span className="text-[10px] text-amber-600 block pl-5">
+                              {t('Mahsulotga bog‘lanmagan tarixiy yozuvlar', 'Непривязанные исторические записи', 'Unlinked historical records')}
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right font-mono">{p.relevantBaseQty > 0 ? fmtQty(p.relevantBaseQty, p.unit) : '—'}</td>
+                        <td className="p-3 text-right font-mono">
+                          <span className="font-bold text-rose-600 block">{fmtPct(p.incomingDefectRate)}</span>
+                          <span className="text-[10px] text-slate-400">{fmtQty(p.incomingDefectQty, p.unit)}</span>
+                        </td>
+                        <td className="p-3 text-right font-mono">
+                          <span className="font-bold text-rose-600 block">{fmtPct(p.storageDefectRate)}</span>
+                          <span className="text-[10px] text-slate-400">{fmtQty(p.storageDefectQty, p.unit)}</span>
+                        </td>
+                        <td className="p-3 text-right font-mono">
+                          <span className="font-bold text-rose-600 block">{fmtPct(p.productionDefectRate)}</span>
+                          <span className="text-[10px] text-slate-400">{fmtQty(p.productionDefectQty, p.unit)}</span>
+                        </td>
+                        <td className="p-3 text-right font-mono">
+                          <span className="font-bold text-amber-600 block">{fmtPct(p.techWasteRate)}</span>
+                          <span className="text-[10px] text-slate-400">{fmtQty(p.techWasteQty, p.unit)}</span>
+                        </td>
+                        <td className="p-3 text-center font-bold">{p.actsCount} ta</td>
+                        <td className="p-3 text-right text-indigo-600 font-bold">
+                          {t('Partiyalar', 'Партии', 'Batches')} →
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-            {!paginatedRecords.length && (
-              <div className="p-12 text-center text-sm text-slate-400">
-                {lang === 'ru' ? 'Записи брака не найдены.' : 'Brak yozuvlari topilmadi.'}
+          {/* LEVEL 2: BATCHES OF SELECTED PRODUCT */}
+          {selectedProduct && !selectedBatch && (
+            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl overflow-x-auto shadow-xs">
+              <div className="p-4 border-b border-slate-200 dark:border-dark-800 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-black text-slate-900 dark:text-white">
+                    {getProductLabel(selectedProduct)} — {t('Partiyalar kesimi (Level 2)', 'Разрез партий (Уровень 2)', 'Batch Breakdown (Level 2)')}
+                  </h4>
+                  <p className="text-[11px] text-slate-400">
+                    {t('Partiya raqami mavjud bo‘lmasa sun’iy partiya yaratilmaydi.', 'Если номер партии отсутствует, искусственная партия не создается.', 'No artificial batch is created if missing.')}
+                  </p>
+                </div>
               </div>
-            )}
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-dark-800 text-slate-500 font-bold uppercase border-b border-slate-200 dark:border-dark-750">
+                  <tr>
+                    <th className="p-3">{t('Partiya raqami', 'Партия №', 'Batch #')}</th>
+                    <th className="p-3">{t('Sana / Akt', 'Дата / Акт', 'Date / Act')}</th>
+                    <th className="p-3">{t('Ta’minotchi', 'Поставщик', 'Supplier')}</th>
+                    <th className="p-3 text-right">{t('Partiya miqdori', 'Объем партии', 'Batch Qty')}</th>
+                    <th className="p-3 text-right">{t('Tasdiqlangan brak', 'Брак', 'Defect')}</th>
+                    <th className="p-3 text-right">{t('Chiqindi', 'Отход', 'Tech Waste')}</th>
+                    <th className="p-3 text-right">{t('Brak %', 'Брак %', 'Defect %')}</th>
+                    <th className="p-3">{t('Sabab & Mas’ul', 'Причина / Отв.', 'Reason & Resp.')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
+                  {selectedProduct.batches.map((b) => (
+                    <tr
+                      key={b.batchKey}
+                      onClick={() => setSelectedBatch(b)}
+                      className="hover:bg-rose-50/40 dark:hover:bg-dark-800/50 cursor-pointer"
+                    >
+                      <td className="p-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                        {b.hasBatchNumber ? `#${b.batchNumber}` : t('Partiya ko‘rsatilmagan', 'Партия не указана', 'Batch not specified')}
+                      </td>
+                      <td className="p-3 text-slate-600 dark:text-slate-300">
+                        <div>{b.receiptDate || '—'}</div>
+                        <div className="text-[10px] font-mono text-slate-400">{b.actNumbers.join(', ') || '—'}</div>
+                      </td>
+                      <td className="p-3">{b.supplierName || '—'}</td>
+                      <td className="p-3 text-right font-mono">{fmtQty(b.batchTotalQty, b.unit)}</td>
+                      <td className="p-3 text-right font-mono font-bold text-rose-600">{fmtQty(b.totalDefectQty, b.unit)}</td>
+                      <td className="p-3 text-right font-mono text-amber-600">{fmtQty(b.techWasteQty, b.unit)}</td>
+                      <td className="p-3 text-right font-mono font-black text-rose-600">{fmtPct(b.defectRatePercent)}</td>
+                      <td className="p-3">
+                        <div className="truncate max-w-xs">{b.reasons.join('; ') || t('Sabab ko‘rsatilmagan', 'Причина не указана', 'Not specified')}</div>
+                        <div className="text-[10px] text-slate-400">{b.responsiblePersons.join(', ') || '—'}</div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-            <div className="p-3.5 border-t border-slate-100 dark:border-dark-800 flex items-center justify-between text-xs text-slate-500">
-              <span>
-                {lang === 'ru' ? 'Всего:' : 'Jami:'}{' '}
-                <b className="text-slate-900 dark:text-white font-mono">{filteredRecords.length}</b>{' '}
-                {lang === 'ru' ? 'записей' : 'ta yozuv'}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-dark-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-dark-800"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                <span className="px-2 font-mono font-bold text-slate-700 dark:text-slate-300">
-                  {page} / {totalPages}
-                </span>
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-dark-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-dark-800"
-                >
-                  <ChevronRight size={14} />
-                </button>
+          {/* LEVEL 3: ACTS & OPERATIONS OF SELECTED BATCH */}
+          {selectedProduct && selectedBatch && (
+            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl overflow-x-auto shadow-xs">
+              <div className="p-4 border-b border-slate-200 dark:border-dark-800">
+                <h4 className="text-sm font-black text-slate-900 dark:text-white">
+                  {getProductLabel(selectedProduct)} · {selectedBatch.hasBatchNumber ? `#${selectedBatch.batchNumber}` : t('Partiya ko‘rsatilmagan', 'Без партии', 'No Batch')} — {t('Akt va Operatsiyalar (Level 3)', 'Акты и операции (Уровень 3)', 'Acts & Operations (Level 3)')}
+                </h4>
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-dark-800 text-slate-500 font-bold uppercase border-b border-slate-200 dark:border-dark-750">
+                  <tr>
+                    <th className="p-3">{t('Sana / Vaqt', 'Дата / Время', 'Date / Time')}</th>
+                    <th className="p-3">{t('Akt №', 'Акт №', 'Act #')}</th>
+                    <th className="p-3">{t('Bosqich / Turi', 'Этап / Тип', 'Stage / Type')}</th>
+                    <th className="p-3 text-right">{t('Boshlang‘ich miqdor', 'База', 'Base Qty')}</th>
+                    <th className="p-3 text-right">{t('Brak miqdori', 'Кол-во брака', 'Defect Qty')}</th>
+                    <th className="p-3 text-right">{t('Brak %', 'Брак %', 'Defect %')}</th>
+                    <th className="p-3">{t('Sabab', 'Причина', 'Reason')}</th>
+                    <th className="p-3">{t('Mas’ul xodim', 'Ответственный', 'Responsible')}</th>
+                    <th className="p-3">{t('Manba', 'Источник', 'Source')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
+                  {selectedBatch.acts.map((a) => (
+                    <tr key={a.id} onClick={() => setSelectedAct(a)} className="hover:bg-slate-50 dark:hover:bg-dark-800/40 cursor-pointer">
+                      <td className="p-3 font-mono">{a.date} {a.time || ''}</td>
+                      <td className="p-3 font-mono font-bold text-indigo-600">{a.actNumber || '—'}</td>
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-dark-800 font-bold text-[10px]">
+                          {a.stage} · {a.wastageType === 'NATURAL_TECH_WASTE' ? t('Tex. chiqindi', 'Тех. отход', 'Tech Waste') : t('Brak', 'Брак', 'Defect')}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right font-mono">{fmtQty(a.baseQty, a.unit)}</td>
+                      <td className="p-3 text-right font-mono font-bold text-rose-600">{fmtQty(a.defectQty, a.unit)}</td>
+                      <td className="p-3 text-right font-mono">{fmtPct(a.defectPercent)}</td>
+                      <td className="p-3">{a.reason}</td>
+                      <td className="p-3">{a.responsible || '—'}</td>
+                      <td className="p-3 font-mono text-[10px] text-slate-400">{a.sourceRef}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Act Detail Modal */}
+          {selectedAct && (
+            <div className="fixed inset-0 z-[110] bg-black/70 flex items-center justify-center p-4" onClick={() => setSelectedAct(null)}>
+              <div className="bg-white dark:bg-dark-900 rounded-2xl max-w-md w-full p-5 space-y-3 border border-slate-200 dark:border-dark-700 text-xs" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-dark-800">
+                  <h5 className="font-black text-sm">{selectedAct.actNumber || selectedAct.id}</h5>
+                  <button type="button" onClick={() => setSelectedAct(null)}><X size={16} /></button>
+                </div>
+                <div className="space-y-1.5">
+                  <p><b>{t('Sana:', 'Дата:', 'Date:')}</b> {selectedAct.date} {selectedAct.time || ''}</p>
+                  <p><b>{t('Mahsulot:', 'Продукт:', 'Product:')}</b> {selectedAct.productName}</p>
+                  <p><b>{t('Partiya:', 'Партия:', 'Batch:')}</b> {selectedAct.batchNumber || '—'}</p>
+                  <p><b>{t('Miqdor:', 'Кол-во:', 'Quantity:')}</b> {fmtQty(selectedAct.defectQty, selectedAct.unit)} ({fmtPct(selectedAct.defectPercent)})</p>
+                  <p><b>{t('Sabab:', 'Причина:', 'Reason:')}</b> {selectedAct.reason}</p>
+                  <p><b>{t('Izoh:', 'Примечание:', 'Notes:')}</b> {selectedAct.notes || '—'}</p>
+                  <p><b>{t('Mas’ul:', 'Ответственный:', 'Responsible:')}</b> {selectedAct.responsible || '—'}</p>
+                  <p><b>{t('Holat:', 'Статус:', 'Status:')}</b> {selectedAct.approvalStatus}</p>
+                  <p><b>{t('Manba hujjati:', 'Источник:', 'Source:')}</b> {selectedAct.sourceRef}</p>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
+          )}
+        </>
       )}
-
-      {/* 5. Detail Drawer Modal */}
-      {selectedItem && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 p-4 flex justify-end backdrop-blur-sm"
-          onClick={() => setSelectedItem(null)}
-        >
-          <aside
-            className="w-full max-w-xl h-full overflow-y-auto bg-white dark:bg-dark-900 p-5 shadow-2xl rounded-l-3xl border-l border-slate-200 dark:border-dark-750"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-between items-center border-b pb-3 border-slate-200 dark:border-dark-750">
-              <div>
-                <p className="text-[11px] font-black tracking-wider text-rose-600 uppercase">
-                  {lang === 'ru' ? 'Акт брака' : 'Brak dalolatnomasi'}
-                </p>
-                <h3 className="font-mono font-black text-xl text-slate-900 dark:text-white">
-                  {selectedItem.defectNumber && !selectedItem.defectNumber.startsWith('PKG-BRAK') && !selectedItem.defectNumber.startsWith('TECH-')
-                    ? selectedItem.defectNumber
-                    : (lang === 'ru' ? 'Акт брака' : 'Brak dalolatnomasi')}
-                </h3>
-              </div>
-              <button
-                onClick={() => setSelectedItem(null)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-dark-800"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 py-4 text-xs">
-              <Detail
-                label={lang === 'ru' ? 'Продукт' : 'Mahsulot'}
-                value={`${getLocalizedName(selectedItem.productName, lang)} (${selectedItem.productName})`}
-              />
-              <Detail label={lang === 'ru' ? 'Дата' : 'Sana'} value={selectedItem.date} />
-              <Detail
-                label={lang === 'ru' ? 'Причина' : 'Sabab'}
-                value={selectedItem.reason || 'Sifat chetlanishi'}
-              />
-              <Detail
-                label={lang === 'ru' ? 'Количество / Вес' : 'Miqdori / Vazni'}
-                value={formatQty(selectedItem.quantityKg, selectedItem.unit)}
-              />
-              <Detail
-                label={lang === 'ru' ? 'Ответственный' : "Mas'ul"}
-                value={selectedItem.responsible || 'Sifat nazorati'}
-              />
-              <Detail
-                label={lang === 'ru' ? 'Номер партии' : 'Partiya raqami'}
-                value={
-                  selectedItem.batchNumber &&
-                  !selectedItem.batchNumber.startsWith('EXP-') &&
-                  !selectedItem.batchNumber.startsWith('PKG-BRAK') &&
-                  selectedItem.batchNumber !== 'Partiya yozilmagan'
-                    ? selectedItem.batchNumber
-                    : (lang === 'ru' ? 'Партия не указана' : 'Partiya yozilmagan')
-                }
-              />
-            </div>
-          </aside>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <span className="block text-[10px] text-slate-400 font-semibold">{label}</span>
-      <span className="font-bold text-slate-800 dark:text-slate-200 mt-0.5 block">{value}</span>
     </div>
   )
 }

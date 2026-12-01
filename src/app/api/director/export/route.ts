@@ -12,6 +12,7 @@ import {
   translateTableTitle,
   translateNoteText
 } from '@/lib/directorLocalization'
+import { matchesMultilingualSearch, resolveLocalizedProductName } from '@/lib/productI18n'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
       const currentTable = inventoryTable(report)
       const search = (searchParams.get('search') || '').trim().toLowerCase()
       if (currentTable && search) {
-        currentTable.items = currentTable.items.filter(i => `${i.name} ${translateProductName(i.name, lang)}`.toLowerCase().includes(search))
+        currentTable.items = currentTable.items.filter(i => matchesMultilingualSearch({ productId: i.productId, name: i.name, canonicalId: i.canonicalId }, search))
         currentTable.grandTotalSum = currentTable.items.length && currentTable.items.every(i => ['VERIFIED', 'CALCULATED'].includes(i.dataStatus)) ? sumKnown(currentTable.items.map(i => i.sum)) : null
       }
 
@@ -95,21 +96,37 @@ export async function GET(req: NextRequest) {
             'Сумма',
             'Статус данных'
           ]
-        : [
-            '№',
-            'Mahsulot nomi',
-            "O'lchov birligi",
-            'Narxi',
-            "Boshlang'ich qoldiq",
-            'Kirim',
-            'Chiqim',
-            'Oshxonaga berilgan',
-            'Yakuniy qoldiq',
-            "O'rtacha haftalik sarf",
-            'Necha haftaga yetadi',
-            "Summa (so'm)",
-            "Ma'lumot holati"
-          ]
+        : lang === 'en'
+          ? [
+              '№',
+              'Product name',
+              'Unit',
+              'Unit cost',
+              'Opening stock',
+              'Inflow',
+              'Outflow',
+              'To kitchen',
+              'Closing stock',
+              'Weekly avg consumption',
+              'Coverage (weeks)',
+              'Value (UZS)',
+              'Data status'
+            ]
+          : [
+              '№',
+              'Mahsulot nomi',
+              "O'lchov birligi",
+              'Narxi',
+              "Boshlang'ich qoldiq",
+              'Kirim',
+              'Chiqim',
+              'Oshxonaga berilgan',
+              'Yakuniy qoldiq',
+              "O'rtacha haftalik sarf",
+              'Necha haftaga yetadi',
+              "Summa (so'm)",
+              "Ma'lumot holati"
+            ]
 
       const headerRow = worksheet.addRow(headers)
       headerRow.height = 28
@@ -150,7 +167,7 @@ export async function GET(req: NextRequest) {
           weeksVal = Number(weeksVal.toFixed(2))
         }
 
-        const localizedProductName = translateProductName(item.name, lang)
+        const localizedProductName = resolveLocalizedProductName({ productId: item.productId, rawName: item.name, lang })
         const localizedUnit = translateUnit(item.unit, lang)
 
         const row = worksheet.addRow([
@@ -220,11 +237,33 @@ export async function GET(req: NextRequest) {
         })
       })
 
+      // Unit-separated Totals Rows (Never mix kg, dona, litr)
+      const uniqueUnits = [...new Set(items.map(i => i.unit || 'kg'))].sort()
+      for (const u of uniqueUnits) {
+        const unitItems = items.filter(i => (i.unit || 'kg') === u)
+        const uSum = (fn: (i: any) => number | null | undefined) => sumKnown(unitItems.map(fn)) ?? 'Ma’lumot yetarli emas'
+        const uRow = worksheet.addRow([
+          'Σ',
+          lang === 'ru' ? `ИТОГО (${translateUnit(u, lang)})` : lang === 'en' ? `TOTAL (${translateUnit(u, lang)})` : `JAMI (${translateUnit(u, lang)})`,
+          translateUnit(u, lang),
+          '',
+          uSum(i => i.startStock),
+          uSum(i => i.inflow),
+          uSum(i => i.outflow),
+          uSum(i => i.kitchenTransfer),
+          uSum(i => i.endStock),
+          '',
+          '',
+          sumKnown(unitItems.map(i => i.sum)) ?? 'Ma’lumot yetarli emas',
+        ])
+        uRow.font = { bold: true, size: 10 }
+      }
+
       // Grand Total Row
       const grandTotal = currentTable.grandTotalSum ?? 'Ma’lumot yetarli emas'
       const totalRow = worksheet.addRow([
         'Σ',
-        lang === 'ru' ? 'ИТОГО' : 'JAMI',
+        lang === 'ru' ? 'ИТОГО (финансы)' : lang === 'en' ? 'GRAND TOTAL (UZS)' : 'JAMI (moliyaviy)',
         '',
         '',
         '',

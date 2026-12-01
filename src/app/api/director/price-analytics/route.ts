@@ -1,0 +1,118 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getSession } from '@/app/actions/auth'
+import { prisma } from '@/lib/prisma'
+import { inventoryMeta } from '@/lib/inventoryReport'
+import { resolveAllProductNames } from '@/lib/productI18n'
+import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
+import {
+  calculateProductPriceAnalytics,
+  extractDeduplicatedPurchaseReceipts,
+  PriceAnalyticsMode,
+} from '@/lib/priceAnalyticsService'
+import { tashkentDate } from '@/lib/reportPeriod'
+
+export const dynamic = 'force-dynamic'
+
+export async function GET(request: NextRequest) {
+  try {
+    const session = await getSession()
+    if (!session || !['DIRECTOR', 'ADMIN'].includes(session.role)) {
+      return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
+    }
+
+    const { searchParams } = new URL(request.url)
+    const todayStr = tashkentDate()
+    const currentYear = Number(todayStr.slice(0, 4))
+    const currentMonth = Number(todayStr.slice(5, 7))
+
+    const modeParam = (searchParams.get('mode') || 'month') as PriceAnalyticsMode
+    const mode: PriceAnalyticsMode = ['month', 'year', 'multiYear'].includes(modeParam) ? modeParam : 'month'
+    const year = Math.max(2020, Math.min(2035, Number(searchParams.get('year') || currentYear)))
+    const month = Math.max(1, Math.min(12, Number(searchParams.get('month') || currentMonth)))
+    const startYear = Math.max(2020, Math.min(2035, Number(searchParams.get('startYear') || currentYear - 1)))
+    const endYear = Math.max(2020, Math.min(2035, Number(searchParams.get('endYear') || currentYear)))
+    const requestedProductId = searchParams.get('productId') ? Number(searchParams.get('productId')) : null
+    const requestedCanonicalId = searchParams.get('canonicalId') || null
+
+    const [arrivals, acts, products, translationCatalog] = await Promise.all([
+      prisma.shopArrival.findMany({ orderBy: [{ date: 'asc' }, { id: 'asc' }] }),
+      prisma.incomingRawMaterialAct.findMany({ orderBy: [{ actDate: 'asc' }, { id: 'asc' }] }),
+      prisma.product.findMany({
+        where: { isActive: true, type: { not: 'FINISHED_GOOD' } },
+        select: { id: true, name: true, unit: true, type: true },
+        orderBy: { name: 'asc' },
+      }),
+      loadProductTranslationCatalog(),
+    ])
+
+    const allReceipts = extractDeduplicatedPurchaseReceipts({
+      arrivals,
+      acts,
+      productsCatalog: products,
+      todayStr,
+    })
+
+    // Build dynamic product selector list from real catalog/receipts
+    const availableProductsMap = new Map<
+      string,
+      { productId: number | null; canonicalId: string; nameUz: string; nameRu: string; nameEn: string; unit: string; receiptCount: number }
+    >()
+
+    for (const r of allReceipts) {
+      const key = r.productId != null ? `id:${r.productId}` : `canon:${r.canonicalId}`
+      const existing = availableProductsMap.get(key)
+      if (existing) {
+        existing.receiptCount += 1
+      } else {
+        const names = resolveAllProductNames({
+          productId: r.productId,
+          rawName: r.productName,
+          catalogMap: translationCatalog,
+        })
+        availableProductsMap.set(key, {
+          productId: r.productId,
+          canonicalId: r.canonicalId,
+          nameUz: names.uz,
+          nameRu: names.ru,
+          nameEn: names.en,
+          unit: r.unit,
+          receiptCount: 1,
+        })
+      }
+    }
+
+    const availableProducts = [...availableProductsMap.values()].sort((a, b) => b.receiptCount - a.receiptCount)
+    const selectedProduct =
+      availableProducts.find(
+        (p) =>
+          (requestedProductId != null && p.productId === requestedProductId) ||
+          (requestedCanonicalId && p.canonicalId === requestedCanonicalId)
+      ) || availableProducts[0] || null
+
+    const analytics = calculateProductPriceAnalytics({
+      receipts: allReceipts,
+      canonicalId: selectedProduct?.canonicalId || requestedCanonicalId || inventoryMeta('Томат').canonicalId,
+      productId: selectedProduct?.productId ?? requestedProductId ?? null,
+      mode,
+      year,
+      month,
+      startYear,
+      endYear,
+      todayStr,
+    })
+
+    return NextResponse.json(
+      {
+        success: true,
+        selectedProduct,
+        availableProducts,
+        analytics,
+        generatedAt: new Date().toISOString(),
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    )
+  } catch (error: any) {
+    console.error('GET /api/director/price-analytics failed:', error)
+    return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
+  }
+}

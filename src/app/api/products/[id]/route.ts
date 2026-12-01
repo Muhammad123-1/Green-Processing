@@ -1,14 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { normalizeTranslationInput, resolveAllProductNames } from '@/lib/productI18n'
+import { loadProductTranslationCatalog, saveProductTranslationEntry } from '@/lib/productTranslationsStore'
 
 type Params = { params: Promise<{ id: string }> }
 
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
     const { id } = await params
-    const product = await prisma.product.findUnique({ where: { id: parseInt(id) } })
+    const numId = parseInt(id, 10)
+    const [product, catalogMap] = await Promise.all([
+      prisma.product.findUnique({ where: { id: numId } }),
+      loadProductTranslationCatalog(),
+    ])
     if (!product) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    return NextResponse.json(product)
+    const names = resolveAllProductNames({ productId: product.id, rawName: product.name, catalogMap })
+    return NextResponse.json({ ...product, nameUz: names.uz, nameRu: names.ru, nameEn: names.en })
   } catch {
     return NextResponse.json({ error: 'Failed' }, { status: 500 })
   }
@@ -17,11 +24,59 @@ export async function GET(_req: NextRequest, { params }: Params) {
 export async function PUT(request: NextRequest, { params }: Params) {
   try {
     const { id } = await params
+    const numId = parseInt(id, 10)
     const body = await request.json()
+
+    const [existingProduct, allProducts, catalogMap] = await Promise.all([
+      prisma.product.findUnique({ where: { id: numId } }),
+      prisma.product.findMany({ where: { isActive: true }, select: { id: true, name: true, type: true } }),
+      loadProductTranslationCatalog(),
+    ])
+    if (!existingProduct) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+    const currentNames = resolveAllProductNames({
+      productId: existingProduct.id,
+      rawName: existingProduct.name,
+      catalogMap,
+    })
+
+    const hasTranslationPayload =
+      body.nameUz !== undefined || body.nameRu !== undefined || body.nameEn !== undefined
+
+    let nextName = body.name || existingProduct.name
+    let savedTranslations = {
+      nameUz: currentNames.uz,
+      nameRu: currentNames.ru,
+      nameEn: currentNames.en,
+    }
+
+    if (hasTranslationPayload) {
+      const enrichedExisting = allProducts.map((p) => ({
+        ...p,
+        nameUz: catalogMap[p.id]?.nameUz,
+        nameRu: catalogMap[p.id]?.nameRu || p.name,
+        nameEn: catalogMap[p.id]?.nameEn,
+      }))
+      const validation = normalizeTranslationInput(
+        {
+          nameUz: body.nameUz ?? currentNames.uz,
+          nameRu: body.nameRu ?? body.name ?? currentNames.ru,
+          nameEn: body.nameEn ?? currentNames.en,
+        },
+        enrichedExisting,
+        { excludeProductId: numId, productType: body.type || existingProduct.type }
+      )
+      if (!validation.valid || !validation.normalized) {
+        return NextResponse.json({ error: validation.error || 'Tarjimalar xato' }, { status: 400 })
+      }
+      savedTranslations = validation.normalized
+      nextName = validation.normalized.nameRu
+    }
+
     const product = await prisma.product.update({
-      where: { id: parseInt(id) },
+      where: { id: numId },
       data: {
-        name: body.name,
+        name: nextName,
         code: body.code || null,
         category: body.category || null,
         unit: body.unit || 'kg',
@@ -38,7 +93,18 @@ export async function PUT(request: NextRequest, { params }: Params) {
         ...(body.type && { type: body.type }),
       },
     })
-    return NextResponse.json(product)
+
+    if (hasTranslationPayload) {
+      await saveProductTranslationEntry({
+        productId: product.id,
+        nameUz: savedTranslations.nameUz,
+        nameRu: savedTranslations.nameRu,
+        nameEn: savedTranslations.nameEn,
+        updatedAt: new Date().toISOString(),
+      })
+    }
+
+    return NextResponse.json({ ...product, ...savedTranslations })
   } catch {
     return NextResponse.json({ error: 'Failed to update' }, { status: 500 })
   }
@@ -48,7 +114,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
     const { id } = await params
     await prisma.product.update({
-      where: { id: parseInt(id) },
+      where: { id: parseInt(id, 10) },
       data: { isActive: false },
     })
     return NextResponse.json({ success: true })

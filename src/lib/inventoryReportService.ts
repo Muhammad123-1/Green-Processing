@@ -1,6 +1,11 @@
 import { prisma } from './prisma'
 import { calculateInventoryReport } from './inventoryReport'
 import { ReportPeriod } from './reportPeriod'
+import {
+  calculateStockCoverage,
+  calculateStockStatus,
+  calculateTheoreticalMaxStock,
+} from './warehouseStockMetrics'
 
 export async function loadInventoryReport(period: ReportPeriod) {
   if (period.future) return calculateInventoryReport({ arrivals: [], expenses: [], acts: [] }, period)
@@ -29,11 +34,23 @@ export function inventoryProductBalances(report: Awaited<ReturnType<typeof loadI
     const old = existing.find(p => p.canonicalId === item.canonicalId) || {}
     const configured = item.configuration
     const storageDays = configured?.maxStorageDays ?? configured?.shelfLifeDays ?? null
-    const inventoryStatus = item.endStock === null || item.endStock < 0 ? 'UNKNOWN'
-      : item.endStock === 0 ? 'OUT_OF_STOCK'
-        : configured?.minStockLevel !== undefined && configured.minStockLevel !== null && item.endStock <= configured.minStockLevel ? 'LOW'
-          : (configured?.maxRecommendedStock !== undefined && configured.maxRecommendedStock !== null && item.endStock > configured.maxRecommendedStock) || (storageDays !== null && item.coverageDays !== null && item.coverageDays > storageDays) ? 'EXCESS'
-            : item.coverageDays === null ? 'UNKNOWN' : 'SUFFICIENT'
+    const coverage = calculateStockCoverage({
+      currentStock: item.endStock,
+      avgWeeklyConsumption: item.weeklyAvg,
+      consumptionReliable: item.consumptionDiagnostics?.reliable,
+    })
+    const maxStock = calculateTheoreticalMaxStock({
+      avgDailyConsumption: coverage.avgDailyConsumption,
+      maxStorageDays: storageDays,
+      approvedMaxRecommendedStock: configured?.maxRecommendedStock ?? null,
+    })
+    const inventoryStatus = calculateStockStatus({
+      currentStock: item.endStock,
+      minStockLevel: configured?.minStockLevel ?? null,
+      maxRecommendedStock: configured?.maxRecommendedStock ?? null,
+      maxStorageDays: storageDays,
+      coverageDays: coverage.days,
+    })
     return {
       techWasteKg: 0, actualDefectKg: 0,
       standardLossPercent: null, actualLossPercent: null, actualDefectPercent: null, yieldPercent: null, variancePercent: null,
@@ -41,13 +58,14 @@ export function inventoryProductBalances(report: Awaited<ReturnType<typeof loadI
       ...old,
       outputKg: report.outputs.some(o => o.productId === item.canonicalId) ? report.outputs.filter(o => o.productId === item.canonicalId).reduce<number | null>((n, o) => n === null || o.quantity === null ? null : n + o.quantity, 0) : null,
       productName: item.name, canonicalId: item.canonicalId, category: item.category, unit: item.unit,
-      approvedMaxStorageDays: item.configuration?.maxStorageDays ?? item.configuration?.shelfLifeDays ?? null,
-      minStockThresholdKg: item.configuration?.minStockLevel ?? null,
-      maxRecommendedInventoryKg: item.configuration?.maxRecommendedStock ?? null,
+      approvedMaxStorageDays: storageDays,
+      minStockThresholdKg: configured?.minStockLevel ?? null,
+      maxRecommendedInventoryKg: maxStock.value,
+      maxRecommendedSource: maxStock.source,
       openingStockKg: item.startStock, inflowKg: item.inflow, consumedKg: item.outflow, kitchenTransferKg: item.kitchenTransfer,
       currentStockKg: item.endStock, inventoryValue: item.sum, unitCost: item.price,
-      avgWeeklyConsumptionKg: item.weeklyAvg, avgDailyConsumptionKg: item.weeklyAvg === null ? null : item.weeklyAvg / 7,
-      stockCoverageWeeks: item.weeksRemaining, stockCoverageDays: item.coverageDays, coverageState: item.coverageState,
+      avgWeeklyConsumptionKg: item.weeklyAvg, avgDailyConsumptionKg: coverage.avgDailyConsumption,
+      stockCoverageWeeks: coverage.weeks, stockCoverageDays: coverage.days, coverageState: coverage.state,
       operationalDaysCount: item.observedDays, inventoryDetails: item,
       inventoryStatus,
       status: item.endStock === null ? 'NO_DATA' : item.endStock < 0 ? 'CRITICAL' : old.status || 'NO_DATA',

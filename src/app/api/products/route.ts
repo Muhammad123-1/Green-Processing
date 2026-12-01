@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getProductName } from '@/lib/productTranslation'
+import { auditProductTranslations, normalizeTranslationInput, resolveAllProductNames } from '@/lib/productI18n'
+import { loadProductTranslationCatalog, saveProductTranslationEntry } from '@/lib/productTranslationsStore'
 
 function inferProductDetails(name: string) {
   const s = name.toLowerCase()
@@ -194,17 +195,25 @@ function canonicalRawMaterialName(name: string): string {
   return s
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    // 1. Fetch real arrivals from Prixod to analyze nomenclatures
-    const arrivals = await prisma.shopArrival.findMany({
-      select: {
-        nomenclature: true,
-        quantity: true,
-        date: true,
-        batch: true
-      }
-    })
+    const includeAudit = new URL(request.url).searchParams.get('includeAudit') === '1'
+    // 1. Fetch real arrivals from Prixod & saved trilingual catalog in parallel (STRICTLY READ-ONLY)
+    const [arrivals, existingProducts, catalogMap] = await Promise.all([
+      prisma.shopArrival.findMany({
+        select: {
+          nomenclature: true,
+          quantity: true,
+          date: true,
+          batch: true,
+        },
+      }),
+      prisma.product.findMany({
+        where: { isActive: true },
+        orderBy: { name: 'asc' },
+      }),
+      loadProductTranslationCatalog(),
+    ])
 
     const prixodMap: Record<
       string,
@@ -227,7 +236,7 @@ export async function GET() {
           canonicalName,
           totalKg: 0,
           deliveriesCount: 0,
-          lastArrivalDate: ''
+          lastArrivalDate: '',
         }
       }
 
@@ -240,55 +249,8 @@ export async function GET() {
       }
     }
 
-    // 2. Fetch existing products from DB
-    const existingProducts = await prisma.product.findMany({
-      where: { isActive: true },
-      orderBy: { name: 'asc' },
-    })
-
-    const existingMap: Record<string, typeof existingProducts[0]> = {}
-    for (const p of existingProducts) {
-      existingMap[canonicalRawMaterialName(p.name)] = p
-      existingMap[p.name.trim().toLowerCase()] = p
-    }
-
-    // 3. Auto-sync missing nomenclatures from Prixod into DB
-    const allProducts = [...existingProducts]
-    for (const [norm, stat] of Object.entries(prixodMap)) {
-      if (!existingMap[norm]) {
-        const info = inferProductDetails(stat.canonicalName)
-        const cleanSlug = stat.canonicalName
-          .replace(/[^a-zA-Z0-9а-яА-ЯёЁ]/g, '')
-          .slice(0, 4)
-          .toUpperCase()
-        const code = `PRD-${cleanSlug || 'MAT'}-${Math.floor(100 + Math.random() * 900)}`
-
-        try {
-          const created = await prisma.product.create({
-            data: {
-              name: stat.canonicalName,
-              code,
-              category: info.category,
-              unit: info.unit,
-              minTemperature: info.minTemp,
-              maxTemperature: info.maxTemp,
-              gost: info.gost,
-              type: info.type,
-              isActive: true,
-            }
-          })
-          allProducts.push(created)
-          existingMap[norm] = created
-          existingMap[created.name.trim().toLowerCase()] = created
-        } catch (err) {
-          console.error('Failed to auto-seed product from prixod:', stat.canonicalName, err)
-        }
-      }
-    }
-
-    // 4. Enrich products with Prixod statistics
-    const enriched = allProducts
-      .filter((p) => p.isActive)
+    // 2. Enrich products with Prixod statistics & unified trilingual names (never mutates DB on GET)
+    const enriched = existingProducts
       .map((p) => {
         const norm = canonicalRawMaterialName(p.name)
         const stat = prixodMap[norm] || prixodMap[p.name.trim().toLowerCase()]
@@ -296,13 +258,19 @@ export async function GET() {
         const totalTonnes = Math.round((totalKg / 1000) * 100) / 100
         const deliveriesCount = stat ? stat.deliveriesCount : 0
         const lastArrivalDate = stat?.lastArrivalDate || '-'
+        const names = resolveAllProductNames({
+          productId: p.id,
+          rawName: p.name,
+          catalogMap,
+        })
 
         return {
           id: p.id,
           name: p.name,
-          nameUz: getProductName(p.name, 'uz'),
-          nameRu: p.name,
-          nameEn: getProductName(p.name, 'en'),
+          nameUz: names.uz,
+          nameRu: names.ru,
+          nameEn: names.en,
+          hasExplicitTranslation: names.hasExplicitCatalog,
           code: p.code,
           category: p.category,
           unit: p.unit,
@@ -322,6 +290,13 @@ export async function GET() {
       })
       .sort((a, b) => b.totalArrivalKg - a.totalArrivalKg)
 
+    if (includeAudit) {
+      return NextResponse.json({
+        products: enriched,
+        translationAudit: auditProductTranslations(existingProducts, catalogMap),
+      })
+    }
+
     return NextResponse.json(enriched)
   } catch (error) {
     console.error('Failed to fetch products:', error)
@@ -332,32 +307,35 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
+    const [existingProducts, catalogMap] = await Promise.all([
+      prisma.product.findMany({ where: { isActive: true }, select: { id: true, name: true, type: true } }),
+      loadProductTranslationCatalog(),
+    ])
+    const enrichedExisting = existingProducts.map((p) => ({
+      ...p,
+      nameUz: catalogMap[p.id]?.nameUz,
+      nameRu: catalogMap[p.id]?.nameRu || p.name,
+      nameEn: catalogMap[p.id]?.nameEn,
+    }))
 
-    if (!body.name || !body.name.trim()) {
-      return NextResponse.json({ error: "Mahsulot nomi kiritilishi shart" }, { status: 400 })
+    const validation = normalizeTranslationInput(
+      {
+        nameUz: body.nameUz,
+        nameRu: body.nameRu ?? body.name,
+        nameEn: body.nameEn,
+      },
+      enrichedExisting,
+      { productType: body.type || 'RAW_MATERIAL' }
+    )
+    if (!validation.valid || !validation.normalized) {
+      return NextResponse.json({ error: validation.error || "Uch tildagi mahsulot nomi to'ldirilishi shart" }, { status: 400 })
     }
 
-    // Deduplicate / alias check for Iceberg variants
-    const canon = canonicalRawMaterialName(body.name)
-    if (canon === 'салат айсберг') {
-      const existing = await prisma.product.findFirst({
-        where: {
-          OR: [
-            { name: { contains: 'йсберг', mode: 'insensitive' } },
-            { name: { contains: 'йзберг', mode: 'insensitive' } },
-            { name: { contains: 'ysberg', mode: 'insensitive' } }
-          ],
-          isActive: true
-        }
-      })
-      if (existing) {
-        return NextResponse.json(existing, { status: 200 })
-      }
-    }
+    const { nameUz, nameRu, nameEn } = validation.normalized
 
     const product = await prisma.product.create({
       data: {
-        name: body.name.trim(),
+        name: nameRu,
         code: body.code ? body.code.trim() : null,
         category: body.category ? body.category.trim() : null,
         unit: body.unit || 'kg',
@@ -374,6 +352,14 @@ export async function POST(request: NextRequest) {
         type: body.type || 'RAW_MATERIAL',
         isActive: true,
       },
+    })
+
+    await saveProductTranslationEntry({
+      productId: product.id,
+      nameUz,
+      nameRu,
+      nameEn,
+      updatedAt: new Date().toISOString(),
     })
 
     // If initial stock is entered from the product modal, create warehouse batch
@@ -402,14 +388,14 @@ export async function POST(request: NextRequest) {
             create: {
               transactionType: 'IN',
               quantity: numStock,
-              referenceDocId: "Mahsulot yaratishda boshlang'ich qoldiq"
-            }
-          }
-        }
+              referenceDocId: "Mahsulot yaratishda boshlang'ich qoldiq",
+            },
+          },
+        },
       })
     }
 
-    return NextResponse.json(product, { status: 201 })
+    return NextResponse.json({ ...product, nameUz, nameRu, nameEn }, { status: 201 })
   } catch (error) {
     console.error('Error creating product:', error)
     return NextResponse.json({ error: 'Failed to create product' }, { status: 500 })

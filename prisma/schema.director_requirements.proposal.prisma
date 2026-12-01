@@ -1,0 +1,29 @@
+// Additive Schema Proposal for Green Processing ERP — Director Business Requirements
+// Keeps all existing models intact; shows proposed Product translation columns and ProductionPlan model.
+
+model ProductExtensionProposal {
+  id     Int     @id
+  name   String
+  nameUz String?
+  nameRu String?
+  nameEn String?
+}
+
+model ProductionPlan {
+  id              Int      @id @default(autoincrement())
+  planDate        String   // YYYY-MM-DD (Asia/Tashkent)
+  productId       Int
+  plannedQuantity Float
+  unit            String   @default("kg")
+  status          String   @default("ACTIVE") // ACTIVE, CANCELLED
+  notes           String?
+  createdBy       String?
+  createdById     Int?
+  updatedBy       String?
+  updatedById     Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([planDate])
+  @@index([productId])
+}

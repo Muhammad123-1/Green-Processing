@@ -51,6 +51,8 @@ import {
 } from 'recharts'
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import PriceAnalyticsPanel from '@/components/director/executive/PriceAnalyticsPanel'
+import DirectorPlanVsActualPanel from '@/components/director/executive/DirectorPlanVsActualPanel'
 
 interface MetricTriplet {
   comparablePlan: number
@@ -192,6 +194,7 @@ export default function PlanForecastActualAnalytics() {
   const isUz = lang === 'uz'
   const isRu = lang === 'ru'
 
+  const [mainView, setMainView] = useState<'overview' | 'dailyPlan' | 'prices'>('overview')
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<ApiResponse | null>(null)
   const [selectedPeriod, setSelectedPeriod] = useState('2026-11')
@@ -296,21 +299,68 @@ export default function PlanForecastActualAnalytics() {
     )
   }, [data?.products, searchTerm])
 
+  const viewSwitcher = (
+    <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-2xl p-2 flex flex-wrap items-center gap-2 shadow-xs">
+      {[
+        { id: 'overview' as const, label: formatDirector('Analitika (Umumiy)', 'Аналитика (Общая)', 'Analytics Overview') },
+        { id: 'dailyPlan' as const, label: formatDirector('Kunlik Reja vs Haqiqiy', 'План vs Факт (Производство)', 'Production Plan vs Actual') },
+        { id: 'prices' as const, label: formatDirector('Mahsulot Narxlari Dinamikasi', 'Аналитика цен закупок', 'Purchase Price Analytics') },
+      ].map((v) => (
+        <button
+          key={v.id}
+          type="button"
+          onClick={() => setMainView(v.id)}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            mainView === v.id
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-dark-800'
+          }`}
+        >
+          {v.label}
+        </button>
+      ))}
+    </div>
+  )
+
+  if (mainView === 'dailyPlan') {
+    return (
+      <div className="space-y-6 max-w-[1600px] mx-auto pb-12">
+        {viewSwitcher}
+        <DirectorPlanVsActualPanel lang={lang} />
+      </div>
+    )
+  }
+
+  if (mainView === 'prices') {
+    return (
+      <div className="space-y-6 max-w-[1600px] mx-auto pb-12">
+        {viewSwitcher}
+        <PriceAnalyticsPanel lang={lang} />
+      </div>
+    )
+  }
+
   if (loading && !data) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[500px] p-8 space-y-4">
-        <RefreshCw className="w-10 h-10 text-emerald-500 animate-spin" />
-        <p className="text-slate-600 dark:text-slate-300 font-medium text-sm">
-          {isUz ? 'Reja, Prognoz va Fakt ma\'lumotlari hisoblanmoqda...' : 'Расчёт плана, прогноза и факта...'}
-        </p>
+      <div className="space-y-6 max-w-[1600px] mx-auto pb-12">
+        {viewSwitcher}
+        <div className="flex flex-col items-center justify-center min-h-[500px] p-8 space-y-4">
+          <RefreshCw className="w-10 h-10 text-emerald-500 animate-spin" />
+          <p className="text-slate-600 dark:text-slate-300 font-medium text-sm">
+            {isUz ? 'Reja, Prognoz va Fakt ma\'lumotlari hisoblanmoqda...' : 'Расчёт плана, прогноза и факта...'}
+          </p>
+        </div>
       </div>
     )
   }
 
   if (!data) {
     return (
-      <div className="p-8 text-center text-slate-500">
-        {isUz ? 'Ma\'lumot topilmadi' : 'Данные не найдены'}
+      <div className="space-y-6 max-w-[1600px] mx-auto pb-12">
+        {viewSwitcher}
+        <div className="p-8 text-center text-slate-500">
+          {isUz ? 'Ma\'lumot topilmadi' : 'Данные не найдены'}
+        </div>
       </div>
     )
   }
@@ -322,6 +372,7 @@ export default function PlanForecastActualAnalytics() {
 
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto pb-12">
+      {viewSwitcher}
       {/* 1. TOP HEADER & CONTROLS */}
       <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-2xl p-5 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

@@ -29,15 +29,16 @@ export const DIRECTOR_PRODUCT_MAP: Record<string, { uz: string; ru: string; en: 
   'лимон': { uz: 'Limon', ru: 'Лимон', en: 'Lemon' },
 
   // 6. Сельдерей
-  'сельдерей': { uz: 'Selderiy', ru: 'Сельдерей', en: 'Celery' },
+  'сельдерей': { uz: 'Selderey', ru: 'Сельдерей', en: 'Celery' },
 
   // 7. Руккола
-  'руккола': { uz: 'Rukkola', ru: 'Руккола', en: 'Arugula' },
-  'рукола': { uz: 'Rukkola', ru: 'Руккола', en: 'Arugula' },
+  'руккола': { uz: 'Rukkola', ru: 'Руккола', en: 'Arugula (Rukkola)' },
+  'рукола': { uz: 'Rukkola', ru: 'Руккола', en: 'Arugula (Rukkola)' },
 
   // 8. Лолло Россо
-  'лолло россо': { uz: 'Lollo Rosso', ru: 'Лолло Россо', en: 'Lollo Rosso' },
-  'lollo rosso': { uz: 'Lollo Rosso', ru: 'Лолло Россо', en: 'Lollo Rosso' },
+  'лолло россо': { uz: 'Lollo Rosso salati', ru: 'Салат Лолло Россо', en: 'Lollo Rosso Lettuce' },
+  'салат лолло россо': { uz: 'Lollo Rosso salati', ru: 'Салат Лолло Россо', en: 'Lollo Rosso Lettuce' },
+  'lollo rosso': { uz: 'Lollo Rosso salati', ru: 'Салат Лолло Россо', en: 'Lollo Rosso Lettuce' },
 
   // 9. Шпинат
   'шпинат': { uz: 'Shpinat', ru: 'Шпинат', en: 'Spinach' },

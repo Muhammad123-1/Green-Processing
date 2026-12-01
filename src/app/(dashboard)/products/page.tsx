@@ -24,6 +24,7 @@ import {
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
 import { getProductName } from '@/lib/productTranslation'
+import { matchesMultilingualSearch, resolveLocalizedProductName } from '@/lib/productI18n'
 
 interface Product {
   id: number
@@ -31,6 +32,7 @@ interface Product {
   nameUz?: string
   nameRu?: string
   nameEn?: string
+  hasExplicitTranslation?: boolean
   code: string | null
   category: string | null
   unit: string
@@ -50,6 +52,9 @@ interface Product {
 
 const emptyForm = {
   name: '',
+  nameUz: '',
+  nameRu: '',
+  nameEn: '',
   code: '',
   category: '',
   unit: 'kg',
@@ -141,23 +146,10 @@ export default function ProductsPage() {
 
       // Search query (with tolerance for айсберг / айзберг / aysberg / ayzberg)
       if (!q) return true
-      const normQuery = q.replace(/йзберг/g, 'йсберг').replace(/ayzberg/g, 'aysberg')
-      const normName = p.name.toLowerCase().replace(/йзберг/g, 'йсберг').replace(/ayzberg/g, 'aysberg')
-      const uzName = (p.nameUz || getProductName(p.name, 'uz')).toLowerCase()
-      const normCat = (p.category || '').toLowerCase().replace(/йзберг/g, 'йсберг').replace(/ayzberg/g, 'aysberg')
-      const normCode = (p.code || '').toLowerCase()
+      if (matchesMultilingualSearch(p, q)) return true
+      const normCat = (p.category || '').toLowerCase()
       const normGost = (p.gost || '').toLowerCase()
-
-      return (
-        normName.includes(normQuery) ||
-        p.name.toLowerCase().includes(q) ||
-        uzName.includes(q) ||
-        uzName.includes(normQuery) ||
-        normCat.includes(normQuery) ||
-        (p.category && p.category.toLowerCase().includes(q)) ||
-        normCode.includes(q) ||
-        normGost.includes(q)
-      )
+      return normCat.includes(q) || normGost.includes(q)
     })
   }, [products, activeTab, search])
 
@@ -173,6 +165,9 @@ export default function ProductsPage() {
     setEditId(p.id)
     setForm({
       name: p.name,
+      nameUz: p.nameUz || getProductName(p.name, 'uz'),
+      nameRu: p.nameRu || p.name,
+      nameEn: p.nameEn || getProductName(p.name, 'en'),
       code: p.code || '',
       category: p.category || '',
       unit: p.unit,
@@ -220,7 +215,10 @@ export default function ProductsPage() {
   }
 
   async function handleSave() {
-    if (!form.name.trim()) { toast.error('Nomi kiritilmagan'); return }
+    if (!form.nameUz.trim() || !form.nameRu.trim() || !form.nameEn.trim()) {
+      toast.error(formatDual("Uch tildagi (O'zbek, Rus, Ingliz) nomlarning barchasi kiritilishi shart!", "Обязательно заполните названия на 3 языках (UZ, RU, EN)!", "All 3 language names (UZ, RU, EN) are required!"))
+      return
+    }
     setSaving(true)
     try {
       const url = editId ? `/api/products/${editId}` : '/api/products'
@@ -228,16 +226,17 @@ export default function ProductsPage() {
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, name: form.nameRu.trim() }),
       })
+      const json = await res.json().catch(() => ({}))
       if (res.ok) {
-        toast.success(editId ? 'Mahsulot yangilandi' : "Yangi mahsulot qo'shildi")
+        toast.success(editId ? formatDual('Mahsulot yangilandi', 'Продукт обновлен', 'Product updated') : formatDual("Yangi mahsulot qo'shildi", 'Новый продукт добавлен', 'New product added'))
         setShowModal(false)
         fetchProducts()
       } else {
-        toast.error('Saqlashda xatolik')
+        toast.error(json.error || formatDual('Saqlashda xatolik', 'Ошибка сохранения', 'Failed to save'))
       }
-    } catch { toast.error('Xatolik') } finally { setSaving(false) }
+    } catch { toast.error(formatDual('Xatolik', 'Ошибка', 'Error')) } finally { setSaving(false) }
   }
 
   async function handleDelete(id: number) {
@@ -454,7 +453,7 @@ export default function ProductsPage() {
                       )}
                       <div className="min-w-0">
                         <span className="font-bold text-white text-xs truncate block">
-                          {formatDual(p.nameUz || getProductName(p.name, 'uz'), p.name, p.nameEn || getProductName(p.name, 'en'))}
+                          {resolveLocalizedProductName({ productId: p.id, rawName: p.name, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, lang })}
                         </span>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span 
@@ -563,7 +562,7 @@ export default function ProductsPage() {
                           )}
                           <div className="whitespace-nowrap">
                             <span className="font-extrabold text-white text-sm block hover:text-emerald-400 transition-colors whitespace-nowrap">
-                              {formatDual(p.nameUz || getProductName(p.name, 'uz'), p.name, p.nameEn || getProductName(p.name, 'en'))}
+                              {resolveLocalizedProductName({ productId: p.id, rawName: p.name, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, lang })}
                             </span>
                             {p.imageUrl && (
                               <span className="text-[10px] text-teal-400 font-semibold flex items-center gap-1 mt-0.5 whitespace-nowrap">
@@ -689,16 +688,40 @@ export default function ProductsPage() {
             </div>
 
             <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase mb-1.5">
-                  {formatDual("Mahsulot Nomi", "Наименование продукта", "Product Name")} <span className="text-red-400">*</span>
-                </label>
-                <input
-                  className="w-full bg-dark-800 border border-dark-700 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500"
-                  placeholder={formatDual("Masalan: Pomidor yoki Vakuum paket", "Например: Томаты или Вакуум пакет", "e.g. Tomato or Vacuum pack")}
-                  value={form.name}
-                  onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))}
-                />
+              <div className="grid grid-cols-1 gap-3 bg-dark-800/40 p-3.5 rounded-2xl border border-dark-700/80">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase mb-1.5">
+                    Mahsulot nomi — O&apos;zbekcha <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    className="w-full bg-dark-800 border border-dark-700 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500"
+                    placeholder="Masalan: Pomidor (Tomat)"
+                    value={form.nameUz}
+                    onChange={(e) => setForm(f => ({ ...f, nameUz: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase mb-1.5">
+                    Название товара — Русский <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    className="w-full bg-dark-800 border border-dark-700 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500"
+                    placeholder="Например: Томат"
+                    value={form.nameRu}
+                    onChange={(e) => setForm(f => ({ ...f, nameRu: e.target.value, name: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase mb-1.5">
+                    Product name — English <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    className="w-full bg-dark-800 border border-dark-700 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500"
+                    placeholder="e.g. Tomato"
+                    value={form.nameEn}
+                    onChange={(e) => setForm(f => ({ ...f, nameEn: e.target.value }))}
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

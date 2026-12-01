@@ -21,6 +21,11 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { AnimatedDrawer, AnimatedNumber } from '@/components/common/MotionComponents'
+import DateHierarchyFilter, {
+  createInitialDateHierarchyValue,
+  DateHierarchyFilterValue,
+  getDateHierarchyEffectiveRange,
+} from '@/components/director/DateHierarchyFilter'
 
 type DeptKey = 'ALL' | 'production' | 'warehouse' | 'qc' | 'maintenance'
 
@@ -54,24 +59,50 @@ export default function OperationsExecutivePanel({ dateFrom, dateTo, lang }: Pro
   const [selectedAction, setSelectedAction] = useState<OperationActionItem | null>(null)
   const [page, setPage] = useState(1)
   const pageSize = 20
+  const [dateFilter, setDateFilter] = useState<DateHierarchyFilterValue>(() => {
+    const init = createInitialDateHierarchyValue()
+    if (dateFrom || dateTo) {
+      return { ...init, mode: 'custom', customFrom: dateFrom, customTo: dateTo }
+    }
+    return { ...init, mode: 'all' }
+  })
+
+  useEffect(() => {
+    if (dateFrom || dateTo) {
+      setDateFilter((prev) => ({ ...prev, mode: 'custom', customFrom: dateFrom, customTo: dateTo }))
+    }
+  }, [dateFrom, dateTo])
+
+  const effectiveRange = useMemo(() => getDateHierarchyEffectiveRange(dateFilter), [dateFilter])
+  const requestSeq = React.useRef(0)
 
   const load = useCallback(async () => {
+    const seq = ++requestSeq.current
+    const controller = new AbortController()
     setLoading(true)
     setError(null)
     try {
       const p = new URLSearchParams()
-      if (dateFrom) p.set('dateFrom', dateFrom)
-      if (dateTo) p.set('dateTo', dateTo)
-      const res = await fetch(`/api/director/operations-overview?${p}`, { cache: 'no-store' })
+      if (effectiveRange.from) p.set('dateFrom', effectiveRange.from)
+      if (effectiveRange.to) p.set('dateTo', effectiveRange.to)
+      if (dateFilter.mode === 'all') p.set('period', 'all')
+      const res = await fetch(`/api/director/operations-overview?${p}`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      })
       const json = await res.json()
+      if (seq !== requestSeq.current) return
       if (!res.ok || !json.success) throw new Error(json.error || "Ma'lumot yuklanmadi")
       setData(json)
+      setPage(1)
     } catch (e: any) {
-      setError(e?.message || 'Server xatoligi')
+      if (!controller.signal.aborted && seq === requestSeq.current) {
+        setError(e?.message || 'Server xatoligi')
+      }
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
-  }, [dateFrom, dateTo])
+  }, [effectiveRange.from, effectiveRange.to, dateFilter.mode])
 
   useEffect(() => {
     load()
@@ -264,6 +295,23 @@ export default function OperationsExecutivePanel({ dateFrom, dateTo, lang }: Pro
 
   return (
     <div className="space-y-4">
+      <DateHierarchyFilter
+        value={dateFilter}
+        onChange={setDateFilter}
+        lang={lang}
+        allowAllOption
+      />
+
+      {data?.isFuture && (
+        <div className="p-6 text-center rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 text-xs font-semibold text-amber-800 dark:text-amber-300">
+          {lang === 'ru'
+            ? 'Выбран будущий период — фактических операций еще нет.'
+            : lang === 'en'
+              ? 'Future period selected — no actual operations recorded.'
+              : 'Tanlangan kelajakdagi davr uchun haqiqiy operatsiyalar mavjud emas.'}
+        </div>
+      )}
+
       {/* 1. Top KPI Summary Cards (Matching Operatsiyalar design) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Jami Operatsiyalar */}

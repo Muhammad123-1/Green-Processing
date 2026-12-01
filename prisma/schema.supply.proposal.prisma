@@ -1,0 +1,122 @@
+// Supply Module Schema Proposal (Isolated Reference - Not auto-discovered by Prisma)
+// Mirrors prisma/proposals/supply_module/migration.sql
+
+model PurchaseRequest {
+  id             Int                   @id @default(autoincrement())
+  prNumber       String                @unique
+  requestedDate  String                @db.VarChar(10)
+  needDate       String                @db.VarChar(10)
+  warehouseId    Int?
+  department     String?
+  sourceType     String                @default("MANUAL")
+  sourcePlanRef  String?
+  reason         String
+  notes          String?
+  status         String                @default("DRAFT")
+  isEmergency    Boolean               @default(false)
+  idempotencyKey String?               @unique
+  version        Int                   @default(1)
+  createdById    Int?
+  approvedById   Int?
+  approvedAt     DateTime?
+  rejectedReason String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  lines          PurchaseRequestLine[]
+}
+
+model PurchaseRequestLine {
+  id                  Int      @id @default(autoincrement())
+  purchaseRequestId   Int
+  lineNo              Int      @default(1)
+  productId           Int
+  requestedQuantity   Decimal  @db.Decimal(18, 4)
+  orderedQuantity     Decimal  @default(0) @db.Decimal(18, 4)
+  cancelledQuantity   Decimal  @default(0) @db.Decimal(18, 4)
+  unit                String
+  preferredSupplierId Int?
+  sourceDemandKey     String?
+  notes               String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  purchaseRequest PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([purchaseRequestId, lineNo])
+  @@index([productId])
+}
+
+model PurchaseOrderReceiptLink {
+  id                  Int       @id @default(autoincrement())
+  purchaseOrderId     Int
+  purchaseOrderItemId Int
+  sourceTable         String
+  sourceId            Int
+  actNumber           String?
+  batchNumber         String?
+  deliveredQuantity   Decimal   @default(0) @db.Decimal(18, 4)
+  acceptedQuantity    Decimal   @default(0) @db.Decimal(18, 4)
+  rejectedQuantity    Decimal   @default(0) @db.Decimal(18, 4)
+  actualUnitPrice     Decimal?  @db.Decimal(18, 4)
+  currency            String    @default("UZS")
+  receiptDate         String    @db.VarChar(10)
+  qcStatus            String    @default("VERIFIED")
+  idempotencyKey      String?   @unique
+  createdById         Int?
+  isReversed          Boolean   @default(false)
+  reversedAt          DateTime?
+  reversalReason      String?
+  createdAt           DateTime  @default(now())
+
+  @@unique([purchaseOrderItemId, sourceTable, sourceId])
+}
+
+model SupplierProduct {
+  id                   Int      @id @default(autoincrement())
+  supplierId           Int
+  productId            Int
+  quotePrice           Decimal? @db.Decimal(18, 4)
+  currency             String   @default("UZS")
+  unit                 String   @default("kg")
+  approvedLeadTimeDays Int?
+  contractNumber       String?
+  contractValidTo      String?  @db.VarChar(10)
+  paymentTerms         String?
+  isPreferred          Boolean  @default(false)
+  isActive             Boolean  @default(true)
+  updatedById          Int?
+  updatedAt            DateTime @updatedAt
+
+  @@unique([supplierId, productId])
+}
+
+model SupplyPlanningSetting {
+  id                     Int       @id @default(autoincrement())
+  productId              Int       @unique
+  approvedYieldFraction  Decimal?  @db.Decimal(8, 4)
+  bomIncludesLoss        Boolean   @default(false)
+  approvedSafetyStock    Decimal?  @db.Decimal(18, 4)
+  approvedLeadTimeDays   Int?
+  approvedMaxStorageDays Int?
+  shelfLifeDays          Int?
+  approvedBaselinePrice  Decimal?  @db.Decimal(18, 4)
+  currency               String    @default("UZS")
+  approvedBy             String?
+  approvedAt             DateTime?
+  notes                  String?
+  version                Int       @default(1)
+  updatedAt              DateTime  @updatedAt
+}
+
+model SupplyBudget {
+  id             Int      @id @default(autoincrement())
+  periodKey      String   @db.VarChar(10)
+  currency       String   @default("UZS")
+  scope          String   @default("ALL")
+  approvedAmount Decimal  @db.Decimal(18, 2)
+  approvedBy     String?
+  notes          String?
+  updatedAt      DateTime @updatedAt
+
+  @@unique([periodKey, currency, scope])
+}

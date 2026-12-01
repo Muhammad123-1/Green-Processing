@@ -7,6 +7,9 @@ import { acceptedArrival, sumKnown, actualDayReport } from '@/lib/inventoryRepor
 import { loadInventoryReport, inventoryProductBalances } from '@/lib/inventoryReportService'
 import { resolveReportPeriod, ReportInputError } from '@/lib/reportPeriod'
 import { resolveProductMeta, ProductMeta } from '@/lib/productTaxonomy'
+import { resolveAllProductNames } from '@/lib/productI18n'
+import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
+import { summarizeWarehouseTotals } from '@/lib/warehouseStockMetrics'
 
 export const dynamic = 'force-dynamic'
 
@@ -977,25 +980,57 @@ export async function GET(request: NextRequest) {
     let lowStockCount = 0
     let outOfStockCount = 0
     let excessStockCount = 0
+    let unknownStockCount = 0
+    let negativeStockCount = 0
     let totalStockRemainingKg = 0
-    let totalStockRemainingDona = 0
+    let totalStockRemainingDona: number | null = null
+    const translationCatalog = await loadProductTranslationCatalog()
     const balances = inventoryProductBalances(inventoryReport)
-    const productStockDetails: any[] = balances.map(p => ({
-      ...p, id: p.canonicalId, name: p.productName, nameUz: resolveProductMeta(p.productName).uz,
-      nameRu: resolveProductMeta(p.productName).ru, nameEn: resolveProductMeta(p.productName).en,
-      currentStock: p.currentStockKg, totalInKg: p.inflowKg, totalOutKg: p.consumedKg,
-      minStock: null, approvedMaxStorageDays: null, maxRecommendedStockKg: null,
-      status: p.inventoryStatus, isNonPerishable: p.category !== 'PRIMARY',
-    }))
-    sufficientCount = balances.filter(p => p.inventoryStatus === 'SUFFICIENT').length
-    lowStockCount = balances.filter(p => p.inventoryStatus === 'LOW').length
-    outOfStockCount = balances.filter(p => p.inventoryStatus === 'OUT_OF_STOCK').length
-    excessStockCount = balances.filter(p => p.inventoryStatus === 'EXCESS').length
-    totalStockRemainingKg = inventoryReport.totals.endStock as any
-    const pieceItems = inventoryReport.items.filter(i => i.unit === 'dona')
-    totalStockRemainingDona = pieceItems.some(i => i.endStock === null) ? null as any : pieceItems.reduce((n, i) => n + i.endStock!, 0)
+    const productStockDetails: any[] = balances.map(p => {
+      const names = resolveAllProductNames({
+        productId: p.inventoryDetails?.productId ?? null,
+        rawName: p.productName,
+        catalogMap: translationCatalog,
+      })
+      return {
+        ...p,
+        id: p.canonicalId,
+        name: p.productName,
+        nameUz: names.uz,
+        nameRu: names.ru,
+        nameEn: names.en,
+        currentStock: p.currentStockKg,
+        totalInKg: p.inflowKg,
+        totalOutKg: p.consumedKg,
+        minStock: p.minStockThresholdKg,
+        approvedMaxStorageDays: p.approvedMaxStorageDays,
+        maxRecommendedStockKg: p.maxRecommendedInventoryKg,
+        maxRecommendedSource: p.maxRecommendedSource,
+        status: p.inventoryStatus,
+        isNonPerishable: p.category !== 'PRIMARY',
+      }
+    })
+    const warehouseSummary = summarizeWarehouseTotals(
+      balances.map((p) => ({
+        category: p.category,
+        unit: p.unit,
+        currentStock: p.currentStockKg,
+        minStockLevel: p.minStockThresholdKg,
+        maxRecommendedStock: p.maxRecommendedInventoryKg,
+        maxStorageDays: p.approvedMaxStorageDays,
+        coverageDays: p.stockCoverageDays,
+      }))
+    )
+    sufficientCount = warehouseSummary.statusCounts.sufficient
+    lowStockCount = warehouseSummary.statusCounts.low
+    outOfStockCount = warehouseSummary.statusCounts.outOfStock
+    excessStockCount = warehouseSummary.statusCounts.excess
+    unknownStockCount = warehouseSummary.statusCounts.unknown
+    negativeStockCount = warehouseSummary.statusCounts.negative
+    totalStockRemainingKg = (warehouseSummary.primaryByUnit.kg?.partialKnownQty ?? inventoryReport.totals.endStock) as any
+    totalStockRemainingDona = warehouseSummary.secondaryByUnit.dona?.totalQty ?? null
     const globalOperationalDays = operationalDaysSet.size
-    const sufficiencyRate = balances.length ? Math.round(sufficientCount / balances.length * 100) : null
+    const sufficiencyRate = balances.length ? Math.round((sufficientCount / balances.length) * 100) : null
 
     const inventoryOutflows = inventoryReport.movements.filter(m => m.type !== 'IN')
     const stockIssueItems = inventoryOutflows.map(m => ({
@@ -1035,6 +1070,11 @@ export async function GET(request: NextRequest) {
         sufficientCount,
         lowStockCount,
         outOfStockCount,
+        unknownStockCount,
+        negativeStockCount,
+        primaryByUnit: warehouseSummary.primaryByUnit,
+        secondaryByUnit: warehouseSummary.secondaryByUnit,
+        scopeLabel: warehouseSummary.scopeLabel,
         items: productStockDetails.map((p) => ({
           productName: p.name,
           canonicalId: p.canonicalId,
@@ -1050,12 +1090,13 @@ export async function GET(request: NextRequest) {
           avgDailyConsumptionKg: p.avgDailyConsumptionKg,
           avgWeeklyConsumptionKg: p.avgWeeklyConsumptionKg,
           maxRecommendedInventoryKg: p.maxRecommendedStockKg,
+          maxRecommendedSource: p.maxRecommendedSource,
           stockCoverageDays: p.stockCoverageDays,
           stockCoverageWeeks: p.stockCoverageWeeks,
           approvedMaxStorageDays: p.approvedMaxStorageDays,
           minStockThresholdKg: p.minStock,
           inventoryStatus: p.status,
-          status: p.status === 'OUT_OF_STOCK' ? 'CRITICAL' : p.status === 'LOW' || p.status === 'EXCESS' ? 'WARNING' : 'NORMAL',
+          status: p.status === 'OUT_OF_STOCK' || p.status === 'NEGATIVE_INTEGRITY_ERROR' ? 'CRITICAL' : p.status === 'LOW' || p.status === 'EXCESS' ? 'WARNING' : p.status === 'UNKNOWN' ? 'NO_DATA' : 'NORMAL',
           standardLossPercent: null,
           actualLossPercent: null,
           actualDefectPercent: null,
@@ -1464,6 +1505,8 @@ export async function GET(request: NextRequest) {
       { name: 'Kam qolgan', value: lowStockCount, color: '#f59e0b' },
       { name: 'Tugagan', value: outOfStockCount, color: '#ef4444' },
       ...(excessStockCount > 0 ? [{ name: 'Ortiqcha (Me’yordan ko‘p)', value: excessStockCount, color: '#8b5cf6' }] : []),
+      ...(unknownStockCount > 0 ? [{ name: 'Noma’lum', value: unknownStockCount, color: '#94a3b8' }] : []),
+      ...(negativeStockCount > 0 ? [{ name: 'Manfiy xato', value: negativeStockCount, color: '#be123c' }] : []),
     ]
 
     // Real Shift Comparison from DailyQCChecklist or actual Category Outputs (Zero fake 0.075 or 0.6/0.4 multipliers!)
@@ -1833,9 +1876,15 @@ export async function GET(request: NextRequest) {
           lowStockCount,
           outOfStockCount,
           excessStockCount,
+          unknownStockCount,
+          negativeStockCount,
           sufficiencyRate,
           totalInventoryKg: inventoryReport.totals.endStock,
           totalInventoryDona: totalStockRemainingDona,
+          primaryByUnit: warehouseSummary.primaryByUnit,
+          secondaryByUnit: warehouseSummary.secondaryByUnit,
+          scopeLabel: warehouseSummary.scopeLabel,
+          totalsByUnit: inventoryReport.totals.byUnit,
           transfersCount: stockTransfers.length,
           fifoExceptionsCount: stockTransfers.filter((t) => t.isFifoException).length,
           transfersIssuedKg: Math.round(totalTransfersIssuedKg),

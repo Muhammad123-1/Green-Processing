@@ -26,7 +26,6 @@ export async function GET(_req: NextRequest, { params }: Params) {
             id: true,
             name: true,
             username: true,
-            password: true,
             role: true,
             isActive: true,
             createdAt: true,

@@ -1,0 +1,261 @@
+{
+  "verifiedAt": "2026-12-01T08:06:09.807Z",
+  "todayTashkent": "2026-12-01",
+  "readOnlyGuarantee": true,
+  "demandPlan": {
+    "totalRows": 128,
+    "dependencyStatus": {
+      "hasProductionPlans": false,
+      "activePlanCount": 0,
+      "approvedRecipesCount": 1,
+      "configuredNormsCount": 0,
+      "needsBusinessConfirmation": [
+        "APPROVED_YIELD_AND_LEAD_TIME",
+        "DAILY_PRODUCTION_PLANS"
+      ]
+    },
+    "statusDistribution": {
+      "BLOCKED_ONLY": 6,
+      "UNKNOWN": 114,
+      "SUFFICIENT": 2,
+      "OUT_OF_STOCK": 4,
+      "LOW": 2
+    }
+  },
+  "analytics2026Ytd": {
+    "kpis": {
+      "verifiedSpendUzs": 21308984050,
+      "openPoCount": 0,
+      "overduePoCount": 0,
+      "openPrCount": 0,
+      "receivedByUnit": {
+        "kg": 1073601.25,
+        "dona": 569972.26
+      },
+      "overallIncomingDefectRate": 0,
+      "overallInspectedQty": 1046395.75,
+      "overallRejectedQty": 0,
+      "poDeliveryKpis": {
+        "eligibleLinesCount": 0,
+        "otdRatePercent": null,
+        "otifRatePercent": null,
+        "fillRatePercent": null,
+        "avgLeadTimeDays": null,
+        "leadTimeSampleCount": 0
+      }
+    },
+    "suppliersCount": 70,
+    "abcTotalVerifiedValueUzs": 21308984050,
+    "abcTop5": [
+      {
+        "canonicalId": "prod_tomato",
+        "productId": 229,
+        "nameUz": "Tomat",
+        "nameRu": "Томат",
+        "nameEn": "Tomato",
+        "unit": "kg",
+        "verifiedValue": 12840856600,
+        "acceptedQty": 496625.7,
+        "pricedQty": 493879.1,
+        "docCount": 480,
+        "rank": 1,
+        "sharePercent": 60.26,
+        "cumulativePercent": 60.26,
+        "abcClass": "A"
+      },
+      {
+        "canonicalId": "prod_iceberg",
+        "productId": 230,
+        "nameUz": "Salat Aysberg",
+        "nameRu": "Салат Айсберг",
+        "nameEn": "Iceberg Lettuce",
+        "unit": "kg",
+        "verifiedValue": 7348633250,
+        "acceptedQty": 422844.6,
+        "pricedQty": 419921.9,
+        "docCount": 571,
+        "rank": 2,
+        "sharePercent": 34.49,
+        "cumulativePercent": 94.75,
+        "abcClass": "B"
+      },
+      {
+        "canonicalId": "prod_cabbage_white",
+        "productId": 233,
+        "nameUz": "Oq boshli karam",
+        "nameRu": "Капуста белокочанная",
+        "nameEn": "White Cabbage",
+        "unit": "kg",
+        "verifiedValue": 477528500,
+        "acceptedQty": 96075.7,
+        "pricedQty": 95505.7,
+        "docCount": 102,
+        "rank": 3,
+        "sharePercent": 2.24,
+        "cumulativePercent": 96.99,
+        "abcClass": "C"
+      },
+      {
+        "canonicalId": "prod_onion_white",
+        "productId": 234,
+        "nameUz": "Oq salat piyozi",
+        "nameRu": "Лук салатный белый",
+        "nameEn": "White Salad Onion",
+        "unit": "kg",
+        "verifiedValue": 325431000,
+        "acceptedQty": 24106,
+        "pricedQty": 24106,
+        "docCount": 46,
+        "rank": 4,
+        "sharePercent": 1.53,
+        "cumulativePercent": 98.51,
+        "abcClass": "C"
+      },
+      {
+        "canonicalId": "prod_carrot",
+        "productId": 235,
+        "nameUz": "Sabzi",
+        "nameRu": "Морковь",
+        "nameEn": "Carrot",
+        "unit": "kg",
+        "verifiedValue": 228832500,
+        "acceptedQty": 17602.5,
+        "pricedQty": 17602.5,
+        "docCount": 44,
+        "rank": 5,
+        "sharePercent": 1.07,
+        "cumulativePercent": 99.59,
+        "abcClass": "C"
+      }
+    ],
+    "tomatoSupplierComparisonTop5": [
+      {
+        "supplierId": 58,
+        "supplierName": "FARMIX",
+        "currency": "UZS",
+        "unit": "kg",
+        "docCount": 229,
+        "acceptedQty": 252512.7,
+        "pricedQty": 252512.7,
+        "verifiedValue": 6565330200,
+        "weightedAvgPrice": 26000,
+        "priceCoveragePercent": 100,
+        "incomingDefectRate": 0,
+        "avgLeadTimeDays": null,
+        "otifRatePercent": null
+      },
+      {
+        "supplierId": 16,
+        "supplierName": "Qibray baraka",
+        "currency": "UZS",
+        "unit": "kg",
+        "docCount": 2,
+        "acceptedQty": 1332,
+        "pricedQty": 1332,
+        "verifiedValue": 34632000,
+        "weightedAvgPrice": 26000,
+        "priceCoveragePercent": 100,
+        "incomingDefectRate": 0,
+        "avgLeadTimeDays": null,
+        "otifRatePercent": null
+      },
+      {
+        "supplierId": 60,
+        "supplierName": "Qibray arashan",
+        "currency": "UZS",
+        "unit": "kg",
+        "docCount": 132,
+        "acceptedQty": 111067.6,
+        "pricedQty": 111067.6,
+        "verifiedValue": 2887757600,
+        "weightedAvgPrice": 26000,
+        "priceCoveragePercent": 100,
+        "incomingDefectRate": 0,
+        "avgLeadTimeDays": null,
+        "otifRatePercent": null
+      },
+      {
+        "supplierId": null,
+        "supplierName": "Зокир енд груп",
+        "currency": "UZS",
+        "unit": "kg",
+        "docCount": 2,
+        "acceptedQty": 2270.7,
+        "pricedQty": 2270.7,
+        "verifiedValue": 59038200,
+        "weightedAvgPrice": 26000,
+        "priceCoveragePercent": 100,
+        "incomingDefectRate": null,
+        "avgLeadTimeDays": null,
+        "otifRatePercent": null
+      },
+      {
+        "supplierId": null,
+        "supplierName": "Кибрай барака",
+        "currency": "UZS",
+        "unit": "kg",
+        "docCount": 2,
+        "acceptedQty": 1692,
+        "pricedQty": 1692,
+        "verifiedValue": 43992000,
+        "weightedAvgPrice": 26000,
+        "priceCoveragePercent": 100,
+        "incomingDefectRate": null,
+        "avgLeadTimeDays": null,
+        "otifRatePercent": null
+      }
+    ],
+    "finance": {
+      "openPoCommitmentsByCurrency": {},
+      "verifiedReceiptValueUzs": 21308984050,
+      "invoicedTotalUzs": 0,
+      "invoicePaidTotalUzs": 0,
+      "cashExpenseTransactionsTotalUzs": 0,
+      "budgetsCount": 0,
+      "invoicesCount": 0
+    }
+  },
+  "overviewAlertsCount": 7,
+  "sampleAlerts": [
+    {
+      "code": "BLOCKED_OR_EXPIRING_STOCK",
+      "severity": "MEDIUM",
+      "titleUz": "Bloklangan / muddati tugayotgan partiya: Lollo Rosso salati",
+      "titleRu": "Заблокировано / истекает срок: Салат Лолло Россо",
+      "titleEn": "Blocked / Expiring batch: Lollo Rosso Lettuce",
+      "detail": "36.5 kg (EXPIRED_BY_2026-12-01)"
+    },
+    {
+      "code": "BLOCKED_OR_EXPIRING_STOCK",
+      "severity": "MEDIUM",
+      "titleUz": "Bloklangan / muddati tugayotgan partiya: Yalpiz",
+      "titleRu": "Заблокировано / истекает срок: Мята",
+      "titleEn": "Blocked / Expiring batch: Mint",
+      "detail": "7 kg (EXPIRED_BY_2026-12-01)"
+    },
+    {
+      "code": "BLOCKED_OR_EXPIRING_STOCK",
+      "severity": "MEDIUM",
+      "titleUz": "Bloklangan / muddati tugayotgan partiya: Rukkola",
+      "titleRu": "Заблокировано / истекает срок: Руккола",
+      "titleEn": "Blocked / Expiring batch: Arugula (Rukkola)",
+      "detail": "28.3 kg (EXPIRED_BY_2026-12-01)"
+    },
+    {
+      "code": "BLOCKED_OR_EXPIRING_STOCK",
+      "severity": "MEDIUM",
+      "titleUz": "Bloklangan / muddati tugayotgan partiya: Salat Aysberg",
+      "titleRu": "Заблокировано / истекает срок: Салат Айсберг",
+      "titleEn": "Blocked / Expiring batch: Iceberg Lettuce",
+      "detail": "2890.1 kg (EXPIRED_BY_2026-12-01)"
+    },
+    {
+      "code": "BLOCKED_OR_EXPIRING_STOCK",
+      "severity": "MEDIUM",
+      "titleUz": "Bloklangan / muddati tugayotgan partiya: Selderey",
+      "titleRu": "Заблокировано / истекает срок: Сельдерей",
+      "titleEn": "Blocked / Expiring batch: Celery",
+      "detail": "3.7 kg (EXPIRED_BY_2026-12-01)"
+    }
+  ]
+}

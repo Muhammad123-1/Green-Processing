@@ -36,6 +36,8 @@ import {
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
+import ProductionPlanManager from '@/components/production/ProductionPlanManager'
+import ProductionWasteEntry from '@/components/production/ProductionWasteEntry'
 
 const tBase = {
   uz: {
@@ -179,7 +181,8 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     (l as any)[key] = formatDual((tBase.uz as any)[key] || '', (tBase.ru as any)[key] || '', (tBase.en as any)[key] || '');
   }
 
-  const [activeTab, setActiveTab] = useState<'orders' | 'processQC' | 'boms'>('orders')
+  const [activeTab, setActiveTab] = useState<'orders' | 'plans' | 'waste'>('orders')
+  const canManagePlans = ['ADMIN', 'PRODUCTION_MANAGER', 'PRODUCTION', 'OPERATOR'].includes((userRole || '').toUpperCase())
   const [recipes, setRecipes] = useState<any[]>([])
   const [products, setProducts] = useState<any[]>([])
   const [orders, setOrders] = useState<any[]>([])
@@ -542,12 +545,38 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
         </div>
       </div>
 
+      {/* Production Sub-Navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-1.5 rounded-2xl shadow-xs">
+        {[
+          { id: 'orders' as const, label: formatDual('Ishlab chiqarish jarayoni', 'Выпуск продукции', 'Production Orders') },
+          { id: 'plans' as const, label: formatDual('Kunlik Reja (Plan)', 'Дневной план', 'Daily Production Plan') },
+          { id: 'waste' as const, label: formatDual('Brak va Texnologik Chiqindi', 'Брак и отходы', 'Defects & Tech Waste') },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === tab.id
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-dark-800'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* Tab Contents */}
       <div className="flex-1 relative">
         {loading ? (
           <div className="p-16 flex items-center justify-center">
             <Loader2 className="animate-spin text-indigo-500" size={36} />
           </div>
+        ) : activeTab === 'plans' ? (
+          <ProductionPlanManager products={products} lang={lang} canEdit={canManagePlans} />
+        ) : activeTab === 'waste' ? (
+          <ProductionWasteEntry products={products} lang={lang} userName={userName} />
         ) : (
           <div className="space-y-5">
             {/* Executive KPI Cards */}
@@ -566,7 +595,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
                     {productionSummary?.totalFinishedGoodsTonnes !== undefined
                       ? `${productionSummary.totalFinishedGoodsTonnes} tn`
-                      : '871.2 tn'}
+                      : '—'}
                   </span>
                 </div>
               </div>
@@ -585,7 +614,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
                     {productionSummary?.totalRawConsumedTonnes !== undefined
                       ? `${productionSummary.totalRawConsumedTonnes} tn`
-                      : '1,573.8 tn'}
+                      : '—'}
                   </span>
                 </div>
               </div>
@@ -977,7 +1006,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   </div>
                   <div className="font-mono text-xs">
                     <span className="font-black text-emerald-600 dark:text-emerald-400">
-                      {productionSummary?.totalFinishedGoodsTonnes !== undefined ? `${productionSummary.totalFinishedGoodsTonnes} tn` : '871.2 tn'}
+                      {productionSummary?.totalFinishedGoodsTonnes !== undefined ? `${productionSummary.totalFinishedGoodsTonnes} tn` : '—'}
                     </span>
                     <span className="text-slate-400 dark:text-slate-500 ml-2">(100%)</span>
                   </div>

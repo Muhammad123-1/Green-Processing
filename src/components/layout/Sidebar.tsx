@@ -100,6 +100,7 @@ const navSections = [
     title: "Savdo va Ta'minot",
     items: [
       { key: 'sales', href: '/sales', icon: ShoppingCart, roles: ['ADMIN', 'DIRECTOR', 'SALES'] },
+      { key: 'supply', href: '/supply', icon: Package, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE', 'QUALITY_CONTROL', 'ACCOUNTING'] },
       { key: 'orders', href: '/orders', icon: ShoppingCart, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE'] },
       { key: 'supplyShortages', href: '/supply/shortages', icon: AlertTriangle, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY'] },
       { key: 'supplierDebts', href: '/supplier-debts', icon: DollarSign, roles: ['ADMIN', 'SUPPLY', 'ACCOUNTING'] },
@@ -603,8 +604,10 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                   isActive = pathname === '/warehouse' && (!currentTab || currentTab === 'inventory')
                 } else if (item.href === '/supply/shortages') {
                   isActive = pathname === '/supply/shortages'
+                } else if (item.href === '/supply') {
+                  isActive = pathname === '/supply'
                 } else if (item.href === '/orders') {
-                  isActive = (pathname === '/orders' && currentTab !== 'debts') || pathname === '/supply'
+                  isActive = pathname === '/orders' && currentTab !== 'debts'
                 } else if (item.href === '/dashboard' || item.href === '/director') {
                   isActive = pathname === item.href
                 } else {
@@ -625,7 +628,9 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                                  transition-all duration-200 my-2"
                     >
                       <Icon size={18} />
-                      <span className="flex-1">{translate(item.key)}</span>
+                      <span className="flex-1">
+                        {item.href === '/supply' ? formatText("Ta'minot (Supply)", 'Снабжение (Supply)', 'Supply') : translate(item.key)}
+                      </span>
                       {hasChatBadge && (
                         <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shadow-md shadow-rose-500/40 animate-pulse">
                           <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
@@ -663,7 +668,9 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                         </span>
                       )}
                     </div>
-                    <span className="flex-1">{translate(item.key)}</span>
+                    <span className="flex-1">
+                      {item.href === '/supply' ? formatText("Ta'minot (Supply)", 'Снабжение (Supply)', 'Supply') : translate(item.key)}
+                    </span>
                     {hasChatBadge && (
                       <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shadow-md shadow-rose-500/30 animate-pulse">
                         <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />

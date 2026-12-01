@@ -1,10 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getSession } from '@/app/actions/auth'
+import { canManagePurchaseOrders, canViewSupply } from '@/lib/supplyAuth'
 import { invalidateSupplyDashboardCache } from '@/lib/supplyDashboardCache'
 
 export async function GET() {
   try {
+    const session = await getSession()
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (!canViewSupply(session.role) && session.role !== 'SUPPLIER') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    const where =
+      session.role === 'SUPPLIER' && session.supplierId ? { supplierId: session.supplierId } : {}
     const orders = await prisma.order.findMany({
+      where,
       include: {
         product: true,
       },
@@ -20,6 +32,13 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await getSession()
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (!canManagePurchaseOrders(session.role)) {
+      return NextResponse.json({ error: 'Ruxsat yo‘q (RBAC)' }, { status: 403 })
+    }
     const body = await request.json()
 
     const numProductId = parseInt(body.productId)

@@ -1,0 +1,171 @@
+{
+  "verifiedAt": "2026-12-01T07:43:41.413Z",
+  "todayTashkent": "2026-12-01",
+  "readOnlyGuarantee": true,
+  "priceAnalytics": {
+    "totalDeduplicatedReceipts": 2555,
+    "tomato2026": {
+      "kpis": {
+        "weightedAvgPrice": 26000,
+        "minPrice": 26000,
+        "maxPrice": 26000,
+        "totalAcceptedQty": 496625.7,
+        "pricedAcceptedQty": 493879.1,
+        "verifiedPurchaseValue": 12840856600,
+        "docCount": 480,
+        "pricedDocCount": 478,
+        "unpricedDocCount": 2,
+        "pricedCoveragePercent": 99.45,
+        "isPartialPriceAverage": true,
+        "priceChangePercent": 0
+      },
+      "monthsWithPrices": 11
+    },
+    "tomatoMultiYear2024_2026MonthsCount": 36
+  },
+  "defectAnalytics": {
+    "kpis": {
+      "kg": {
+        "incomingDefectQty": 0,
+        "incomingBaseQty": 882489.2,
+        "incomingDefectRate": 0,
+        "productionDefectQty": 0,
+        "productionBaseQty": 967388.36,
+        "productionDefectRate": 0,
+        "techWasteQty": 139209.97,
+        "techWasteRate": 14.39,
+        "storageDefectQty": 0,
+        "storageBaseQty": 5342.2,
+        "storageDefectRate": 0,
+        "totalConfirmedDefectQty": 0
+      },
+      "dona": {
+        "totalDefectQty": 6318,
+        "actsCount": 367
+      },
+      "totalActsCount": 747
+    },
+    "productCount": 6,
+    "topProducts": [
+      {
+        "nameUz": "Tomat",
+        "unit": "kg",
+        "incomingDefectRate": 0,
+        "productionDefectRate": 0,
+        "techWasteRate": 17.3,
+        "actsCount": 85,
+        "batchCount": 0
+      },
+      {
+        "nameUz": "Salat Aysberg",
+        "unit": "kg",
+        "incomingDefectRate": 0,
+        "productionDefectRate": 0,
+        "techWasteRate": 12.77,
+        "actsCount": 84,
+        "batchCount": 0
+      },
+      {
+        "nameUz": "Koul Slou salati",
+        "unit": "kg",
+        "incomingDefectRate": null,
+        "productionDefectRate": 0,
+        "techWasteRate": 8.56,
+        "actsCount": 126,
+        "batchCount": 0
+      },
+      {
+        "nameUz": "Yaroqsiz paketlar (Brak)",
+        "unit": "dona",
+        "incomingDefectRate": null,
+        "productionDefectRate": null,
+        "techWasteRate": null,
+        "actsCount": 223,
+        "batchCount": 0
+      },
+      {
+        "nameUz": "Oq salat piyozi",
+        "unit": "kg",
+        "incomingDefectRate": 0,
+        "productionDefectRate": 0,
+        "techWasteRate": 8.44,
+        "actsCount": 85,
+        "batchCount": 0
+      },
+      {
+        "nameUz": "Yaroqsiz qutilar (Brak)",
+        "unit": "dona",
+        "incomingDefectRate": null,
+        "productionDefectRate": null,
+        "techWasteRate": null,
+        "actsCount": 144,
+        "batchCount": 0
+      }
+    ]
+  },
+  "warehouseStock": {
+    "period": {
+      "from": "2026-12-01",
+      "requestedTo": "2026-12-31",
+      "to": "2026-12-01",
+      "today": "2026-12-01",
+      "future": false,
+      "partial": true,
+      "asOf": "2026-12-01T07:43:33.310Z",
+      "startInstant": "2026-11-30T19:00:00.000Z",
+      "endExclusive": "2026-12-01T07:43:33.311Z"
+    },
+    "summary": {
+      "scopeLabel": {
+        "uz": "Faol katalog va tasdiqlangan zaxira bo‘yicha barcha mahsulotlar",
+        "ru": "Все позиции активного каталога и подтвержденного остатка",
+        "en": "All active catalog and verified stock items"
+      },
+      "totalProducts": 12,
+      "primaryCount": 12,
+      "secondaryCount": 0,
+      "byUnit": {
+        "kg": {
+          "unit": "kg",
+          "totalQty": 8246.6,
+          "partialKnownQty": 8246.6,
+          "knownCount": 12,
+          "unknownCount": 0,
+          "isPartial": false
+        }
+      },
+      "primaryByUnit": {
+        "kg": {
+          "unit": "kg",
+          "totalQty": 8246.6,
+          "partialKnownQty": 8246.6,
+          "knownCount": 12,
+          "unknownCount": 0,
+          "isPartial": false
+        }
+      },
+      "secondaryByUnit": {},
+      "statusCounts": {
+        "sufficient": 2,
+        "low": 5,
+        "excess": 1,
+        "outOfStock": 2,
+        "unknown": 2,
+        "negative": 0
+      }
+    }
+  },
+  "multilingualAudit": {
+    "totalActiveProducts": 128,
+    "explicitSaved": 0,
+    "autoTaxonomyOnly": 128,
+    "needsTranslationCount": 0,
+    "needsTranslationSample": []
+  },
+  "planVsActualNov2026": {
+    "hasPlans": false,
+    "hasActuals": false,
+    "kpisByUnit": {},
+    "rowsCount": 0
+  }
+}

@@ -5,6 +5,7 @@ import { Download, Search, Loader2, RefreshCw, FileText } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { translateProductName, translateUnit } from '@/lib/directorLocalization'
+import { matchesMultilingualSearch, resolveLocalizedProductName } from '@/lib/productI18n'
 import { LatestReportRequest } from '@/lib/latestReportRequest'
 import { tashkentDate } from '@/lib/reportPeriod'
 import type { calculateInventoryReport } from '@/lib/inventoryReport'
@@ -56,7 +57,7 @@ export default function DailyStockBalanceTab({ activePeriod = 'today', startDate
     return () => requests.current.cancel()
   }, [params, refresh])
   const report = result?.key === params ? result.report : null
-  const items = useMemo(() => (report?.items || []).filter(item => !search.trim() || `${item.name} ${translateProductName(item.name, lang)}`.toLowerCase().includes(search.trim().toLowerCase())), [report, search, lang])
+  const items = useMemo(() => (report?.items || []).filter(item => !search.trim() || matchesMultilingualSearch({ productId: item.productId, name: item.name, canonicalId: item.canonicalId }, search)), [report, search])
   const visibleTotal = items.length === 0 || items.some(i => i.sum === null || !['VERIFIED', 'CALCULATED'].includes(i.dataStatus)) ? null : items.reduce((n, i) => n + Math.round(i.sum! * 100), 0) / 100
   const fmt = (value: number | null | undefined, digits = 2) => value === null || value === undefined ? '—' : value.toLocaleString('uz-UZ', { maximumFractionDigits: digits })
   const statusLabel = (status: string) => ({ VERIFIED: t('Tasdiqlangan', 'Подтверждено', 'Verified'), RECORDED_UNVERIFIED: t('Yozilgan, tasdiqlanmagan', 'Записано, не проверено', 'Recorded, unverified'), CALCULATED: t('Hisoblangan', 'Рассчитано', 'Calculated'), PARTIAL: t('Qisman mavjud', 'Частичные данные', 'Partial data'), UNKNOWN: t('Noma’lum', 'Неизвестно', 'Unknown'), NO_DATA: t('Ma’lumot yo‘q', 'Нет данных', 'No data') } as Record<string,string>)[status] || status
@@ -101,7 +102,7 @@ export default function DailyStockBalanceTab({ activePeriod = 'today', startDate
           <table className="w-full text-xs min-w-[1200px]">
             <thead className="bg-slate-100 dark:bg-dark-800"><tr>{(lang === 'ru' ? ['№', 'Наименование', 'Ед. изм.', 'Цена', 'Остаток (нач)', 'Приход', 'Расход', 'Передача в кухню', 'Остаток (кон)', 'Средний расход в неделю', 'Запас (недели)', 'Сумма (сум)', 'Статус данных'] : lang === 'en' ? ['№', 'Product', 'Unit', 'Unit cost', 'Opening stock', 'Inflow', 'Outflow', 'To kitchen', 'Closing stock', 'Weekly consumption', 'Coverage (weeks)', 'Value (UZS)', 'Data status'] : ['№', 'Mahsulot nomi', 'Birligi', 'Narxi', 'Boshlang‘ich qoldiq', 'Kirim', 'Chiqim', 'Oshxonaga', 'Yakuniy qoldiq', 'Haftalik sarf', 'Yetish muddati (hafta)', 'Summa (so‘m)', 'Ma’lumot holati']).map(h => <th key={h} className="p-3 text-right">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100 dark:divide-dark-800 font-mono">{items.map((item, idx) => <tr key={item.canonicalId} className={item.endStock !== null && item.endStock < 0 ? 'bg-rose-50 text-rose-700' : 'hover:bg-slate-50 dark:hover:bg-dark-800'}>
-              <td className="p-3">{idx + 1}</td><td className="p-3 font-sans"><details><summary className="cursor-pointer font-bold">{translateProductName(item.name, lang)}</summary><div className="max-w-lg py-3 space-y-1 text-[11px]">
+              <td className="p-3">{idx + 1}</td><td className="p-3 font-sans"><details><summary className="cursor-pointer font-bold">{resolveLocalizedProductName({ productId: item.productId, rawName: item.name, lang })}</summary><div className="max-w-lg py-3 space-y-1 text-[11px]">
                 <p>ID: {item.productId ?? 'Katalog ID aniqlanmagan'} · {item.canonicalId}</p>
                 <p>Katalog bog‘lanishi: {item.identityStatus}; nomzod IDlar: {item.candidateProductIds.join(', ') || 'yo‘q'}.</p>
                 <p>Boshlang‘ich manba: {item.anchor || 'Noma’lum'}</p>

@@ -23,6 +23,8 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { translateProductName } from '@/lib/directorLocalization'
+import { matchesMultilingualSearch, resolveLocalizedProductName } from '@/lib/productI18n'
+import { formatDailyConsumption, summarizeWarehouseTotals } from '@/lib/warehouseStockMetrics'
 
 export interface ProductBalanceItem {
   productName: string
@@ -50,7 +52,7 @@ export interface ProductBalanceItem {
   maxRecommendedInventoryKg?: number | null
   stockCoverageDays?: number | null
   stockCoverageWeeks?: number | null
-  inventoryStatus?: 'OUT_OF_STOCK' | 'LOW' | 'SUFFICIENT' | 'EXCESS' | 'UNKNOWN'
+  inventoryStatus?: 'OUT_OF_STOCK' | 'LOW' | 'SUFFICIENT' | 'EXCESS' | 'UNKNOWN' | 'NEGATIVE_INTEGRITY_ERROR'
   // Requirement 5 fields
   stockRelativeOutputPercent?: number | null
   productionYieldPercent?: number | null
@@ -103,31 +105,47 @@ export default function ProductBalanceTable({
   const [sortKey, setSortKey] = useState<SortKey>('currentStockKg')
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc')
 
-  // Top Global Totals
+  // Top Global Totals (Strictly unit-separated & full-scope aligned)
+  const warehouseSummary = useMemo(
+    () =>
+      summarizeWarehouseTotals(
+        products.map((p) => ({
+          category: p.category,
+          unit: p.unit,
+          currentStock: p.currentStockKg,
+          minStockLevel: p.minStockThresholdKg,
+          maxRecommendedStock: p.maxRecommendedInventoryKg,
+          maxStorageDays: p.approvedMaxStorageDays,
+          coverageDays: p.stockCoverageDays,
+        }))
+      ),
+    [products]
+  )
+
   const countKg = useMemo(() => products.filter((p) => (p.unit || 'kg') === 'kg').length, [products])
   const countDona = useMemo(() => products.filter((p) => p.unit === 'dona').length, [products])
 
-  const totalWeightKg = useMemo(() => {
-    return products
-      .filter((p) => (p.unit || 'kg') === 'kg' && !p.productName.toLowerCase().includes('famiy'))
-      .reduce((sum, p) => sum + (p.currentStockKg || 0), 0)
-  }, [products])
+  const totalWeightKg = warehouseSummary.primaryByUnit.kg?.partialKnownQty ?? 0
+  const kgBucket = warehouseSummary.primaryByUnit.kg
+  const donaBucket = warehouseSummary.byUnit.dona
+  const totalDona = donaBucket?.partialKnownQty ?? 0
 
-  const totalDona = useMemo(() => {
-    return products
-      .filter((p) => p.unit === 'dona' || p.unit === 'litr' || p.productName.toLowerCase().includes('famiy'))
-      .reduce((sum, p) => sum + (p.currentStockKg || 0), 0)
-  }, [products])
+  const sufficientCount = useMemo(
+    () => products.filter((p) => p.inventoryStatus === 'SUFFICIENT').length,
+    [products]
+  )
 
-  const sufficientCount = useMemo(() => {
-    return products.filter((p) => p.inventoryStatus === 'SUFFICIENT' || p.status === 'NORMAL').length
-  }, [products])
-
-  const lowOrOutCount = useMemo(() => {
-    return products.filter(
-      (p) => p.inventoryStatus === 'LOW' || p.inventoryStatus === 'OUT_OF_STOCK' || p.inventoryStatus === 'EXCESS' || p.status === 'CRITICAL'
-    ).length
-  }, [products])
+  const lowOrOutCount = useMemo(
+    () =>
+      products.filter(
+        (p) =>
+          p.inventoryStatus === 'LOW' ||
+          p.inventoryStatus === 'OUT_OF_STOCK' ||
+          p.inventoryStatus === 'EXCESS' ||
+          p.inventoryStatus === 'NEGATIVE_INTEGRITY_ERROR'
+      ).length,
+    [products]
+  )
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -141,15 +159,14 @@ export default function ProductBalanceTable({
   // Filtered and sorted products
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
-      const localized = translateProductName(p.productName, lang).toLowerCase()
-      const matchSearch = p.productName.toLowerCase().includes(search.toLowerCase()) || localized.includes(search.toLowerCase())
+      const matchSearch = !search.trim() || matchesMultilingualSearch({ name: p.productName, canonicalId: p.canonicalId }, search)
       let matchStatus = true
       if (statusFilter === 'NORMAL') {
-        matchStatus = p.inventoryStatus === 'SUFFICIENT' || p.status === 'NORMAL'
+        matchStatus = p.inventoryStatus === 'SUFFICIENT'
       } else if (statusFilter === 'WARNING') {
-        matchStatus = p.inventoryStatus === 'LOW' || p.inventoryStatus === 'EXCESS' || p.status === 'WARNING'
+        matchStatus = p.inventoryStatus === 'LOW' || p.inventoryStatus === 'EXCESS'
       } else if (statusFilter === 'CRITICAL') {
-        matchStatus = p.inventoryStatus === 'OUT_OF_STOCK' || p.status === 'CRITICAL'
+        matchStatus = p.inventoryStatus === 'OUT_OF_STOCK' || p.inventoryStatus === 'NEGATIVE_INTEGRITY_ERROR'
       }
       const matchUnit = unitFilter === 'ALL' || (p.unit || 'kg') === unitFilter
       return matchSearch && matchStatus && matchUnit
@@ -232,25 +249,37 @@ export default function ProductBalanceTable({
       case 'OUT_OF_STOCK':
         return (
           <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-            {lang === 'ru' ? 'Закончилось' : 'Tugagan'}
+            {lang === 'ru' ? 'Закончилось' : lang === 'en' ? 'Out of stock' : 'Tugagan'}
+          </span>
+        )
+      case 'NEGATIVE_INTEGRITY_ERROR':
+        return (
+          <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+            {lang === 'ru' ? 'Отриц. остаток (Ошибка)' : lang === 'en' ? 'Negative Stock Error' : 'Manfiy qoldiq (Xato)'}
           </span>
         )
       case 'LOW':
         return (
           <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-            {lang === 'ru' ? 'Мало' : 'Kam qolgan'}
+            {lang === 'ru' ? 'Мало' : lang === 'en' ? 'Low' : 'Kam qolgan'}
           </span>
         )
       case 'EXCESS':
         return (
           <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-            {lang === 'ru' ? 'Избыток' : 'Ko‘p'}
+            {lang === 'ru' ? 'Избыток' : lang === 'en' ? 'Excess' : 'Ko‘p'}
+          </span>
+        )
+      case 'SUFFICIENT':
+        return (
+          <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+            {lang === 'ru' ? 'В норме' : lang === 'en' ? 'Sufficient' : 'Yetarli'}
           </span>
         )
       default:
         return (
-          <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-            {lang === 'ru' ? 'В норме' : 'Yetarli'}
+          <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-dark-800 dark:text-slate-400 border border-slate-200 dark:border-dark-700">
+            {lang === 'ru' ? 'Мало данных' : lang === 'en' ? 'Unknown' : "Ma'lumot yetarli emas"}
           </span>
         )
     }
@@ -280,8 +309,13 @@ export default function ProductBalanceTable({
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-            {products.some(p => p.unit === 'kg' && p.currentStockKg === null) ? '—' : (totalWeightKg / 1000).toFixed(1)} tn
+            {kgBucket && kgBucket.knownCount > 0 ? `${(totalWeightKg / 1000).toFixed(1)} tn` : '—'}
           </div>
+          {kgBucket && kgBucket.unknownCount > 0 && (
+            <p className="text-[10px] text-slate-400 mt-0.5">
+              {lang === 'ru' ? `Частично: ${kgBucket.knownCount}/${kgBucket.knownCount + kgBucket.unknownCount} поз.` : `Qisman: ${kgBucket.knownCount}/${kgBucket.knownCount + kgBucket.unknownCount} ta mahsulot`}
+            </p>
+          )}
         </div>
 
         {/* Card 2: Qadoqlar & Taralar (DONA) */}
@@ -293,8 +327,13 @@ export default function ProductBalanceTable({
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
-            {products.some(p => p.unit === 'dona' && p.currentStockKg === null) ? '—' : Math.round(totalDona).toLocaleString('uz-UZ')} dona
+            {donaBucket && donaBucket.knownCount > 0 ? `${Math.round(totalDona).toLocaleString('uz-UZ')} dona` : '—'}
           </div>
+          {donaBucket && donaBucket.unknownCount > 0 && (
+            <p className="text-[10px] text-slate-400 mt-0.5">
+              {lang === 'ru' ? `Неизвестно: ${donaBucket.unknownCount} поз.` : `Noma'lum: ${donaBucket.unknownCount} ta`}
+            </p>
+          )}
         </div>
 
         {/* Card 3: Yetarli Zaxiralar */}
@@ -812,7 +851,7 @@ export default function ProductBalanceTable({
                         <td className="p-3.5 font-bold text-slate-900 dark:text-white">
                           <div className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                            <span>{translateProductName(item.productName, lang)}</span>
+                            <span>{resolveLocalizedProductName({ rawName: item.productName, lang })}</span>
                           </div>
                           {item.approvedMaxStorageDays && (
                             <span className="text-[10px] text-slate-400 font-normal block pl-4">
@@ -828,7 +867,7 @@ export default function ProductBalanceTable({
                           <div>{item.consumedKg?.toLocaleString() ?? '—'} {item.unit}</div>
                           {item.avgDailyConsumptionKg !== null && item.avgDailyConsumptionKg !== undefined && (
                             <span className="text-[10px] text-slate-400 block">
-                              ~{item.avgDailyConsumptionKg.toLocaleString()} {item.unit}/kun
+                              ~{formatDailyConsumption(item.avgDailyConsumptionKg, lang)} {item.unit}/kun
                             </span>
                           )}
                         </td>
