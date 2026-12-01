@@ -51,7 +51,7 @@ const tBase = {
     colDate: "Sana",
     colProduct: "Tayyor Mahsulot",
     colQty: "Umumiy",
-    colBatchChain: "Ishlatilgan Xomashyo & Partiya",
+    colBatchChain: "Ishlatilgan Xomashyo",
     colLine: "Liniya",
     colStatus: "Holat",
     emptyOrdersTitle: "Ishlab chiqarish tarixi bo'sh",
@@ -92,7 +92,7 @@ const tBase = {
     colDate: "Дата",
     colProduct: "Готовый Продукт",
     colQty: "Всего",
-    colBatchChain: "Использованное сырье и партии",
+    colBatchChain: "Использованное сырье",
     colLine: "Линия",
     colStatus: "Статус",
     emptyOrdersTitle: "История производства пуста",
@@ -133,7 +133,7 @@ const tBase = {
     colDate: "Date",
     colProduct: "Finished Goods",
     colQty: "Total",
-    colBatchChain: "Raw Materials & Batches",
+    colBatchChain: "Raw Materials Used",
     colLine: "Line",
     colStatus: "Status",
     emptyOrdersTitle: "Production history is empty",
@@ -774,10 +774,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <thead>
                     <tr className="bg-slate-50 dark:bg-dark-800/60 border-b border-slate-200 dark:border-dark-750 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
                       <th className="p-4">{l.colDate}</th>
-                      <th className="p-4">{l.colProduct}</th>
+                      <th className="p-4 text-center">{l.colProduct}</th>
                       <th className="p-4 text-center">{l.colQty}</th>
-                      <th className="p-4">{l.colBatchChain}</th>
-                      <th className="p-4">{l.colLine}</th>
+                      <th className="p-4 text-center">{l.colBatchChain}</th>
                       <th className="p-4 text-center">{l.colStatus}</th>
                       <th className="p-4 text-center">{formatDual("Batafsil", "Детали", "Details")}</th>
                     </tr>
@@ -785,7 +784,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <tbody className="divide-y divide-slate-100 dark:divide-dark-750 bg-white dark:bg-dark-900">
                     {filteredOrders.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="p-16 text-center text-slate-500">
+                        <td colSpan={6} className="p-16 text-center text-slate-500">
                           <Factory size={48} className="mx-auto text-slate-300 dark:text-dark-600 mb-3 opacity-40" />
                           <p className="text-base font-bold text-slate-800 dark:text-white">{l.emptyOrdersTitle}</p>
                           <p className="text-xs text-slate-400 mt-1">{l.emptyOrdersSub}</p>
@@ -804,10 +803,14 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                               return outName.includes(selectedCategory.toLowerCase())
                             })
 
-                        const primaryOutput = relevantOutputs[0] || o.allOutputs?.[0]
-                        const outputTitle = primaryOutput
-                          ? (relevantOutputs.length > 1 ? `${primaryOutput.name} (+${relevantOutputs.length - 1} xil)` : primaryOutput.name)
-                          : (o.recipe?.outputProduct?.name || o.productName || '—')
+                        const finishedCount = selectedCategory === 'all'
+                          ? (o.finishedProductCount ?? (o.allOutputs?.length || 0))
+                          : relevantOutputs.length
+
+                        const rawCount = o.rawMaterialCount ?? (
+                          o.rawMaterialsDetailed?.length ||
+                          (o.rawMaterialBatches ? new Set(o.rawMaterialBatches.map((b: any) => b.name)).size : 0)
+                        )
 
                         const relevantQty = selectedCategory === 'all' || relevantOutputs.length === 0
                           ? (o.actualOutput || o.plannedOutput || 0)
@@ -824,11 +827,11 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                               {o.date || (o.createdAt ? o.createdAt.slice(0, 10) : '—')}
                             </td>
 
-                            {/* Tayyor Mahsulot */}
-                            <td className="p-4">
-                              <div className="font-bold text-slate-900 dark:text-white text-sm">
-                                {outputTitle}
-                              </div>
+                            {/* Tayyor Mahsulot (faqat xil soni) */}
+                            <td className="p-4 text-center">
+                              <span className="inline-flex items-center justify-center font-mono font-black text-slate-800 dark:text-slate-100 text-xs bg-slate-100 dark:bg-dark-800 px-3 py-1 rounded-xl border border-slate-200 dark:border-dark-700 whitespace-nowrap">
+                                {finishedCount} {formatDual("xil", "видов", "types")}
+                              </span>
                             </td>
 
                             {/* Umumiy */}
@@ -840,40 +843,14 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                               </span>
                             </td>
 
-                          {/* Ishlatilgan Xomashyo & Partiyalar */}
-                          <td className="p-4 min-w-[180px] max-w-xs">
-                            {o.rawMaterialBatches && o.rawMaterialBatches.length > 0 ? (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {o.rawMaterialBatches.slice(0, 2).map((b: any, bIdx: number) => (
-                                  <span
-                                    key={bIdx}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 text-xs font-semibold text-indigo-700 dark:text-indigo-300"
-                                    title={`${b.name} — Partiya #${b.batchNumber} · ${b.quantityKg} kg`}
-                                  >
-                                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-                                    <span className="text-slate-800 dark:text-white font-bold">{b.name}:</span>
-                                    <span className="font-mono font-black text-indigo-600 dark:text-indigo-200">#{b.batchNumber}</span>
-                                  </span>
-                                ))}
-                                {o.rawMaterialBatches.length > 2 && (
-                                  <span className="text-[10px] text-slate-600 dark:text-slate-400 font-bold bg-slate-100 dark:bg-dark-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-dark-700">
-                                    +{o.rawMaterialBatches.length - 2} ta
-                                  </span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400 text-xs bg-indigo-50 dark:bg-dark-800/80 px-2 py-1 rounded-lg border border-indigo-200 dark:border-dark-700">
-                                {o.usedBatchesDisplay || `Partiya #${o.finishedBatchCode || o.id}`}
+                            {/* Ishlatilgan Xomashyo (faqat xil soni) */}
+                            <td className="p-4 text-center">
+                              <span className="inline-flex items-center justify-center font-mono font-black text-indigo-700 dark:text-indigo-300 text-xs bg-indigo-50 dark:bg-indigo-500/10 px-3 py-1 rounded-xl border border-indigo-200 dark:border-indigo-500/20 whitespace-nowrap">
+                                {rawCount} {formatDual("xil", "видов", "types")}
                               </span>
-                            )}
-                          </td>
+                            </td>
 
-                          {/* Liniya */}
-                          <td className="p-4 text-xs font-medium text-slate-700 dark:text-slate-300">
-                            {o.lineName || 'Asosiy liniya'}
-                          </td>
-
-                          {/* Holat */}
+                            {/* Holat */}
                           <td className="p-4 text-center">
                             {o.status === 'IN_PROGRESS' ? (
                               <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 px-2.5 py-1 rounded-full text-xs font-bold animate-pulse">
@@ -1137,7 +1114,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     )}
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {formatDual("Sana:", "Дата:", "Date:")} {selectedOrderModal.date} · {selectedOrderModal.lineName}
+                    {formatDual("Sana:", "Дата:", "Date:")} {selectedOrderModal.date}
                   </p>
                 </div>
               </div>
@@ -1174,162 +1151,180 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     {formatDual("Chiqish Normasi", "Норма выхода", "Yield Rate")}
                   </span>
                   <span className="text-lg sm:text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
-                    {selectedOrderModal.yieldPercent || 78}%
+                    {selectedOrderModal.yieldPercent || 0}%
                   </span>
                 </div>
               </div>
 
-              {/* Mahsulotlar & Partiyalar Zanjiri (Collapsible / Yig'iladigan) */}
+              {/* Section 1: Tayyor mahsulotlar (Alohida) */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-dark-750">
-                  <span className="text-xs font-bold uppercase text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                    <GitBranch size={14} className="text-indigo-500 dark:text-indigo-400" />
+                  <span className="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+                    <PackageCheck size={15} />
                     <span>
-                      {formatDual(
-                        "Ishlab Chiqarilgan Mahsulotlar & Partiyalar",
-                        "Выпущенная продукция и партии",
-                        "Products & Batch Traceability"
-                      )}
+                      {formatDual("Tayyor Mahsulotlar", "Готовая продукция", "Finished Products")}
                     </span>
                     <span className="text-[11px] text-slate-400 font-mono">
-                      ({(selectedOrderModal.traceability && selectedOrderModal.traceability.length > 0
-                        ? selectedOrderModal.traceability
-                        : selectedOrderModal.allOutputs || []).length} ta)
+                      ({(selectedOrderModal.allOutputs || []).length} {formatDual("xil", "видов", "types")})
                     </span>
                   </span>
-
-                  {/* Director Toggle: hohlasa ko'rsin, hohlasa yopsin */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !showBatchDetails
-                      setShowBatchDetails(next)
-                      const newMap: Record<number, boolean> = {}
-                      if (next) {
-                        const items = selectedOrderModal.traceability && selectedOrderModal.traceability.length > 0
-                          ? selectedOrderModal.traceability
-                          : selectedOrderModal.allOutputs || []
-                        items.forEach((_: any, i: number) => { newMap[i] = true })
-                      }
-                      setExpandedProductIndices(newMap)
-                    }}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
-                      showBatchDetails
-                        ? 'bg-indigo-50 dark:bg-indigo-600/30 text-indigo-700 dark:text-indigo-200 border-indigo-300 dark:border-indigo-500/50 hover:bg-indigo-100 dark:hover:bg-indigo-600/40'
-                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-dark-700'
-                    }`}
-                  >
-                    {showBatchDetails ? <EyeOff size={13} /> : <Eye size={13} />}
-                    <span>
-                      {showBatchDetails
-                        ? formatDual("Partiyalarni yopish", "Скрыть партии", "Hide Batches")
-                        : formatDual("Partiyalarni ko'rish", "Показать партии", "View Batches")}
-                    </span>
-                  </button>
+                  <span className="text-xs font-mono font-black text-emerald-600 dark:text-emerald-400">
+                    {(selectedOrderModal.actualOutput || selectedOrderModal.plannedOutput || 0).toLocaleString()} kg
+                  </span>
                 </div>
 
-                {/* Collapsible Product List */}
-                <div className="space-y-1.5">
-                  {(selectedOrderModal.traceability && selectedOrderModal.traceability.length > 0
-                    ? selectedOrderModal.traceability
-                    : (selectedOrderModal.allOutputs || []).map((o: any) => ({
-                        outputName: o.name,
-                        outputKg: o.quantityKg,
-                        yieldPercent: selectedOrderModal.yieldPercent || 78,
-                        inputs: []
-                      }))
-                  ).map((trace: any, tIdx: number) => {
-                    const isExpanded = showBatchDetails || !!expandedProductIndices[tIdx]
-                    const hasInputs = trace.inputs && trace.inputs.length > 0
-                    return (
-                      <div
-                        key={tIdx}
-                        className="bg-slate-50 dark:bg-dark-850 rounded-2xl border border-slate-200 dark:border-dark-750 overflow-hidden shadow-xs transition-all"
-                      >
-                        {/* Compact Row Header: Clicking toggles this specific product */}
+                {(selectedOrderModal.allOutputs || []).length === 0 ? (
+                  <div className="text-xs text-slate-500 italic p-3 bg-slate-50 dark:bg-dark-850 rounded-2xl border border-slate-200 dark:border-dark-750">
+                    {formatDual("Tayyor mahsulot chiqishi qayd etilmagan", "Выпуск готовой продукции не зафиксирован", "No finished outputs recorded")}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {(selectedOrderModal.allOutputs || []).map((out: any, idx: number) => {
+                      const outLabel =
+                        lang === 'ru'
+                          ? (out.nameRu || out.name)
+                          : lang === 'en'
+                            ? (out.nameEn || out.name)
+                            : (out.nameUz || out.name)
+                      return (
                         <div
-                          onClick={() => toggleProductExpand(tIdx)}
-                          className="flex items-center justify-between p-3 cursor-pointer hover:bg-slate-100/70 dark:hover:bg-dark-800/80 transition-colors"
+                          key={idx}
+                          className="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/40 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />
-                            <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                              {trace.outputName}
-                            </span>
-                            {hasInputs && (
-                              <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-500/20">
-                                Partiya #{trace.inputs[0].batchNumber}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <span className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-500/20 whitespace-nowrap">
-                              {trace.outputKg?.toLocaleString()} kg
-                            </span>
-                            <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 bg-slate-200/80 dark:bg-dark-800 px-2 py-0.5 rounded border border-slate-300 dark:border-dark-700 font-bold whitespace-nowrap">
-                              {trace.yieldPercent}%
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                toggleProductExpand(tIdx)
-                              }}
-                              className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-dark-750"
-                              title={isExpanded ? "Yopish" : "Partiyani ko'rish"}
-                            >
-                              <ChevronDown
-                                size={15}
-                                className={`transition-transform duration-200 ${isExpanded ? 'rotate-180 text-indigo-500 dark:text-indigo-400' : ''}`}
-                              />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Collapsible Details: Shown ONLY when expanded */}
-                        {isExpanded && (
-                          <div className="px-3 pb-3 pt-1 border-t border-slate-200 dark:border-dark-750/70 bg-white/60 dark:bg-dark-900/60 animate-enter space-y-2">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                              {formatDual(
-                                "Ishlatilgan Xomashyo Kirim Partiyalari:",
-                                "Использованные партии прихода сырья:",
-                                "Used Raw Material Arrival Batches:"
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                            <div className="min-w-0">
+                              <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                                {outLabel}
+                              </div>
+                              {Number(out.korobki) > 0 && (
+                                <div className="text-[10px] text-slate-500 font-mono">
+                                  {Number(out.korobki).toLocaleString()} {formatDual("karobka", "коробок", "boxes")}
+                                </div>
                               )}
-                            </span>
-                            {hasInputs ? (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {trace.inputs.map((inp: any, iIdx: number) => (
-                                  <div
-                                    key={iIdx}
-                                    className="bg-slate-50 dark:bg-dark-850 border border-slate-200 dark:border-dark-700/80 px-3 py-2 rounded-xl flex items-center justify-between text-xs gap-2"
-                                  >
-                                    <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 truncate">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />
-                                      <span className="truncate">{inp.name}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2 flex-shrink-0">
-                                      <span className="inline-block font-mono font-black text-xs text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 px-2 py-0.5 rounded-lg">
-                                        Partiya #{inp.batchNumber}
-                                      </span>
-                                      <span className="font-mono font-bold text-amber-700 dark:text-amber-300 text-xs">
-                                        {inp.quantityKg?.toLocaleString()} kg
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <div className="text-xs text-slate-500 italic p-2 bg-slate-100 dark:bg-dark-850/60 rounded-xl">
-                                {formatDual("Partiya kiritilmagan", "Партия не указана", "No batch specified")}
-                              </div>
-                            )}
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    )
-                  })}
+                          <span className="font-mono font-black text-xs text-emerald-700 dark:text-emerald-300 bg-white dark:bg-dark-900 px-2.5 py-1 rounded-xl border border-emerald-200 dark:border-emerald-800/50 whitespace-nowrap">
+                            {Number(out.quantityKg || 0).toLocaleString()} kg
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Section 2: Ishlatilgan xomashyo va FIFO partiyalar (Alohida) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-dark-750">
+                  <span className="text-xs font-bold uppercase text-amber-700 dark:text-amber-400 flex items-center gap-2">
+                    <GitBranch size={15} />
+                    <span>
+                      {formatDual("Ishlatilgan Xomashyo va FIFO Partiyalar", "Использованное сырье и партии FIFO", "Raw Materials & FIFO Batch Allocations")}
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-mono">
+                      ({(selectedOrderModal.rawMaterialsDetailed?.length ?? (selectedOrderModal.rawMaterialBatches ? new Set(selectedOrderModal.rawMaterialBatches.map((b: any) => b.name)).size : 0))} {formatDual("xil", "видов", "types")})
+                    </span>
+                  </span>
+                  <span className="text-xs font-mono font-black text-amber-600 dark:text-amber-400">
+                    {(selectedOrderModal.rawConsumedKg || 0).toLocaleString()} kg
+                  </span>
                 </div>
+
+                {selectedOrderModal.rawMaterialsDetailed && selectedOrderModal.rawMaterialsDetailed.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {selectedOrderModal.rawMaterialsDetailed.map((mat: any, mIdx: number) => {
+                      const matLabel =
+                        lang === 'ru'
+                          ? (mat.nameRu || mat.name)
+                          : lang === 'en'
+                            ? (mat.nameEn || mat.name)
+                            : (mat.nameUz || mat.name)
+                      return (
+                        <div
+                          key={mat.canonicalId || mIdx}
+                          className="bg-slate-50 dark:bg-dark-850 rounded-2xl border border-slate-200 dark:border-dark-750 p-3.5 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                              <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                                {matLabel}
+                              </span>
+                            </div>
+                            <span className="font-mono font-black text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-1 rounded-xl whitespace-nowrap">
+                              {formatDual("Jami:", "Всего:", "Total:")} {Number(mat.quantityKg || 0).toLocaleString()} kg
+                            </span>
+                          </div>
+
+                          {mat.allocations && mat.allocations.length > 0 && (
+                            <div className="space-y-1.5 pl-3 border-l-2 border-indigo-200 dark:border-indigo-500/30">
+                              {mat.allocations.map((alloc: any, aIdx: number) => (
+                                <div
+                                  key={aIdx}
+                                  className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700/80 px-3 py-2 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs"
+                                >
+                                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                    <span className={`font-mono font-black text-[11px] px-2 py-0.5 rounded-lg border ${
+                                      alloc.isOpeningBalance
+                                        ? 'bg-slate-100 dark:bg-dark-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-dark-700'
+                                        : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30'
+                                    }`}>
+                                      {alloc.isOpeningBalance
+                                        ? formatDual("Ombor qoldig'i", "Остаток склада", "Prior Stock")
+                                        : `${formatDual("Partiya", "Партия", "Batch")} #${alloc.batchNumber}`}
+                                    </span>
+                                    <span className="text-[11px] text-slate-500 font-mono">
+                                      {alloc.arrivalDate}
+                                    </span>
+                                    {alloc.supplier && (
+                                      <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[180px]">
+                                        · {alloc.supplier}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 font-mono text-xs whitespace-nowrap">
+                                    <span className="font-black text-indigo-700 dark:text-indigo-300">
+                                      {Number(alloc.allocatedKg || 0).toLocaleString()} kg
+                                    </span>
+                                    {!alloc.isOpeningBalance && Number(alloc.lotTotalKg) > 0 && (
+                                      <span className="text-[10px] text-slate-400">
+                                        / {Number(alloc.lotTotalKg).toLocaleString()} kg {formatDual("partiyadan", "из партии", "of lot")}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : selectedOrderModal.rawMaterialBatches && selectedOrderModal.rawMaterialBatches.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {selectedOrderModal.rawMaterialBatches.map((inp: any, iIdx: number) => (
+                      <div
+                        key={iIdx}
+                        className="bg-slate-50 dark:bg-dark-850 border border-slate-200 dark:border-dark-700/80 px-3 py-2 rounded-xl flex items-center justify-between text-xs gap-2"
+                      >
+                        <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{inp.name}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono font-black text-xs text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 px-2 py-0.5 rounded-lg">
+                            #{inp.batchNumber}
+                          </span>
+                          <span className="font-mono font-bold text-amber-700 dark:text-amber-300">
+                            {Number(inp.quantityKg || 0).toLocaleString()} kg
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-xs text-slate-500 italic p-3 bg-slate-50 dark:bg-dark-850 rounded-2xl border border-slate-200 dark:border-dark-750">
+                    {formatDual("Xomashyo sarfi qayd etilmagan", "Расход сырья не зафиксирован", "No raw material usage recorded")}
+                  </div>
+                )}
               </div>
             </div>
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { detectItemUnit } from '@/lib/units'
-import { getDayReport, hasReportData, PERCENT_COLS, PERCENT_ROWS } from '@/lib/shopReport'
+import { getDayReport, hasReportData, extractCleanDailyOutputs, PERCENT_COLS, PERCENT_ROWS } from '@/lib/shopReport'
 import { acceptedArrival, sumKnown, actualDayReport } from '@/lib/inventoryReport'
 import { loadInventoryReport, loadRawInventorySource, inventoryProductBalances } from '@/lib/inventoryReportService'
 import { resolveReportPeriod, ReportInputError } from '@/lib/reportPeriod'
@@ -520,41 +520,33 @@ export async function GET(request: NextRequest) {
       totalRasxodDona += dayConsumedDona
 
       const outputsSummaryList: string[] = []
-      const outputSource = actualDayReport(exp)?.outputs ?? exp.outputs
-      if (outputSource && typeof outputSource === 'object') {
-        Object.entries(outputSource).forEach(([prodName, out]: [string, any]) => {
-          let pKg = 0
-          let pBox = 0
-          if (typeof out === 'object' && out !== null) {
-            if (out.kg) pKg = parseFloat(out.kg) || 0
-            if (out.korobki) pBox = parseFloat(out.korobki) || 0
-          } else if (typeof out === 'number') {
-            pKg = out
-          }
-          dayOutputKg += pKg
-          dayOutputBoxes += pBox
-          totalOutputKg += pKg
-          totalOutputBoxes += pBox
+      const cleanOutputs = extractCleanDailyOutputs(exp)
+      Object.entries(cleanOutputs).forEach(([prodName, out]) => {
+        const pKg = out.kg || 0
+        const pBox = out.korobki || 0
+        dayOutputKg += pKg
+        dayOutputBoxes += pBox
+        totalOutputKg += pKg
+        totalOutputBoxes += pBox
 
-          if (pBox > 0) {
-            outputsSummaryList.push(`${prodName} (${pBox} quti)`)
-            const cat = prodName.includes('Айсберг')
-              ? 'Aysberg salati'
-              : prodName.includes('Томат') || prodName.includes('ТОМАТ')
-                ? 'Tomatlar'
-                : prodName.includes('Коул') || prodName.includes('Капуста')
-                  ? 'Koul Slou / Kapusta'
-                  : prodName.includes('Микс')
-                    ? 'Mix salat'
-                    : prodName.includes('Лук')
-                      ? 'Piyoz'
-                      : prodName
+        if (pBox > 0) {
+          outputsSummaryList.push(`${prodName} (${pBox} quti)`)
+          const cat = prodName.includes('Айсберг')
+            ? 'Aysberg salati'
+            : prodName.includes('Томат') || prodName.includes('ТОМАТ')
+              ? 'Tomatlar'
+              : prodName.includes('Коул') || prodName.includes('Капуста')
+                ? 'Koul Slou / Kapusta'
+                : prodName.includes('Микс')
+                  ? 'Mix salat'
+                  : prodName.includes('Лук')
+                    ? 'Piyoz'
+                    : prodName
 
-            const curr = categoryOutputMap.get(cat) || { boxes: 0, kg: 0 }
-            categoryOutputMap.set(cat, { boxes: curr.boxes + pBox, kg: curr.kg + pKg })
-          }
-        })
-      }
+          const curr = categoryOutputMap.get(cat) || { boxes: 0, kg: 0 }
+          categoryOutputMap.set(cat, { boxes: curr.boxes + pBox, kg: curr.kg + pKg })
+        }
+      })
 
       const dayScrapKg = Math.max(0, dayConsumedKg - dayOutputKg)
       dailyProductionMap.set(exp.date, {
@@ -1684,9 +1676,19 @@ export async function GET(request: NextRequest) {
     interface AlertItem {
       id: string
       type: 'CRITICAL' | 'WARNING' | 'ATTENTION'
+      alertCategory: 'CRITICAL' | 'LOW_STOCK' | 'EXCESS' | 'OTHER'
       section: string
+      sectionUz: string
+      sectionRu: string
+      sectionEn: string
       title: string
+      titleUz: string
+      titleRu: string
+      titleEn: string
       description: string
+      descriptionUz: string
+      descriptionRu: string
+      descriptionEn: string
       responsiblePerson: string
       date: string
       value: string
@@ -1696,17 +1698,38 @@ export async function GET(request: NextRequest) {
     const alerts: AlertItem[] = []
 
     stockTransfers.forEach((tr) => {
+      const pNames = resolveAllProductNames({
+        productId: tr.productId ?? null,
+        rawName: tr.product?.name || 'Mahsulot',
+        catalogMap: translationCatalog,
+      })
       const issued = tr.issuedQuantity || 0
       const disc = tr.discrepancy || 0
       if (issued > 0 && disc > 0) {
         const pct = (disc / issued) * 100
         if (pct >= discrepancyThreshold) {
+          const titleUz = `Ombordan berishda nomuvofiqlik (kamomad: ${pct.toFixed(1)}%) — ${pNames.uz}`
+          const titleRu = `Недостача при отпуске со склада (${pct.toFixed(1)}%) — ${pNames.ru}`
+          const titleEn = `Warehouse issue discrepancy (${pct.toFixed(1)}%) — ${pNames.en}`
+          const descUz = `${pNames.uz}: Ombor chiqardi ${issued} ${tr.issuedUnit}, qabul qilindi ${tr.receivedQuantity} ${tr.issuedUnit}. Kamomad farqi: ${disc} ${tr.issuedUnit}. Sababi: ${tr.discrepancyReason || "Izoh yo'q"}`
+          const descRu = `${pNames.ru}: Отпущено со склада ${issued} ${tr.issuedUnit}, принято ${tr.receivedQuantity} ${tr.issuedUnit}. Расхождение: ${disc} ${tr.issuedUnit}. Причина: ${tr.discrepancyReason || 'Не указана'}`
+          const descEn = `${pNames.en}: Issued ${issued} ${tr.issuedUnit}, received ${tr.receivedQuantity} ${tr.issuedUnit}. Discrepancy: ${disc} ${tr.issuedUnit}.`
           alerts.push({
             id: `transfer-${tr.id}`,
             type: 'CRITICAL',
+            alertCategory: 'CRITICAL',
             section: 'Ombor',
-            title: `Ombordan berishda nomuvofiqlik (kamomad: ${pct.toFixed(1)}%)`,
-            description: `${tr.product?.name || 'Mahsulot'}: Ombor chiqardi ${issued} ${tr.issuedUnit}, qabul qilindi ${tr.receivedQuantity} ${tr.issuedUnit}. Kamomad farqi: ${disc} ${tr.issuedUnit}. Sababi: ${tr.discrepancyReason || "Izoh yo'q"}`,
+            sectionUz: 'Ombor',
+            sectionRu: 'Склад',
+            sectionEn: 'Warehouse',
+            title: titleUz,
+            titleUz,
+            titleRu,
+            titleEn,
+            description: descUz,
+            descriptionUz: descUz,
+            descriptionRu: descRu,
+            descriptionEn: descEn,
             responsiblePerson: tr.issuedByName || tr.receivedByName || 'Ombor xodimi',
             date: tr.createdAt.toISOString(),
             value: `${pct.toFixed(1)}% (${disc} kg)`,
@@ -1715,12 +1738,28 @@ export async function GET(request: NextRequest) {
         }
       }
       if (tr.isFifoException) {
+        const titleUz = `FIFO navbatidan QC ruxsati bilan istisno: ${pNames.uz}`
+        const titleRu = `Исключение FIFO с разрешения QC: ${pNames.ru}`
+        const titleEn = `QC-approved FIFO exception: ${pNames.en}`
+        const descUz = `Asl partiya #${tr.originalFifoBatchNumber} o'rniga #${tr.batch?.batchNumber} berildi (${tr.issuedQuantity} ${tr.issuedUnit}). Sabab: ${tr.exceptionReason}`
+        const descRu = `Вместо партии #${tr.originalFifoBatchNumber} выдана #${tr.batch?.batchNumber} (${tr.issuedQuantity} ${tr.issuedUnit}). Причина: ${tr.exceptionReason}`
+        const descEn = `Issued #${tr.batch?.batchNumber} instead of #${tr.originalFifoBatchNumber} (${tr.issuedQuantity} ${tr.issuedUnit}). Reason: ${tr.exceptionReason}`
         alerts.push({
           id: `fifo-exc-${tr.id}`,
           type: 'ATTENTION',
+          alertCategory: 'OTHER',
           section: 'FIFO / QC Istisnosi',
-          title: `FIFO navbatidan QC ruxsati bilan istisno: ${tr.product?.name || 'Xomashyo'}`,
-          description: `Asl partiya #${tr.originalFifoBatchNumber} o'rniga #${tr.batch?.batchNumber} berildi (${tr.issuedQuantity} ${tr.issuedUnit}). Sabab: ${tr.exceptionReason}`,
+          sectionUz: 'FIFO / QC istisnosi',
+          sectionRu: 'Исключение FIFO / QC',
+          sectionEn: 'FIFO / QC Exception',
+          title: titleUz,
+          titleUz,
+          titleRu,
+          titleEn,
+          description: descUz,
+          descriptionUz: descUz,
+          descriptionRu: descRu,
+          descriptionEn: descEn,
           responsiblePerson: `QC: ${tr.authorizedByQcName || '-'} / Ombor: ${tr.issuedByName || '-'}`,
           date: (tr.exceptionTimestamp || tr.issuedAt).toISOString(),
           value: `#${tr.batch?.batchNumber}`,
@@ -1730,37 +1769,90 @@ export async function GET(request: NextRequest) {
     })
 
     productStockDetails.forEach((prod) => {
+      const uzName = prod.nameUz || prod.name
+      const ruName = prod.nameRu || prod.name
+      const enName = prod.nameEn || prod.name
+      const inKg = prod.totalInKg ?? 0
+      const outKg = prod.totalOutKg ?? 0
       if (prod.status === 'OUT_OF_STOCK') {
+        const titleUz = `Omborda mahsulot tugagan: ${uzName}`
+        const titleRu = `На складе закончился товар: ${ruName}`
+        const titleEn = `Out of stock: ${enName}`
+        const descUz = `Hozirgi qoldiq: 0 ${prod.unit}. Jami kirim: ${inKg} ${prod.unit}, Sarf: ${outKg} ${prod.unit}.`
+        const descRu = `Текущий остаток: 0 ${prod.unit}. Всего приход: ${inKg} ${prod.unit}, Расход: ${outKg} ${prod.unit}.`
+        const descEn = `Current stock: 0 ${prod.unit}. Total in: ${inKg} ${prod.unit}, Out: ${outKg} ${prod.unit}.`
         alerts.push({
           id: `stock-out-${prod.id}`,
           type: 'CRITICAL',
+          alertCategory: 'CRITICAL',
           section: 'Ombor',
-          title: `Omborda mahsulot tugagan: ${prod.name}`,
-          description: `Hozirgi qoldiq: 0 ${prod.unit}. Jami kirim: ${prod.totalInKg} kg, Sarf: ${prod.totalOutKg} kg.`,
+          sectionUz: 'Ombor',
+          sectionRu: 'Склад',
+          sectionEn: 'Warehouse',
+          title: titleUz,
+          titleUz,
+          titleRu,
+          titleEn,
+          description: descUz,
+          descriptionUz: descUz,
+          descriptionRu: descRu,
+          descriptionEn: descEn,
           responsiblePerson: 'Ombor xodimi',
           date: new Date().toISOString(),
           value: `0 ${prod.unit}`,
           threshold: prod.minStock ? `Min ${prod.minStock} ${prod.unit}` : ' > 0 kg',
         })
       } else if (prod.status === 'EXCESS') {
+        const titleUz = `Me'yordan ortiqcha zaxira (buzilish xavfi): ${uzName}`
+        const titleRu = `Избыточный запас (риск порчи): ${ruName}`
+        const titleEn = `Excess stock (spoilage risk): ${enName}`
+        const descUz = `Hozirgi qoldiq: ${prod.currentStock} ${prod.unit} (${prod.stockCoverageDays ?? '-'} kunlik zaxira). Tasdiqlangan maksimal me'yor: ${prod.maxRecommendedStockKg} ${prod.unit} (${prod.approvedMaxStorageDays} kun).`
+        const descRu = `Текущий остаток: ${prod.currentStock} ${prod.unit} (на ${prod.stockCoverageDays ?? '-'} дн.). Макс. норма: ${prod.maxRecommendedStockKg} ${prod.unit} (${prod.approvedMaxStorageDays} дн.).`
+        const descEn = `Current stock: ${prod.currentStock} ${prod.unit} (${prod.stockCoverageDays ?? '-'} days). Max recommended: ${prod.maxRecommendedStockKg} ${prod.unit} (${prod.approvedMaxStorageDays} days).`
         alerts.push({
           id: `stock-excess-${prod.id}`,
           type: 'WARNING',
+          alertCategory: 'EXCESS',
           section: 'Ombor',
-          title: `Me'yordan ortiqcha zaxira (buzilish xavfi): ${prod.name}`,
-          description: `Hozirgi qoldiq: ${prod.currentStock} ${prod.unit} (${prod.stockCoverageDays ?? '-'} kunlik zaxira). Tasdiqlangan maksimal me'yor: ${prod.maxRecommendedStockKg} ${prod.unit} (${prod.approvedMaxStorageDays} kun).`,
+          sectionUz: 'Ombor',
+          sectionRu: 'Склад',
+          sectionEn: 'Warehouse',
+          title: titleUz,
+          titleUz,
+          titleRu,
+          titleEn,
+          description: descUz,
+          descriptionUz: descUz,
+          descriptionRu: descRu,
+          descriptionEn: descEn,
           responsiblePerson: "Ta'minot va Ombor",
           date: new Date().toISOString(),
           value: `${prod.currentStock} ${prod.unit}`,
           threshold: `Max ${prod.maxRecommendedStockKg} ${prod.unit}`,
         })
       } else if (prod.status === 'LOW') {
+        const titleUz = `Mahsulot zaxirasi kam qoldi: ${uzName}`
+        const titleRu = `Низкий остаток товара: ${ruName}`
+        const titleEn = `Low stock warning: ${enName}`
+        const descUz = `Hozirgi qoldiq: ${prod.currentStock} ${prod.unit} (Qoplash muddati: ${prod.stockCoverageDays ?? '-'} kun).`
+        const descRu = `Текущий остаток: ${prod.currentStock} ${prod.unit} (Покрытие: ${prod.stockCoverageDays ?? '-'} дн.).`
+        const descEn = `Current stock: ${prod.currentStock} ${prod.unit} (Coverage: ${prod.stockCoverageDays ?? '-'} days).`
         alerts.push({
           id: `stock-low-${prod.id}`,
           type: 'ATTENTION',
+          alertCategory: 'LOW_STOCK',
           section: 'Ombor',
-          title: `Mahsulot zaxirasi kam qoldi: ${prod.name}`,
-          description: `Hozirgi qoldiq: ${prod.currentStock} ${prod.unit} (Qoplash muddati: ${prod.stockCoverageDays ?? '-'} kun).`,
+          sectionUz: 'Ombor',
+          sectionRu: 'Склад',
+          sectionEn: 'Warehouse',
+          title: titleUz,
+          titleUz,
+          titleRu,
+          titleEn,
+          description: descUz,
+          descriptionUz: descUz,
+          descriptionRu: descRu,
+          descriptionEn: descEn,
           responsiblePerson: "Ombor / Ta'minot",
           date: new Date().toISOString(),
           value: `${prod.currentStock} ${prod.unit}`,
@@ -1771,12 +1863,32 @@ export async function GET(request: NextRequest) {
 
     incomingActs.forEach((act) => {
       if (act.decisionRating === 2) {
+        const pNames = resolveAllProductNames({
+          rawName: act.productName,
+          catalogMap: translationCatalog,
+        })
+        const titleUz = `Rad etilgan xomashyo yetkazib berilishi: ${pNames.uz}`
+        const titleRu = `Отклоненная поставка сырья: ${pNames.ru}`
+        const titleEn = `Rejected raw material delivery: ${pNames.en}`
+        const descUz = `Ta'minotchi: ${act.supplierName}. Rad etish akti: ${act.rejectionActNumber || `REJ-AKT-${act.actNumber}`}. Miqdor: ${act.warehouseKg} kg. Sababi: ${act.decisionText || 'Sifat talablariga nomuvofiq'}.`
+        const descRu = `Поставщик: ${act.supplierName}. Акт отклонения: ${act.rejectionActNumber || `REJ-AKT-${act.actNumber}`}. Кол-во: ${act.warehouseKg} кг. Причина: ${act.decisionText || 'Не соответствует требованиям качества'}.`
+        const descEn = `Supplier: ${act.supplierName}. Rejection act: ${act.rejectionActNumber || `REJ-AKT-${act.actNumber}`}. Qty: ${act.warehouseKg} kg. Reason: ${act.decisionText || 'Quality mismatch'}.`
         alerts.push({
           id: `act-alert-${act.id}`,
           type: 'CRITICAL',
+          alertCategory: 'CRITICAL',
           section: 'Sifat nazorati',
-          title: `Rad etilgan xomashyo yetkazib berilishi: ${act.productName}`,
-          description: `Ta'minotchi: ${act.supplierName}. Rad etish akti: ${act.rejectionActNumber || `REJ-AKT-${act.actNumber}`}. Miqdor: ${act.warehouseKg} kg. Sababi: ${act.decisionText || 'Sifat talablariga nomuvofiq'}.`,
+          sectionUz: 'Sifat nazorati',
+          sectionRu: 'Контроль качества',
+          sectionEn: 'Quality Control',
+          title: titleUz,
+          titleUz,
+          titleRu,
+          titleEn,
+          description: descUz,
+          descriptionUz: descUz,
+          descriptionRu: descRu,
+          descriptionEn: descEn,
           responsiblePerson: act.inspectorName || 'Sifat inspektori',
           date: act.actDate,
           value: `${act.warehouseKg} kg`,

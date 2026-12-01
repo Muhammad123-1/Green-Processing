@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { getTodayTashkent } from '@/lib/auditRules'
+import { extractCleanDailyOutputs } from '@/lib/shopReport'
+import { acceptedArrival, inventoryMeta } from '@/lib/inventoryReport'
+import { resolveAllProductNames } from '@/lib/productI18n'
+import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
 
 export async function POST(request: NextRequest) {
   try {
@@ -240,7 +244,7 @@ export async function GET(request: NextRequest) {
     const format = request.nextUrl.searchParams.get('format')
     const today = getTodayTashkent()
 
-    const [dbOrders, expenses, arrivals] = await Promise.all([
+    const [dbOrders, expenses, arrivals, catalogMap] = await Promise.all([
       prisma.productionOrder.findMany({
         include: {
           recipe: {
@@ -255,35 +259,55 @@ export async function GET(request: NextRequest) {
         orderBy: { createdAt: 'desc' }
       }),
       prisma.shopExpense.findMany({
-        orderBy: { date: 'desc' }
+        orderBy: [{ date: 'asc' }, { id: 'asc' }]
       }),
       prisma.shopArrival.findMany({
-        where: { batch: { not: null } },
-        select: { date: true, nomenclature: true, batch: true, quantity: true, supplier: true },
-        orderBy: { date: 'asc' }
-      })
+        select: { id: true, date: true, nomenclature: true, batch: true, quantity: true, supplier: true, finalDecision: true },
+        orderBy: [{ date: 'asc' }, { id: 'asc' }]
+      }),
+      loadProductTranslationCatalog()
     ])
 
-    function findRawBatch(rawName: string, date: string) {
-      const norm = rawName.toLowerCase()
-      const matches = arrivals.filter((a) => {
-        if (a.date > date) return false
-        const n = a.nomenclature.toLowerCase()
-        if (norm.includes('айсберг') && n.includes('айсберг')) return true
-        if (norm.includes('томат') && (n.includes('томат') || n.includes('помидор'))) return true
-        if (norm.includes('капуст') && n.includes('капуст')) return true
-        if (norm.includes('морков') && n.includes('морков')) return true
-        if (norm.includes('лук') && n.includes('лук')) return true
-        if (norm.includes('шпинат') && n.includes('шпинат')) return true
-        if (norm.includes('руккол') && n.includes('руккол')) return true
-        if (norm.includes('мята') && n.includes('мята')) return true
-        if (norm.includes('сельдерей') && n.includes('сельдерей')) return true
-        if (norm.includes('огур') && n.includes('огур')) return true
-        if (norm.includes('лимон') && n.includes('лимон')) return true
-        return false
+    const round1 = (n: number) => Math.round(n * 10) / 10
+
+    interface FifoLot {
+      id: number
+      date: string
+      batchNumber: string
+      supplier: string
+      lotTotalKg: number
+      remainingKg: number
+    }
+
+    interface FifoAllocation {
+      batchNumber: string
+      arrivalDate: string
+      supplier: string
+      allocatedKg: number
+      lotTotalKg: number
+      remainingAfterKg: number
+      isOpeningBalance?: boolean
+    }
+
+    const fifoPools = new Map<string, FifoLot[]>()
+    for (const a of arrivals) {
+      const qty = Number(a.quantity) || 0
+      if (qty <= 0) continue
+      if (a.finalDecision && !acceptedArrival(a) && /отказ|брак|reject|rad|возврат|return/i.test(String(a.finalDecision))) {
+        continue
+      }
+      const meta = inventoryMeta(a.nomenclature)
+      const batchNumber = String(a.batch || '').replace(/^#/, '').trim() || String(a.id)
+      const list = fifoPools.get(meta.canonicalId) || []
+      list.push({
+        id: a.id,
+        date: a.date,
+        batchNumber,
+        supplier: String(a.supplier || 'Ombor').trim() || 'Ombor',
+        lotTotalKg: round1(qty),
+        remainingKg: qty
       })
-      if (matches.length === 0) return null
-      return matches[matches.length - 1]
+      fifoPools.set(meta.canonicalId, list)
     }
 
     function isPackaging(name: string) {
@@ -310,29 +334,127 @@ export async function GET(request: NextRequest) {
     let totalRawConsumedKg = 0
     const byProduct: Record<string, number> = {}
 
-    // Map all ShopExpense daily records (historical and active daily production outputs)
-    const mappedExpenseOrders = expenses.map((exp) => {
-      const outputs = (exp.outputs || {}) as Record<string, any>
+    const chronologicalExpenses = [...expenses].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.id - b.id
+    )
+
+    // Replay ShopExpense daily records chronologically so FIFO pools deplete in strict date order
+    const mappedExpenseOrders = chronologicalExpenses.map((exp) => {
+      const cleanOutputs = extractCleanDailyOutputs(exp)
       const materials = (exp.materials || {}) as Record<string, any>
 
       let totalOutputKg = 0
-      const outputItems: { name: string; quantityKg: number; unit: string }[] = []
-      const seenCleanOutputs = new Set<string>()
+      const outputAgg = new Map<
+        string,
+        {
+          name: string
+          nameUz: string
+          nameRu: string
+          nameEn: string
+          quantityKg: number
+          korobki: number
+          unit: string
+        }
+      >()
 
-      for (const [pName, val] of Object.entries(outputs)) {
-        const kg = typeof val === 'object' && val !== null ? ((val as any).kg ?? (val as any).val ?? 0) : Number(val) || 0
+      for (const [pName, val] of Object.entries(cleanOutputs)) {
+        const kg = Number(val?.kg) || 0
+        const korobki = Number(val?.korobki) || 0
         if (kg <= 0) continue
         if (isPackaging(pName)) continue
 
-        const cleanName = getCleanUzbekProductName(pName)
+        const resolved = resolveAllProductNames({ rawName: pName, catalogMap })
+        const cleanName = resolved.hasExplicitCatalog || resolved.hasTaxonomyMatch
+          ? resolved.uz
+          : getCleanUzbekProductName(pName)
 
         totalOutputKg += kg
-        outputItems.push({ name: cleanName, quantityKg: Math.round(kg * 10) / 10, unit: 'kg' })
         byProduct[cleanName] = (byProduct[cleanName] || 0) + kg
+
+        const prev = outputAgg.get(cleanName)
+        if (prev) {
+          prev.quantityKg = round1(prev.quantityKg + kg)
+          prev.korobki += korobki
+        } else {
+          outputAgg.set(cleanName, {
+            name: cleanName,
+            nameUz: cleanName,
+            nameRu: resolved.ru || pName,
+            nameEn: resolved.en || cleanName,
+            quantityKg: round1(kg),
+            korobki,
+            unit: 'kg'
+          })
+        }
       }
 
+      const outputItems = Array.from(outputAgg.values())
+
       let totalRawKg = 0
-      const materialItems: { name: string; quantityKg: number; unit: string; isPackaging?: boolean }[] = []
+      const materialItems: { name: string; nameUz: string; nameRu: string; nameEn: string; quantityKg: number; unit: string; isPackaging?: boolean }[] = []
+      const rawMatAgg = new Map<
+        string,
+        {
+          canonicalId: string
+          name: string
+          nameUz: string
+          nameRu: string
+          nameEn: string
+          consumedKg: number
+        }
+      >()
+
+      for (const [mName, val] of Object.entries(materials)) {
+        const num = typeof val === 'object' && val !== null ? ((val as any).kg ?? (val as any).val ?? 0) : Number(val) || 0
+        if (num <= 0) continue
+
+        const packaging = isPackaging(mName)
+        const resolvedMat = resolveAllProductNames({ rawName: mName, catalogMap })
+        const cleanMatName = resolvedMat.hasExplicitCatalog || resolvedMat.hasTaxonomyMatch
+          ? resolvedMat.uz
+          : getCleanUzbekProductName(mName)
+        const unit = packaging ? 'dona' : 'kg'
+
+        materialItems.push({
+          name: cleanMatName,
+          nameUz: cleanMatName,
+          nameRu: resolvedMat.ru || mName,
+          nameEn: resolvedMat.en || cleanMatName,
+          quantityKg: round1(num),
+          unit,
+          isPackaging: packaging
+        })
+
+        // Sum non-packaging raw inputs and group by canonical material for FIFO lot allocation
+        if (!packaging) {
+          totalRawKg += num
+          const meta = inventoryMeta(mName)
+          const existing = rawMatAgg.get(meta.canonicalId)
+          if (existing) {
+            existing.consumedKg += num
+          } else {
+            rawMatAgg.set(meta.canonicalId, {
+              canonicalId: meta.canonicalId,
+              name: cleanMatName,
+              nameUz: cleanMatName,
+              nameRu: resolvedMat.ru || mName,
+              nameEn: resolvedMat.en || cleanMatName,
+              consumedKg: num
+            })
+          }
+        }
+      }
+
+      const rawMaterialsDetailed: Array<{
+        canonicalId: string
+        name: string
+        nameUz: string
+        nameRu: string
+        nameEn: string
+        quantityKg: number
+        unit: string
+        allocations: FifoAllocation[]
+      }> = []
       const rawBatchesList: Array<{
         name: string
         quantityKg: number
@@ -341,32 +463,59 @@ export async function GET(request: NextRequest) {
         arrivalDate: string
       }> = []
 
-      for (const [mName, val] of Object.entries(materials)) {
-        const num = typeof val === 'object' && val !== null ? ((val as any).kg ?? (val as any).val ?? 0) : Number(val) || 0
-        if (num <= 0) continue
+      for (const mat of Array.from(rawMatAgg.values())) {
+        let need = mat.consumedKg
+        const lots = fifoPools.get(mat.canonicalId) || []
+        const allocations: FifoAllocation[] = []
 
-        const packaging = isPackaging(mName)
-        const cleanMatName = getCleanUzbekProductName(mName)
-        const unit = packaging ? 'dona' : 'kg'
+        for (const lot of lots) {
+          if (need <= 0.001) break
+          if (lot.date > exp.date || lot.remainingKg <= 0.001) continue
+          const take = Math.min(need, lot.remainingKg)
+          lot.remainingKg = Math.max(0, lot.remainingKg - take)
+          need -= take
+          allocations.push({
+            batchNumber: lot.batchNumber,
+            arrivalDate: lot.date,
+            supplier: lot.supplier,
+            allocatedKg: round1(take),
+            lotTotalKg: lot.lotTotalKg,
+            remainingAfterKg: round1(lot.remainingKg)
+          })
+        }
 
-        materialItems.push({
-          name: cleanMatName,
-          quantityKg: Math.round(num * 10) / 10,
-          unit,
-          isPackaging: packaging
+        if (need > 0.05) {
+          const roundedNeed = round1(need)
+          allocations.push({
+            batchNumber: "Ombor qoldig'i",
+            arrivalDate: exp.date,
+            supplier: 'Oldingi qoldiq',
+            allocatedKg: roundedNeed,
+            lotTotalKg: roundedNeed,
+            remainingAfterKg: 0,
+            isOpeningBalance: true
+          })
+        }
+
+        const totalMatKg = round1(mat.consumedKg)
+        rawMaterialsDetailed.push({
+          canonicalId: mat.canonicalId,
+          name: mat.name,
+          nameUz: mat.nameUz,
+          nameRu: mat.nameRu,
+          nameEn: mat.nameEn,
+          quantityKg: totalMatKg,
+          unit: 'kg',
+          allocations
         })
 
-        // Only sum food ingredients into totalRawKg (ignore plastic bags, boxes, packaging)
-        if (!packaging) {
-          totalRawKg += num
-
-          const matched = findRawBatch(mName, exp.date)
+        for (const alloc of allocations) {
           rawBatchesList.push({
-            name: cleanMatName,
-            quantityKg: Math.round(num * 10) / 10,
-            batchNumber: matched ? ((matched.batch || '').replace(/^#/, '').trim() || '1') : exp.date.replace(/-/g, ''),
-            supplier: matched?.supplier || "Ombor",
-            arrivalDate: matched?.date || exp.date
+            name: mat.name,
+            quantityKg: alloc.allocatedKg,
+            batchNumber: alloc.batchNumber,
+            supplier: alloc.supplier,
+            arrivalDate: alloc.arrivalDate
           })
         }
       }
@@ -374,7 +523,7 @@ export async function GET(request: NextRequest) {
       totalFinishedGoodsKg += totalOutputKg
       totalRawConsumedKg += totalRawKg
 
-      const yieldPercent = totalRawKg > 0 ? Math.min(100, Math.round((totalOutputKg / totalRawKg) * 100)) : (totalOutputKg > 0 ? 82 : 0)
+      const yieldPercent = totalRawKg > 0 ? Math.round((totalOutputKg / totalRawKg) * 1000) / 10 : 0
 
       const isToday = exp.date === today
       let status: 'COMPLETED' | 'IN_PROGRESS' | 'PLANNED' = 'COMPLETED'
@@ -489,15 +638,18 @@ export async function GET(request: NextRequest) {
         productName: primaryProduct,
         category: primaryCategory,
         categories: dayCategories,
+        finishedProductCount: outputItems.length,
+        rawMaterialCount: rawMaterialsDetailed.length,
         allOutputs: outputItems,
         allMaterials: materialItems,
+        rawMaterialsDetailed,
         rawMaterialBatches: rawBatchesList,
         traceability,
         usedBatchesDisplay,
-        plannedOutput: Math.round((totalRawKg > 0 ? totalRawKg * 0.78 : totalOutputKg) * 10) / 10,
-        actualOutput: Math.round(totalOutputKg * 10) / 10,
-        rawConsumedKg: Math.round(totalRawKg * 10) / 10,
-        yieldPercent: yieldPercent || 78,
+        plannedOutput: round1(totalRawKg > 0 ? totalRawKg * 0.78 : totalOutputKg),
+        actualOutput: round1(totalOutputKg),
+        rawConsumedKg: round1(totalRawKg),
+        yieldPercent,
         finishedBatchCode,
         rawBatchCode,
         lineName,
@@ -516,6 +668,7 @@ export async function GET(request: NextRequest) {
         totalFinishedGoodsKg += outKg
         const yp = typeof o.yieldPercent === 'number' ? o.yieldPercent : 100
         const pName = getCleanUzbekProductName(o.recipe?.outputProduct?.name || 'Tayyor Mahsulot')
+        const resolved = resolveAllProductNames({ rawName: o.recipe?.outputProduct?.name || pName, catalogMap })
         const category = getProductCategory(pName)
         return {
           id: o.id,
@@ -532,8 +685,11 @@ export async function GET(request: NextRequest) {
           productName: pName,
           category,
           categories: [category],
-          allOutputs: [{ name: pName, quantityKg: outKg, unit: 'kg' }],
+          finishedProductCount: 1,
+          rawMaterialCount: 0,
+          allOutputs: [{ name: pName, nameUz: pName, nameRu: resolved.ru || pName, nameEn: resolved.en || pName, quantityKg: outKg, korobki: 0, unit: 'kg' }],
           allMaterials: [],
+          rawMaterialsDetailed: [],
           rawMaterialBatches: [],
           traceability: [],
           usedBatchesDisplay: o.rawBatchCode ? `Partiya #${o.rawBatchCode.replace(/^RM-?/i, '')}` : `Partiya #${o.id}`,

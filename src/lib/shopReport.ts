@@ -1058,3 +1058,57 @@ export function computePercents(report: DayReport): PercentResult[] {
     return { name: def.name, norm: def.norm, values }
   })
 }
+
+const RAW_OUTPUT_MIRROR_TARGETS: Array<{ rawPattern: RegExp; finishedPatterns: RegExp[] }> = [
+  { rawPattern: /^(?:томаты?|помидоры?)$/i, finishedPatterns: [/томаты?\s*целые/i, /butun\s*pomidor/i] },
+  { rawPattern: /^лук(?:\s*салатный\s*белый)?$/i, finishedPatterns: [/лук.*нарезан/i, /kesilgan.*piyoz/i] },
+  { rawPattern: /^(?:айсберг|айзберг|салат\s*айсберг)$/i, finishedPatterns: [/айсберг.*(?:листов|нарезан)/i, /(?:bargli|kesilgan).*aysberg/i] },
+]
+
+/**
+ * Extracts verified, non-duplicated finished-good outputs for a ShopExpense record.
+ * Prefers the edited daily report outputs (`balances.report.outputs`) when populated,
+ * and otherwise strips raw-material alias mirror keys from flat `exp.outputs`
+ * when the matching finished-good line is present with equal weight.
+ */
+export function extractCleanDailyOutputs(exp: any): Record<string, { kg: number; korobki: number; upakovki: number }> {
+  const reportOutputs = exp?.balances?.report?.outputs
+  const reportHasValues =
+    reportOutputs &&
+    typeof reportOutputs === 'object' &&
+    Object.values(reportOutputs).some((v: any) => {
+      const kg = typeof v === 'object' && v !== null ? toNum(v.kg ?? v.val) : toNum(v)
+      const box = typeof v === 'object' && v !== null ? toNum(v.korobki) : 0
+      return kg > 0 || box > 0
+    })
+
+  const rawSource = reportHasValues ? reportOutputs : exp?.outputs
+  if (!rawSource || typeof rawSource !== 'object') return {}
+
+  const entries = Object.entries(rawSource).map(([key, val]: [string, any]) => {
+    const kg = typeof val === 'object' && val !== null ? toNum(val.kg ?? val.val) : toNum(val)
+    const korobki = typeof val === 'object' && val !== null ? toNum(val.korobki) : 0
+    const upakovki = typeof val === 'object' && val !== null ? toNum(val.upakovki) : 0
+    const ses = typeof val === 'object' && val !== null ? toNum(val.ses) : 0
+    return { key: key.trim(), kg, korobki, upakovki, ses }
+  })
+
+  const result: Record<string, { kg: number; korobki: number; upakovki: number }> = {}
+  for (const entry of entries) {
+    if (entry.kg <= 0 && entry.korobki <= 0) continue
+    if (!reportHasValues && entry.korobki === 0 && entry.upakovki === 0 && entry.ses === 0) {
+      const mirrorRule = RAW_OUTPUT_MIRROR_TARGETS.find((r) => r.rawPattern.test(entry.key))
+      if (mirrorRule) {
+        const hasFinishedDuplicate = entries.some(
+          (other) =>
+            other.key !== entry.key &&
+            mirrorRule.finishedPatterns.some((fp) => fp.test(other.key)) &&
+            Math.abs(other.kg - entry.kg) <= 0.05
+        )
+        if (hasFinishedDuplicate) continue
+      }
+    }
+    result[entry.key] = { kg: entry.kg, korobki: entry.korobki, upakovki: entry.upakovki }
+  }
+  return result
+}

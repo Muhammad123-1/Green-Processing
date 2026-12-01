@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   BarChart3,
@@ -26,46 +26,102 @@ import DateHierarchyFilter, {
   DateHierarchyFilterValue,
   getDateHierarchyEffectiveRange,
 } from '@/components/director/DateHierarchyFilter'
+import { getMonthName } from '@/lib/calendarWeeks'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
-import { tashkentDate } from '@/lib/reportPeriod'
+import { shiftDate, tashkentDate } from '@/lib/reportPeriod'
 
 // Frontend-only visual preview (real DB va backend API ga ta'sir qilmaydi).
 // Real DBga ulash uchun FRONTEND_PREVIEW_MODE = false qilib belgilang yoki preview blokini o'chiring.
 const FRONTEND_PREVIEW_MODE = true as boolean
 
+function getYearWeeks52(year: number) {
+  const startOfYear = `${year}-01-01`
+  return Array.from({ length: 52 }, (_, i) => {
+    const weekNum = i + 1
+    const from = shiftDate(startOfYear, i * 7)
+    const to = shiftDate(from, 6)
+    const shortLabel = `${from.slice(8, 10)}.${from.slice(5, 7)} – ${to.slice(8, 10)}.${to.slice(5, 7)}`
+    return {
+      weekNum,
+      from,
+      to,
+      labelUz: `${weekNum}-hafta (${shortLabel})`,
+      labelRu: `${weekNum}-я нед. (${shortLabel})`,
+      labelEn: `Week ${weekNum} (${shortLabel})`,
+    }
+  })
+}
+
+function getWeekNumForDate(ymd: string): number {
+  const yearStart = Date.parse(`${ymd.slice(0, 4)}-01-01T00:00:00Z`)
+  const cur = Date.parse(`${ymd}T00:00:00Z`)
+  const diffDays = Math.max(0, Math.floor((cur - yearStart) / 86_400_000))
+  return Math.min(52, Math.floor(diffDays / 7) + 1)
+}
+
 function buildFrontendPlanPreview(params: {
   periodMode: 'today' | 'week' | 'month' | 'year' | 'custom'
   selectedYear: number
   selectedMonth: number
+  selectedWeekNum: number
+  selectedWeekFrom: string
+  dateFilter: DateHierarchyFilterValue
   todayStr: string
 }) {
-  const scale =
-    params.periodMode === 'today'
-      ? 1
-      : params.periodMode === 'week'
-        ? 6
-        : params.periodMode === 'month'
-          ? 26
-          : params.periodMode === 'year'
-            ? 300
-            : 12
+  let scale = 26
+  let factorSeed = params.selectedMonth
+  let seriesCount = 6
 
-  const monthFactor = 0.92 + ((params.selectedMonth % 5) * 0.04)
+  if (params.periodMode === 'today') {
+    scale = 1
+    factorSeed = Number(params.todayStr.slice(8, 10))
+    seriesCount = 1
+  } else if (params.periodMode === 'week') {
+    scale = 6
+    factorSeed = params.selectedWeekNum
+    seriesCount = 6
+  } else if (params.periodMode === 'month') {
+    scale = 26
+    factorSeed = params.selectedMonth
+    seriesCount = 6
+  } else if (params.periodMode === 'year') {
+    scale = 300
+    factorSeed = params.selectedYear
+    seriesCount = 12
+  } else {
+    const eff = getDateHierarchyEffectiveRange(params.dateFilter, params.todayStr)
+    if (eff.isFuture) {
+      return {
+        success: true,
+        isFrontendPreview: true,
+        summary: { rows: [], chartSeries: [], kpisByUnit: {} },
+      }
+    }
+    const daySpan =
+      eff.from && eff.to
+        ? Math.max(1, Math.min(365, Math.round((Date.parse(`${eff.to}T00:00:00Z`) - Date.parse(`${eff.from}T00:00:00Z`)) / 86_400_000) + 1))
+        : 1
+    scale = daySpan
+    factorSeed = eff.from ? Number(eff.from.slice(8, 10)) + Number(eff.from.slice(5, 7)) : 1
+    seriesCount = Math.min(12, Math.max(1, daySpan))
+  }
+
+  const periodFactor = 0.90 + ((factorSeed % 7) * 0.03)
   const baseItems = [
-    { canonicalId: 'prod_tomato', nameUz: 'Tomat', nameRu: 'Томат', nameEn: 'Tomato', unit: 'kg', dailyPlan: 1850, ratio: 1.07, status: 'EXCEEDED' },
-    { canonicalId: 'prod_iceberg', nameUz: 'Salat Aysberg', nameRu: 'Салат Айсберг', nameEn: 'Iceberg Lettuce', unit: 'kg', dailyPlan: 1250, ratio: 1.02, status: 'ACHIEVED' },
-    { canonicalId: 'prod_cabbage', nameUz: 'Oq boshli karam', nameRu: 'Капуста белокочанная', nameEn: 'White Cabbage', unit: 'kg', dailyPlan: 620, ratio: 0.94, status: 'IN_PROGRESS' },
-    { canonicalId: 'prod_onion', nameUz: 'Oq salat piyozi', nameRu: 'Лук салатный белый', nameEn: 'White Salad Onion', unit: 'kg', dailyPlan: 280, ratio: 0.84, status: 'BEHIND' },
-    { canonicalId: 'prod_carrot', nameUz: 'Sabzi', nameRu: 'Морковь', nameEn: 'Carrot', unit: 'kg', dailyPlan: 190, ratio: 1.05, status: 'EXCEEDED' },
-    { canonicalId: 'prod_rukkola', nameUz: 'Rukkola', nameRu: 'Руккола', nameEn: 'Arugula', unit: 'kg', dailyPlan: 85, ratio: 0.78, status: 'BEHIND' },
-    { canonicalId: 'prod_spinach', nameUz: 'Shpinat', nameRu: 'Шпинат', nameEn: 'Spinach', unit: 'kg', dailyPlan: 70, ratio: 1.0, status: 'ACHIEVED' },
-    { canonicalId: 'prod_lemon', nameUz: 'Limon', nameRu: 'Лимон', nameEn: 'Lemon', unit: 'kg', dailyPlan: 55, ratio: 0.91, status: 'IN_PROGRESS' },
-    { canonicalId: 'pkg_box_general', nameUz: 'Karton qutilar', nameRu: 'Коробки картонные', nameEn: 'Cardboard Boxes', unit: 'dona', dailyPlan: 420, ratio: 1.04, status: 'EXCEEDED' },
+    { canonicalId: 'prod_tomato', nameUz: 'Tomat', nameRu: 'Томат', nameEn: 'Tomato', unit: 'kg', dailyPlan: 1850, ratio: 1.07 },
+    { canonicalId: 'prod_iceberg', nameUz: 'Salat Aysberg', nameRu: 'Салат Айсберг', nameEn: 'Iceberg Lettuce', unit: 'kg', dailyPlan: 1250, ratio: 1.02 },
+    { canonicalId: 'prod_cabbage', nameUz: 'Oq boshli karam', nameRu: 'Капуста белокочанная', nameEn: 'White Cabbage', unit: 'kg', dailyPlan: 620, ratio: 0.94 },
+    { canonicalId: 'prod_onion', nameUz: 'Oq salat piyozi', nameRu: 'Лук салатный белый', nameEn: 'White Salad Onion', unit: 'kg', dailyPlan: 280, ratio: 0.84 },
+    { canonicalId: 'prod_carrot', nameUz: 'Sabzi', nameRu: 'Морковь', nameEn: 'Carrot', unit: 'kg', dailyPlan: 190, ratio: 1.05 },
+    { canonicalId: 'prod_rukkola', nameUz: 'Rukkola', nameRu: 'Руккола', nameEn: 'Arugula', unit: 'kg', dailyPlan: 85, ratio: 0.78 },
+    { canonicalId: 'prod_spinach', nameUz: 'Shpinat', nameRu: 'Шпинат', nameEn: 'Spinach', unit: 'kg', dailyPlan: 70, ratio: 1.0 },
+    { canonicalId: 'prod_lemon', nameUz: 'Limon', nameRu: 'Лимон', nameEn: 'Lemon', unit: 'kg', dailyPlan: 55, ratio: 0.91 },
+    { canonicalId: 'pkg_box_general', nameUz: 'Karton qutilar', nameRu: 'Коробки картонные', nameEn: 'Cardboard Boxes', unit: 'dona', dailyPlan: 420, ratio: 1.04 },
   ]
 
   const rows = baseItems.map((item) => {
     const plannedQty = Math.round(item.dailyPlan * scale)
-    const actualQty = Math.round(plannedQty * item.ratio * monthFactor)
+    const actualQty = Math.round(plannedQty * item.ratio * periodFactor)
     const variance = actualQty - plannedQty
     const achievementPercent = plannedQty > 0 ? Math.round((actualQty / plannedQty) * 1000) / 10 : 0
     return {
@@ -90,20 +146,46 @@ function buildFrontendPlanPreview(params: {
   const kgActual = kgRows.reduce((s, r) => s + r.actualQty, 0)
   const donaTotalPlan = donaRows.reduce((s, r) => s + r.plannedQty, 0)
 
-  const seriesCount = params.periodMode === 'today' ? 1 : params.periodMode === 'week' ? 6 : params.periodMode === 'month' ? 6 : params.periodMode === 'year' ? 12 : 7
   const chartSeries = Array.from({ length: seriesCount }, (_, i) => {
     const idx = i + 1
     const baseDaily = 4400 * (params.periodMode === 'year' ? 25 : params.periodMode === 'month' ? 4 : 1)
-    const wave = 0.88 + ((i % 4) * 0.08)
+    const wave = 0.88 + (((i + factorSeed) % 4) * 0.08)
     const plannedQty = Math.round(baseDaily)
-    const actualQty = Math.round(baseDaily * wave * monthFactor)
-    const prefixUz = params.periodMode === 'year' ? `${idx}-oy` : params.periodMode === 'month' ? `${idx * 5}-kun` : `${idx}-kun`
-    const prefixRu = params.periodMode === 'year' ? `${idx}-мес` : params.periodMode === 'month' ? `${idx * 5}-й д.` : `${idx}-й д.`
-    const prefixEn = params.periodMode === 'year' ? `M${idx}` : params.periodMode === 'month' ? `Day ${idx * 5}` : `Day ${idx}`
+    const actualQty = Math.round(baseDaily * wave * periodFactor)
+    let labelUz = `${idx}-kun`
+    let labelRu = `${idx}-й д.`
+    let labelEn = `Day ${idx}`
+    if (params.periodMode === 'week') {
+      const d = shiftDate(params.selectedWeekFrom, i)
+      const ddmm = `${d.slice(8, 10)}.${d.slice(5, 7)}`
+      labelUz = ddmm
+      labelRu = ddmm
+      labelEn = ddmm
+    } else if (params.periodMode === 'year') {
+      labelUz = getMonthName(idx, 'uz').slice(0, 3)
+      labelRu = getMonthName(idx, 'ru').slice(0, 3)
+      labelEn = getMonthName(idx, 'en').slice(0, 3)
+    } else if (params.periodMode === 'month') {
+      labelUz = `${idx * 5}-kun`
+      labelRu = `${idx * 5}-й д.`
+      labelEn = `Day ${idx * 5}`
+    } else if (params.periodMode === 'today') {
+      const ddmm = `${params.todayStr.slice(8, 10)}.${params.todayStr.slice(5, 7)}`
+      labelUz = ddmm
+      labelRu = ddmm
+      labelEn = ddmm
+    } else {
+      const eff = getDateHierarchyEffectiveRange(params.dateFilter, params.todayStr)
+      const d = eff.from ? shiftDate(eff.from, i) : params.todayStr
+      const ddmm = `${d.slice(8, 10)}.${d.slice(5, 7)}`
+      labelUz = ddmm
+      labelRu = ddmm
+      labelEn = ddmm
+    }
     return {
-      labelUz: prefixUz,
-      labelRu: prefixRu,
-      labelEn: prefixEn,
+      labelUz,
+      labelRu,
+      labelEn,
       plannedQty,
       actualQty,
     }
@@ -144,9 +226,16 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
   const [periodMode, setPeriodMode] = useState<'today' | 'week' | 'month' | 'year' | 'custom'>('month')
   const [selectedYear, setSelectedYear] = useState(() => Number(todayStr.slice(0, 4)))
   const [selectedMonth, setSelectedMonth] = useState(() => Number(todayStr.slice(5, 7)))
+  const [selectedWeekNum, setSelectedWeekNum] = useState(() => getWeekNumForDate(todayStr))
   const [dateFilter, setDateFilter] = useState<DateHierarchyFilterValue>(() => createInitialDateHierarchyValue(todayStr))
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+
+  const yearWeeks52 = useMemo(() => getYearWeeks52(selectedYear), [selectedYear])
+  const activeWeekObj = useMemo(
+    () => yearWeeks52.find((w) => w.weekNum === selectedWeekNum) || yearWeeks52[0],
+    [yearWeeks52, selectedWeekNum]
+  )
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -157,6 +246,9 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
             periodMode,
             selectedYear,
             selectedMonth,
+            selectedWeekNum,
+            selectedWeekFrom: activeWeekObj.from,
+            dateFilter,
             todayStr,
           })
         )
@@ -167,7 +259,9 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
       if (periodMode === 'today') {
         p.set('period', 'today')
       } else if (periodMode === 'week') {
-        p.set('period', 'week')
+        p.set('from', activeWeekObj.from)
+        p.set('to', activeWeekObj.to)
+        p.set('period', 'custom')
       } else if (periodMode === 'month') {
         const mm = String(selectedMonth).padStart(2, '0')
         const lastDay = new Date(Date.UTC(selectedYear, selectedMonth, 0)).getUTCDate()
@@ -194,7 +288,7 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
     } finally {
       setLoading(false)
     }
-  }, [periodMode, selectedYear, selectedMonth, dateFilter, todayStr])
+  }, [periodMode, selectedYear, selectedMonth, selectedWeekNum, activeWeekObj, dateFilter, todayStr])
 
   useEffect(() => {
     loadData()
@@ -270,8 +364,9 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
               {t('Demo ko‘rinish — faqat frontend', 'Демо-вид — только фронтенд', 'Preview mode — frontend only')}
             </span>
           )}
-          {(periodMode === 'month' || periodMode === 'year') && (
+          {(periodMode === 'week' || periodMode === 'month' || periodMode === 'year') && (
             <select
+              aria-label={t('Yil', 'Год', 'Year')}
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
               className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-3 py-1.5 font-bold"
@@ -283,15 +378,30 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
               ))}
             </select>
           )}
+          {periodMode === 'week' && (
+            <select
+              aria-label={t('Hafta (52 hafta)', 'Неделя (52 недели)', 'Week (52 weeks)')}
+              value={selectedWeekNum}
+              onChange={(e) => setSelectedWeekNum(Number(e.target.value))}
+              className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-3 py-1.5 font-bold"
+            >
+              {yearWeeks52.map((w) => (
+                <option key={w.weekNum} value={w.weekNum}>
+                  {lang === 'ru' ? w.labelRu : lang === 'en' ? w.labelEn : w.labelUz}
+                </option>
+              ))}
+            </select>
+          )}
           {periodMode === 'month' && (
             <select
+              aria-label={t('Oy', 'Месяц', 'Month')}
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(Number(e.target.value))}
               className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-3 py-1.5 font-bold"
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>
-                  {String(m).padStart(2, '0')}
+                  {getMonthName(m, lang)}
                 </option>
               ))}
             </select>
@@ -307,9 +417,15 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
         </div>
       </div>
 
-      {periodMode === 'custom' && (
-        <DateHierarchyFilter value={dateFilter} onChange={setDateFilter} lang={lang} compact />
-      )}
+      <DateHierarchyFilter
+        value={dateFilter}
+        onChange={(next) => {
+          setDateFilter(next)
+          setPeriodMode('custom')
+        }}
+        lang={lang}
+        compact
+      />
 
       {loading ? (
         <div className="p-12 text-center text-xs text-slate-400">

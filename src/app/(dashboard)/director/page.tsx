@@ -248,6 +248,8 @@ export default function DirectorPage() {
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null)
   const [selectedDepartment, setSelectedDepartment] = useState<'accounting' | 'quality' | 'inspector' | 'admin' | 'production' | null>(null)
   const [deptPeriodFilter, setDeptPeriodFilter] = useState<'today' | 'week' | 'month' | 'all'>('today')
+  const [empDateFilter, setEmpDateFilter] = useState<DateHierarchyFilterValue>(() => ({ ...createInitialDateHierarchyValue(), mode: 'all' }))
+  const [alertCategoryTab, setAlertCategoryTab] = useState<'ALL' | 'CRITICAL' | 'LOW_STOCK'>('ALL')
   const [deptActionsPage, setDeptActionsPage] = useState<number>(1)
   const [selectedAuditAction, setSelectedAuditAction] = useState<any>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -258,14 +260,25 @@ export default function DirectorPage() {
   const [executiveProductBalances, setExecutiveProductBalances] = useState<ProductBalanceItem[]>([])
   const [loadingExecutiveBalances, setLoadingExecutiveBalances] = useState(false)
 
+  const closeActiveModal = useCallback(() => {
+    if (activeModal === 'operations') {
+      setDateHierarchy(createInitialDateHierarchyValue())
+      setPeriod('today')
+      setCustomFrom('')
+      setCustomTo('')
+    }
+    setActiveModal(null)
+    setSelectedEmployee(null)
+    setSelectedOperationItem(null)
+    setSearchQuery('')
+  }, [activeModal])
+
   const openOperationsModal = (tab: 'prixod' | 'rasxod' | 'brak' | 'ombor', item?: any) => {
     setOperationsTab(tab)
     setSelectedOperationItem(item || null)
     setSelectedOperationProduct('ALL')
     setVisibleOperationsLimit(60)
     setActiveModal('operations')
-
-
   }
 
   // Mounted state for charts
@@ -292,16 +305,14 @@ export default function DirectorPage() {
           setSelectedAuditAction(null)
           return
         }
-        setActiveModal(null)
-        setSelectedEmployee(null)
-        setSelectedOperationItem(null)
+        closeActiveModal()
         setShowSettingsModal(false)
         setShowSummaryReportModal(false)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [selectedAuditAction])
+  }, [selectedAuditAction, closeActiveModal])
 
   // Fetch dashboard data
   const fetchData = async (forceFresh = false) => {
@@ -771,11 +782,95 @@ export default function DirectorPage() {
     return `${day}.${month}.${year}`
   }
 
+  const formatAlertSeverity = (type: string) => {
+    if (type === 'CRITICAL') return formatDual('Kritik', 'Критический', 'Critical')
+    if (type === 'ATTENTION') return formatDual('Kam qolgan / Diqqat', 'Мало / Внимание', 'Low stock / Attention')
+    return formatDual('Ogohlantirish', 'Предупреждение', 'Warning')
+  }
+
+  const getLocalizedAlert = (al: any) => {
+    const langKey = directorLang === 'ru' ? 'Ru' : directorLang === 'en' ? 'En' : 'Uz'
+    return {
+      title: al[`title${langKey}`] || al.title,
+      description: al[`description${langKey}`] || al.description,
+      section: al[`section${langKey}`] || al.section,
+      isCritical: al.type === 'CRITICAL' || al.alertCategory === 'CRITICAL',
+      isLowStock: al.alertCategory === 'LOW_STOCK' || al.type === 'ATTENTION' || al.type === 'WARNING',
+    }
+  }
+
+  const renderCompactChartRange = () => (
+    <div className="flex flex-nowrap items-center gap-1 px-2 py-1 rounded-xl bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-[10px] shrink-0">
+      <Calendar size={11} className="text-indigo-500 shrink-0" />
+      <input
+        type="date"
+        aria-label={formatDual("Grafik boshlanish sanasi", "Начало периода", "Start date")}
+        value={customFrom || getEffectiveRange().from || tashkentDate().slice(0, 8) + '01'}
+        onChange={(e) => {
+          const val = e.target.value
+          setCustomFrom(val)
+          if (!customTo) setCustomTo(getEffectiveRange().to || tashkentDate())
+          if (val) setPeriod('custom')
+        }}
+        className="bg-transparent text-slate-700 dark:text-slate-200 font-mono font-bold w-[104px] focus:outline-none"
+      />
+      <span className="text-slate-400">—</span>
+      <input
+        type="date"
+        aria-label={formatDual("Grafik tugash sanasi", "Конец периода", "End date")}
+        value={customTo || getEffectiveRange().to || tashkentDate()}
+        onChange={(e) => {
+          const val = e.target.value
+          setCustomTo(val)
+          if (!customFrom) setCustomFrom(getEffectiveRange().from || tashkentDate().slice(0, 8) + '01')
+          if (val) setPeriod('custom')
+        }}
+        className="bg-transparent text-slate-700 dark:text-slate-200 font-mono font-bold w-[104px] focus:outline-none"
+      />
+      {period === 'custom' && (
+        <button
+          type="button"
+          onClick={() => setPeriod('all')}
+          className="px-1.5 py-0.5 rounded-md bg-slate-200 dark:bg-dark-700 text-slate-600 dark:text-slate-300 font-bold hover:bg-slate-300"
+          title={formatDual("Barcha davrga qaytarish", "Сбросить", "Reset")}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  )
+
+  const getActionYmd = (act: any): string => {
+    if (typeof act.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}/.test(act.dateStr)) {
+      return act.dateStr.slice(0, 10)
+    }
+    if (act.date instanceof Date && !isNaN(act.date.getTime())) {
+      const y = act.date.getFullYear()
+      const m = String(act.date.getMonth() + 1).padStart(2, '0')
+      const d = String(act.date.getDate()).padStart(2, '0')
+      return `${y}-${m}-${d}`
+    }
+    return ''
+  }
+
+  const filterActionsByEmpHierarchy = (actions: any[]) => {
+    if (empDateFilter.mode === 'all') return actions
+    const eff = getDateHierarchyEffectiveRange(empDateFilter)
+    if (!eff.from && !eff.to) return actions
+    return actions.filter((act) => {
+      const ymd = getActionYmd(act)
+      if (!ymd) return false
+      if (eff.from && ymd < eff.from) return false
+      if (eff.to && ymd > eff.to) return false
+      return true
+    })
+  }
+
   // Helper to filter actions by period (Bugun / Shu hafta / Shu oy / Barchasi)
   const filterActionsByPeriod = (actions: any[], periodFilter: 'today' | 'week' | 'month' | 'all') => {
     if (periodFilter === 'all') return actions
     const now = new Date()
-    const todayStr = now.toISOString().split('T')[0]
+    const todayStr = tashkentDate()
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
     const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
 
@@ -783,7 +878,7 @@ export default function DirectorPage() {
       if (!act.date || isNaN(act.date.getTime())) return false
       if (periodFilter === 'today') {
         return (
-          act.dateStr === todayStr ||
+          getActionYmd(act) === todayStr ||
           (act.date.getFullYear() === now.getFullYear() &&
             act.date.getMonth() === now.getMonth() &&
             act.date.getDate() === now.getDate())
@@ -1574,34 +1669,40 @@ export default function DirectorPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {alerts.slice(0, 3).map((alert) => (
-              <div
-                key={alert.id}
-                onClick={() => setActiveModal('alerts')}
-                className="bg-white dark:bg-dark-900 p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/50 shadow-sm cursor-pointer hover:border-amber-400 transition-all text-xs"
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
-                    alert.type === 'CRITICAL' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
-                  }`}>
-                    {alert.section}
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-medium">
-                    {new Date(alert.date).toLocaleDateString(dateLocale)}
-                  </span>
+            {alerts.slice(0, 3).map((alert) => {
+              const loc = getLocalizedAlert(alert)
+              return (
+                <div
+                  key={alert.id}
+                  onClick={() => setActiveModal('alerts')}
+                  className="bg-white dark:bg-dark-900 p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/50 shadow-sm cursor-pointer hover:border-amber-400 transition-all text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold shrink-0 ${
+                        loc.isCritical ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                      }`}>
+                        {formatAlertSeverity(alert.type)}
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-500 truncate">{loc.section}</span>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium shrink-0">
+                      {new Date(alert.date).toLocaleDateString(dateLocale)}
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-slate-800 dark:text-slate-200 line-clamp-1">
+                    {loc.title}
+                  </h4>
+                  <p className="text-[11px] text-slate-500 line-clamp-2 mt-1">
+                    {loc.description}
+                  </p>
+                  <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 dark:border-dark-800 text-[10px]">
+                    <span className="text-slate-400">{formatDual("Mas'ul:", "Ответственный:", "Responsible:")} <b className="text-slate-700 dark:text-slate-300">{alert.responsiblePerson}</b></span>
+                    <span className="font-bold text-amber-600">{alert.value}</span>
+                  </div>
                 </div>
-                <h4 className="font-bold text-slate-800 dark:text-slate-200 line-clamp-1">
-                  {alert.title}
-                </h4>
-                <p className="text-[11px] text-slate-500 line-clamp-2 mt-1">
-                  {alert.description}
-                </p>
-                <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 dark:border-dark-800 text-[10px]">
-                  <span className="text-slate-400">{formatDual("Mas'ul:", "Ответственный:", "Responsible:")} <b className="text-slate-700 dark:text-slate-300">{alert.responsiblePerson}</b></span>
-                  <span className="font-bold text-amber-600">{alert.value}</span>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}
@@ -1796,15 +1897,18 @@ export default function DirectorPage() {
       {/* ========================================================================= */}
       <div className="space-y-8">
         {/* PRIMARY ANALYTICS HEADER */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shadow-sm">
-            <BarChart3 size={20} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shadow-sm">
+              <BarChart3 size={20} />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                {formatDual("Asosiy operatsion analitika", "Ключевая операционная аналитика", "Primary Operational Analytics")}
+              </h2>
+            </div>
           </div>
-          <div>
-            <h2 className="text-lg font-black text-slate-900 dark:text-white">
-              {formatDual("Asosiy operatsion analitika", "Ключевая операционная аналитика", "Primary Operational Analytics")}
-            </h2>
-          </div>
+          {renderCompactChartRange()}
         </div>
 
         {/* PRIMARY CHARTS — RESPONSIVE GRID */}
@@ -1821,7 +1925,8 @@ export default function DirectorPage() {
                   {formatDual("Xomashyo sarfi (kg) va tayyor mahsulot (kg)", "Расход сырья (кг) и выпуск готовой продукции (кг)", "Raw material consumed (kg) vs finished output (kg)")}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {renderCompactChartRange()}
                 {kpis?.production?.avgYieldPercent ? (
                   <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
                     {kpis.production.avgYieldPercent}% {formatDual("chiqish normasi", "норма выхода", "yield")}
@@ -1958,9 +2063,12 @@ export default function DirectorPage() {
                   {formatDual("Qabul, ishlab chiqarish va saqlashdagi jismoniy brak (kg)", "Брак при приеме, переработке и хранении (кг)", "Actual defects at incoming, processing, storage (kg)")}
                 </p>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/20">
-                {formatDual("Jismoniy og'irlik (kg)", "Физический вес (кг)", "Physical weight (kg)")}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {renderCompactChartRange()}
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                  {formatDual("Jismoniy og'irlik (kg)", "Физический вес (кг)", "Physical weight (kg)")}
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-xs mb-3 px-1">
@@ -2057,9 +2165,12 @@ export default function DirectorPage() {
                   {formatDual("Amaldagi qoldiq necha kunlik ishlab chiqarishga yetishi", "На сколько дней производства хватит остатка", "Days of usable inventory remaining")}
                 </p>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                {formatDual("Kun hisobida", "В днях", "In days")}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {renderCompactChartRange()}
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                  {formatDual("Kun hisobida", "В днях", "In days")}
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-xs mb-3 px-1">
@@ -2184,9 +2295,12 @@ export default function DirectorPage() {
                   {formatDual("Qabul qilingan vs rad etilgan xomashyo hajmi (kg)", "Объем принятого и отбракованного сырья (кг)", "Accepted vs rejected raw material volume (kg)")}
                 </p>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
-                {supplierPerformance.length} {formatDual("ta'minotchi", "поставщиков", "suppliers")}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {renderCompactChartRange()}
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
+                  {supplierPerformance.length} {formatDual("ta'minotchi", "поставщиков", "suppliers")}
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-xs mb-3 px-1">
@@ -2280,11 +2394,14 @@ export default function DirectorPage() {
                   {formatDual("Jami qarz va muddati o'tgan to'lovlar balansi (UZS)", "Общий долг и просроченные платежи (UZS)", "Total debt and overdue payables (UZS)")}
                 </p>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                {formatDual("Jami qarz:", "Всего долг:", "Total debt:")} {
-                  (supplierDebts.reduce((sum: number, s: any) => sum + (Number(s.totalDebtUzs) || 0), 0) / 1_000_000).toFixed(1)
-                }M UZS
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {renderCompactChartRange()}
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                  {formatDual("Jami qarz:", "Всего долг:", "Total debt:")} {
+                    (supplierDebts.reduce((sum: number, s: any) => sum + (Number(s.totalDebtUzs) || 0), 0) / 1_000_000).toFixed(1)
+                  }M UZS
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-xs mb-3 px-1">
@@ -2361,100 +2478,6 @@ export default function DirectorPage() {
               {formatDual("Ta'minotchi ustiga bosing → to'lovlar va hisob-fakturalar", "Кликните поставщика → счета и фактуры", "Click supplier → invoices & due dates")}
             </p>
           </div>
-
-          {/* CHART 6: STOCK DISTRIBUTION & HEALTH */}
-          <div className="lg:col-span-2 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-5 shadow-sm hover:border-emerald-500/30 transition-all flex flex-col justify-between">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100 dark:border-dark-800">
-              <div>
-                <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <Package size={16} className="text-emerald-500" />
-                  {formatDual("6. Ombor zaxiralari salomatligi va taqsimoti", "6. Состояние и структура складских запасов", "6. Stock Inventory Health & Distribution")}
-                </h3>
-                <p className="text-xs text-slate-400">
-                  {formatDual("Xomashyo va materiallarning yetarlilik darajasi bo'yicha toifalanishi", "Уровень обеспеченности сырьем и материалами", "Raw materials sufficiency and risk categories")}
-                </p>
-              </div>
-              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                {stockDistribution.reduce((sum: number, s: any) => sum + (Number(s.value) || 0), 0)} {formatDual("xomashyo pozitsiyasi", "позиций сырья", "items")}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-              {/* Left: Donut Chart */}
-              <div className="h-[280px] w-full flex items-center justify-center">
-                {mounted && stockDistribution.some((s: any) => s.value > 0) ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={stockDistribution}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={65}
-                        outerRadius={95}
-                        paddingAngle={4}
-                        dataKey="value"
-                      >
-                        {stockDistribution.map((entry: any, index: number) => (
-                          <Cell key={`pie-cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#1e293b',
-                          borderColor: '#334155',
-                          borderRadius: '12px',
-                          color: '#fff',
-                          fontSize: '12px',
-                        }}
-                        itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
-                        labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
-                        formatter={(val: any) => [
-                          `${val} ${formatDual("tur mahsulot", "наименований", "products")}`,
-                          formatDual("Miqdori", "Количество", "Count"),
-                        ]}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="h-full flex items-center justify-center text-slate-400 text-xs">
-                    {formatDual("Ombor zaxira ma'lumotlari mavjud emas", "Нет данных о запасах", "No stock distribution data")}
-                  </div>
-                )}
-              </div>
-
-              {/* Right: Category details with progress / badges */}
-              <div className="space-y-3">
-                {stockDistribution.map((entry: any, idx: number) => {
-                  const total = stockDistribution.reduce((sum: number, s: any) => sum + (Number(s.value) || 0), 0)
-                  const percent = total > 0 ? Math.round((Number(entry.value || 0) / total) * 100) : 0
-                  return (
-                    <div
-                      key={`card-stk-${idx}`}
-                      className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700/60 flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }}></span>
-                        <div>
-                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">{entry.name}</p>
-                          <p className="text-[11px] text-slate-400">
-                            {percent}% {formatDual("jami zaxiradan", "от всех запасов", "of total stock")}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-base font-black text-slate-900 dark:text-white">{entry.value}</span>
-                        <span className="text-xs text-slate-400 ml-1">{formatDual("tur", "наим.", "items")}</span>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-
-            <p className="text-[11px] text-slate-400 mt-2 text-right">
-              {formatDual("Zaxira holati tahlili: Yetarli, kam qolgan va tugagan pozitsiyalar", "Анализ запасов: норма, мало и нулевой остаток", "Stock audit: sufficient, low and depleted items")}
-            </p>
-          </div>
         </div>
       </div>
       </div>
@@ -2467,7 +2490,7 @@ export default function DirectorPage() {
       {mounted && activeModal && createPortal(
         <div
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null)
+            if (e.target === e.currentTarget) closeActiveModal()
           }}
           className="fixed inset-0 z-[100] w-screen h-screen flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md overflow-y-auto cursor-pointer"
         >
@@ -2553,12 +2576,7 @@ export default function DirectorPage() {
                   />
                 </div>
                 <button
-                  onClick={() => {
-                    setActiveModal(null)
-                    setSelectedEmployee(null)
-                    setSelectedOperationItem(null)
-                    setSearchQuery('')
-                  }}
+                  onClick={() => closeActiveModal()}
                   className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-dark-800 transition-colors"
                 >
                   <X size={20} />
@@ -3274,16 +3292,29 @@ export default function DirectorPage() {
               {/* SECTION: XODIMLAR FAOLIYATI (5 TA ASOSIY BO'LIM VA KUNLIK/HAFTALIK/OYLIK DRILL-DOWN) */}
               {activeModal === 'employees' && (
                 <div className="space-y-6">
+                  <DateHierarchyFilter
+                    value={empDateFilter}
+                    onChange={(next) => {
+                      setEmpDateFilter(next)
+                      setDeptActionsPage(1)
+                    }}
+                    lang={directorLang}
+                    allowAllOption
+                    compact
+                  />
                   {selectedDepartment ? (
                     <div>
                       {/* DEPARTMENT DRILL-DOWN VIEW */}
                       {(() => {
                         const currentDept = departmentsList.find((d) => d.id === selectedDepartment) || departmentsList[0]
-                        const allDeptActions = departmentActionsMap[selectedDepartment] || []
-                        const todayActions = filterActionsByPeriod(allDeptActions, 'today')
-                        const weekActions = filterActionsByPeriod(allDeptActions, 'week')
-                        const monthActions = filterActionsByPeriod(allDeptActions, 'month')
-                        const activeDeptActions = filterActionsByPeriod(allDeptActions, deptPeriodFilter)
+                        const rawDeptActions = departmentActionsMap[selectedDepartment] || []
+                        const allDeptActions = filterActionsByEmpHierarchy(rawDeptActions)
+                        const todayActions = filterActionsByPeriod(rawDeptActions, 'today')
+                        const weekActions = filterActionsByPeriod(rawDeptActions, 'week')
+                        const monthActions = filterActionsByPeriod(rawDeptActions, 'month')
+                        const activeDeptActions = empDateFilter.mode === 'all'
+                          ? filterActionsByPeriod(allDeptActions, deptPeriodFilter)
+                          : allDeptActions
                         const DeptIcon = currentDept.icon
 
                         // Filter by search query if any
@@ -3371,11 +3402,14 @@ export default function DirectorPage() {
                                   <button
                                     key={tab.id}
                                     onClick={() => {
+                                      if (empDateFilter.mode !== 'all') {
+                                        setEmpDateFilter((prev) => ({ ...prev, mode: 'all' }))
+                                      }
                                       setDeptPeriodFilter(tab.id)
                                       setDeptActionsPage(1)
                                     }}
                                     className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                                      deptPeriodFilter === tab.id
+                                      empDateFilter.mode === 'all' && deptPeriodFilter === tab.id
                                         ? 'bg-white dark:bg-dark-900 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200/80 dark:border-dark-700'
                                         : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                                     }`}
@@ -3383,7 +3417,7 @@ export default function DirectorPage() {
                                     <span>{tab.label}</span>
                                     <span
                                       className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                                        deptPeriodFilter === tab.id
+                                        empDateFilter.mode === 'all' && deptPeriodFilter === tab.id
                                           ? 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-300'
                                           : 'bg-slate-200 dark:bg-dark-700 text-slate-600 dark:text-slate-300'
                                       }`}
@@ -3583,10 +3617,11 @@ export default function DirectorPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {departmentsList.map((dept) => {
                           const DeptIcon = dept.icon
-                          const allDeptActions = departmentActionsMap[dept.id] || []
-                          const todayActions = filterActionsByPeriod(allDeptActions, 'today')
-                          const weekActions = filterActionsByPeriod(allDeptActions, 'week')
-                          const monthActions = filterActionsByPeriod(allDeptActions, 'month')
+                          const rawDeptActions = departmentActionsMap[dept.id] || []
+                          const allDeptActions = filterActionsByEmpHierarchy(rawDeptActions)
+                          const todayActions = filterActionsByPeriod(rawDeptActions, 'today')
+                          const weekActions = filterActionsByPeriod(rawDeptActions, 'week')
+                          const monthActions = filterActionsByPeriod(rawDeptActions, 'month')
                           const latestAction = allDeptActions[0]
 
                           return (
@@ -3594,7 +3629,7 @@ export default function DirectorPage() {
                               key={dept.id}
                               onClick={() => {
                                 setSelectedDepartment(dept.id)
-                                setDeptPeriodFilter('today')
+                                setDeptPeriodFilter(empDateFilter.mode === 'all' ? 'today' : 'all')
                               }}
                               className={`bg-slate-50 dark:bg-dark-800 p-5 rounded-3xl border border-slate-200 dark:border-dark-700 ${dept.accentBg} hover:shadow-md cursor-pointer transition-all group flex flex-col justify-between`}
                             >
@@ -3675,51 +3710,112 @@ export default function DirectorPage() {
               )}
 
               {/* SECTION: ALERTS */}
-              {activeModal === 'alerts' && (
-                <div className="space-y-3">
-                  <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-2">
-                    {formatDual("Shubhali holatlar ro'yxati", "Список аномалий", "Discrepancies list")}:
-                  </h4>
-                  {alerts.length === 0 ? (
-                    <div className="text-center py-10 text-emerald-600 font-bold">
-                      <CheckCircle2 size={32} className="mx-auto mb-2" />
-                      Hech qanday shubhali holat aniqlanmadi. Barcha parametrlar norma doirasida.
-                    </div>
-                  ) : (
-                    alerts.map((al, idx) => (
-                      <div
-                        key={`alert-${al.id || idx}-${idx}`}
-                        className="p-4 rounded-2xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 space-y-2"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold ${
-                            al.type === 'CRITICAL' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {al.section} &bull; {al.type}
-                          </span>
-                          <span className="text-slate-400 text-[11px]">
-                            {new Date(al.date).toLocaleString(dateLocale)}
-                          </span>
-                        </div>
-                        <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                          {al.title}
-                        </h4>
-                        <p className="text-xs text-slate-600 dark:text-slate-300">
-                          {al.description}
-                        </p>
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-dark-700 text-[11px]">
-                          <span className="text-slate-500">
-                            Mas'ul shaxs: <b className="text-slate-800 dark:text-slate-200">{al.responsiblePerson}</b>
-                          </span>
-                          <span className="text-amber-600 font-bold">
-                            Amalda: {al.value} (Mezon chegarasi: {al.threshold})
-                          </span>
-                        </div>
+              {activeModal === 'alerts' && (() => {
+                const criticalAlerts = alerts.filter((al) => getLocalizedAlert(al).isCritical)
+                const lowStockAlerts = alerts.filter((al) => !getLocalizedAlert(al).isCritical)
+                const visibleAlerts =
+                  alertCategoryTab === 'CRITICAL'
+                    ? criticalAlerts
+                    : alertCategoryTab === 'LOW_STOCK'
+                      ? lowStockAlerts
+                      : alerts
+                return (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                        {formatDual("Shubhali holatlar ro'yxati", "Список аномалий и предупреждений", "Discrepancies & alerts list")}:
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
+                        <button
+                          type="button"
+                          onClick={() => setAlertCategoryTab('ALL')}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                            alertCategoryTab === 'ALL'
+                              ? 'bg-white dark:bg-dark-900 text-slate-900 dark:text-white shadow-xs'
+                              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          {formatDual("Barchasi", "Все", "All")} ({alerts.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAlertCategoryTab('CRITICAL')}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                            alertCategoryTab === 'CRITICAL'
+                              ? 'bg-red-600 text-white shadow-xs'
+                              : 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30'
+                          }`}
+                        >
+                          {formatDual("Kritik", "Критические", "Critical")} ({criticalAlerts.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAlertCategoryTab('LOW_STOCK')}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                            alertCategoryTab === 'LOW_STOCK'
+                              ? 'bg-amber-500 text-white shadow-xs'
+                              : 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30'
+                          }`}
+                        >
+                          {formatDual("Kam qolgan / Diqqat", "Мало / Внимание", "Low stock / Attention")} ({lowStockAlerts.length})
+                        </button>
                       </div>
-                    ))
-                  )}
-                </div>
-              )}
+                    </div>
+
+                    {visibleAlerts.length === 0 ? (
+                      <div className="text-center py-10 text-emerald-600 font-bold">
+                        <CheckCircle2 size={32} className="mx-auto mb-2" />
+                        {formatDual(
+                          "Hech qanday shubhali holat aniqlanmadi. Barcha parametrlar norma doirasida.",
+                          "Аномалий не обнаружено. Все показатели в пределах нормы.",
+                          "No anomalies detected. All metrics are within normal range."
+                        )}
+                      </div>
+                    ) : (
+                      visibleAlerts.map((al, idx) => {
+                        const loc = getLocalizedAlert(al)
+                        return (
+                          <div
+                            key={`alert-${al.id || idx}-${idx}`}
+                            className={`p-4 rounded-2xl border bg-slate-50 dark:bg-dark-800 space-y-2 ${
+                              loc.isCritical
+                                ? 'border-red-200 dark:border-red-900/60'
+                                : 'border-amber-200 dark:border-amber-900/50'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold ${
+                                loc.isCritical
+                                  ? 'bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300'
+                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                              }`}>
+                                {loc.section} &bull; {formatAlertSeverity(al.type)}
+                              </span>
+                              <span className="text-slate-400 text-[11px]">
+                                {new Date(al.date).toLocaleString(dateLocale)}
+                              </span>
+                            </div>
+                            <h4 className="font-bold text-slate-900 dark:text-white text-sm">
+                              {loc.title}
+                            </h4>
+                            <p className="text-xs text-slate-600 dark:text-slate-300">
+                              {loc.description}
+                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-dark-700 text-[11px]">
+                              <span className="text-slate-500">
+                                {formatDual("Mas'ul shaxs:", "Ответственный:", "Responsible:")} <b className="text-slate-800 dark:text-slate-200">{al.responsiblePerson}</b>
+                              </span>
+                              <span className={loc.isCritical ? 'text-red-600 dark:text-red-400 font-bold' : 'text-amber-600 dark:text-amber-400 font-bold'}>
+                                {formatDual("Amalda:", "Факт:", "Actual:")} {al.value} ({formatDual("Mezon chegarasi:", "Порог:", "Threshold:")} {al.threshold})
+                              </span>
+                            </div>
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+                )
+              })()}
 
               {/* SECTION: SURVEYS */}
               {activeModal === 'surveys' && (
