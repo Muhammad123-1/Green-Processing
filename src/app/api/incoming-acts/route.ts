@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { getRatingText } from '@/lib/incoming-acts/excel'
+import { extractIdempotencyKey, generateCollisionSafeDocNumber, withIdempotencyGuard } from '@/lib/idempotencyGuard'
 
 export async function GET(req: NextRequest) {
   try {
@@ -108,6 +109,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
+    const idempotencyKey = extractIdempotencyKey(req, body)
     const {
       actNumber,
       actDate,
@@ -146,58 +148,72 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const rating = Number(decisionRating) || 4
-    const resolvedDecisionText = decisionText || getRatingText(rating, 'uz')
+    const guarded = await withIdempotencyGuard({
+      scope: 'INCOMING_ACT_CREATE',
+      key: idempotencyKey,
+      payload: body,
+      execute: async () => {
+        const rating = Number(decisionRating) || 4
+        const resolvedDecisionText = decisionText || getRatingText(rating, 'uz')
 
-    let cleanTemp: string | null = temperature ? String(temperature).trim() : null
-    if (cleanTemp) {
-      const norm = cleanTemp.replace(',', '.')
-      const m = norm.match(/^(-?\d+(?:\.\d+)?)/)
-      if (m) {
-        const num = parseFloat(m[1])
-        if (!isNaN(num)) {
-          cleanTemp = String(Math.round(num * 10) / 10)
+        let cleanTemp: string | null = temperature ? String(temperature).trim() : null
+        if (cleanTemp) {
+          const norm = cleanTemp.replace(',', '.')
+          const m = norm.match(/^(-?\d+(?:\.\d+)?)/)
+          if (m) {
+            const num = parseFloat(m[1])
+            if (!isNaN(num)) {
+              cleanTemp = String(Math.round(num * 10) / 10)
+            }
+          }
         }
-      }
-    }
 
-    const newAct = await prisma.incomingRawMaterialAct.create({
-      data: {
-        actNumber: String(actNumber || Date.now().toString().slice(-4)),
-        actDate: String(actDate),
-        productName: String(productName).trim(),
-        supplierName: String(supplierName).trim(),
-        temperature: cleanTemp,
-        transportCondition: transportCondition !== undefined ? Number(transportCondition) : 1,
-        hasDocumentation: hasDocumentation !== undefined ? Number(hasDocumentation) : 1,
-        structure: structure !== undefined ? Number(structure) : 1,
-        leafColor: leafColor !== undefined ? Number(leafColor) : 1,
-        tasteSmell: tasteSmell !== undefined ? Number(tasteSmell) : 1,
-        internalOxidation: internalOxidation !== undefined ? Number(internalOxidation) : 0,
-        insectTraces: insectTraces !== undefined ? Number(insectTraces) : 0,
-        rotDiseases: rotDiseases !== undefined ? Number(rotDiseases) : 0,
-        stemCut: stemCut !== undefined ? Number(stemCut) : 1,
-        density: density !== undefined ? Number(density) : 1,
-        diameterWeight: diameterWeight ? String(diameterWeight) : null,
-        outerLeavesRemoved: outerLeavesRemoved !== undefined ? Number(outerLeavesRemoved) : 1,
-        noMechanicalDamage: noMechanicalDamage !== undefined ? Number(noMechanicalDamage) : 1,
-        batchNumber: batchNumber ? String(batchNumber).trim() : null,
-        decisionRating: rating,
-        decisionText: resolvedDecisionText,
-        warehouseKg: warehouseKg !== null && warehouseKg !== undefined && warehouseKg !== '' ? Number(warehouseKg) : null,
-        shopIssuedKg: shopIssuedKg ? String(shopIssuedKg) : null,
-        shopIssuedDate: shopIssuedDate ? String(shopIssuedDate) : null,
-        rejectionActNumber: rejectionActNumber ? String(rejectionActNumber) : null,
-        inspectorName: inspectorName ? String(inspectorName).trim() : (session as any).name || 'Nazoratchi',
-        pricePerKg: pricePerKg !== null && pricePerKg !== undefined && pricePerKg !== '' ? Number(pricePerKg) : null,
-        notes: notes ? String(notes).trim() : null,
-        rawValues: body.rawValues || {}
-      }
+        const safeActNo = actNumber
+          ? String(actNumber).trim()
+          : generateCollisionSafeDocNumber('ACT', String(actDate))
+
+        const newAct = await prisma.incomingRawMaterialAct.create({
+          data: {
+            actNumber: safeActNo,
+            actDate: String(actDate),
+            productName: String(productName).trim(),
+            supplierName: String(supplierName).trim(),
+            temperature: cleanTemp,
+            transportCondition: transportCondition !== undefined ? Number(transportCondition) : 1,
+            hasDocumentation: hasDocumentation !== undefined ? Number(hasDocumentation) : 1,
+            structure: structure !== undefined ? Number(structure) : 1,
+            leafColor: leafColor !== undefined ? Number(leafColor) : 1,
+            tasteSmell: tasteSmell !== undefined ? Number(tasteSmell) : 1,
+            internalOxidation: internalOxidation !== undefined ? Number(internalOxidation) : 0,
+            insectTraces: insectTraces !== undefined ? Number(insectTraces) : 0,
+            rotDiseases: rotDiseases !== undefined ? Number(rotDiseases) : 0,
+            stemCut: stemCut !== undefined ? Number(stemCut) : 1,
+            density: density !== undefined ? Number(density) : 1,
+            diameterWeight: diameterWeight ? String(diameterWeight) : null,
+            outerLeavesRemoved: outerLeavesRemoved !== undefined ? Number(outerLeavesRemoved) : 1,
+            noMechanicalDamage: noMechanicalDamage !== undefined ? Number(noMechanicalDamage) : 1,
+            batchNumber: batchNumber ? String(batchNumber).trim() : null,
+            decisionRating: rating,
+            decisionText: resolvedDecisionText,
+            warehouseKg: warehouseKg !== null && warehouseKg !== undefined && warehouseKg !== '' ? Number(warehouseKg) : null,
+            shopIssuedKg: shopIssuedKg ? String(shopIssuedKg) : null,
+            shopIssuedDate: shopIssuedDate ? String(shopIssuedDate) : null,
+            rejectionActNumber: rejectionActNumber ? String(rejectionActNumber) : null,
+            inspectorName: inspectorName ? String(inspectorName).trim() : (session as any).name || 'Nazoratchi',
+            pricePerKg: pricePerKg !== null && pricePerKg !== undefined && pricePerKg !== '' ? Number(pricePerKg) : null,
+            notes: notes ? String(notes).trim() : null,
+            rawValues: body.rawValues || {}
+          }
+        })
+
+        return { statusCode: 201, body: { success: true, act: newAct } }
+      },
     })
 
-    return NextResponse.json({ success: true, act: newAct }, { status: 201 })
+    return NextResponse.json(guarded.body, { status: guarded.statusCode })
   } catch (error: any) {
     console.error('Error creating incoming act:', error)
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    const msg = error?.message || 'Error creating incoming act'
+    return NextResponse.json({ success: false, error: msg }, { status: msg.startsWith('IDEMPOTENCY_PAYLOAD_CONFLICT') ? 409 : 500 })
   }
 }

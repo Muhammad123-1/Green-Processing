@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getSession } from '@/app/actions/auth'
+import { extractIdempotencyKey, generateCollisionSafeDocNumber, withIdempotencyGuard } from '@/lib/idempotencyGuard'
+import { tashkentDate } from '@/lib/reportPeriod'
 
 export async function GET(req: NextRequest) {
   try {
@@ -126,7 +129,17 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSession()
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    const role = String(session.role || '').toUpperCase().trim()
+    if (!['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'INSPECTOR', 'PRODUCTION', 'WAREHOUSE'].includes(role)) {
+      return NextResponse.json({ error: 'Brak qayd etishga ruxsat yo‘q (RBAC)' }, { status: 403 })
+    }
+
     const body = await req.json()
+    const idempotencyKey = extractIdempotencyKey(req, body)
     const {
       productId,
       batchNumber,
@@ -139,7 +152,6 @@ export async function POST(req: NextRequest) {
       actionTaken,
       reason,
       responsible,
-      notes
     } = body
 
     if (!productId || !defectType || !quantity || parseFloat(quantity) <= 0 || !reason) {
@@ -149,33 +161,43 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const defectCount = await (prisma as any).defectLog.count()
-    const defectNumber = `BRK-${new Date().getFullYear()}-${String(defectCount + 1).padStart(4, '0')}`
+    const guarded = await withIdempotencyGuard({
+      scope: 'DEFECT_LOG_CREATE',
+      key: idempotencyKey,
+      payload: body,
+      execute: async () => {
+        const defectCount = await (prisma as any).defectLog.count()
+        const defectNumber = generateCollisionSafeDocNumber('BRK', tashkentDate(), defectCount + 1)
 
-    const newDefect = await (prisma as any).defectLog.create({
-      data: {
-        defectNumber,
-        productId: parseInt(productId),
-        batchNumber: batchNumber || null,
-        supplierId: supplierId ? parseInt(supplierId) : null,
-        location,
-        defectType,
-        quantity: parseFloat(quantity),
-        unit,
-        estimatedCost: estimatedCost ? parseFloat(estimatedCost) : null,
-        actionTaken: actionTaken || 'SCRAP_DISPOSAL',
-        reason,
-        responsible: responsible || 'Sifat Nazoratchisi'
+        const newDefect = await (prisma as any).defectLog.create({
+          data: {
+            defectNumber,
+            productId: parseInt(productId),
+            batchNumber: batchNumber || null,
+            supplierId: supplierId ? parseInt(supplierId) : null,
+            location,
+            defectType,
+            quantity: parseFloat(quantity),
+            unit,
+            estimatedCost: estimatedCost ? parseFloat(estimatedCost) : null,
+            actionTaken: actionTaken || 'SCRAP_DISPOSAL',
+            reason,
+            responsible: responsible || session.name || 'Sifat Nazoratchisi'
+          },
+          include: {
+            product: true,
+            supplier: true
+          }
+        })
+
+        return { statusCode: 201, body: newDefect }
       },
-      include: {
-        product: true,
-        supplier: true
-      }
     })
 
-    return NextResponse.json(newDefect, { status: 201 })
-  } catch (error) {
+    return NextResponse.json(guarded.body, { status: guarded.statusCode })
+  } catch (error: any) {
     console.error('Error creating defect log:', error)
-    return NextResponse.json({ error: 'Brak yozuvini yaratishda xatolik' }, { status: 500 })
+    const msg = error?.message || 'Brak yozuvini yaratishda xatolik'
+    return NextResponse.json({ error: msg }, { status: msg.startsWith('IDEMPOTENCY_PAYLOAD_CONFLICT') ? 409 : 500 })
   }
 }

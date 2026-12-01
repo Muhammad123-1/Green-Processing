@@ -107,6 +107,14 @@ const getPageInfo = (pathname: string, t: any, formatDual: any) => {
       title: formatDual("Ta'minot Markazi (Supply)", "Центр снабжения (Supply)", "Supply & Procurement Hub"), 
       subtitle: formatDual("Ehtiyoj, PR/PO, Qabul aktlari va narx analitikasi", "Потребность, PR/PO, приёмка и аналитика цен", "Demand, PR/PO, deliveries & spend analytics") 
     },
+    '/documents': {
+      title: formatDual("Elektron Hujjatlar va Nakladnoylar", "Электронные документы и накладные", "Digital Documents & Waybills"),
+      subtitle: formatDual("DRAFT → APPROVED → POSTED • QR va PDF nazorati", "DRAFT → APPROVED → POSTED • QR и PDF контроль", "DRAFT → APPROVED → POSTED • QR & PDF audit")
+    },
+    '/admin/reconciliation': {
+      title: formatDual("Data Integrity Nazorati", "Контроль целостности данных", "Data Integrity Monitor"),
+      subtitle: formatDual("Dublikatlar, yetishmayotgan bog'lanishlar va tafovutlar auditi", "Дубликаты, расхождения и аудит связей", "Duplicates, integrity gaps & reconciliation audit")
+    },
     '/custom-tables': { 
       title: t('customTables'), 
       subtitle: t('customTablesSub') 

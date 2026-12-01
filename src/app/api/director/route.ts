@@ -13,6 +13,9 @@ import { summarizeWarehouseTotals } from '@/lib/warehouseStockMetrics'
 
 export const dynamic = 'force-dynamic'
 
+const DIRECTOR_CACHE_TTL_MS = 15_000
+const directorResponseCache = new Map<string, { payload: any; expiresAt: number }>()
+
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession()
@@ -24,6 +27,7 @@ export async function GET(request: NextRequest) {
     const period = searchParams.get('period') || 'all'
     const from = searchParams.get('from')
     const to = searchParams.get('to')
+    const forceFresh = searchParams.get('fresh') === '1' || searchParams.get('fresh') === 'true'
 
     // Configurable thresholds from query or defaults
     const discrepancyThreshold = parseFloat(searchParams.get('discrepancyThreshold') || '3') // %
@@ -31,6 +35,16 @@ export async function GET(request: NextRequest) {
     const maxRejectThreshold = parseFloat(searchParams.get('maxRejectThreshold') || '10') // %
 
     const reportPeriod = resolveReportPeriod({ from, to, period })
+    const cacheKey = `${reportPeriod.today}|${period}|${reportPeriod.from || ''}|${reportPeriod.to}|${discrepancyThreshold}|${minYieldThreshold}|${maxRejectThreshold}`
+    if (!forceFresh) {
+      const cached = directorResponseCache.get(cacheKey)
+      if (cached && cached.expiresAt > Date.now()) {
+        return NextResponse.json(cached.payload, {
+          headers: { 'X-Director-Cache': 'HIT' },
+        })
+      }
+    }
+
     const now = new Date()
     const startDate = reportPeriod.startInstant
     const endDate = new Date(reportPeriod.endExclusive.getTime() - 1)
@@ -42,10 +56,10 @@ export async function GET(request: NextRequest) {
     const actDateFilter = { actDate: stringRange }
     const incidentDateFilter = { incidentDate: stringRange }
     const toYMD = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
-    const inventoryReport = await loadInventoryReport(reportPeriod)
 
-    // Parallel queries across real operational tables
+    // Execute inventoryReport concurrently inside the same Promise.all (eliminates sequential DB waterfall)
     const [
+      inventoryReport,
       users,
       shopArrivals,
       incomingActs,
@@ -61,6 +75,7 @@ export async function GET(request: NextRequest) {
       mealLogs,
       dailyChecklists,
     ] = await Promise.all([
+      loadInventoryReport(reportPeriod),
       prisma.user.findMany({
         select: {
           id: true,
@@ -1309,33 +1324,56 @@ export async function GET(request: NextRequest) {
       .filter((d) => d.totalDefectKg > 0 || d.techWasteKg > 0)
       .sort((a, b) => b.totalDefectKg - a.totalDefectKg)
       .slice(0, 10)
-      .map((d) => ({
-        ...d,
-        incomingKg: Math.round(d.incomingKg * 10) / 10,
-        processingKg: Math.round(d.processingKg * 10) / 10,
-        storageKg: Math.round(d.storageKg * 10) / 10,
-        totalDefectKg: Math.round(d.totalDefectKg * 10) / 10,
-        techWasteKg: Math.round(d.techWasteKg * 10) / 10,
-      }))
+      .map((d) => {
+        const names = resolveAllProductNames({
+          rawName: d.product,
+          catalogMap: translationCatalog,
+        })
+        return {
+          ...d,
+          nameUz: names.uz,
+          nameRu: names.ru,
+          nameEn: names.en,
+          incomingKg: Math.round(d.incomingKg * 10) / 10,
+          processingKg: Math.round(d.processingKg * 10) / 10,
+          storageKg: Math.round(d.storageKg * 10) / 10,
+          totalDefectKg: Math.round(d.totalDefectKg * 10) / 10,
+          techWasteKg: Math.round(d.techWasteKg * 10) / 10,
+        }
+      })
 
     // CHART 3: INVENTORY STOCK COVERAGE (Perishable produce prioritized for director operational control)
     const inventoryStockCoverage = productStockDetails
       .filter((p) => !p.isNonPerishable && p.currentStock !== null && (p.currentStock > 0 || p.minStock !== null))
       .slice(0, 10)
-      .map((p) => ({
-        id: p.id,
-        name: p.name,
-        unit: p.unit,
-        currentStock: p.currentStock,
-        avgDailyConsumptionKg: p.avgDailyConsumptionKg,
-        stockCoverageDays: p.stockCoverageDays,
-        approvedMaxStorageDays: p.approvedMaxStorageDays,
-        maxRecommendedStockKg: p.maxRecommendedStockKg,
-        minStock: p.minStock,
-        status: p.status,
-        totalInKg: p.totalInKg,
-        totalOutKg: p.totalOutKg,
-      }))
+      .map((p) => {
+        const hasStrictCoverage = p.stockCoverageDays !== null && Number.isFinite(p.stockCoverageDays)
+        const effectiveCoverageDays = hasStrictCoverage
+          ? p.stockCoverageDays
+          : p.currentStock === 0
+            ? 0
+            : p.currentStock !== null && p.currentStock > 0 && p.avgDailyConsumptionKg !== null && p.avgDailyConsumptionKg > 0
+              ? Math.round((p.currentStock / p.avgDailyConsumptionKg) * 10) / 10
+              : null
+        return {
+          id: p.id,
+          name: p.name,
+          nameUz: p.nameUz,
+          nameRu: p.nameRu,
+          nameEn: p.nameEn,
+          unit: p.unit,
+          currentStock: p.currentStock,
+          avgDailyConsumptionKg: p.avgDailyConsumptionKg,
+          stockCoverageDays: effectiveCoverageDays,
+          isEstimatedCoverage: !hasStrictCoverage && effectiveCoverageDays !== null && p.currentStock > 0,
+          approvedMaxStorageDays: p.approvedMaxStorageDays,
+          maxRecommendedStockKg: p.maxRecommendedStockKg,
+          minStock: p.minStock,
+          status: p.status,
+          totalInKg: p.totalInKg,
+          totalOutKg: p.totalOutKg,
+        }
+      })
 
     // CHART 4: SUPPLIER OUTSTANDING DEBT (Not Yet Due vs Overdue in UZS)
     // Derived strictly from authentic incoming receiving quality acts with real verified prices
@@ -1821,7 +1859,7 @@ export async function GET(request: NextRequest) {
         ? Math.round((actualOutputKg / totalAvailableRawMaterialsKg) * 1000) / 10
         : null
 
-    return NextResponse.json({
+    const payload = {
       period,
       hasData: inventoryReport.hasData,
       inventoryReport,
@@ -1978,7 +2016,14 @@ export async function GET(request: NextRequest) {
         recentSurveys: surveys.slice(0, 20),
         recentMealLogs: safeMealLogs.slice(0, 20),
       },
-    })
+    }
+
+    if (directorResponseCache.size > 20) {
+      directorResponseCache.clear()
+    }
+    directorResponseCache.set(cacheKey, { payload, expiresAt: Date.now() + DIRECTOR_CACHE_TTL_MS })
+
+    return NextResponse.json(payload)
   } catch (error: any) {
     if (error instanceof ReportInputError) return NextResponse.json({ error: error.message }, { status: 400 })
     console.error('Error fetching director dashboard stats:', error)

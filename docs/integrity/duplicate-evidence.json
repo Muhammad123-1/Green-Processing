@@ -1,0 +1,1166 @@
+{
+  "generatedAt": "2026-12-01T08:45:23.564Z",
+  "readOnlyGuarantee": true,
+  "totalConfirmedDuplicates": 1,
+  "totalSuspiciousCandidates": 44,
+  "duplicates": [
+    {
+      "issueId": "DUP-PROD-prod_cucumber",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        288,
+        508,
+        510
+      ],
+      "sourceDocumentIds": [
+        "PRD-ОГУР-182",
+        "PRD-ОГУР-650",
+        "PRD-ОГУР-544"
+      ],
+      "sourceLineIds": [],
+      "productId": 288,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-prod_salt",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        454,
+        457,
+        521,
+        524
+      ],
+      "sourceDocumentIds": [
+        "PRD-СОЛЬ-451",
+        "PRD-СОЛЬ-278",
+        "PRD-ТУЗ-745",
+        "PRD-ТУЗ-644"
+      ],
+      "sourceLineIds": [],
+      "productId": 454,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-chem_potassium_sorbate",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        455,
+        459,
+        529,
+        531
+      ],
+      "sourceDocumentIds": [
+        "PRD-СОРБ-523",
+        "PRD-СОРБ-808",
+        "PRD-СОРБ-349",
+        "PRD-СОРБ-206"
+      ],
+      "sourceLineIds": [],
+      "productId": 455,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-chem_acetic_acid",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        456,
+        461
+      ],
+      "sourceDocumentIds": [
+        "PRD-КИСЛ-480",
+        "PRD-КИСЛ-479"
+      ],
+      "sourceLineIds": [],
+      "productId": 456,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_gloves_m",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        458,
+        462,
+        463,
+        466,
+        523,
+        526
+      ],
+      "sourceDocumentIds": [
+        "PRD-ПЕРЧ-717",
+        "PRD-ПЕРЧ-485",
+        "PRD-ПЕРЧ-148",
+        "PRD-ПЕРЧ-169",
+        "PRD-ПЕРЧ-676",
+        "PRD-ПЕРЧ-641"
+      ],
+      "sourceLineIds": [],
+      "productId": 458,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_gloves_l",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        460,
+        464,
+        512,
+        514,
+        525,
+        527
+      ],
+      "sourceDocumentIds": [
+        "PRD-ПЕРЧ-774",
+        "PRD-ПЕРЧ-116",
+        "PRD-ПЕРЧ-765",
+        "PRD-ПЕРЧ-439",
+        "PRD-ПЕРЧ-403",
+        "PRD-ПЕРЧ-751"
+      ],
+      "sourceLineIds": [],
+      "productId": 460,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-chem_suma_bac",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        465,
+        467,
+        553,
+        559
+      ],
+      "sourceDocumentIds": [
+        "PRD-SUMA-820",
+        "PRD-SUMA-188",
+        "PRD-SUMA-160",
+        "PRD-SUMA-353"
+      ],
+      "sourceLineIds": [],
+      "productId": 465,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-pkg_bag_tomato",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        468,
+        469,
+        493,
+        496,
+        520,
+        522
+      ],
+      "sourceDocumentIds": [
+        "PRD-ПОЛИ-488",
+        "PRD-ПОЛИ-572",
+        "PRD-ПОЛИ-614",
+        "PRD-ПОЛИ-714",
+        "PRD-ТОМА-741",
+        "PRD-ТОМА-532"
+      ],
+      "sourceLineIds": [],
+      "productId": 468,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-pkg_stretch_film",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        470,
+        472
+      ],
+      "sourceDocumentIds": [
+        "PRD-СТРИ-750",
+        "PRD-СТРИ-267"
+      ],
+      "sourceLineIds": [],
+      "productId": 470,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-chem_solides",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        471,
+        473
+      ],
+      "sourceDocumentIds": [
+        "PRD-SOLI-806",
+        "PRD-SOLI-475"
+      ],
+      "sourceLineIds": [],
+      "productId": 471,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-chem_citric_acid",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        474,
+        476
+      ],
+      "sourceDocumentIds": [
+        "PRD-ЛИМО-795",
+        "PRD-ЛИМО-434"
+      ],
+      "sourceLineIds": [],
+      "productId": 474,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_paper_towels",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        475,
+        478,
+        479,
+        482
+      ],
+      "sourceDocumentIds": [
+        "PRD-ПОЛО-962",
+        "PRD-ПОЛО-633",
+        "PRD-ПОЛО-253",
+        "PRD-ПОЛО-278"
+      ],
+      "sourceLineIds": [],
+      "productId": 475,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_toilet_paper",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        477,
+        480
+      ],
+      "sourceDocumentIds": [
+        "PRD-ТУАЛ-996",
+        "PRD-ТУАЛ-688"
+      ],
+      "sourceLineIds": [],
+      "productId": 477,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-pkg_bag_30x35",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        481,
+        484,
+        491,
+        494,
+        505,
+        507
+      ],
+      "sourceDocumentIds": [
+        "PRD-ПАКЕ-512",
+        "PRD-ПАКЕ-870",
+        "PRD-ПАКЕ-501",
+        "PRD-ПАКЕ-933",
+        "PRD-ПОЛИ-722",
+        "PRD-ПОЛИ-320"
+      ],
+      "sourceLineIds": [],
+      "productId": 481,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-pkg_bag_30x30",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        483,
+        486
+      ],
+      "sourceDocumentIds": [
+        "PRD-ПАКЕ-227",
+        "PRD-ПАКЕ-191"
+      ],
+      "sourceLineIds": [],
+      "productId": 483,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-pkg_sticker_labels",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        485,
+        488
+      ],
+      "sourceDocumentIds": [
+        "PRD-ЭТИК-353",
+        "PRD-ЭТИК-136"
+      ],
+      "sourceLineIds": [],
+      "productId": 485,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_mask",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        487,
+        490,
+        517,
+        519,
+        541,
+        544
+      ],
+      "sourceDocumentIds": [
+        "PRD-МАСК-583",
+        "PRD-МАСК-173",
+        "PRD-МАСК-386",
+        "PRD-МАСК-865",
+        "PRD-МАСК-409",
+        "PRD-МАСК-522"
+      ],
+      "sourceLineIds": [],
+      "productId": 487,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_cap_white",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        489,
+        492,
+        557,
+        564,
+        538,
+        536
+      ],
+      "sourceDocumentIds": [
+        "PRD-ШАПК-591",
+        "PRD-ШАПК-155",
+        "PRD-ШАПК-272",
+        "PRD-ШАПК-707",
+        "PRD-ШАПК-419",
+        "PRD-ШАПК-507"
+      ],
+      "sourceLineIds": [],
+      "productId": 489,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-pkg_bag_onion",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        495,
+        498
+      ],
+      "sourceDocumentIds": [
+        "PRD-ПОЛИ-481",
+        "PRD-ПОЛИ-200"
+      ],
+      "sourceLineIds": [],
+      "productId": 495,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-prod_dates",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        497,
+        500
+      ],
+      "sourceDocumentIds": [
+        "PRD-ФИНИ-740",
+        "PRD-ФИНИ-101"
+      ],
+      "sourceLineIds": [],
+      "productId": 497,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-eq_water",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        499,
+        501
+      ],
+      "sourceDocumentIds": [
+        "PRD-ВОДА-688",
+        "PRD-ВОДА-474"
+      ],
+      "sourceLineIds": [],
+      "productId": 499,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-prod_cabbage_red",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        503,
+        506
+      ],
+      "sourceDocumentIds": [
+        "PRD-КАПУ-781",
+        "PRD-КАПУ-678"
+      ],
+      "sourceLineIds": [],
+      "productId": 503,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-chem_sodium_benzoate",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        509,
+        511
+      ],
+      "sourceDocumentIds": [
+        "PRD-БЕНЗ-109",
+        "PRD-БЕНЗ-191"
+      ],
+      "sourceLineIds": [],
+      "productId": 509,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_coat",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        513,
+        515,
+        543,
+        547
+      ],
+      "sourceDocumentIds": [
+        "PRD-ХАЛА-167",
+        "PRD-ХАЛА-139",
+        "PRD-ХАЛА-110",
+        "PRD-ХАЛА-120"
+      ],
+      "sourceLineIds": [],
+      "productId": 513,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-pkg_bag_trash",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        528,
+        530
+      ],
+      "sourceDocumentIds": [
+        "PRD-МУСИ-465",
+        "PRD-МУСИ-854"
+      ],
+      "sourceLineIds": [],
+      "productId": 528,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_shoe_covers",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        533,
+        532
+      ],
+      "sourceDocumentIds": [
+        "PRD-БАХИ-727",
+        "PRD-БАХИ-902"
+      ],
+      "sourceLineIds": [],
+      "productId": 533,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_oversleeves_white",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        537,
+        540
+      ],
+      "sourceDocumentIds": [
+        "PRD-РУКА-314",
+        "PRD-РУКА-752"
+      ],
+      "sourceLineIds": [],
+      "productId": 537,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_napkins",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        560,
+        551,
+        558,
+        565
+      ],
+      "sourceDocumentIds": [
+        "PRD-САЛФ-964",
+        "PRD-САЛФ-787",
+        "PRD-САЛФ-736",
+        "PRD-САЛФ-144"
+      ],
+      "sourceLineIds": [],
+      "productId": 560,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-chem_alcoplus",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        562,
+        555
+      ],
+      "sourceDocumentIds": [
+        "PRD-ALCO-770",
+        "PRD-ALCO-877"
+      ],
+      "sourceLineIds": [],
+      "productId": 562,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-pkg_bag_iceberg",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        502,
+        504,
+        561,
+        566
+      ],
+      "sourceDocumentIds": [
+        "PRD-ПОЛИ-692",
+        "PRD-ПОЛИ-312",
+        "PRD-ПОЛИ-235",
+        "PRD-ПОЛИ-547"
+      ],
+      "sourceLineIds": [],
+      "productId": 502,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-pkg_box_general",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        516,
+        518
+      ],
+      "sourceDocumentIds": [
+        "PRD-KARO-117",
+        "PRD-KARO-217"
+      ],
+      "sourceLineIds": [],
+      "productId": 516,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_cap_green",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        535,
+        534
+      ],
+      "sourceDocumentIds": [
+        "PRD-ШАПК-391",
+        "PRD-ШАПК-976"
+      ],
+      "sourceLineIds": [],
+      "productId": 535,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-hyg_oversleeves_black",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        539,
+        542
+      ],
+      "sourceDocumentIds": [
+        "PRD-РУКА-472",
+        "PRD-РУКА-925"
+      ],
+      "sourceLineIds": [],
+      "productId": 539,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-eq_crate_250",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        545,
+        550
+      ],
+      "sourceDocumentIds": [
+        "PRD-ЯШИК-630",
+        "PRD-ЯШИК-377"
+      ],
+      "sourceLineIds": [],
+      "productId": 545,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-eq_chair",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        549,
+        556
+      ],
+      "sourceDocumentIds": [
+        "PRD-СТУЛ-909",
+        "PRD-СТУЛ-856"
+      ],
+      "sourceLineIds": [],
+      "productId": 549,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-eq_crate_200",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        552,
+        546
+      ],
+      "sourceDocumentIds": [
+        "PRD-ЯШИК-893",
+        "PRD-ЯШИК-984"
+      ],
+      "sourceLineIds": [],
+      "productId": 552,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-eq_pallet",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        548,
+        554
+      ],
+      "sourceDocumentIds": [
+        "PRD-ПАДО-370",
+        "PRD-ПАДО-519"
+      ],
+      "sourceLineIds": [],
+      "productId": 548,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-PROD-pkg_bag_lemon",
+      "module": "Products",
+      "databaseTable": "Product",
+      "recordIds": [
+        563,
+        567
+      ],
+      "sourceDocumentIds": [
+        "PRD-ПАКЕ-398",
+        "PRD-ПАКЕ-362"
+      ],
+      "sourceLineIds": [],
+      "productId": 563,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
+      "apiOrFunction": "/api/products, productTaxonomy.ts",
+      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-SUP-strichbiznes",
+      "module": "Supply / Suppliers",
+      "databaseTable": "Supplier",
+      "recordIds": [
+        22,
+        118
+      ],
+      "sourceDocumentIds": [
+        "strich biznes",
+        "Стрич Бизнес"
+      ],
+      "sourceLineIds": [],
+      "productId": null,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Kirill/Lotin yoki bo‘shliq farqlari tufayli bir xil ta’minotchi bir nechta yozuvda mavjud",
+      "apiOrFunction": "/api/suppliers, supplyAnalyticsService.ts",
+      "financialOrQtyImpact": "Ta’minotchi xarid hajmi va sifat ko‘rsatkichlari ikkiga bo‘linadi",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-SUP-ecogrow",
+      "module": "Supply / Suppliers",
+      "databaseTable": "Supplier",
+      "recordIds": [
+        41,
+        117
+      ],
+      "sourceDocumentIds": [
+        "ECO-GROW",
+        "eco grow"
+      ],
+      "sourceLineIds": [],
+      "productId": null,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Kirill/Lotin yoki bo‘shliq farqlari tufayli bir xil ta’minotchi bir nechta yozuvda mavjud",
+      "apiOrFunction": "/api/suppliers, supplyAnalyticsService.ts",
+      "financialOrQtyImpact": "Ta’minotchi xarid hajmi va sifat ko‘rsatkichlari ikkiga bo‘linadi",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-SUP-zarkentpolimer",
+      "module": "Supply / Suppliers",
+      "databaseTable": "Supplier",
+      "recordIds": [
+        74,
+        94
+      ],
+      "sourceDocumentIds": [
+        "Zarkent polimer",
+        "Заркент полимер"
+      ],
+      "sourceLineIds": [],
+      "productId": null,
+      "actNumber": null,
+      "batchNumber": null,
+      "date": null,
+      "quantity": null,
+      "amount": null,
+      "rootCause": "Kirill/Lotin yoki bo‘shliq farqlari tufayli bir xil ta’minotchi bir nechta yozuvda mavjud",
+      "apiOrFunction": "/api/suppliers, supplyAnalyticsService.ts",
+      "financialOrQtyImpact": "Ta’minotchi xarid hajmi va sifat ko‘rsatkichlari ikkiga bo‘linadi",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-ARR-001",
+      "module": "ShopArrival / Warehouse",
+      "databaseTable": "ShopArrival",
+      "recordIds": [
+        7035,
+        7569
+      ],
+      "sourceDocumentIds": [
+        "ShopArrival:7035",
+        "ShopArrival:7569"
+      ],
+      "sourceLineIds": [],
+      "productId": null,
+      "actNumber": null,
+      "batchNumber": "1",
+      "date": "2025-09-15",
+      "quantity": 100,
+      "amount": null,
+      "rootCause": "Bir xil sana, mahsulot, ta’minotchi, partiya va miqdor bilan qayta saqlash (API retry / idempotency yo‘qligi)",
+      "apiOrFunction": "PUT /api/shop-report/arrivals",
+      "financialOrQtyImpact": "100 kg ortiqcha kirim xavfi",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-ARR-002",
+      "module": "ShopArrival / Warehouse",
+      "databaseTable": "ShopArrival",
+      "recordIds": [
+        7036,
+        7561
+      ],
+      "sourceDocumentIds": [
+        "ShopArrival:7036",
+        "ShopArrival:7561"
+      ],
+      "sourceLineIds": [],
+      "productId": null,
+      "actNumber": null,
+      "batchNumber": "1",
+      "date": "2025-09-15",
+      "quantity": 100,
+      "amount": null,
+      "rootCause": "Bir xil sana, mahsulot, ta’minotchi, partiya va miqdor bilan qayta saqlash (API retry / idempotency yo‘qligi)",
+      "apiOrFunction": "PUT /api/shop-report/arrivals",
+      "financialOrQtyImpact": "100 kg ortiqcha kirim xavfi",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-ARR-003",
+      "module": "ShopArrival / Warehouse",
+      "databaseTable": "ShopArrival",
+      "recordIds": [
+        7043,
+        7562
+      ],
+      "sourceDocumentIds": [
+        "ShopArrival:7043",
+        "ShopArrival:7562"
+      ],
+      "sourceLineIds": [],
+      "productId": null,
+      "actNumber": null,
+      "batchNumber": "1",
+      "date": "2025-09-15",
+      "quantity": 25,
+      "amount": null,
+      "rootCause": "Bir xil sana, mahsulot, ta’minotchi, partiya va miqdor bilan qayta saqlash (API retry / idempotency yo‘qligi)",
+      "apiOrFunction": "PUT /api/shop-report/arrivals",
+      "financialOrQtyImpact": "25 kg ortiqcha kirim xavfi",
+      "classification": "SUSPICIOUS_CANDIDATE"
+    },
+    {
+      "issueId": "DUP-ARR-004",
+      "module": "ShopArrival / Warehouse",
+      "databaseTable": "ShopArrival",
+      "recordIds": [
+        7056,
+        7585
+      ],
+      "sourceDocumentIds": [
+        "ShopArrival:7056",
+        "ShopArrival:7585"
+      ],
+      "sourceLineIds": [],
+      "productId": null,
+      "actNumber": null,
+      "batchNumber": "1",
+      "date": "2025-09-19",
+      "quantity": 100,
+      "amount": null,
+      "rootCause": "Bir xil sana, mahsulot, ta’minotchi, partiya va miqdor bilan qayta saqlash (API retry / idempotency yo‘qligi)",
+      "apiOrFunction": "PUT /api/shop-report/arrivals",
+      "financialOrQtyImpact": "100 kg ortiqcha kirim xavfi",
+      "classification": "CONFIRMED_DUPLICATE"
+    }
+  ]
+}

@@ -10,6 +10,10 @@ export async function POST(req: NextRequest) {
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    const role = String(session.role || '').toUpperCase().trim()
+    if (!['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'].includes(role)) {
+      return NextResponse.json({ error: 'Sinxronlash faqat Admin, Direktor yoki QC uchun (RBAC)' }, { status: 403 })
+    }
 
     const stats = await syncAllShopArrivalsToIncomingActs()
 
@@ -24,6 +28,9 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET(req: NextRequest) {
-  return POST(req)
+export async function GET() {
+  return NextResponse.json(
+    { error: 'Method Not Allowed: GET endpointlar bazaga yoza olmaydi. POST ishlating.' },
+    { status: 405 }
+  )
 }

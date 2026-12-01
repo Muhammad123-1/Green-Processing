@@ -9,6 +9,7 @@ import { syncInventoryBatchesFromDailyBalances } from '@/lib/fifoSync'
 import { invalidateSupplyDashboardCache } from '@/lib/supplyDashboardCache'
 import { syncIncomingActFromArrival } from '@/lib/incoming-acts/autoAct'
 import { autoSyncShopReportForDates } from '@/lib/shopReportSync'
+import { extractIdempotencyKey, withIdempotencyGuard } from '@/lib/idempotencyGuard'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,6 +37,7 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json()
+    const idempotencyKey = extractIdempotencyKey(req, body)
     const rows: any[] = Array.isArray(body?.rows) ? body.rows : []
     if (rows.length === 0) return NextResponse.json({ success: true, updated: 0, created: 0 })
 
@@ -47,17 +49,22 @@ export async function PUT(req: NextRequest) {
       )
     }
 
-    let updated = 0
-    let created = 0
-    const syncedArrivals: Array<{
-      id?: number
-      date: string
-      nomenclature: string
-      quantity: number
-      supplier?: string | null
-      batch?: string | null
-      temperature?: number | null
-    }> = []
+    const guarded = await withIdempotencyGuard({
+      scope: 'SHOP_ARRIVAL_SAVE',
+      key: idempotencyKey,
+      payload: { rows },
+      execute: async () => {
+        let updated = 0
+        let created = 0
+        const syncedArrivals: Array<{
+          id?: number
+          date: string
+          nomenclature: string
+          quantity: number
+          supplier?: string | null
+          batch?: string | null
+          temperature?: number | null
+        }> = []
 
     await prisma.$transaction(
       async (tx) => {
@@ -227,10 +234,15 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, updated, created })
+        return { statusCode: 200, body: { success: true, updated, created } }
+      },
+    })
+
+    return NextResponse.json({ ...(guarded.body as any), idempotentReplay: guarded.replay }, { status: guarded.statusCode })
   } catch (error: any) {
     console.error('Shop arrivals save error:', error)
-    return NextResponse.json({ error: error.message }, { status: 400 })
+    const msg = error?.message || 'Error'
+    return NextResponse.json({ error: msg }, { status: msg.startsWith('IDEMPOTENCY_PAYLOAD_CONFLICT') ? 409 : 400 })
   }
 }
 

@@ -1,0 +1,28 @@
+{
+  "generatedAt": "2026-12-01T08:56:33.000Z",
+  "command": "npm run test:all",
+  "typecheck": "npx tsc --noEmit -> exit 0",
+  "summary": {
+    "total": 72,
+    "pass": 72,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "durationMs": 5456.55
+  },
+  "suites": [
+    { "file": "scripts/integrity-and-documents.test.ts", "cases": 4, "status": "PASS" },
+    { "file": "scripts/supply-module.test.ts", "cases": 4, "status": "PASS" },
+    { "file": "scripts/director-requirements.test.ts", "cases": 8, "status": "PASS" },
+    { "file": "scripts/inventory-report.test.ts", "cases": 31, "status": "PASS" },
+    { "file": "scripts/inventory-phase3.test.ts", "cases": 12, "status": "PASS" },
+    { "file": "scripts/inventory-phase4.test.ts", "cases": 13, "status": "PASS" }
+  ],
+  "notRun": [
+    {
+      "name": "Isolated PostgreSQL Write/Concurrency E2E & Browser UI Login Flow",
+      "status": "BLOCKED",
+      "reason": "No isolated TEST_DATABASE_URL instance or interactive login credentials provided; production Neon writes are strictly prohibited."
+    }
+  ]
+}

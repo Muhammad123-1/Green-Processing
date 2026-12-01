@@ -29,12 +29,6 @@ import {
   DefectLevel3Act,
 } from '@/lib/defectAnalyticsService'
 import { matchesMultilingualSearch } from '@/lib/productI18n'
-import DateHierarchyFilter, {
-  createInitialDateHierarchyValue,
-  DateHierarchyFilterValue,
-  getDateHierarchyEffectiveRange,
-} from '@/components/director/DateHierarchyFilter'
-import { tashkentDate } from '@/lib/reportPeriod'
 
 export interface DefectItem {
   id: string
@@ -62,21 +56,6 @@ interface Props {
 
 export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', lang = 'uz' }: Props) {
   const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
-  const todayStr = tashkentDate()
-
-  const [dateFilter, setDateFilter] = useState<DateHierarchyFilterValue>(() => {
-    const init = createInitialDateHierarchyValue(todayStr)
-    if (dateFrom || dateTo) return { ...init, mode: 'custom', customFrom: dateFrom, customTo: dateTo }
-    return { ...init, mode: 'all' }
-  })
-
-  useEffect(() => {
-    if (dateFrom || dateTo) {
-      setDateFilter((prev) => ({ ...prev, mode: 'custom', customFrom: dateFrom, customTo: dateTo }))
-    }
-  }, [dateFrom, dateTo])
-
-  const effectiveRange = useMemo(() => getDateHierarchyEffectiveRange(dateFilter, todayStr), [dateFilter, todayStr])
 
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -92,9 +71,9 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
     setLoading(true)
     try {
       const p = new URLSearchParams()
-      if (effectiveRange.from) p.set('from', effectiveRange.from)
-      if (effectiveRange.to) p.set('to', effectiveRange.to)
-      if (dateFilter.mode === 'all') p.set('period', 'all')
+      if (dateFrom) p.set('from', dateFrom)
+      if (dateTo) p.set('to', dateTo)
+      if (!dateFrom && !dateTo) p.set('period', 'all')
 
       const res = await fetch(`/api/director/defect-analytics?${p.toString()}`, { cache: 'no-store' })
       const json = await res.json()
@@ -108,7 +87,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
     } finally {
       setLoading(false)
     }
-  }, [effectiveRange.from, effectiveRange.to, dateFilter.mode])
+  }, [dateFrom, dateTo])
 
   useEffect(() => {
     loadAnalytics()
@@ -170,9 +149,6 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
 
   return (
     <div className="space-y-4">
-      {/* Date Filter */}
-      <DateHierarchyFilter value={dateFilter} onChange={setDateFilter} lang={lang} allowAllOption compact />
-
       {loading ? (
         <div className="p-12 text-center text-xs text-slate-400">
           <Loader2 size={28} className="animate-spin mx-auto mb-2 text-rose-500" />

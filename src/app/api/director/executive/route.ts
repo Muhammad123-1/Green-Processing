@@ -9,6 +9,9 @@ import { resolveProductMeta } from '@/lib/productTaxonomy'
 
 export const dynamic = 'force-dynamic'
 
+const EXEC_CACHE_TTL_MS = 15_000
+const execResponseCache = new Map<string, { payload: any; expiresAt: number }>()
+
 function norm(s: any): string {
   return String(s ?? '').trim().toLowerCase()
 }
@@ -21,7 +24,16 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url)
+    const forceFresh = searchParams.get('fresh') === '1' || searchParams.get('fresh') === 'true'
     const reportPeriod = resolveReportPeriod({ from: searchParams.get('dateFrom') || searchParams.get('from'), to: searchParams.get('dateTo') || searchParams.get('to'), period: searchParams.get('period') })
+    const cacheKey = `${reportPeriod.today}|${reportPeriod.from || ''}|${reportPeriod.to}`
+    if (!forceFresh) {
+      const cached = execResponseCache.get(cacheKey)
+      if (cached && cached.expiresAt > Date.now()) {
+        return NextResponse.json(cached.payload, { headers: { 'X-Director-Cache': 'HIT' } })
+      }
+    }
+
     const dateFrom = reportPeriod.from || ''
     const dateTo = reportPeriod.to
     const stringRange = { ...(dateFrom ? { gte: dateFrom } : {}), lte: reportPeriod.future ? '0000-00-00' : dateTo }
@@ -33,10 +45,10 @@ export async function GET(req: NextRequest) {
     const inspectionWhere = { inspectionDate: instantRange }
     const shippingWhere = { date: stringRange }
     const transferWhere = { createdAt: instantRange }
-    const inventoryReport = await loadInventoryReport(reportPeriod)
 
-    // 2. Parallel ravishda bazadan barcha operatsion ma'lumotlarni olish
+    // 2. Parallel ravishda bazadan barcha operatsion ma'lumotlarni olish (loadInventoryReport shu Promise.all ichida!)
     const [
+      inventoryReport,
       arrivals,
       expenses,
       wastageLogs,
@@ -48,6 +60,7 @@ export async function GET(req: NextRequest) {
       stockTransfers,
       inventoryBatches,
     ] = await Promise.all([
+      loadInventoryReport(reportPeriod),
       prisma.shopArrival.findMany({
         where: arrivalWhere,
         orderBy: { date: 'asc' },
@@ -837,7 +850,7 @@ export async function GET(req: NextRequest) {
     const availableKg = sumKnown([inventoryReport.totals.startStock, inventoryReport.totals.inflow])
     const actualYield = actualOutputKg !== null && actualConsumedKg !== null && actualConsumedKg > 0 ? Number((actualOutputKg / actualConsumedKg * 100).toFixed(2)) : null
     const relativeOutput = actualOutputKg !== null && availableKg !== null && availableKg > 0 ? Number((actualOutputKg / availableKg * 100).toFixed(2)) : null
-    return NextResponse.json({
+    const payload = {
       success: true,
       hasData: inventoryReport.hasData,
       inventoryReport,
@@ -893,7 +906,10 @@ export async function GET(req: NextRequest) {
         expirationDate: b.expirationDate ? b.expirationDate.toISOString().slice(0, 10) : null,
       })),
       totalCount: productBalances.length,
-    })
+    }
+    if (execResponseCache.size > 20) execResponseCache.clear()
+    execResponseCache.set(cacheKey, { payload, expiresAt: Date.now() + EXEC_CACHE_TTL_MS })
+    return NextResponse.json(payload)
   } catch (error: any) {
     if (error instanceof ReportInputError) return NextResponse.json({ error: error.message }, { status: 400 })
     console.error('Executive overview error:', error)

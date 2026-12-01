@@ -1117,13 +1117,35 @@ export function SupplyOrdersTab({
                         </button>
                       )}
                       {po.status !== 'CANCELLED' && po.status !== 'RECEIVED' && (
-                        <button
-                          type="button"
-                          onClick={() => handleAction(po, 'CANCEL')}
-                          className="px-2 py-1 rounded bg-slate-200 dark:bg-dark-700 text-[11px]"
-                        >
-                          {tr(lang, 'Bekor', 'Отмена', 'Cancel')}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const r = await fetch('/api/documents', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ docType: 'INCOMING_WAYBILL', fromPoId: po.id }),
+                                })
+                                const j = await r.json()
+                                if (!r.ok) throw new Error(j.error || 'Error')
+                                onToast('ok', `Elektron Nakladnoy yaratildi: ${j.doc.docNumber}`)
+                              } catch (err: any) {
+                                onToast('err', err.message)
+                              }
+                            }}
+                            className="px-2 py-1 rounded bg-indigo-600 text-white text-[11px]"
+                          >
+                            Nakladnoy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAction(po, 'CANCEL')}
+                            className="px-2 py-1 rounded bg-slate-200 dark:bg-dark-700 text-[11px]"
+                          >
+                            {tr(lang, 'Bekor', 'Отмена', 'Cancel')}
+                          </button>
+                        </>
                       )}
                     </div>
                   </td>

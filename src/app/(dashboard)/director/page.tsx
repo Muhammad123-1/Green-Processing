@@ -304,7 +304,7 @@ export default function DirectorPage() {
   }, [selectedAuditAction])
 
   // Fetch dashboard data
-  const fetchData = async () => {
+  const fetchData = async (forceFresh = false) => {
     const version = ++requestVersion.current
     requestController.current?.abort()
     const controller = new AbortController()
@@ -320,10 +320,12 @@ export default function DirectorPage() {
         minYieldThreshold: thresholds.minYieldThreshold.toString(),
         maxRejectThreshold: thresholds.maxRejectThreshold.toString(),
       })
+      if (forceFresh) params.append('fresh', '1')
       if (effFrom) params.append('from', effFrom)
       if (effTo) params.append('to', effTo)
 
       const execParams = new URLSearchParams()
+      if (forceFresh) execParams.append('fresh', '1')
       if (effFrom) execParams.append('dateFrom', effFrom)
       if (effTo) execParams.append('dateTo', effTo)
 
@@ -414,8 +416,33 @@ export default function DirectorPage() {
 
   // 6 Executive Analytics Charts Data
   const productionDynamics: any[] = charts.productionDynamics || []
-  const defectsByStage: any[] = charts.defectsByStage || []
-  const inventoryStockCoverage: any[] = charts.inventoryStockCoverage || []
+  const defectsByStage: any[] = useMemo(() => {
+    const list: any[] = charts.defectsByStage || []
+    return list.map((d: any) => ({
+      ...d,
+      product: resolveLocalizedProductName({
+        rawName: d.product,
+        nameUz: d.nameUz,
+        nameRu: d.nameRu,
+        nameEn: d.nameEn,
+        lang: directorLang,
+      }) || d.product,
+    }))
+  }, [charts.defectsByStage, directorLang])
+
+  const inventoryStockCoverage: any[] = useMemo(() => {
+    const list: any[] = charts.inventoryStockCoverage || []
+    return list.map((p: any) => ({
+      ...p,
+      name: resolveLocalizedProductName({
+        rawName: p.name,
+        nameUz: p.nameUz,
+        nameRu: p.nameRu,
+        nameEn: p.nameEn,
+        lang: directorLang,
+      }) || p.name,
+    }))
+  }, [charts.inventoryStockCoverage, directorLang])
   const supplierDebts: any[] = charts.supplierDebts || []
   const productionPlanVsActual: any = charts.productionPlanVsActual || { hasPlan: false, items: [] }
   const supplierPerformance: any[] = charts.supplierPerformance || []
@@ -1154,18 +1181,129 @@ export default function DirectorPage() {
   }, [selectedEmployee, details, directorLang])
 
   if (!data || loading || data.hasData === false) {
-    return <div className="space-y-4 max-w-7xl mx-auto p-5">
-      <h1 className="text-2xl font-black">{formatDual('Direktor Paneli', 'Панель Директора', 'Director Dashboard')}</h1>
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 dark:border-dark-700 p-4">
-        {(['today', 'week', 'month', 'year', 'all', 'custom'] as const).map(p => <button key={p} onClick={() => setPeriod(p)} className={`px-3 py-2 rounded-xl text-xs font-bold ${period === p ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-dark-800'}`}>{({ today: 'Bugun', week: 'Hafta', month: 'Oy', year: 'Yil', all: 'Barchasi', custom: 'Oraliq' })[p]}</button>)}
-        {period === 'year' && <select aria-label="Hisobot yili" value={selectedYear.year} onChange={e => setSelectedYear(availableYears.find(y => y.year === Number(e.target.value))!)} className="bg-transparent">{availableYears.map(y => <option key={y.year} value={y.year}>{y.label}</option>)}</select>}
-        {period === 'month' && <select aria-label="Hisobot oyi" value={selectedMonth.yearMonth} onChange={e => setSelectedMonth(allYearMonths.find(m => m.yearMonth === e.target.value)!)} className="bg-transparent">{allYearMonths.map(m => <option key={m.yearMonth} value={m.yearMonth}>{m.labelUz}</option>)}</select>}
-        {period === 'custom' && <><input type="date" aria-label="Boshlanish sanasi" value={customFrom} onChange={e => setCustomFrom(e.target.value)} /><input type="date" aria-label="Tugash sanasi" value={customTo} onChange={e => setCustomTo(e.target.value)} /></>}
-        <button onClick={fetchData} disabled={loading} className="text-xs underline">Yangilash</button>
-        <Link href="/director/dynamics" className="text-xs underline">Zaxiralar balansi</Link>
+    return (
+      <div className="space-y-6 max-w-7xl mx-auto pb-12">
+        {/* Styled Header & Interactive Period Bar */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-dark-900 p-5 rounded-3xl border border-slate-200 dark:border-dark-750 shadow-sm no-print">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-black shadow-md shadow-indigo-600/20">
+              <Activity size={20} />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                {formatDual('Direktor Paneli', 'Панель Директора', 'Director Dashboard')}
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {formatDual('Zavod monitoringi', 'Мониторинг завода', 'Factory monitoring')}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link href="/director/dynamics" className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-dark-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-dark-800">
+              {formatDual('Zaxiralar balansi', 'Баланс запасов', 'Stock Balance')}
+            </Link>
+            <button
+              onClick={() => fetchData(true)}
+              disabled={loading}
+              className="p-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl transition-all"
+              title="Yangilash"
+            >
+              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-slate-100/80 dark:bg-dark-850 p-1.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 border border-slate-200 dark:border-dark-750 no-print">
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {[
+              { id: 'today', label: formatDual('Bugun', 'Сегодня', 'Today') },
+              { id: 'week', label: formatDual('Hafta', 'Неделя', 'Week') },
+              { id: 'month', label: formatDual('Oy', 'Месяц', 'Month') },
+              { id: 'year', label: formatDual('Yil', 'Год', 'Year') },
+              { id: 'hierarchy', label: formatDual('Kun tanlash', 'Выбор дня', 'By Day') },
+              { id: 'all', label: formatDual('Barchasi', 'Все', 'All') },
+              { id: 'custom', label: formatDual('Oraliq', 'Период', 'Custom') },
+            ].map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setPeriod(p.id as any)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                  period === p.id
+                    ? 'bg-white dark:bg-dark-900 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200 dark:border-dark-700'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          {period === 'year' && (
+            <select aria-label="Hisobot yili" value={selectedYear.year} onChange={(e) => setSelectedYear(availableYears.find((y) => y.year === Number(e.target.value))!)} className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl px-3 py-1.5 text-xs font-bold">
+              {availableYears.map((y) => <option key={y.year} value={y.year}>{y.label}</option>)}
+            </select>
+          )}
+          {period === 'month' && (
+            <select aria-label="Hisobot oyi" value={selectedMonth.yearMonth} onChange={(e) => setSelectedMonth(allYearMonths.find((m) => m.yearMonth === e.target.value)!)} className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl px-3 py-1.5 text-xs font-bold">
+              {allYearMonths.map((m) => <option key={m.yearMonth} value={m.yearMonth}>{m.labelUz}</option>)}
+            </select>
+          )}
+          {period === 'custom' && (
+            <div className="flex items-center gap-2">
+              <input type="date" aria-label="Boshlanish sanasi" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1 text-xs" />
+              <input type="date" aria-label="Tugash sanasi" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1 text-xs" />
+            </div>
+          )}
+        </div>
+
+        {loading ? (
+          <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Dashboard skeleton loading">
+            {/* KPI Skeleton Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="h-3.5 w-24 rounded-lg bg-slate-200 dark:bg-dark-700" />
+                    <div className="h-9 w-9 rounded-2xl bg-slate-200 dark:bg-dark-700" />
+                  </div>
+                  <div className="h-7 w-36 rounded-xl bg-slate-200 dark:bg-dark-700" />
+                  <div className="h-3 w-28 rounded-lg bg-slate-100 dark:bg-dark-800" />
+                </div>
+              ))}
+            </div>
+
+            {/* Two-Column Operations & Charts Skeleton */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {Array.from({ length: 2 }).map((_, idx) => (
+                <div key={idx} className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="h-4 w-44 rounded-lg bg-slate-200 dark:bg-dark-700" />
+                    <div className="h-6 w-20 rounded-xl bg-slate-100 dark:bg-dark-800" />
+                  </div>
+                  <div className="h-44 w-full rounded-2xl bg-slate-100 dark:bg-dark-800" />
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="h-10 rounded-xl bg-slate-100 dark:bg-dark-800" />
+                    <div className="h-10 rounded-xl bg-slate-100 dark:bg-dark-800" />
+                    <div className="h-10 rounded-xl bg-slate-100 dark:bg-dark-800" />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Table Skeleton */}
+            <div className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 p-5 space-y-3">
+              <div className="h-4 w-56 rounded-lg bg-slate-200 dark:bg-dark-700" />
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div key={idx} className="h-10 w-full rounded-xl bg-slate-100 dark:bg-dark-800" />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 p-8 text-center text-sm text-slate-600 dark:text-slate-300" role={reportError ? 'alert' : 'status'}>
+            {reportError || formatDual('Tanlangan davr uchun hali real ma’lumotlar mavjud emas.', 'За выбранный период реальные данные отсутствуют.', 'No real records available for the selected period.')}
+          </div>
+        )}
       </div>
-      <p className="rounded-2xl border border-slate-200 dark:border-dark-700 p-8 text-center" role={reportError ? 'alert' : 'status'}>{reportError || (data?.hasData === false ? 'Tanlangan davr uchun hali real ma’lumotlar mavjud emas.' : 'Ma’lumot yuklanmoqda.')}</p>
-    </div>
+    )
   }
 
   return (
@@ -1245,7 +1383,7 @@ export default function DirectorPage() {
           </button>
 
           <button
-            onClick={fetchData}
+            onClick={() => fetchData(true)}
             disabled={loading}
             className="p-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl transition-all"
             title="Yangilash"
@@ -1957,16 +2095,17 @@ export default function DirectorPage() {
                     <CartesianGrid strokeDasharray="3 3" opacity={0.12} />
                     <XAxis
                       type="number"
+                      domain={[0, 'auto']}
                       tick={{ fontSize: 11 }}
                       stroke="#94a3b8"
-                      tickFormatter={(val) => `${val} kun`}
+                      tickFormatter={(val) => `${val} ${formatDual("kun", "дн.", "d")}`}
                     />
                     <YAxis
                       dataKey="name"
                       type="category"
                       tick={{ fontSize: 10 }}
                       stroke="#94a3b8"
-                      width={90}
+                      width={125}
                     />
                     <Tooltip
                       contentStyle={{
@@ -1977,11 +2116,11 @@ export default function DirectorPage() {
                         fontSize: '12px',
                       }}
                       formatter={(val: any) => [
-                        `${val !== null ? `${val} kun` : formatDual("Yetarli emas", "Недостаточно", "N/A")}`,
+                        `${val !== null && val !== undefined ? `${val} ${formatDual("kun", "дн.", "d")}` : formatDual("Yetarli emas", "Недостаточно", "N/A")}`,
                         formatDual("Qoplash muddati", "Срок покрытия", "Stock coverage"),
                       ]}
                     />
-                    <Bar dataKey="stockCoverageDays" radius={[0, 6, 6, 0]} animationDuration={400} animationEasing="ease-out">
+                    <Bar dataKey="stockCoverageDays" minPointSize={2} radius={[0, 6, 6, 0]} animationDuration={400} animationEasing="ease-out">
                       {inventoryStockCoverage.map((entry: any, index: number) => {
                         const color =
                           entry.status === 'EXCESS'

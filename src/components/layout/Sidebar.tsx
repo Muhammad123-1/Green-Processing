@@ -125,6 +125,8 @@ const navSections = [
     title: 'Tizim va Boshqaruv',
     items: [
       { key: 'customTables', href: '/custom-tables', icon: Table2, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
+      { key: 'documents', href: '/documents', icon: FileSpreadsheet, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE', 'QUALITY_CONTROL', 'PRODUCTION'] },
+      { key: 'reconciliation', href: '/admin/reconciliation', icon: ShieldAlert, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'users', href: '/users', icon: Users, roles: ['ADMIN', 'DIRECTOR', 'HR'] },
       { key: 'supervisors', href: '/supervisors', icon: UserCheck, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
       { key: 'chat', href: '/chat', icon: MessageSquare, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'INSPECTOR', 'SUPPLY', 'WAREHOUSE', 'PRODUCTION', 'HR', 'ACCOUNTING', 'ACCOUNTANT', 'KITCHEN', 'DEGUSTATION'] },
@@ -629,7 +631,13 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                     >
                       <Icon size={18} />
                       <span className="flex-1">
-                        {item.href === '/supply' ? formatText("Ta'minot (Supply)", 'Снабжение (Supply)', 'Supply') : translate(item.key)}
+                        {item.href === '/supply'
+                          ? formatText("Ta'minot (Supply)", 'Снабжение (Supply)', 'Supply')
+                          : item.href === '/documents'
+                            ? formatText('Elektron Hujjatlar', 'Эл. Документы', 'Digital Documents')
+                            : item.href === '/admin/reconciliation'
+                              ? formatText('Data Integrity', 'Целостность данных', 'Data Integrity')
+                              : translate(item.key)}
                       </span>
                       {hasChatBadge && (
                         <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shadow-md shadow-rose-500/40 animate-pulse">
@@ -669,7 +677,13 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                       )}
                     </div>
                     <span className="flex-1">
-                      {item.href === '/supply' ? formatText("Ta'minot (Supply)", 'Снабжение (Supply)', 'Supply') : translate(item.key)}
+                      {item.href === '/supply'
+                        ? formatText("Ta'minot (Supply)", 'Снабжение (Supply)', 'Supply')
+                        : item.href === '/documents'
+                          ? formatText('Elektron Hujjatlar', 'Эл. Документы', 'Digital Documents')
+                          : item.href === '/admin/reconciliation'
+                            ? formatText('Data Integrity', 'Целостность данных', 'Data Integrity')
+                            : translate(item.key)}
                     </span>
                     {hasChatBadge && (
                       <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shadow-md shadow-rose-500/30 animate-pulse">
