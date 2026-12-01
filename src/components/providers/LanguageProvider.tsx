@@ -42,7 +42,7 @@ const translations = {
     disinfectionIncoming: 'Dezinfeksiya va yuvish vositalari',
     orders: 'Buyurtmalar',
     supplyShortages: "Ombordan qolmaganlar",
-    planForecastActual: "Reja vs Prognoz vs Fakt",
+    planForecastActual: "Analitika",
     deliveryIntelligence: "Logistika va Yetkazish (OTIF)",
     distributionChannels: "Taqsimot Kanallari Tahlili",
     diversificationRisk: "Biznes Diversifikatsiyasi & Xavflar",
