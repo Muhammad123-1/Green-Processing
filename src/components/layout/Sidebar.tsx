@@ -38,7 +38,6 @@ import { Archive,
   Boxes,
   AlertTriangle,
   HelpCircle,
-  TrendingUp,
   Target
  } from 'lucide-react'
 import { logout } from '@/app/actions/auth'
@@ -53,7 +52,6 @@ const navSections = [
     items: [
       { key: 'dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
       { key: 'director', href: '/director', icon: LayoutDashboard, roles: ['ADMIN', 'DIRECTOR'] },
-      { key: 'directorDynamics', href: '/director/dynamics', icon: TrendingUp, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'planForecastActual', href: '/director/plan-forecast-actual', icon: Target, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'surveys', href: '/surveys', icon: HelpCircle, roles: ['ADMIN', 'QUALITY_CONTROL', 'SALES'] },
     ]
