@@ -300,7 +300,7 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   },
   {
     canonicalId: 'chem_alcoplus',
-    match: [/alcoplus/i],
+    match: [/alcopl?us/i],
     uz: 'Alcopus antiseptik',
     ru: 'Антисептик Alcopus',
     en: 'Alcopus Antiseptic',
@@ -526,7 +526,7 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   },
   {
     canonicalId: 'hyg_cap_white',
-    match: [/шапк.*бел/i],
+    match: [/шап(?:оч)?к.*бел/i],
     uz: 'Bir martalik oq shapka',
     ru: 'Шапочка одноразовая белая',
     en: 'Disposable White Cap',
@@ -536,7 +536,7 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   },
   {
     canonicalId: 'hyg_cap_green',
-    match: [/шапк.*зел/i],
+    match: [/шап(?:оч)?к.*зел/i],
     uz: 'Bir martalik yashil shapka',
     ru: 'Шапочка одноразовая зеленая',
     en: 'Disposable Green Cap',
@@ -576,7 +576,7 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   },
   {
     canonicalId: 'hyg_oversleeves_black',
-    match: [/рукавадник.*(к,ора|кора|черн)/i],
+    match: [/(?:на)?рукав(?:ад)?ник.*(к,ора|кора|черн)/i],
     uz: 'Qora yenglik',
     ru: 'Нарукавники черные',
     en: 'Black Oversleeves',
@@ -586,7 +586,7 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   },
   {
     canonicalId: 'hyg_oversleeves_white',
-    match: [/рукавадник.*(ок|бел)/i],
+    match: [/(?:на)?рукав(?:ад)?ник.*(ок|бел)/i],
     uz: 'Oq yenglik',
     ru: 'Нарукавники белые',
     en: 'White Oversleeves',
@@ -640,7 +640,7 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   },
   {
     canonicalId: 'eq_crate_250',
-    match: [/яшик.*250/i],
+    match: [/я[шщ]ик.*250/i],
     uz: 'Plastik yashik 600x400x250',
     ru: 'Ящик пластиковый 600х400х250',
     en: 'Plastic Crate 600x400x250',
@@ -650,7 +650,7 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   },
   {
     canonicalId: 'eq_crate_200',
-    match: [/яшик.*200/i],
+    match: [/я[шщ]ик.*200/i],
     uz: 'Plastik yashik 600x400x200',
     ru: 'Ящик пластиковый 600х400х200',
     en: 'Plastic Crate 600x400x200',

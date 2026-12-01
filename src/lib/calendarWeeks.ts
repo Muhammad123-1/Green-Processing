@@ -1,14 +1,20 @@
-import { tashkentDate } from './reportPeriod'
+import { shiftDate, tashkentDate } from './reportPeriod'
 
 export interface IntraMonthWeek {
   weekNumber: number
   from: string
   to: string
   days: string[]
+  workingDays: string[]
+  sundayOff: string | null
   labelUz: string
   labelRu: string
   labelEn: string
   shortLabel: string
+}
+
+export function isSunday(ymd: string): boolean {
+  return new Date(`${ymd}T12:00:00Z`).getUTCDay() === 0
 }
 
 export interface MonthDescriptor {
@@ -85,40 +91,33 @@ export function getYearMonths(year: number): MonthDescriptor[] {
 }
 
 /**
- * Generates strictly intra-month reporting weeks (never crossing month/year boundaries):
- * Week 1: 01..07
- * Week 2: 08..14
- * Week 3: 15..21
- * Week 4: 22..28
- * Week 5: 29..lastDayOfMonth (if lastDayOfMonth >= 29)
+ * Generates full 7-day reporting weeks starting at days 1, 8, 15, 22, and 29 (when month >= 29 days).
+ * Each week covers 6 working days (Mon–Sat) + 1 Sunday off; Week 5 continues smoothly into the
+ * early days of the following month while the next month's Week 1 still starts on the 1st.
  */
 export function getMonthWeeks(year: number, month: number): IntraMonthWeek[] {
   const daysInMonth = getDaysInMonth(year, month)
   const mm = pad2(month)
-  const ranges: Array<[number, number]> = [
-    [1, 7],
-    [8, 14],
-    [15, 21],
-    [22, 28],
-  ]
+  const startDays: number[] = [1, 8, 15, 22]
   if (daysInMonth >= 29) {
-    ranges.push([29, daysInMonth])
+    startDays.push(29)
   }
 
-  return ranges.map(([startDay, endDay], idx) => {
+  return startDays.map((startDay, idx) => {
     const weekNumber = idx + 1
     const from = `${year}-${mm}-${pad2(startDay)}`
-    const to = `${year}-${mm}-${pad2(endDay)}`
-    const shortLabel = `${pad2(startDay)}.${mm} – ${pad2(endDay)}.${mm}`
-    const days: string[] = []
-    for (let d = startDay; d <= endDay; d++) {
-      days.push(`${year}-${mm}-${pad2(d)}`)
-    }
+    const to = shiftDate(from, 6)
+    const shortLabel = `${from.slice(8, 10)}.${from.slice(5, 7)} – ${to.slice(8, 10)}.${to.slice(5, 7)}`
+    const days = Array.from({ length: 7 }, (_, i) => shiftDate(from, i))
+    const workingDays = days.filter((d) => !isSunday(d))
+    const sundayOff = days.find((d) => isSunday(d)) || null
     return {
       weekNumber,
       from,
       to,
       days,
+      workingDays,
+      sundayOff,
       shortLabel,
       labelUz: `${weekNumber}-hafta (${shortLabel})`,
       labelRu: `${weekNumber}-я неделя (${shortLabel})`,
@@ -171,11 +170,12 @@ export function getDefaultSelectionForMonth(year: number, month: number, todaySt
 
   if (targetYm < currentYm) {
     const lastWeek = weeks[weeks.length - 1]
+    const daysInMonth = getDaysInMonth(year, month)
     return {
       year,
       month,
       weekNumber: lastWeek.weekNumber,
-      day: lastWeek.to,
+      day: `${targetYm}-${pad2(daysInMonth)}`,
       isFuture: false,
       isCurrentPeriod: false,
     }

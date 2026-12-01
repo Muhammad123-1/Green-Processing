@@ -59,29 +59,40 @@ test('Calendar: historical year defaults to Dec Week 5 Dec 31, current year defa
   assert.equal(fut.isFuture, true)
 })
 
-test('Calendar: intra-month weeks handle 28/29/30/31-day months and never cross boundaries', () => {
+test('Calendar: full 7-day weeks (6 work days Mon-Sat + Sun off) extend Week 5 into next month while next Week 1 starts on 1st', () => {
   assert.equal(isLeapYear(2024), true)
   assert.equal(isLeapYear(2025), false)
 
   const feb2025 = getMonthWeeks(2025, 2)
   assert.equal(feb2025.length, 4)
   assert.equal(feb2025[3].to, '2025-02-28')
+  assert.equal(feb2025[3].days.length, 7)
+  assert.equal(feb2025[3].workingDays.length, 6)
+  assert.ok(feb2025[3].sundayOff !== null)
 
   const feb2024 = getMonthWeeks(2024, 2)
   assert.equal(feb2024.length, 5)
   assert.equal(feb2024[4].from, '2024-02-29')
-  assert.equal(feb2024[4].to, '2024-02-29')
+  assert.equal(feb2024[4].to, '2024-03-06')
+  assert.equal(feb2024[4].days.length, 7)
+  assert.equal(feb2024[4].workingDays.length, 6)
 
   const apr2025 = getMonthWeeks(2025, 4)
   assert.equal(apr2025.length, 5)
   assert.equal(apr2025[4].from, '2025-04-29')
-  assert.equal(apr2025[4].to, '2025-04-30')
+  assert.equal(apr2025[4].to, '2025-05-05')
+  assert.equal(apr2025[4].days.length, 7)
+  assert.equal(apr2025[4].workingDays.length, 6)
+
+  const may2025 = getMonthWeeks(2025, 5)
+  assert.equal(may2025[0].from, '2025-05-01')
 
   const dec2025 = getMonthWeeks(2025, 12)
   assert.equal(dec2025.length, 5)
   assert.equal(dec2025[4].from, '2025-12-29')
-  assert.equal(dec2025[4].to, '2025-12-31')
-  assert.equal(dec2025[4].days.length, 3)
+  assert.equal(dec2025[4].to, '2026-01-04')
+  assert.equal(dec2025[4].days.length, 7)
+  assert.equal(dec2025[4].workingDays.length, 6)
 
   const octSel = getDefaultSelectionForMonth(2025, 10, '2026-12-01')
   assert.equal(octSel.weekNumber, 5)

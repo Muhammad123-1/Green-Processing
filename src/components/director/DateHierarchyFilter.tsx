@@ -9,6 +9,7 @@ import {
   getMonthName,
   getMonthWeeks,
   getYearMonths,
+  isSunday,
 } from '@/lib/calendarWeeks'
 import { tashkentDate } from '@/lib/reportPeriod'
 
@@ -270,8 +271,10 @@ export default function DateHierarchyFilter({
               >
                 {currentWeekObj.days.map((d) => {
                   const dayNum = Number(d.slice(8, 10))
+                  const dayMonth = Number(d.slice(5, 7))
                   const isFutureDay = d > todayStr
-                  const mName = getMonthName(value.month, lang)
+                  const sunday = isSunday(d)
+                  const mName = getMonthName(dayMonth, lang)
                   const dayText =
                     lang === 'ru'
                       ? `${dayNum} ${mName}`
@@ -281,6 +284,7 @@ export default function DateHierarchyFilter({
                   return (
                     <option key={d} value={d}>
                       {dayText}
+                      {sunday ? ` (${t('Yakshanba — dam', 'Вс — выходной', 'Sun — off')})` : ''}
                       {isFutureDay ? ` (${t('hali kelmagan', 'будущий день', 'future')})` : ''}
                     </option>
                   )
