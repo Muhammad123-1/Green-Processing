@@ -219,7 +219,7 @@ export default function DirectorPage() {
   const [rawData, setData] = useState<any>(null)
   const [dataKey, setDataKey] = useState('')
   const reportKey = JSON.stringify([period, dateHierarchy, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
-  const data = dataKey === reportKey ? rawData : null
+  const data = rawData
   const requestVersion = useRef(0)
   const requestController = useRef<AbortController | null>(null)
   const [reportError, setReportError] = useState<string | null>(null)
@@ -1888,6 +1888,8 @@ export default function DirectorPage() {
                         color: '#fff',
                         fontSize: '12px',
                       }}
+                      itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
+                      labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
                       formatter={(val: any, name: any) => [
                         `${Number(val).toLocaleString()} kg`,
                         name === 'consumedKg'
@@ -2003,6 +2005,8 @@ export default function DirectorPage() {
                         color: '#fff',
                         fontSize: '12px',
                       }}
+                      itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
+                      labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
                       formatter={(val: any, name: any) => [
                         `${Number(val).toLocaleString()} kg`,
                         name === 'incomingKg'
@@ -2102,6 +2106,8 @@ export default function DirectorPage() {
                         color: '#fff',
                         fontSize: '12px',
                       }}
+                      itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
+                      labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
                       formatter={(val: any) => [
                         `${val !== null && val !== undefined ? `${val} ${formatDual("kun", "дн.", "d")}` : formatDual("Yetarli emas", "Недостаточно", "N/A")}`,
                         formatDual("Qoplash muddati", "Срок покрытия", "Stock coverage"),
@@ -2221,6 +2227,8 @@ export default function DirectorPage() {
                         color: '#fff',
                         fontSize: '12px',
                       }}
+                      itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
+                      labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
                       formatter={(val: any, name: any, item: any) => [
                         `${Number(val).toLocaleString()} kg ${
                           name === 'acceptedKg' && item?.payload?.qualityRatePercent
@@ -2317,6 +2325,8 @@ export default function DirectorPage() {
                         color: '#fff',
                         fontSize: '12px',
                       }}
+                      itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
+                      labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
                       formatter={(val: any, name: any) => [
                         `${Number(val).toLocaleString()} UZS`,
                         name === 'notYetDueUzs'
@@ -2383,6 +2393,8 @@ export default function DirectorPage() {
                           color: '#fff',
                           fontSize: '12px',
                         }}
+                        itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
+                        labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
                         formatter={(val: any) => [
                           `${val} ${formatDual("tur mahsulot", "наименований", "products")}`,
                           formatDual("Miqdori", "Количество", "Count"),
