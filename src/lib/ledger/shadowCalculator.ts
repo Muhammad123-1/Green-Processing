@@ -5,8 +5,7 @@
  * and Phase 3 Unified Ledger calculations across real operational periods.
  */
 
-import { AuditSource } from '../../../scripts/inventory-audit-source'
-import { calculateInventoryReport } from '../inventoryReport'
+import { calculateInventoryReport, type InventorySource } from '../inventoryReport'
 import { resolveReportPeriod, validDate } from '../reportPeriod'
 import { CANONICAL_PRODUCT_REGISTRY, resolveCanonicalProduct } from './productMapping'
 import { UnifiedLedgerStore } from './ledgerEngine'
@@ -51,7 +50,7 @@ export interface ShadowPeriodComparison {
 /**
  * Builds shadow ledger entries from audit source up to period end date
  */
-function buildShadowLedgerForSource(source: AuditSource, upToDate: string): LedgerEntry[] {
+function buildShadowLedgerForSource(source: InventorySource, upToDate: string): LedgerEntry[] {
   const store = new UnifiedLedgerStore()
 
   // Post verified receipts up to date
@@ -120,7 +119,7 @@ function buildShadowLedgerForSource(source: AuditSource, upToDate: string): Ledg
 /**
  * Runs full shadow comparison for a given period
  */
-export function runShadowComparison(source: AuditSource, periodKey: string): ShadowPeriodComparison {
+export function runShadowComparison(source: InventorySource, periodKey: string): ShadowPeriodComparison {
   const period = resolveReportPeriod({ period: periodKey }, new Date())
   const p2Report = calculateInventoryReport(source, period)
   const shadowEntries = buildShadowLedgerForSource(source, period.to)

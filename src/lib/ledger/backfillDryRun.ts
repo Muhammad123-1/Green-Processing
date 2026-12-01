@@ -10,7 +10,6 @@
  * 5. Strict Ledger Migration Readiness classification (QUANTITY vs FINANCIAL vs APPROVAL REQUIRED).
  */
 
-import { AuditSource } from '../../../scripts/inventory-audit-source'
 import { 
   HistoricalBackfillRecord, 
   PrimaryBackfillStatus, 
@@ -21,7 +20,7 @@ import {
 import { resolveCanonicalProduct } from './productMapping'
 import { resolveWarehouseForMovement } from './warehouseMapping'
 import { matchReceiptCost, normalizedName } from '../inventoryEvidence'
-import { acceptedArrival, inventoryMeta } from '../inventoryReport'
+import { acceptedArrival, inventoryMeta, type InventorySource } from '../inventoryReport'
 
 export interface BackfillDryRunSummary {
   totalSourceDocuments: {
@@ -69,7 +68,7 @@ export interface BackfillDryRunResult {
   records: HistoricalBackfillRecord[]
 }
 
-export function runHistoricalBackfillDryRun(source: AuditSource): BackfillDryRunResult {
+export function runHistoricalBackfillDryRun(source: InventorySource): BackfillDryRunResult {
   const records: HistoricalBackfillRecord[] = []
 
   const primaryStatusCounts: Record<PrimaryBackfillStatus, number> = {
