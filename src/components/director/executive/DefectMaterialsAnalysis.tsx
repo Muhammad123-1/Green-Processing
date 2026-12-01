@@ -149,7 +149,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
 
   return (
     <div className="space-y-4">
-      {loading ? (
+      {loading && !data ? (
         <div className="p-12 text-center text-xs text-slate-400">
           <Loader2 size={28} className="animate-spin mx-auto mb-2 text-rose-500" />
           {t('Brak va chiqindilar zanjiri hisoblanmoqda...', 'Загрузка аналитики брака...', 'Loading defect analytics...')}

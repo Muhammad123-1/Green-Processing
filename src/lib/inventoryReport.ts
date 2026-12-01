@@ -10,11 +10,20 @@ export interface InventorySource { arrivals: Row[]; expenses: Row[]; acts: Row[]
 export interface InventoryIssue { code: string; productId?: string; date?: string; sourceId?: string; expected?: number | null; recorded?: number | null; difference?: number | null; message: string }
 export interface InventoryMovement { id: string; date: string; occurredAt?: string | null; productId: string; type: 'IN' | 'OUT' | 'KITCHEN'; quantity: number; unit: string; batch: string | null; actNumber: string | null; price: number | null; value?: number | null; status: string; source: string; warehouse: string }
 const aliases: Record<string, string> = { iceberg: 'Айсберг', tomato: 'Томат', tomatoes: 'Томат', onion: 'Лук', cabbage: 'Капуста', carrot: 'Морковь', cucumber: 'Огурцы', lemon: 'Лимон', celery: 'Сельдерей', rukkola: 'Руккола', lolloRosso: 'Lollo Rosso', spinach: 'Шпинат', mint: 'Мята' }
+const inventoryMetaCache = new Map<string, ReturnType<typeof resolveProductMeta>>()
 export function inventoryMeta(name: string) {
-  const direct = resolveProductMeta(aliases[name] || name)
-  if (direct.canonicalId !== 'unknown' && !direct.canonicalId.startsWith('custom_')) return direct
-  const key = matchSyrye12Key(name)
-  return resolveProductMeta(aliases[name] || (key && aliases[key]) || name)
+  const keyStr = String(name ?? '')
+  const cached = inventoryMetaCache.get(keyStr)
+  if (cached) return cached
+  const direct = resolveProductMeta(aliases[keyStr] || keyStr)
+  if (direct.canonicalId !== 'unknown' && !direct.canonicalId.startsWith('custom_')) {
+    inventoryMetaCache.set(keyStr, direct)
+    return direct
+  }
+  const key = matchSyrye12Key(keyStr)
+  const resolved = resolveProductMeta(aliases[keyStr] || (key && aliases[key]) || keyStr)
+  inventoryMetaCache.set(keyStr, resolved)
+  return resolved
 }
 export function realNumber(value: unknown): number | null {
   if (typeof value !== 'number' && typeof value !== 'string') return null
@@ -81,6 +90,20 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     }
     return map
   }
+  const actsByDate = new Map<string, Row[]>()
+  for (const act of source.acts) {
+    const d = String(act.actDate || '')
+    const list = actsByDate.get(d)
+    if (list) list.push(act)
+    else actsByDate.set(d, [act])
+  }
+  const arrivalsByDate = new Map<string, Row[]>()
+  for (const arr of source.arrivals) {
+    const d = String(arr.date || '')
+    const list = arrivalsByDate.get(d)
+    if (list) list.push(arr)
+    else arrivalsByDate.set(d, [arr])
+  }
   for (const arrival of source.arrivals) {
     if (!unique('ShopArrival', arrival) || !include(arrival.date, `ShopArrival:${arrival.id}`)) continue
     if (!arrival.nomenclature?.trim()) { issue('MISSING_PRODUCT', 'Mahsulot nomi yo‘q', { sourceId: `ShopArrival:${arrival.id}` }); continue }
@@ -91,7 +114,7 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     const q = realNumber(arrival.quantity)
     if (q === null || q < 0) { issue('INVALID_QUANTITY', 'Kirim miqdori noto‘g‘ri', { sourceId: `ShopArrival:${arrival.id}`, productId: meta.canonicalId, date: arrival.date }); invalidProducts.add(meta.canonicalId); if (!period.from || arrival.date >= period.from) invalidInflows.add(meta.canonicalId); continue }
     // A price belongs to this exact batch, date and supplier; ambiguous links stay unknown.
-    const costMatch = matchReceiptCost(arrival, source.acts, name => inventoryMeta(name).canonicalId, source.arrivals)
+    const costMatch = matchReceiptCost(arrival, actsByDate.get(arrival.date) || [], name => inventoryMeta(name).canonicalId, arrivalsByDate.get(arrival.date) || [])
     const price = costMatch.price
     if (!arrival.batch) issue('MISSING_BATCH', 'Kirimda partiya yozilmagan', { productId: meta.canonicalId, sourceId: `ShopArrival:${arrival.id}`, date: arrival.date })
     if (price === null || price < 0) issue('MISSING_BATCH_COST', 'Partiya tannarxi yagona tasdiqlangan akt bilan bog‘lanmagan', { productId: meta.canonicalId, date: arrival.date, sourceId: `ShopArrival:${arrival.id}` })
@@ -138,9 +161,28 @@ export function calculateInventoryReport(source: InventorySource, period: Report
   }
   const rangeMovements = movements.filter(m => !period.from || m.date >= period.from)
   const dates = [...new Set([...movements.map(m => m.date), ...snapshots.keys()])].sort()
+  const movementsByProduct = new Map<string, InventoryMovement[]>()
+  const movementsByProductDate = new Map<string, InventoryMovement[]>()
+  for (const m of movements) {
+    const pList = movementsByProduct.get(m.productId)
+    if (pList) pList.push(m)
+    else movementsByProduct.set(m.productId, [m])
+    const pdKey = `${m.productId}|${m.date}`
+    const pdList = movementsByProductDate.get(pdKey)
+    if (pdList) pdList.push(m)
+    else movementsByProductDate.set(pdKey, [m])
+  }
+  const rangeMovementsByProduct = new Map<string, InventoryMovement[]>()
+  for (const m of rangeMovements) {
+    const list = rangeMovementsByProduct.get(m.productId)
+    if (list) list.push(m)
+    else rangeMovementsByProduct.set(m.productId, [m])
+  }
+  const lookbackStart = shiftDate(period.to, -27)
+  const lookbackExpenses = source.expenses.filter(e => e.date >= lookbackStart && e.date <= period.to)
   const items = period.future ? [] : [...metas.values()].map(meta => {
     const id = meta.canonicalId
-    const own = movements.filter(m => m.productId === id)
+    const own = movementsByProduct.get(id) || []
     let balance: number | null = null
     let opening: number | null = null
     let recorded: number | null = null
@@ -152,7 +194,7 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     let began = false
     const ownIssuesStart = issues.length
     const ambiguousFifo = dates.some(date => {
-      const receipts = own.filter(m => m.date === date && m.type === 'IN')
+      const receipts = (movementsByProductDate.get(`${id}|${date}`) || []).filter(m => m.type === 'IN')
       return receipts.length > 1 && receipts.some(m => !m.occurredAt) && new Set(receipts.map(m => m.price)).size > 1
     })
     if (ambiguousFifo) issue('FIFO_ORDER_UNVERIFIED', 'Bir kundagi turli narxli partiyalarning kirish vaqti yetishmaydi; FIFO qiymati noma’lum', { productId: id })
@@ -161,7 +203,8 @@ export function calculateInventoryReport(source: InventorySource, period: Report
       if (balance === null && snap?.start.has(id)) { balance = snap.start.get(id)!; anchor = `${date}:start`; lots = balance !== null && balance > 0 ? [{ quantity: balance, price: null, source: `${snap.sourceId}:start` }] : [] }
       if (!began && (!period.from || date >= period.from)) { opening = balance; began = true }
       if (balance !== null && snap?.start.has(id) && snap.start.get(id) !== null && Math.abs(balance - snap.start.get(id)!) > 0.0001) issue('OPENING_DISCONTINUITY', 'Oldingi qoldiq va keyingi boshlang‘ich qoldiq mos emas', { productId: id, date, expected: balance, recorded: snap.start.get(id)!, difference: rounded(balance - snap.start.get(id)!) })
-      for (const m of own.filter(m => m.date === date).sort((a, b) => (a.type === 'IN' ? 0 : 1) - (b.type === 'IN' ? 0 : 1) || (a.occurredAt || '').localeCompare(b.occurredAt || ''))) {
+      const dayMovements = movementsByProductDate.get(`${id}|${date}`) || []
+      for (const m of [...dayMovements].sort((a, b) => (a.type === 'IN' ? 0 : 1) - (b.type === 'IN' ? 0 : 1) || (a.occurredAt || '').localeCompare(b.occurredAt || ''))) {
         if (balance !== null) balance = add(balance, m.type === 'IN' ? m.quantity : -m.quantity)
         if (m.type === 'IN') lots.push({ quantity: m.quantity, price: m.price, source: m.id })
         else {
@@ -177,7 +220,7 @@ export function calculateInventoryReport(source: InventorySource, period: Report
         recordedClosingDate = date
         recordedClosingApproval = snap.approval
         expectedAtRecordedDate = balance
-        const day = own.filter(m => m.date === date)
+        const day = dayMovements
         const inflow = day.filter(m => m.type === 'IN').reduce((n,m)=>add(n,m.quantity),0)
         const productionOutflow = day.filter(m=>m.type==='OUT').reduce((n,m)=>add(n,m.quantity),0)
         const kitchen = day.filter(m=>m.type==='KITCHEN').reduce((n,m)=>add(n,m.quantity),0)
@@ -200,9 +243,8 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     if (!began) opening = balance // Historical day without movements carries a real prior balance.
     if (balance === null) issue('MISSING_OPENING', 'Tasdiqlangan boshlang‘ich yoki tarixiy qoldiq yetishmaydi', { productId: id })
     if (balance !== null && balance < 0) issue('NEGATIVE_INVENTORY', 'Manfiy qoldiq', { productId: id, expected: balance })
-    const selected = rangeMovements.filter(m => m.productId === id)
+    const selected = rangeMovementsByProduct.get(id) || []
     const sumType = (type: InventoryMovement['type']) => selected.filter(m => m.type === type).reduce((n, m) => add(n, m.quantity), 0)
-    const lookbackStart = shiftDate(period.to, -27)
     const days = [...(observed.get(id) || [])].filter(d => d >= lookbackStart && d <= period.to)
     const consumption = own.filter(m => m.type !== 'IN' && days.includes(m.date)).reduce((n, m) => add(n, m.quantity), 0)
     const weekly = days.length ? dec(consumption).div(days.length).times(7).toNumber() : null
@@ -214,7 +256,7 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     const conflicting = itemIssues.some(i => ['BALANCE_DIFFERENCE', 'OPENING_DISCONTINUITY'].includes(i.code))
     const closing = invalidAfterAnchor ? null : rounded(balance)
     const openingUnreliable = Boolean(period.from && issues.some(i => i.productId === id && i.date && i.date < period.from! && ['INVALID_QUANTITY', 'BALANCE_DIFFERENCE', 'OPENING_DISCONTINUITY'].includes(i.code)))
-    const consumptionDiagnostics = consumptionEvidence(id, source.expenses.filter(e => e.date <= period.to), movements, period, name=>inventoryMeta(name).canonicalId)
+    const consumptionDiagnostics = consumptionEvidence(id, lookbackExpenses, own.filter(m => m.date >= lookbackStart && m.date <= period.to && m.type !== 'IN'), period, name=>inventoryMeta(name).canonicalId)
     const coverage = consumptionDiagnostics.reliable ? stockCoverage(closing, weekly) : { weeks: null, days: null, state: 'INSUFFICIENT_COVERAGE' }
     const value = closing === 0 ? 0 : closing !== null && closing > 0 && !broken && !ambiguousFifo && lots.every(l => l.price !== null) && Math.abs(lots.reduce((n, l) => add(n, l.quantity), 0) - closing) < 0.0001 ? lots.reduce((n, l) => add(n, dec(l.quantity).times(l.price!).toNumber()), 0) : null
     const identity = catalogIdentity(meta.ru, source.products || [], name=>inventoryMeta(name).canonicalId)

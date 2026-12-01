@@ -4,7 +4,7 @@ import { getSession } from '@/app/actions/auth'
 import { detectItemUnit } from '@/lib/units'
 import { getDayReport, hasReportData, PERCENT_COLS, PERCENT_ROWS } from '@/lib/shopReport'
 import { acceptedArrival, sumKnown, actualDayReport } from '@/lib/inventoryReport'
-import { loadInventoryReport, inventoryProductBalances } from '@/lib/inventoryReportService'
+import { loadInventoryReport, loadRawInventorySource, inventoryProductBalances } from '@/lib/inventoryReportService'
 import { resolveReportPeriod, ReportInputError } from '@/lib/reportPeriod'
 import { resolveProductMeta, ProductMeta } from '@/lib/productTaxonomy'
 import { resolveAllProductNames } from '@/lib/productI18n'
@@ -13,7 +13,7 @@ import { summarizeWarehouseTotals } from '@/lib/warehouseStockMetrics'
 
 export const dynamic = 'force-dynamic'
 
-const DIRECTOR_CACHE_TTL_MS = 15_000
+const DIRECTOR_CACHE_TTL_MS = 60_000
 const directorResponseCache = new Map<string, { payload: any; expiresAt: number }>()
 
 export async function GET(request: NextRequest) {
@@ -57,13 +57,14 @@ export async function GET(request: NextRequest) {
     const incidentDateFilter = { incidentDate: stringRange }
     const toYMD = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 
-    // Execute inventoryReport concurrently inside the same Promise.all (eliminates sequential DB waterfall)
+    const stringMax = reportPeriod.future ? '0000-00-00' : endDateStr
+    const inStringRange = (d: string) => (!startDateStr || d >= startDateStr) && d <= stringMax
+
+    // Execute inventoryReport & shared raw source snapshot concurrently inside the same Promise.all
     const [
       inventoryReport,
+      rawSource,
       users,
-      shopArrivals,
-      incomingActs,
-      shopExpenses,
       stockTransfers,
       products,
       salesOrders,
@@ -75,7 +76,8 @@ export async function GET(request: NextRequest) {
       mealLogs,
       dailyChecklists,
     ] = await Promise.all([
-      loadInventoryReport(reportPeriod),
+      loadInventoryReport(reportPeriod, { forceFresh }),
+      loadRawInventorySource(forceFresh),
       prisma.user.findMany({
         select: {
           id: true,
@@ -86,21 +88,6 @@ export async function GET(request: NextRequest) {
           createdAt: true,
         },
         orderBy: { name: 'asc' },
-      }),
-      // 1. PRIXOD (Real Inbound arrivals)
-      prisma.shopArrival.findMany({
-        where: stringDateFilter,
-        orderBy: { date: 'desc' },
-      }),
-      // 2. Incoming Raw Material Acts (Quality inspection & price)
-      prisma.incomingRawMaterialAct.findMany({
-        where: actDateFilter,
-        orderBy: { actDate: 'desc' },
-      }),
-      // 3. RASXOD (Real Shop Expenses, matrix & outputs)
-      prisma.shopExpense.findMany({
-        where: stringDateFilter,
-        orderBy: { date: 'desc' },
       }),
       // 4. Warehouse Stock Transfers
       prisma.stockTransfer.findMany({
@@ -197,6 +184,10 @@ export async function GET(request: NextRequest) {
         take: 100,
       }),
     ])
+
+    const shopArrivals = rawSource.arrivals.filter((a) => inStringRange(a.date)).slice().sort((a, b) => b.date.localeCompare(a.date))
+    const incomingActs = rawSource.acts.filter((a) => inStringRange(a.actDate))
+    const shopExpenses = rawSource.expenses.filter((e) => inStringRange(e.date)).slice().sort((a, b) => b.date.localeCompare(a.date))
 
     // Product config lookup by normalized name
     const productConfigMap = new Map<string, (typeof products)[0]>()

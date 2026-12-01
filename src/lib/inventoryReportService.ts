@@ -7,18 +7,97 @@ import {
   calculateTheoreticalMaxStock,
 } from './warehouseStockMetrics'
 
-export async function loadInventoryReport(period: ReportPeriod) {
+const RAW_SOURCE_TTL_MS = 60_000
+
+async function fetchRawInventorySource() {
+  return prisma.$transaction(
+    async (tx) => {
+      const [arrivals, expenses, acts, products] = await Promise.all([
+        tx.shopArrival.findMany({ orderBy: [{ date: 'asc' }, { id: 'asc' }] }),
+        tx.shopExpense.findMany({ orderBy: { date: 'asc' } }),
+        tx.incomingRawMaterialAct.findMany({ orderBy: [{ actDate: 'desc' }, { id: 'desc' }] }),
+        tx.product.findMany({
+          select: {
+            id: true,
+            name: true,
+            type: true,
+            isActive: true,
+            unit: true,
+            maxStorageDays: true,
+            shelfLifeDays: true,
+            minStockLevel: true,
+            maxRecommendedStock: true,
+          },
+          orderBy: { id: 'asc' },
+        }),
+      ])
+      return { arrivals, expenses, acts, products }
+    },
+    { isolationLevel: 'RepeatableRead', timeout: 120000 }
+  )
+}
+
+type RawInventorySource = Awaited<ReturnType<typeof fetchRawInventorySource>>
+
+let cachedRawSource: { data: RawInventorySource; expiresAt: number } | null = null
+let inFlightRawSource: Promise<RawInventorySource> | null = null
+
+export async function loadRawInventorySource(forceFresh = false): Promise<RawInventorySource> {
+  if (!forceFresh && cachedRawSource && cachedRawSource.expiresAt > Date.now()) {
+    return cachedRawSource.data
+  }
+  if (!forceFresh && inFlightRawSource) {
+    return inFlightRawSource
+  }
+
+  const runner = fetchRawInventorySource()
+    .then((data) => {
+      cachedRawSource = { data, expiresAt: Date.now() + RAW_SOURCE_TTL_MS }
+      inFlightRawSource = null
+      return data
+    })
+    .catch((err) => {
+      inFlightRawSource = null
+      throw err
+    })
+
+  inFlightRawSource = runner
+  return runner
+}
+
+type InventoryReportResult = ReturnType<typeof calculateInventoryReport>
+const cachedReports = new Map<string, { data: InventoryReportResult; expiresAt: number }>()
+const inFlightReports = new Map<string, Promise<InventoryReportResult>>()
+
+export async function loadInventoryReport(period: ReportPeriod, options?: { forceFresh?: boolean }) {
   if (period.future) return calculateInventoryReport({ arrivals: [], expenses: [], acts: [] }, period)
+  const forceFresh = options?.forceFresh === true
+  const cacheKey = `${period.today}|${period.from || ''}|${period.to}|${period.asOf}`
+  if (!forceFresh) {
+    const hit = cachedReports.get(cacheKey)
+    if (hit && hit.expiresAt > Date.now()) return hit.data
+    const pending = inFlightReports.get(cacheKey)
+    if (pending) return pending
+  } else {
+    cachedReports.clear()
+  }
+
   // One repeatable database snapshot; historical rows before `from` establish opening stock.
-  return prisma.$transaction(async tx => {
-    const [arrivals, expenses, acts, products] = await Promise.all([
-      tx.shopArrival.findMany({ where: { date: { lte: period.to } }, orderBy: [{ date: 'asc' }, { id: 'asc' }] }),
-      tx.shopExpense.findMany({ where: { date: { lte: period.to } }, orderBy: { date: 'asc' } }),
-      tx.incomingRawMaterialAct.findMany({ where: { actDate: { lte: period.to } } }),
-      tx.product.findMany({ select: { id: true, name: true, type: true, isActive: true, unit: true, maxStorageDays: true, shelfLifeDays: true, minStockLevel: true, maxRecommendedStock: true }, orderBy: { id: 'asc' } }),
-    ])
-    return calculateInventoryReport({ arrivals, expenses, acts, products }, period)
-  }, { isolationLevel: 'RepeatableRead', timeout: 120000 })
+  const work = (async () => {
+    const raw = await loadRawInventorySource(forceFresh)
+    const cutoff = period.to
+    const arrivals = raw.arrivals.filter((a) => a.date <= cutoff)
+    const expenses = raw.expenses.filter((e) => e.date <= cutoff)
+    const acts = raw.acts.filter((a) => a.actDate <= cutoff)
+    const report = calculateInventoryReport({ arrivals, expenses, acts, products: raw.products }, period)
+    cachedReports.set(cacheKey, { data: report, expiresAt: Date.now() + RAW_SOURCE_TTL_MS })
+    return report
+  })().finally(() => {
+    inFlightReports.delete(cacheKey)
+  })
+
+  inFlightReports.set(cacheKey, work)
+  return work
 }
 
 export function inventoryTable(report: Awaited<ReturnType<typeof loadInventoryReport>>) {

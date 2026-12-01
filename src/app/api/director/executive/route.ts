@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
-import { loadInventoryReport, inventoryProductBalances } from '@/lib/inventoryReportService'
+import { loadInventoryReport, loadRawInventorySource, inventoryProductBalances } from '@/lib/inventoryReportService'
 import { resolveReportPeriod, ReportInputError } from '@/lib/reportPeriod'
 import { sumKnown } from '@/lib/inventoryReport'
 import { toNum } from '@/lib/shopReport'
@@ -9,7 +9,7 @@ import { resolveProductMeta } from '@/lib/productTaxonomy'
 
 export const dynamic = 'force-dynamic'
 
-const EXEC_CACHE_TTL_MS = 15_000
+const EXEC_CACHE_TTL_MS = 60_000
 const execResponseCache = new Map<string, { payload: any; expiresAt: number }>()
 
 function norm(s: any): string {
@@ -46,13 +46,14 @@ export async function GET(req: NextRequest) {
     const shippingWhere = { date: stringRange }
     const transferWhere = { createdAt: instantRange }
 
-    // 2. Parallel ravishda bazadan barcha operatsion ma'lumotlarni olish (loadInventoryReport shu Promise.all ichida!)
+    const stringMax = reportPeriod.future ? '0000-00-00' : dateTo
+    const inStringRange = (d: string) => (!dateFrom || d >= dateFrom) && d <= stringMax
+
+    // 2. Parallel ravishda bazadan va shared raw snapshotdan barcha operatsion ma'lumotlarni olish
     const [
       inventoryReport,
-      arrivals,
-      expenses,
+      rawSource,
       wastageLogs,
-      incomingActs,
       standards,
       dbProducts,
       inspections,
@@ -60,22 +61,11 @@ export async function GET(req: NextRequest) {
       stockTransfers,
       inventoryBatches,
     ] = await Promise.all([
-      loadInventoryReport(reportPeriod),
-      prisma.shopArrival.findMany({
-        where: arrivalWhere,
-        orderBy: { date: 'asc' },
-      }),
-      prisma.shopExpense.findMany({
-        where: expenseWhere,
-        orderBy: { date: 'asc' },
-      }),
+      loadInventoryReport(reportPeriod, { forceFresh }),
+      loadRawInventorySource(forceFresh),
       prisma.executiveWastageLog.findMany({
         where: wastageWhere,
         orderBy: { incidentDate: 'desc' },
-      }),
-      prisma.incomingRawMaterialAct.findMany({
-        where: actWhere,
-        orderBy: { actDate: 'desc' },
       }),
       prisma.executiveLossStandard.findMany(),
       prisma.product.findMany({
@@ -122,6 +112,10 @@ export async function GET(req: NextRequest) {
         orderBy: [{ expirationDate: 'asc' }, { receivedAt: 'asc' }],
       }),
     ])
+
+    const arrivals = rawSource.arrivals.filter((a) => inStringRange(a.date))
+    const expenses = rawSource.expenses.filter((e) => inStringRange(e.date))
+    const incomingActs = rawSource.acts.filter((a) => inStringRange(a.actDate))
 
     // Standards & Product Configuration Maps
     const standardsMap = new Map<string, (typeof standards)[0]>()
