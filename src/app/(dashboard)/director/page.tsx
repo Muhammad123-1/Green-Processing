@@ -56,15 +56,8 @@ import {
   Factory,
   Target,
   Share2,
-  Boxes,
   Briefcase,
-  Database,
-  FlaskConical,
-  HeartPulse,
-  Table2,
   UtensilsCrossed,
-  HelpCircle,
-  ExternalLink,
 } from 'lucide-react'
 import {
   ResponsiveContainer,
@@ -2525,119 +2518,115 @@ export default function DirectorPage() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {[
             {
-              title: formatDual("Omborxona (Sklad)", "Складское хозяйство", "Warehouse & Storage"),
+              href: '/warehouse',
+              title: formatDual("Omborxona", "Склад", "Warehouse"),
+              subtitle: formatDual("Xomashyo va mahsulotlar ombori", "Склад сырья и продукции", "Raw materials & stock"),
               icon: Package,
               accent: "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20",
-              links: [
-                { href: '/warehouse', label: formatDual("Ombor zaxirasi", "Остатки склада", "Warehouse Stock"), icon: Package },
-                { href: '/inbound', label: formatDual("Xomashyo kirimi (Prixod)", "Приход сырья", "Inbound"), icon: ArrowDownLeft },
-                { href: '/outbound', label: formatDual("Sexga chiqim (Rasxod)", "Расход в цех", "Outbound"), icon: ArrowUpRight },
-                { href: '/finished-goods', label: formatDual("Tayyor mahsulotlar ombori", "Склад готовой продукции", "Finished Goods"), icon: Boxes },
-                { href: '/products', label: formatDual("Mahsulotlar katalogi", "Каталог продукции", "Products Catalog"), icon: Layers },
-              ],
             },
             {
-              title: formatDual("Sifat Nazorati (QC) va Nazoratchi", "Контроль качества (QC) и Инспектор", "Quality Control & Inspector"),
+              href: '/dashboard',
+              title: formatDual("Sifat Nazorati (QC)", "Контроль качества (QC)", "Quality Control"),
+              subtitle: formatDual("Aktlar, tekshiruvlar va laboratoriya", "Акты, проверки и лаборатория", "Acts, inspections & lab"),
               icon: ClipboardCheck,
               accent: "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20",
-              links: [
-                { href: '/dashboard', label: formatDual("QC Boshqaruv paneli", "Панель QC", "QC Dashboard"), icon: Activity },
-                { href: '/incoming-acts', label: formatDual("Kiruvchi sifat aktlari", "Акты качества сырья", "Incoming QC Acts"), icon: FileSpreadsheet },
-                { href: '/incoming-acts/disinfection', label: formatDual("Dezinfeksiya nazorati", "Контроль дезинфекции", "Disinfection Control"), icon: FlaskConical },
-                { href: '/inspections', label: formatDual("Sifat tekshiruvlari", "Проверки качества", "Inspections"), icon: ClipboardList },
-                { href: '/inspector', label: formatDual("Sex nazoratchisi", "Инспектор цеха", "Workshop Inspector"), icon: ShieldCheck },
-              ],
             },
             {
-              title: formatDual("Ta'minot va Savdo", "Снабжение и Продажи", "Supply & Sales"),
+              href: '/inspector',
+              title: formatDual("Sex Nazoratchisi", "Инспектор цеха", "Workshop Inspector"),
+              subtitle: formatDual("Liniya, sanitariya va nazorat", "Линии, санитария и контроль", "Lines, hygiene & checks"),
+              icon: ShieldCheck,
+              accent: "text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
+            },
+            {
+              href: '/supply',
+              title: formatDual("Ta'minot", "Снабжение", "Supply"),
+              subtitle: formatDual("Xaridlar, buyurtmalar va ta'minotchilar", "Закупки, заказы и поставщики", "Purchases, orders & suppliers"),
               icon: Truck,
               accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
-              links: [
-                { href: '/supply', label: formatDual("Ta'minot bo'limi", "Отдел снабжения", "Supply Workspace"), icon: Package },
-                { href: '/orders', label: formatDual("Xarid buyurtmalari", "Заказы на закупку", "Purchase Orders"), icon: ShoppingCart },
-                { href: '/supply/shortages', label: formatDual("Kamomad va talabnomalar", "Дефицит и заявки", "Shortages & Requests"), icon: AlertTriangle },
-                { href: '/suppliers', label: formatDual("Ta'minotchilar", "Поставщики", "Suppliers"), icon: Truck },
-                { href: '/supplier-debts', label: formatDual("Ta'minotchi qarzdorligi", "Долги поставщикам", "Supplier Debts"), icon: DollarSign },
-                { href: '/sales', label: formatDual("Savdo bo'limi", "Отдел продаж", "Sales"), icon: TrendingUp },
-                { href: '/monitoring', label: formatDual("Mijoz buyurtmalari", "Заказы клиентов", "Client Orders"), icon: BarChart3 },
-              ],
             },
             {
-              title: formatDual("Sex Hisoboti va Jurnallar", "Цеховой отчет и Журналы", "Shop Report & Journals"),
+              href: '/sales',
+              title: formatDual("Savdo", "Продажи", "Sales"),
+              subtitle: formatDual("Mijozlar, sotuvlar va buyurtmalar", "Клиенты, продажи и заказы", "Clients, sales & orders"),
+              icon: TrendingUp,
+              accent: "text-teal-600 dark:text-teal-400 bg-teal-500/10 border-teal-500/20",
+            },
+            {
+              href: '/shop-report',
+              title: formatDual("Sex Hisoboti", "Отчет цеха", "Shop Report"),
+              subtitle: formatDual("Kunlik kirim-chiqim va jurnallar", "Дневной отчет и журналы", "Daily inflows, outputs & logs"),
               icon: Factory,
               accent: "text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
-              links: [
-                { href: '/shop-report', label: formatDual("Kirim-chiqim hisoboti (Sex)", "Отчет цеха (Приход/Расход)", "Shop Report"), icon: ClipboardList },
-                { href: '/production/journals', label: formatDual("Ishlab chiqarish jurnallari", "Производственные журналы", "Production Journals"), icon: ClipboardCheck },
-                { href: '/production/daily-checklist', label: formatDual("Kunlik cheklist", "Ежедневный чек-лист", "Daily Checklist"), icon: CheckSquare },
-                { href: '/director/dynamics', label: formatDual("Zaxiralar va narx dinamikasi", "Динамика запасов и цен", "Stock & Price Dynamics"), icon: BarChart3 },
-              ],
             },
             {
-              title: formatDual("Kadrlar (HR), Tibbiyot va Oshxona", "Кадры (HR), Медицина и Кухня", "HR, Medical & Kitchen"),
+              href: '/hr',
+              title: formatDual("Kadrlar (HR)", "Кадры (HR)", "Human Resources"),
+              subtitle: formatDual("Xodimlar, davomat va tibbiy ko'rik", "Сотрудники, табель и медосмотр", "Staff, attendance & medical"),
               icon: Briefcase,
               accent: "text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20",
-              links: [
-                { href: '/hr', label: formatDual("Kadrlar (HR)", "Отдел кадров (HR)", "Human Resources"), icon: Briefcase },
-                { href: '/medosmotr', label: formatDual("Tibbiy ko'rik (Medosmotr)", "Медосмотр персонала", "Staff Medical Exam"), icon: Activity },
-                { href: '/first-aid', label: formatDual("Birinchi tibbiy yordam", "Первая медицинская помощь", "First Aid Journal"), icon: HeartPulse },
-                { href: '/drivers-medical', label: formatDual("Haydovchilar ko'rigi", "Медосмотр водителей", "Drivers Medical"), icon: Truck },
-                { href: '/kitchen', label: formatDual("Xodimlar oshxonasi", "Кухня персонала", "Staff Kitchen"), icon: Utensils },
-                { href: '/degustatsiya', label: formatDual("Degustatsiya (Brakeraj)", "Дегустация (Бракераж)", "Degustation"), icon: UtensilsCrossed },
-              ],
             },
             {
-              title: formatDual("Xavfsizlik, Hujjatlar va Tizim", "Безопасность, Документы и Система", "Security, Documents & System"),
-              icon: ShieldAlert,
-              accent: "text-purple-600 dark:text-purple-400 bg-purple-500/10 border-purple-500/20",
-              links: [
-                { href: '/security', label: formatDual("Xavfsizlik va texnik xizmat", "Безопасность и техсервис", "Security & Maintenance"), icon: ShieldAlert },
-                { href: '/documents', label: formatDual("Elektron hujjatlar", "Электронные документы", "Digital Documents"), icon: FileText },
-                { href: '/custom-tables', label: formatDual("Maxsus jadvallar", "Пользовательские таблицы", "Custom Tables"), icon: Table2 },
-                { href: '/surveys', label: formatDual("So'rovnomalar", "Опросы", "Surveys"), icon: HelpCircle },
-                { href: '/users', label: formatDual("Foydalanuvchilar", "Пользователи", "Users"), icon: Users },
-                { href: '/supervisors', label: formatDual("Nazoratchi va mas'ullar", "Контролеры и ответственные", "Supervisors"), icon: UserCheck },
-                { href: '/admin/reconciliation', label: formatDual("Ma'lumotlar tekshiruvi (Audit)", "Сверка данных (Audit)", "Data Integrity"), icon: ShieldCheck },
-                { href: '/backup', label: formatDual("Zaxira nusxalar (Backup)", "Резервные копии", "System Backups"), icon: Database },
-              ],
+              href: '/kitchen',
+              title: formatDual("Oshxona", "Кухня", "Kitchen"),
+              subtitle: formatDual("Xodimlar oshxonasi va taomnoma", "Кухня персонала и меню", "Staff kitchen & meals"),
+              icon: Utensils,
+              accent: "text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/20",
             },
-          ].map((group, gIdx) => {
-            const GroupIcon = group.icon
+            {
+              href: '/degustatsiya',
+              title: formatDual("Degustatsiya", "Дегустация", "Degustation"),
+              subtitle: formatDual("Brakeraj va SanPiN jurnallari", "Бракераж и журналы СанПиН", "Brakerage & SanPiN logs"),
+              icon: UtensilsCrossed,
+              accent: "text-yellow-600 dark:text-yellow-400 bg-yellow-500/10 border-yellow-500/20",
+            },
+            {
+              href: '/security',
+              title: formatDual("Xavfsizlik", "Безопасность", "Security"),
+              subtitle: formatDual("Texnik xizmat va nosozliklar", "Техсервис и безопасность", "Maintenance & security"),
+              icon: ShieldAlert,
+              accent: "text-red-600 dark:text-red-400 bg-red-500/10 border-red-500/20",
+            },
+            {
+              href: '/documents',
+              title: formatDual("Elektron Hujjatlar", "Эл. Документы", "Digital Documents"),
+              subtitle: formatDual("Tasdiqlash, dalolatnoma va jadvallar", "Согласование, акты и таблицы", "Approvals, acts & sheets"),
+              icon: FileText,
+              accent: "text-violet-600 dark:text-violet-400 bg-violet-500/10 border-violet-500/20",
+            },
+            {
+              href: '/users',
+              title: formatDual("Tizim va Foydalanuvchilar", "Система и Пользователи", "System & Users"),
+              subtitle: formatDual("Akkauntlar, audit va zaxira nusxa", "Аккаунты, аудит и бэкап", "Accounts, audit & backups"),
+              icon: Users,
+              accent: "text-purple-600 dark:text-purple-400 bg-purple-500/10 border-purple-500/20",
+            },
+          ].map((dept) => {
+            const DeptIcon = dept.icon
             return (
-              <div
-                key={gIdx}
-                className="bg-slate-50/80 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 rounded-2xl p-4 flex flex-col gap-3"
+              <Link
+                key={dept.href}
+                href={dept.href}
+                className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50/80 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 hover:border-indigo-400 dark:hover:border-indigo-500/60 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 hover:shadow-sm transition-all group"
               >
-                <div className="flex items-center gap-2.5 pb-2.5 border-b border-slate-200/80 dark:border-dark-700/80">
-                  <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${group.accent}`}>
-                    <GroupIcon size={16} />
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${dept.accent}`}>
+                    <DeptIcon size={18} />
                   </div>
-                  <h3 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white leading-tight">
-                    {group.title}
-                  </h3>
+                  <div className="min-w-0">
+                    <h3 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-indigo-700 dark:group-hover:text-indigo-300 truncate transition-colors">
+                      {dept.title}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {dept.subtitle}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  {group.links.map((item) => {
-                    const ItemIcon = item.icon
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-dark-900 border border-slate-200/80 dark:border-dark-700/80 hover:border-indigo-400 dark:hover:border-indigo-500/60 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-indigo-700 dark:hover:text-indigo-300 transition-all group"
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <ItemIcon size={14} className="text-slate-400 group-hover:text-indigo-500 shrink-0 transition-colors" />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        <ExternalLink size={12} className="text-slate-300 dark:text-slate-600 group-hover:text-indigo-500 shrink-0 transition-colors" />
-                      </Link>
-                    )
-                  })}
-                </div>
-              </div>
+                <ChevronRight size={16} className="text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 shrink-0 transition-all" />
+              </Link>
             )
           })}
         </div>

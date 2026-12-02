@@ -555,8 +555,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
             if (item.key === 'director' && userRole !== 'DIRECTOR') {
               return false
             }
-            // Director panel items requested by user:
-            // director, archive, production, accounting, reports, chat, settings
+            // Director panel items requested by user + contextual sub-pages when visiting a department
             if (userRole === 'DIRECTOR') {
               const directorAllowedKeys = [
                 'director',
@@ -569,6 +568,19 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 'chat',
                 'settings',
               ]
+              if (['/warehouse', '/inbound', '/outbound', '/finished-goods', '/products'].some((p) => pathname.startsWith(p))) {
+                directorAllowedKeys.push('prihod', 'rashod', 'gp', 'products')
+              } else if (['/dashboard', '/inspections', '/incoming-acts'].some((p) => pathname.startsWith(p))) {
+                directorAllowedKeys.push('dashboard', 'newInspection', 'inspections', 'incomingActs', 'disinfectionIncoming')
+              } else if (['/inspector', '/shop-report', '/production/journals', '/production/daily-checklist'].some((p) => pathname.startsWith(p))) {
+                directorAllowedKeys.push('inspector', 'shopReport', 'productionJournals', 'dailyChecklist')
+              } else if (['/supply', '/orders', '/suppliers', '/supplier-debts', '/sales', '/monitoring'].some((p) => pathname.startsWith(p))) {
+                directorAllowedKeys.push('supply', 'orders', 'supplyShortages', 'supplierDebts', 'suppliers', 'sales', 'monitoring')
+              } else if (['/hr', '/medosmotr', '/first-aid', '/drivers-medical', '/kitchen', '/degustatsiya'].some((p) => pathname.startsWith(p))) {
+                directorAllowedKeys.push('hr', 'medosmotr', 'firstAid', 'driversMedical', 'kitchen', 'degustatsiya')
+              } else if (['/security', '/documents', '/custom-tables', '/surveys', '/users', '/supervisors', '/admin/reconciliation', '/backup'].some((p) => pathname.startsWith(p))) {
+                directorAllowedKeys.push('security', 'documents', 'customTables', 'surveys', 'users', 'supervisors', 'reconciliation', 'backup')
+              }
               return directorAllowedKeys.includes(item.key)
             }
             return item.roles.includes(userRole) || userRole === 'ADMIN'
