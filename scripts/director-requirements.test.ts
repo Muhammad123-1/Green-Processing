@@ -39,6 +39,7 @@ import {
   summarizeWarehouseTotals,
 } from '../src/lib/warehouseStockMetrics'
 import {
+  computeRowDefectMetrics,
   doesOutputMatchSelection,
   doesRawMaterialMatchSelection,
 } from '../src/lib/productionFilters'
@@ -651,4 +652,34 @@ test('ERP Cache: 7-day TTL, Prisma write model mapping, and surgical domain inva
   const rArrAfterWeekly = await getCachedSlice('arrivals', async () => { arrivalsLoads += 1; return [{ id: 2 }] }, { client: mockPrisma })
   assert.equal(rArrAfterWeekly.hit, false)
   assert.equal(arrivalsLoads, 2)
+})
+
+test('Production Row Defect Metrics: computes real loss % and respects explicit defect logs', () => {
+  // Real processing loss when raw > finished and no explicit log exists
+  const lossOnly = computeRowDefectMetrics({ rawKg: 4244.6, finishedKg: 3269.9, status: 'COMPLETED' })
+  assert.equal(lossOnly.brakKg, 974.7)
+  assert.equal(lossOnly.brakPercent, 23)
+  assert.equal(lossOnly.hasExplicitDefect, false)
+
+  // Explicit defect log overrides process loss as primary brak metric while preserving processLossPercent
+  const withExplicit = computeRowDefectMetrics({
+    rawKg: 1000,
+    finishedKg: 800,
+    explicitDefectKg: 35,
+    status: 'COMPLETED',
+  })
+  assert.equal(withExplicit.brakKg, 35)
+  assert.equal(withExplicit.brakPercent, 3.5)
+  assert.equal(withExplicit.processLossKg, 200)
+  assert.equal(withExplicit.processLossPercent, 20)
+  assert.equal(withExplicit.hasExplicitDefect, true)
+
+  // Output exceeding daily raw (semi-finished carryover) stays 0% instead of negative
+  const excess = computeRowDefectMetrics({ rawKg: 1000, finishedKg: 1200, status: 'COMPLETED' })
+  assert.equal(excess.brakKg, 0)
+  assert.equal(excess.brakPercent, 0)
+
+  // IN_PROGRESS batch stays 0% until completed
+  const active = computeRowDefectMetrics({ rawKg: 500, finishedKg: 0, status: 'IN_PROGRESS' })
+  assert.equal(active.brakPercent, 0)
 })

@@ -124,3 +124,63 @@ export function doesRawMaterialMatchSelection(rawItem: any, selectedCategory: st
 
   return names.some((n) => n.toLowerCase().includes(selLower) || selLower.includes(n.toLowerCase()))
 }
+
+export interface RowDefectMetrics {
+  brakKg: number
+  brakPercent: number
+  processLossKg: number
+  processLossPercent: number
+  explicitDefectKg: number
+  hasExplicitDefect: boolean
+}
+
+/**
+ * Calculates real defect / processing-loss metrics from raw consumed kg, finished kg,
+ * and optional explicit defect logs (ExecutiveWastageLog / DefectLog).
+ */
+export function computeRowDefectMetrics(params: {
+  rawKg: number
+  finishedKg: number
+  explicitDefectKg?: number
+  status?: string
+}): RowDefectMetrics {
+  const rawKg = Math.max(0, Number(params.rawKg) || 0)
+  const finishedKg = Math.max(0, Number(params.finishedKg) || 0)
+  const explicitDefectKg = Math.max(0, Number(params.explicitDefectKg) || 0)
+
+  if (params.status === 'IN_PROGRESS') {
+    return {
+      brakKg: Math.round(explicitDefectKg * 10) / 10,
+      brakPercent: rawKg > 0 && explicitDefectKg > 0 ? Math.min(100, Math.round((explicitDefectKg / rawKg) * 1000) / 10) : 0,
+      processLossKg: 0,
+      processLossPercent: 0,
+      explicitDefectKg: Math.round(explicitDefectKg * 10) / 10,
+      hasExplicitDefect: explicitDefectKg > 0,
+    }
+  }
+
+  const processLossKg =
+    rawKg > 0 && finishedKg > 0 && rawKg > finishedKg
+      ? Math.round((rawKg - finishedKg) * 10) / 10
+      : 0
+
+  const processLossPercent =
+    rawKg > 0 && processLossKg > 0
+      ? Math.min(100, Math.round((processLossKg / rawKg) * 1000) / 10)
+      : 0
+
+  const brakKg = explicitDefectKg > 0 ? Math.round(explicitDefectKg * 10) / 10 : processLossKg
+  const brakPercent =
+    rawKg > 0 && brakKg > 0
+      ? Math.min(100, Math.round((brakKg / rawKg) * 1000) / 10)
+      : 0
+
+  return {
+    brakKg,
+    brakPercent,
+    processLossKg,
+    processLossPercent,
+    explicitDefectKg: Math.round(explicitDefectKg * 10) / 10,
+    hasExplicitDefect: explicitDefectKg > 0,
+  }
+}

@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { getTodayTashkent } from '@/lib/auditRules'
+import { tashkentDate } from '@/lib/reportPeriod'
 import { getCachedComputed } from '@/lib/erpCache'
 import { extractCleanDailyOutputs } from '@/lib/shopReport'
 import { acceptedArrival, inventoryMeta } from '@/lib/inventoryReport'
 import { resolveAllProductNames } from '@/lib/productI18n'
 import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
+import { computeRowDefectMetrics } from '@/lib/productionFilters'
 import {
   completeLiveProductionOrder,
   createLiveProductionOrder,
@@ -380,7 +382,14 @@ export async function GET(request: NextRequest) {
     const cacheKey = `production:get:${format || 'list'}:${fromParam}:${toParam}:${today}`
 
     const computeProductionPayload = async (bypassSubCaches: boolean) => {
-      const [{ data: dbOrders }, { data: expenses }, { data: arrivals }, { data: catalogMap }] = await Promise.all([
+      const [
+        { data: dbOrders },
+        { data: expenses },
+        { data: arrivals },
+        { data: catalogMap },
+        { data: wastageLogs },
+        { data: defectLogs },
+      ] = await Promise.all([
         getCachedComputed(
           'slice:production:dbOrders',
           ['production'],
@@ -425,9 +434,65 @@ export async function GET(request: NextRequest) {
           () => loadProductTranslationCatalog(),
           { forceFresh: bypassSubCaches, client: prisma }
         ),
+        getCachedComputed(
+          'slice:production:wastageLogs',
+          ['inspections'],
+          () =>
+            prisma.executiveWastageLog.findMany({
+              where: { isCancelled: false },
+              select: {
+                id: true,
+                incidentDate: true,
+                productName: true,
+                stage: true,
+                wastageType: true,
+                weightKg: true,
+              },
+            }),
+          { forceFresh: bypassSubCaches, client: prisma }
+        ),
+        getCachedComputed(
+          'slice:production:defectLogs',
+          ['inspections', 'products'],
+          () =>
+            prisma.defectLog.findMany({
+              select: {
+                id: true,
+                createdAt: true,
+                quantity: true,
+                unit: true,
+                location: true,
+                product: { select: { name: true } },
+              },
+            }),
+          { forceFresh: bypassSubCaches, client: prisma }
+        ),
       ])
 
     const round1 = (n: number) => Math.round(n * 10) / 10
+
+    const explicitDefectByDate = new Map<string, { totalKg: number; byCanonical: Record<string, number> }>()
+    const addExplicitDefect = (date: string, productName: string, qtyKg: number) => {
+      if (!date || !(qtyKg > 0)) return
+      const cid = inventoryMeta(productName || '').canonicalId || 'unknown'
+      const entry = explicitDefectByDate.get(date) || { totalKg: 0, byCanonical: {} }
+      entry.totalKg += qtyKg
+      entry.byCanonical[cid] = (entry.byCanonical[cid] || 0) + qtyKg
+      explicitDefectByDate.set(date, entry)
+    }
+
+    for (const w of wastageLogs) {
+      if (w.wastageType === 'NATURAL_TECH_WASTE') continue
+      if (w.stage && w.stage !== 'PROCESSING' && w.stage !== 'PRODUCTION' && w.stage !== 'PACKAGING') continue
+      addExplicitDefect(w.incidentDate, w.productName, Number(w.weightKg) || 0)
+    }
+    for (const d of defectLogs) {
+      const unitLower = String(d.unit || 'kg').toLowerCase()
+      if (unitLower === 'dona' || unitLower === 'pcs') continue
+      if (d.location && d.location !== 'WORKSHOP' && d.location !== 'PRODUCTION') continue
+      const dt = d.createdAt ? tashkentDate(new Date(d.createdAt)) : ''
+      addExplicitDefect(dt, d.product?.name || '', Number(d.quantity) || 0)
+    }
 
     interface FifoLot {
       id: number
@@ -545,6 +610,7 @@ export async function GET(request: NextRequest) {
       const outputItems = Array.from(outputAgg.values())
 
       let totalRawKg = 0
+      let packagingDefectDona = 0
       const materialItems: { name: string; nameUz: string; nameRu: string; nameEn: string; quantityKg: number; unit: string; isPackaging?: boolean }[] = []
       const rawMatAgg = new Map<
         string,
@@ -561,6 +627,10 @@ export async function GET(request: NextRequest) {
       for (const [mName, val] of Object.entries(materials)) {
         const num = typeof val === 'object' && val !== null ? ((val as any).kg ?? (val as any).val ?? 0) : Number(val) || 0
         if (num <= 0) continue
+
+        if (mName.toLowerCase().includes('брак')) {
+          packagingDefectDona += num
+        }
 
         const packaging = isPackaging(mName)
         const resolvedMat = resolveAllProductNames({ rawName: mName, catalogMap })
@@ -674,21 +744,21 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      const yieldPercent = totalRawKg > 0 ? Math.round((totalOutputKg / totalRawKg) * 1000) / 10 : 0
-
-      const isToday = exp.date === today
-      let status: 'COMPLETED' | 'IN_PROGRESS' | 'PLANNED' = 'COMPLETED'
-      if (isToday) {
-        status = totalOutputKg > 0 ? 'COMPLETED' : 'IN_PROGRESS'
-      } else {
-        if (totalOutputKg > 0) {
-          status = 'COMPLETED'
-        } else if (totalRawKg > 0) {
-          status = 'IN_PROGRESS'
-        } else {
-          status = 'PLANNED'
-        }
+      // Days with zero finished product output (e.g. inactive Sundays or raw-transfer-only logs)
+      // still deplete FIFO pools above, but must not appear as "0 xil" production orders.
+      if (outputItems.length === 0 || totalOutputKg <= 0) {
+        return null
       }
+
+      const yieldPercent = totalRawKg > 0 ? Math.round((totalOutputKg / totalRawKg) * 1000) / 10 : 0
+      const status: 'COMPLETED' | 'IN_PROGRESS' | 'PLANNED' = 'COMPLETED'
+      const explicitDefectInfo = explicitDefectByDate.get(exp.date)
+      const defectMetrics = computeRowDefectMetrics({
+        rawKg: round1(totalRawKg),
+        finishedKg: round1(totalOutputKg),
+        explicitDefectKg: explicitDefectInfo?.totalKg || 0,
+        status,
+      })
 
       const dayCategories = Array.from(new Set(outputItems.map((o) => getProductCategory(o.name))))
       const primaryProduct = outputItems[0]?.name || (materialItems[0]?.name ? `${materialItems[0].name} (Tayyorlash)` : 'Aralash sabzavotlar')
@@ -801,6 +871,14 @@ export async function GET(request: NextRequest) {
         actualOutput: round1(totalOutputKg),
         rawConsumedKg: round1(totalRawKg),
         yieldPercent,
+        brakKg: defectMetrics.brakKg,
+        brakPercent: defectMetrics.brakPercent,
+        processLossKg: defectMetrics.processLossKg,
+        processLossPercent: defectMetrics.processLossPercent,
+        explicitDefectKg: defectMetrics.explicitDefectKg,
+        explicitDefectByCanonical: explicitDefectInfo?.byCanonical || {},
+        hasExplicitDefect: defectMetrics.hasExplicitDefect,
+        packagingDefectDona: Math.round(packagingDefectDona),
         finishedBatchCode,
         rawBatchCode,
         lineName,
@@ -808,22 +886,31 @@ export async function GET(request: NextRequest) {
         status,
         notes: outputItems.length > 0 ? outputItems.map((o) => `${o.name} (${o.quantityKg} kg)`).join(', ') : null
       }
-    }).filter((o) => o.actualOutput > 0 || o.rawConsumedKg > 0)
+    }).filter((o): o is NonNullable<typeof o> => Boolean(o))
 
     // Formatted DB production orders (if any)
     const existingOrderNumbers = new Set(mappedExpenseOrders.map((m) => m.orderNumber))
     const formattedDbOrders = dbOrders
-      .filter((o) => !o.orderNumber || !existingOrderNumbers.has(o.orderNumber))
+      .filter((o) => (!o.orderNumber || !existingOrderNumbers.has(o.orderNumber)) && (o.actualOutput || o.plannedOutput || 0) > 0)
       .map((o) => {
         const outKg = o.actualOutput || o.plannedOutput || 0
         const yp = typeof o.yieldPercent === 'number' ? o.yieldPercent : 100
         const pName = getCleanUzbekProductName(o.recipe?.outputProduct?.name || 'Tayyor Mahsulot')
         const resolved = resolveAllProductNames({ rawName: o.recipe?.outputProduct?.name || pName, catalogMap })
         const category = getProductCategory(pName)
+        const dateStr = new Date(o.createdAt).toISOString().slice(0, 10)
+        const rawKgEst = yp > 0 ? Math.round((outKg / (yp / 100)) * 10) / 10 : outKg
+        const explicitDefectInfo = explicitDefectByDate.get(dateStr)
+        const defectMetrics = computeRowDefectMetrics({
+          rawKg: rawKgEst,
+          finishedKg: outKg,
+          explicitDefectKg: explicitDefectInfo?.totalKg || 0,
+          status: o.status,
+        })
         return {
           id: o.id,
           orderNumber: o.orderNumber ? o.orderNumber.replace(/^(ORD|PRD)-?/i, '') : String(o.id),
-          date: new Date(o.createdAt).toISOString().slice(0, 10),
+          date: dateStr,
           createdAt: o.createdAt.toISOString(),
           recipe: {
             outputProduct: {
@@ -845,8 +932,16 @@ export async function GET(request: NextRequest) {
           usedBatchesDisplay: o.rawBatchCode ? `Partiya #${o.rawBatchCode.replace(/^RM-?/i, '')}` : `Partiya #${o.id}`,
           plannedOutput: o.plannedOutput,
           actualOutput: outKg,
-          rawConsumedKg: yp > 0 ? Math.round((outKg / (yp / 100)) * 10) / 10 : outKg,
+          rawConsumedKg: rawKgEst,
           yieldPercent: yp,
+          brakKg: defectMetrics.brakKg,
+          brakPercent: defectMetrics.brakPercent,
+          processLossKg: defectMetrics.processLossKg,
+          processLossPercent: defectMetrics.processLossPercent,
+          explicitDefectKg: defectMetrics.explicitDefectKg,
+          explicitDefectByCanonical: explicitDefectInfo?.byCanonical || {},
+          hasExplicitDefect: defectMetrics.hasExplicitDefect,
+          packagingDefectDona: 0,
           finishedBatchCode: o.finishedBatchCode ? o.finishedBatchCode.replace(/^(FG|BATCH)-?/i, '') : String(o.id),
           rawBatchCode: o.rawBatchCode ? o.rawBatchCode.replace(/^RM-?/i, '') : '',
           lineName: o.lineName || 'Asosiy ishlab chiqarish liniyasi',
@@ -874,6 +969,18 @@ export async function GET(request: NextRequest) {
     const formattedLiveOrders = liveOrders.map((lo) => {
       const cat = getProductCategory(`${lo.nameUz} ${lo.nameRu} ${lo.nameEn}`)
       const displayQty = lo.status === 'COMPLETED' ? (lo.actualOutput ?? lo.plannedOutput) : lo.plannedOutput
+      const actualOut = lo.status === 'COMPLETED' ? (lo.actualOutput ?? lo.plannedOutput) : 0
+      const rawCons = lo.rawConsumedKg || 0
+      const explicitDefectInfo = explicitDefectByDate.get(lo.date)
+      const loCanonDefect = lo.canonicalId && explicitDefectInfo?.byCanonical?.[lo.canonicalId]
+        ? explicitDefectInfo.byCanonical[lo.canonicalId]
+        : 0
+      const defectMetrics = computeRowDefectMetrics({
+        rawKg: rawCons,
+        finishedKg: actualOut,
+        explicitDefectKg: loCanonDefect,
+        status: lo.status,
+      })
       return {
         id: lo.id,
         orderNumber: lo.orderNumber,
@@ -910,9 +1017,17 @@ export async function GET(request: NextRequest) {
         traceability: [],
         usedBatchesDisplay: lo.orderNumber,
         plannedOutput: lo.plannedOutput,
-        actualOutput: lo.status === 'COMPLETED' ? (lo.actualOutput ?? lo.plannedOutput) : 0,
-        rawConsumedKg: lo.rawConsumedKg || 0,
+        actualOutput: actualOut,
+        rawConsumedKg: rawCons,
         yieldPercent: 100,
+        brakKg: defectMetrics.brakKg,
+        brakPercent: defectMetrics.brakPercent,
+        processLossKg: defectMetrics.processLossKg,
+        processLossPercent: defectMetrics.processLossPercent,
+        explicitDefectKg: defectMetrics.explicitDefectKg,
+        explicitDefectByCanonical: lo.canonicalId && loCanonDefect > 0 ? { [lo.canonicalId]: loCanonDefect } : {},
+        hasExplicitDefect: defectMetrics.hasExplicitDefect,
+        packagingDefectDona: 0,
         finishedBatchCode: lo.orderNumber,
         rawBatchCode: '',
         lineName: lo.lineName,
@@ -951,6 +1066,8 @@ export async function GET(request: NextRequest) {
 
     let totalFinishedGoodsKg = 0
     let totalRawConsumedKg = 0
+    let totalConfirmedDefectKg = 0
+    let totalPackagingDefectDona = 0
     const byProductMap = new Map<string, { name: string; nameUz: string; nameRu: string; nameEn: string; kg: number }>()
 
     const catTotals: Record<string, number> = {
@@ -973,6 +1090,8 @@ export async function GET(request: NextRequest) {
 
       totalFinishedGoodsKg += Number(o.actualOutput) || 0
       totalRawConsumedKg += Number(o.rawConsumedKg) || 0
+      totalConfirmedDefectKg += Number((o as any).explicitDefectKg) || 0
+      totalPackagingDefectDona += Number((o as any).packagingDefectDona) || 0
       if (Array.isArray(o.allOutputs)) {
         for (const out of o.allOutputs) {
           const kg = Number(out.quantityKg) || 0
@@ -1003,12 +1122,21 @@ export async function GET(request: NextRequest) {
 
     const completedBatchesCount = combinedOrders.filter((o) => o.status === 'COMPLETED').length
     const inProgressBatchesCount = combinedOrders.filter((o) => o.status === 'IN_PROGRESS').length
+    const totalLossKg = totalRawConsumedKg > totalFinishedGoodsKg ? round1(totalRawConsumedKg - totalFinishedGoodsKg) : 0
+    const averageLossPercent = totalRawConsumedKg > 0 ? Math.round((totalLossKg / totalRawConsumedKg) * 1000) / 10 : 0
+    const confirmedDefectPercent = totalRawConsumedKg > 0 ? Math.round((totalConfirmedDefectKg / totalRawConsumedKg) * 1000) / 10 : 0
 
     const summary = {
       totalFinishedGoodsKg: Math.round(totalFinishedGoodsKg * 10) / 10,
       totalFinishedGoodsTonnes: Math.round((totalFinishedGoodsKg / 1000) * 10) / 10,
       totalRawConsumedKg: Math.round(totalRawConsumedKg * 10) / 10,
       totalRawConsumedTonnes: Math.round((totalRawConsumedKg / 1000) * 10) / 10,
+      totalLossKg,
+      totalLossTonnes: Math.round((totalLossKg / 1000) * 10) / 10,
+      averageLossPercent,
+      totalConfirmedDefectKg: Math.round(totalConfirmedDefectKg * 10) / 10,
+      confirmedDefectPercent,
+      totalPackagingDefectDona: Math.round(totalPackagingDefectDona),
       averageYieldPercent: totalRawConsumedKg > 0 ? Math.round((totalFinishedGoodsKg / totalRawConsumedKg) * 1000) / 10 : 0,
       totalProductionDays: combinedOrders.length,
       completedBatchesCount,
@@ -1078,7 +1206,7 @@ export async function GET(request: NextRequest) {
 
     let cachedResult = await getCachedComputed(
       cacheKey,
-      ['production', 'expenses', 'arrivals', 'products'],
+      ['production', 'expenses', 'arrivals', 'products', 'inspections'],
       () => computeProductionPayload(forceFresh),
       { forceFresh, client: prisma }
     )
@@ -1086,7 +1214,7 @@ export async function GET(request: NextRequest) {
     if (!forceFresh && cachedResult.hit && hasOverdueInProgressLiveOrder(cachedResult.data.liveOrders || [])) {
       cachedResult = await getCachedComputed(
         cacheKey,
-        ['production', 'expenses', 'arrivals', 'products'],
+        ['production', 'expenses', 'arrivals', 'products', 'inspections'],
         () => computeProductionPayload(true),
         { forceFresh: true, client: prisma }
       )

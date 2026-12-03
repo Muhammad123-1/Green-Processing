@@ -43,7 +43,11 @@ import DateHierarchyFilter, {
   DateHierarchyFilterValue,
   getDateHierarchyEffectiveRange
 } from '@/components/director/DateHierarchyFilter'
-import { doesOutputMatchSelection, doesRawMaterialMatchSelection } from '@/lib/productionFilters'
+import {
+  computeRowDefectMetrics,
+  doesOutputMatchSelection,
+  doesRawMaterialMatchSelection,
+} from '@/lib/productionFilters'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
 
 const tBase = {
@@ -199,6 +203,12 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     totalFinishedGoodsTonnes: number
     totalRawConsumedKg: number
     totalRawConsumedTonnes: number
+    totalLossKg?: number
+    totalLossTonnes?: number
+    averageLossPercent?: number
+    totalConfirmedDefectKg?: number
+    confirmedDefectPercent?: number
+    totalPackagingDefectDona?: number
     averageYieldPercent: number
     totalProductionDays: number
     completedBatchesCount: number
@@ -400,7 +410,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
         return
       }
       try {
-        const res = await fetch('/api/cache/epochs?domains=production,expenses,arrivals,products', {
+        const res = await fetch('/api/cache/epochs?domains=production,expenses,arrivals,products,inspections', {
           cache: 'no-store',
         })
         if (!res.ok) return
@@ -457,13 +467,27 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
   // Scoped KPI summary for currently selected product / category & date range
   const scopedKpiTotals = useMemo(() => {
     if (selectedCategory === 'all' && statusFilter === 'ALL' && !searchQuery.trim()) {
+      const finTonnes = productionSummary?.totalFinishedGoodsTonnes ?? 0
+      const rawTonnes = productionSummary?.totalRawConsumedTonnes ?? 0
+      const finKg = productionSummary?.totalFinishedGoodsKg ?? finTonnes * 1000
+      const rawKg = productionSummary?.totalRawConsumedKg ?? rawTonnes * 1000
+      const lossKg = Math.max(0, rawKg - finKg)
+      const lossTonnes = productionSummary?.totalLossTonnes ?? Math.round((lossKg / 1000) * 10) / 10
+      const lossPercent = productionSummary?.averageLossPercent ?? (rawKg > 0 ? Math.round((lossKg / rawKg) * 1000) / 10 : 0)
       return {
-        finishedTonnes: productionSummary?.totalFinishedGoodsTonnes ?? 0,
-        rawTonnes: productionSummary?.totalRawConsumedTonnes ?? 0,
+        finishedTonnes: finTonnes,
+        rawTonnes,
+        lossTonnes,
+        lossPercent,
+        confirmedDefectKg: productionSummary?.totalConfirmedDefectKg ?? 0,
+        confirmedDefectPercent: productionSummary?.confirmedDefectPercent ?? 0,
+        packagingDefectDona: productionSummary?.totalPackagingDefectDona ?? 0,
       }
     }
     let finKg = 0
     let rawKg = 0
+    let confirmedDefectKg = 0
+    let packagingDefectDona = 0
     for (const o of filteredOrders) {
       if (o.status === 'IN_PROGRESS') continue
       const outs = (o.allOutputs || []).filter((out: any) => doesOutputMatchSelection(out, selectedCategory))
@@ -474,10 +498,28 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       } else if (selectedCategory === 'all') {
         rawKg += Number(o.rawConsumedKg) || 0
       }
+      if (selectedCategory === 'all') {
+        confirmedDefectKg += Number(o.explicitDefectKg) || 0
+        packagingDefectDona += Number(o.packagingDefectDona) || 0
+      } else if (o.explicitDefectByCanonical) {
+        for (const [cid, qty] of Object.entries(o.explicitDefectByCanonical as Record<string, number>)) {
+          if (doesRawMaterialMatchSelection({ canonicalId: cid, name: cid }, selectedCategory)) {
+            confirmedDefectKg += Number(qty) || 0
+          }
+        }
+      }
     }
+    const lossKg = rawKg > finKg ? rawKg - finKg : 0
+    const lossPercent = rawKg > 0 ? Math.round((lossKg / rawKg) * 1000) / 10 : 0
+    const confirmedDefectPercent = rawKg > 0 ? Math.round((confirmedDefectKg / rawKg) * 1000) / 10 : 0
     return {
       finishedTonnes: Math.round((finKg / 1000) * 10) / 10,
       rawTonnes: Math.round((rawKg / 1000) * 10) / 10,
+      lossTonnes: Math.round((lossKg / 1000) * 10) / 10,
+      lossPercent,
+      confirmedDefectKg: Math.round(confirmedDefectKg * 10) / 10,
+      confirmedDefectPercent,
+      packagingDefectDona: Math.round(packagingDefectDona),
     }
   }, [selectedCategory, statusFilter, searchQuery, filteredOrders, productionSummary])
 
@@ -796,7 +838,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
             />
 
             {/* Executive KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {/* Total Finished Goods */}
               <div className="bg-white dark:bg-dark-900/90 border border-slate-200 dark:border-dark-750 p-5 rounded-2xl shadow-sm">
                 <div className="flex items-center justify-between mb-2">
@@ -831,6 +873,47 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   </span>
                   {ordersLoading && <Loader2 size={14} className="animate-spin text-indigo-500" />}
                 </div>
+              </div>
+
+              {/* Defects / Processing Loss Rate */}
+              <div className="bg-white dark:bg-dark-900/90 border border-slate-200 dark:border-dark-750 p-5 rounded-2xl shadow-sm">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    {formatDual("Brak va Yo'qotishlar", "Брак и Потери", "Defects & Loss")}
+                  </span>
+                  <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-500/20">
+                    <AlertOctagon size={18} />
+                  </div>
+                </div>
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <span className={`text-2xl sm:text-3xl font-black font-mono ${
+                    scopedKpiTotals.lossPercent > 25
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : scopedKpiTotals.lossPercent > 15
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                  }`}>
+                    {`${scopedKpiTotals.lossPercent}%`}
+                  </span>
+                  <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+                    ({`${scopedKpiTotals.lossTonnes} tn`})
+                  </span>
+                  {ordersLoading && <Loader2 size={14} className="animate-spin text-indigo-500" />}
+                </div>
+                {(scopedKpiTotals.confirmedDefectKg > 0 || scopedKpiTotals.packagingDefectDona > 0) && (
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                    {scopedKpiTotals.confirmedDefectKg > 0 && (
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30">
+                        {formatDual("Brak:", "Брак:", "Defect:")} {scopedKpiTotals.confirmedDefectKg} kg ({scopedKpiTotals.confirmedDefectPercent}%)
+                      </span>
+                    )}
+                    {scopedKpiTotals.packagingDefectDona > 0 && (
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
+                        {formatDual("Qadoq braki:", "Брак тары:", "Pkg defect:")} {scopedKpiTotals.packagingDefectDona.toLocaleString()} dona
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -970,6 +1053,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       <th className="p-4 text-center">{l.colProduct}</th>
                       <th className="p-4 text-center">{l.colQty}</th>
                       <th className="p-4 text-center">{l.colBatchChain}</th>
+                      <th className="p-4 text-center">{formatDual("Brak %", "Брак %", "Defect %")}</th>
                       <th className="p-4 text-center">{l.colStatus}</th>
                       <th className="p-4 text-center">{formatDual("Batafsil", "Детали", "Details")}</th>
                     </tr>
@@ -977,7 +1061,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <tbody className="divide-y divide-slate-100 dark:divide-dark-750 bg-white dark:bg-dark-900">
                     {filteredOrders.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="p-16 text-center text-slate-500">
+                        <td colSpan={7} className="p-16 text-center text-slate-500">
                           <Factory size={48} className="mx-auto text-slate-300 dark:text-dark-600 mb-3 opacity-40" />
                           <p className="text-base font-bold text-slate-800 dark:text-white">
                             {dateHierarchy.mode !== 'all'
@@ -1024,6 +1108,27 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                           ? (o.status === 'IN_PROGRESS' ? (o.plannedOutput || 0) : (o.actualOutput || o.plannedOutput || 0))
                           : relevantOutputs.reduce((sum: number, r: any) => sum + (Number(r.quantityKg) || 0), 0)
 
+                        const rowRawKg = selectedCategory === 'all'
+                          ? (Number(o.rawConsumedKg) || 0)
+                          : relevantRawMaterials.reduce((sum: number, m: any) => sum + (Number(m.quantityKg) || 0), 0)
+
+                        let rowExplicitDefectKg = 0
+                        if (selectedCategory === 'all') {
+                          rowExplicitDefectKg = Number(o.explicitDefectKg) || 0
+                        } else if (o.explicitDefectByCanonical) {
+                          for (const [cid, qty] of Object.entries(o.explicitDefectByCanonical as Record<string, number>)) {
+                            if (doesRawMaterialMatchSelection({ canonicalId: cid, name: cid }, selectedCategory)) {
+                              rowExplicitDefectKg += Number(qty) || 0
+                            }
+                          }
+                        }
+                        const rowDefect = computeRowDefectMetrics({
+                          rawKg: rowRawKg,
+                          finishedKg: relevantQty,
+                          explicitDefectKg: rowExplicitDefectKg,
+                          status: o.status,
+                        })
+
                         return (
                           <tr
                             key={o.id}
@@ -1061,6 +1166,32 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                               <span className="inline-flex items-center justify-center font-mono font-black text-indigo-700 dark:text-indigo-300 text-xs bg-indigo-50 dark:bg-indigo-500/10 px-3 py-1 rounded-xl border border-indigo-200 dark:border-indigo-500/20 whitespace-nowrap">
                                 {rawCount} {formatDual("xil", "видов", "types")}
                               </span>
+                            </td>
+
+                            {/* Brak % (Real ma'lumotlar asosida) */}
+                            <td className="p-4 text-center">
+                              {o.status === 'IN_PROGRESS' ? (
+                                <span className="font-mono text-xs text-slate-400">—</span>
+                              ) : (
+                                <div className="inline-flex flex-col items-center gap-0.5">
+                                  <span
+                                    className={`inline-flex items-center justify-center font-mono font-black text-xs px-2.5 py-1 rounded-xl border whitespace-nowrap ${
+                                      rowDefect.brakPercent > 25
+                                        ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30'
+                                        : rowDefect.brakPercent > 15
+                                          ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+                                          : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                                    }`}
+                                  >
+                                    {rowDefect.brakPercent}%
+                                  </span>
+                                  {rowDefect.brakKg > 0 && (
+                                    <span className="text-[10px] font-mono text-slate-400">
+                                      {rowDefect.brakKg.toLocaleString()} kg
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </td>
 
                             {/* Holat */}
@@ -1348,6 +1479,23 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
           ? Math.round((modalTotalOutputKg / modalTotalRawKg) * 1000) / 10
           : (selectedOrderModal.yieldPercent || 0)
 
+        let modalExplicitDefectKg = 0
+        if (selectedCategory === 'all') {
+          modalExplicitDefectKg = Number(selectedOrderModal.explicitDefectKg) || 0
+        } else if (selectedOrderModal.explicitDefectByCanonical) {
+          for (const [cid, qty] of Object.entries(selectedOrderModal.explicitDefectByCanonical as Record<string, number>)) {
+            if (doesRawMaterialMatchSelection({ canonicalId: cid, name: cid }, selectedCategory)) {
+              modalExplicitDefectKg += Number(qty) || 0
+            }
+          }
+        }
+        const modalDefect = computeRowDefectMetrics({
+          rawKg: modalTotalRawKg,
+          finishedKg: modalTotalOutputKg,
+          explicitDefectKg: modalExplicitDefectKg,
+          status: selectedOrderModal.status,
+        })
+
         return (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm animate-enter"
@@ -1443,7 +1591,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
               )}
 
               {/* Summary Metrics */}
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div className="bg-slate-50 dark:bg-dark-850 p-3 rounded-2xl border border-slate-200 dark:border-dark-750">
                   <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-0.5">
                     {selectedOrderModal.status === 'IN_PROGRESS'
@@ -1469,6 +1617,25 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <span className="text-lg sm:text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
                     {modalYieldPercent}%
                   </span>
+                </div>
+                <div className="bg-slate-50 dark:bg-dark-850 p-3 rounded-2xl border border-slate-200 dark:border-dark-750">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-0.5">
+                    {formatDual("Brak / Yo'qotish", "Брак / Потери", "Defect / Loss")}
+                  </span>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className={`text-lg sm:text-xl font-black font-mono ${
+                      modalDefect.brakPercent > 25
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : modalDefect.brakPercent > 15
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-emerald-600 dark:text-emerald-400'
+                    }`}>
+                      {modalDefect.brakPercent}%
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-400">
+                      ({modalDefect.brakKg.toLocaleString()} kg)
+                    </span>
+                  </div>
                 </div>
               </div>
 
