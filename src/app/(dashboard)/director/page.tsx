@@ -113,6 +113,49 @@ export interface WeekOption {
   to: string
 }
 
+const DIRECTOR_SKELETON_MAX_MS = 900
+const DIRECTOR_SESSION_CACHE_KEY = 'gp_director_snapshot_v1'
+
+interface DirectorClientSnapshot {
+  data: any
+  executiveBalances: any[]
+  depSig: string | null
+  cachedAt: number
+}
+
+const directorClientSnapshotCache = new Map<string, DirectorClientSnapshot>()
+
+function readDirectorClientSnapshot(reportKey: string): DirectorClientSnapshot | null {
+  const mem = directorClientSnapshotCache.get(reportKey)
+  if (mem) return mem
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem(DIRECTOR_SESSION_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (parsed && parsed.reportKey === reportKey && parsed.snapshot?.data) {
+      directorClientSnapshotCache.set(reportKey, parsed.snapshot)
+      return parsed.snapshot as DirectorClientSnapshot
+    }
+  } catch {}
+  return null
+}
+
+function writeDirectorClientSnapshot(reportKey: string, snapshot: DirectorClientSnapshot) {
+  directorClientSnapshotCache.set(reportKey, snapshot)
+  if (directorClientSnapshotCache.size > 8) {
+    const firstKey = directorClientSnapshotCache.keys().next().value
+    if (firstKey !== undefined) directorClientSnapshotCache.delete(firstKey)
+  }
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(
+      DIRECTOR_SESSION_CACHE_KEY,
+      JSON.stringify({ reportKey, snapshot })
+    )
+  } catch {}
+}
+
 const getWeeksForMonth = (year: number, monthIndex: number): WeekOption[] => {
   return getMonthWeeks(year, monthIndex + 1).map((w) => ({
     weekNum: w.weekNumber,
@@ -217,15 +260,21 @@ export default function DirectorPage() {
   const [tempThresholds, setTempThresholds] = useState(thresholds)
 
   // Loading & data
-  const [loading, setLoading] = useState(true)
-  const [rawData, setData] = useState<any>(null)
-  const [dataKey, setDataKey] = useState('')
   const reportKey = JSON.stringify([period, dateHierarchy, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
+  const initialSnapshot = useMemo(() => readDirectorClientSnapshot(reportKey), [reportKey])
+  const [loading, setLoading] = useState(!initialSnapshot)
+  const [skeletonTimedOut, setSkeletonTimedOut] = useState(false)
+  const [rawData, setData] = useState<any>(() => initialSnapshot?.data ?? null)
+  const [dataKey, setDataKey] = useState(() => (initialSnapshot ? reportKey : ''))
   const data = rawData
   const requestVersion = useRef(0)
   const requestController = useRef<AbortController | null>(null)
-  const lastDomainSigRef = useRef<string | null>(null)
-  const liveOrdersRef = useRef<any[]>([])
+  const lastDomainSigRef = useRef<string | null>(initialSnapshot?.depSig ?? null)
+  const liveOrdersRef = useRef<any[]>(
+    Array.isArray(initialSnapshot?.data?.charts?.liveProductionOrders)
+      ? initialSnapshot.data.charts.liveProductionOrders
+      : []
+  )
   const [reportError, setReportError] = useState<string | null>(null)
 
   // Drill-down modal state
@@ -318,13 +367,54 @@ export default function DirectorPage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [selectedAuditAction, closeActiveModal])
 
-  // Fetch dashboard data
+  // Cap skeleton loading cleanly under 1 second so the dashboard never feels stuck behind pulse placeholders
+  useEffect(() => {
+    if (!loading || rawData) {
+      setSkeletonTimedOut(false)
+      return
+    }
+    setSkeletonTimedOut(false)
+    const timer = setTimeout(() => setSkeletonTimedOut(true), DIRECTOR_SKELETON_MAX_MS)
+    return () => clearTimeout(timer)
+  }, [loading, rawData, reportKey])
+
+  // Fetch dashboard data (restores client cache instantly on page switch and decouples executive payload)
   const fetchData = async (forceFresh = false, silent = false) => {
     if (period === 'custom' && (!customFrom || !customTo)) return
     const version = ++requestVersion.current
     requestController.current?.abort()
     const controller = new AbortController()
     requestController.current = controller
+
+    const cachedSnapshot = !forceFresh ? readDirectorClientSnapshot(reportKey) : null
+    if (cachedSnapshot && !silent) {
+      setData(cachedSnapshot.data)
+      setDataKey(reportKey)
+      if (cachedSnapshot.executiveBalances.length > 0) {
+        setExecutiveProductBalances(cachedSnapshot.executiveBalances)
+      }
+      if (cachedSnapshot.depSig) lastDomainSigRef.current = cachedSnapshot.depSig
+      liveOrdersRef.current = Array.isArray(cachedSnapshot.data?.charts?.liveProductionOrders)
+        ? cachedSnapshot.data.charts.liveProductionOrders
+        : []
+      setLoading(false)
+      setReportError(null)
+      // Check lightweight epochs first; skip full network fetch if backend hasn't changed
+      try {
+        const epochRes = await fetch('/api/cache/epochs', { cache: 'no-store', signal: controller.signal })
+        if (epochRes.ok) {
+          const { signature } = await epochRes.json()
+          if (signature && cachedSnapshot.depSig && signature === cachedSnapshot.depSig) {
+            return
+          }
+          if (signature) lastDomainSigRef.current = signature
+        }
+      } catch {
+        if (controller.signal.aborted) return
+      }
+      silent = true
+    }
+
     if (!silent) {
       setLoading(true)
       setReportError(null)
@@ -350,29 +440,52 @@ export default function DirectorPage() {
       if (effFrom) execParams.append('dateFrom', effFrom)
       if (effTo) execParams.append('dateTo', effTo)
 
-      const [res, execRes] = await Promise.all([
-        fetch(`/api/director?${params.toString()}`, { cache: 'no-store', signal: controller.signal }),
-        fetch(`/api/director/executive?${execParams.toString()}`, { cache: 'no-store', signal: controller.signal }),
-      ])
+      const mainPromise = fetch(`/api/director?${params.toString()}`, { cache: 'no-store', signal: controller.signal })
+      const execPromise = fetch(`/api/director/executive?${execParams.toString()}`, { cache: 'no-store', signal: controller.signal })
 
+      const res = await mainPromise
       const json = await res.json()
-      if (!res.ok || !execRes.ok) throw new Error(json.error || 'Hisobot yuklanmadi')
+      if (!res.ok) throw new Error(json.error || 'Hisobot yuklanmadi')
       if (version !== requestVersion.current) return
+
       const depSig = res.headers.get('X-Cache-Dep-Sig')
       if (depSig) lastDomainSigRef.current = depSig
       liveOrdersRef.current = Array.isArray(json?.charts?.liveProductionOrders) ? json.charts.liveProductionOrders : []
-      setData(json); setDataKey(reportKey)
+      setData(json)
+      setDataKey(reportKey)
+      if (!silent) setLoading(false)
 
-      if (execRes && execRes.ok) {
-        const execJson = await execRes.json()
-        if (execJson?.productBalances) {
-          if (version === requestVersion.current) setExecutiveProductBalances(execJson.productBalances)
-        }
-      } else if (json?.details?.productBalances) {
-        setExecutiveProductBalances(json.details.productBalances)
-      } else if (json?.operationsSummary?.ombor?.items) {
-        setExecutiveProductBalances(json.operationsSummary.ombor.items)
+      const fallbackBalances =
+        json?.details?.productBalances ||
+        json?.operationsSummary?.ombor?.items ||
+        []
+      if (fallbackBalances.length > 0 && executiveProductBalances.length === 0) {
+        setExecutiveProductBalances(fallbackBalances)
       }
+
+      writeDirectorClientSnapshot(reportKey, {
+        data: json,
+        executiveBalances: fallbackBalances,
+        depSig: depSig || lastDomainSigRef.current,
+        cachedAt: Date.now(),
+      })
+
+      execPromise
+        .then(async (execRes) => {
+          if (!execRes.ok) return
+          const execJson = await execRes.json()
+          if (version !== requestVersion.current) return
+          if (Array.isArray(execJson?.productBalances)) {
+            setExecutiveProductBalances(execJson.productBalances)
+            writeDirectorClientSnapshot(reportKey, {
+              data: json,
+              executiveBalances: execJson.productBalances,
+              depSig: depSig || lastDomainSigRef.current,
+              cachedAt: Date.now(),
+            })
+          }
+        })
+        .catch(() => {})
     } catch (err: any) {
       if (!controller.signal.aborted && version === requestVersion.current && !silent) { setReportError(err.message); toast.error(err.message) }
     } finally {
@@ -582,19 +695,6 @@ export default function DirectorPage() {
         c.date?.includes(q)
     )
   }, [details.recentChecklists, searchQuery])
-
-  const filteredTransfers = useMemo(() => {
-    const list: any[] = details.recentTransfers || []
-    if (!searchQuery) return list
-    const q = searchQuery.toLowerCase()
-    return list.filter(
-      (t: any) =>
-        t.product?.name?.toLowerCase().includes(q) ||
-        t.issuedByName?.toLowerCase().includes(q) ||
-        t.receivedByName?.toLowerCase().includes(q) ||
-        t.transferNumber?.toLowerCase().includes(q)
-    )
-  }, [details.recentTransfers, searchQuery])
 
   const filteredInspections = useMemo(() => {
     const unifiedList: any[] = []
@@ -1320,6 +1420,132 @@ export default function DirectorPage() {
     return actions.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   }, [selectedEmployee, details, directorLang])
 
+  const directorDepartmentCards = [
+    {
+      href: '/warehouse',
+      title: formatDual("Omborxona", "Склад", "Warehouse"),
+      subtitle: formatDual("Xomashyo va mahsulotlar ombori", "Склад сырья и продукции", "Raw materials & stock"),
+      icon: Package,
+      accent: "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20",
+    },
+    {
+      href: '/dashboard',
+      title: formatDual("Sifat Nazorati (QC)", "Контроль качества (QC)", "Quality Control"),
+      subtitle: formatDual("Aktlar, tekshiruvlar va laboratoriya", "Акты, проверки и лаборатория", "Acts, inspections & lab"),
+      icon: ClipboardCheck,
+      accent: "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20",
+    },
+    {
+      href: '/inspector',
+      title: formatDual("Sex Nazoratchisi", "Инспектор цеха", "Workshop Inspector"),
+      subtitle: formatDual("Liniya, sanitariya va nazorat", "Линии, санитария и контроль", "Lines, hygiene & checks"),
+      icon: ShieldCheck,
+      accent: "text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
+    },
+    {
+      href: '/supply',
+      title: formatDual("Ta'minot", "Снабжение", "Supply"),
+      subtitle: formatDual("Xaridlar, buyurtmalar va ta'minotchilar", "Закупки, заказы и поставщики", "Purchases, orders & suppliers"),
+      icon: Truck,
+      accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+    },
+    {
+      href: '/shop-report',
+      title: formatDual("Sex Hisoboti", "Отчет цеха", "Shop Report"),
+      subtitle: formatDual("Kunlik kirim-chiqim va jurnallar", "Дневной отчет и журналы", "Daily inflows, outputs & logs"),
+      icon: Factory,
+      accent: "text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
+    },
+    {
+      href: '/hr',
+      title: formatDual("Kadrlar (HR)", "Кадры (HR)", "Human Resources"),
+      subtitle: formatDual("Xodimlar, davomat va tibbiy ko'rik", "Сотрудники, табель и медосмотр", "Staff, attendance & medical"),
+      icon: Briefcase,
+      accent: "text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20",
+    },
+    {
+      href: '/kitchen',
+      title: formatDual("Oshxona", "Кухня", "Kitchen"),
+      subtitle: formatDual("Xodimlar oshxonasi va taomnoma", "Кухня персонала и меню", "Staff kitchen & meals"),
+      icon: Utensils,
+      accent: "text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/20",
+    },
+    {
+      href: '/degustatsiya',
+      title: formatDual("Degustatsiya", "Дегустация", "Degustation"),
+      subtitle: formatDual("Brakeraj va SanPiN jurnallari", "Бракераж и журналы СанПиН", "Brakerage & SanPiN logs"),
+      icon: UtensilsCrossed,
+      accent: "text-yellow-600 dark:text-yellow-400 bg-yellow-500/10 border-yellow-500/20",
+    },
+    {
+      href: '/users',
+      title: formatDual("Tizim va Foydalanuvchilar", "Система и Пользователи", "System & Users"),
+      subtitle: formatDual("Akkauntlar, audit va zaxira nusxa", "Аккаунты, аудит и бэкап", "Accounts, audit & backups"),
+      icon: Users,
+      accent: "text-purple-600 dark:text-purple-400 bg-purple-500/10 border-purple-500/20",
+    },
+  ]
+
+  const renderOtherDepartmentsSection = () => (
+    <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5 no-print">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-dark-800">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/20 shrink-0">
+            <Building2 size={20} />
+          </div>
+          <div>
+            <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
+              {formatDual(
+                "Boshqa bo'limlar (To'g'ridan-to'g'ri kirish)",
+                "Остальные отделы (Прямой вход)",
+                "Other Departments (Direct Access)"
+              )}
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {formatDual(
+                "Direktor barcha bo'limlarga qayta login va parol kiritmasdan bevosita kirishi mumkin",
+                "Директор может переходить во все отделы напрямую без повторного ввода логина и пароля",
+                "Director can navigate directly to all departments without re-entering login or password"
+              )}
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 self-start sm:self-auto shrink-0">
+          <ShieldCheck size={13} />
+          {formatDual("Login / parolsiz", "Без логина / пароля", "No re-login needed")}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {directorDepartmentCards.map((dept) => {
+          const DeptIcon = dept.icon
+          return (
+            <Link
+              key={dept.href}
+              href={dept.href}
+              className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50/80 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 hover:border-indigo-400 dark:hover:border-indigo-500/60 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 hover:shadow-sm transition-all group"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${dept.accent}`}>
+                  <DeptIcon size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-indigo-700 dark:group-hover:text-indigo-300 truncate transition-colors">
+                    {dept.title}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {dept.subtitle}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight size={16} className="text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 shrink-0 transition-all" />
+            </Link>
+          )
+        })}
+      </div>
+    </div>
+  )
+
   if (!data) {
     return (
       <div className="space-y-6 max-w-7xl mx-auto pb-12">
@@ -1394,7 +1620,7 @@ export default function DirectorPage() {
           )}
         </div>
 
-        {loading ? (
+        {loading && !skeletonTimedOut ? (
           <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Dashboard skeleton loading">
             {/* KPI Skeleton Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1427,13 +1653,12 @@ export default function DirectorPage() {
                 </div>
               ))}
             </div>
-
-            {/* Table Skeleton */}
-            <div className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 p-5 space-y-3">
-              <div className="h-4 w-56 rounded-lg bg-slate-200 dark:bg-dark-700" />
-              {Array.from({ length: 5 }).map((_, idx) => (
-                <div key={idx} className="h-10 w-full rounded-xl bg-slate-100 dark:bg-dark-800" />
-              ))}
+          </div>
+        ) : loading ? (
+          <div className="rounded-2xl border border-indigo-200/70 dark:border-indigo-500/20 bg-white dark:bg-dark-900 px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <RefreshCw size={15} className="animate-spin text-indigo-600 dark:text-indigo-400" />
+              <span>{formatDual("Hisobot va grafiklar tayyorlanmoqda...", "Отчет и графики подготавливаются...", "Preparing report and charts...")}</span>
             </div>
           </div>
         ) : (
@@ -1441,6 +1666,9 @@ export default function DirectorPage() {
             {reportError || formatDual('Tanlangan davr uchun hali real ma’lumotlar mavjud emas.', 'За выбранный период реальные данные отсутствуют.', 'No real records available for the selected period.')}
           </div>
         )}
+
+        {/* Modullar har doim darhol ko'rinadi (kutishsiz) */}
+        {renderOtherDepartmentsSection()}
       </div>
     )
   }
@@ -2639,148 +2867,7 @@ export default function DirectorPage() {
       {/* ========================================================================= */}
       {/* 4.5. QOLGAN BO'LIMLARGA TO'G'RIDAN-TO'G'RI KIRISH (LOGIN / PAROLSIZ) */}
       {/* ========================================================================= */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5 no-print">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-dark-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/20 shrink-0">
-              <Building2 size={20} />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-                {formatDual(
-                  "Boshqa bo'limlar (To'g'ridan-to'g'ri kirish)",
-                  "Остальные отделы (Прямой вход)",
-                  "Other Departments (Direct Access)"
-                )}
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {formatDual(
-                  "Direktor barcha bo'limlarga qayta login va parol kiritmasdan bevosita kirishi mumkin",
-                  "Директор может переходить во все отделы напрямую без повторного ввода логина и пароля",
-                  "Director can navigate directly to all departments without re-entering login or password"
-                )}
-              </p>
-            </div>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 self-start sm:self-auto shrink-0">
-            <ShieldCheck size={13} />
-            {formatDual("Login / parolsiz", "Без логина / пароля", "No re-login needed")}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-          {[
-            {
-              href: '/warehouse',
-              title: formatDual("Omborxona", "Склад", "Warehouse"),
-              subtitle: formatDual("Xomashyo va mahsulotlar ombori", "Склад сырья и продукции", "Raw materials & stock"),
-              icon: Package,
-              accent: "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20",
-            },
-            {
-              href: '/dashboard',
-              title: formatDual("Sifat Nazorati (QC)", "Контроль качества (QC)", "Quality Control"),
-              subtitle: formatDual("Aktlar, tekshiruvlar va laboratoriya", "Акты, проверки и лаборатория", "Acts, inspections & lab"),
-              icon: ClipboardCheck,
-              accent: "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20",
-            },
-            {
-              href: '/inspector',
-              title: formatDual("Sex Nazoratchisi", "Инспектор цеха", "Workshop Inspector"),
-              subtitle: formatDual("Liniya, sanitariya va nazorat", "Линии, санитария и контроль", "Lines, hygiene & checks"),
-              icon: ShieldCheck,
-              accent: "text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
-            },
-            {
-              href: '/supply',
-              title: formatDual("Ta'minot", "Снабжение", "Supply"),
-              subtitle: formatDual("Xaridlar, buyurtmalar va ta'minotchilar", "Закупки, заказы и поставщики", "Purchases, orders & suppliers"),
-              icon: Truck,
-              accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
-            },
-            {
-              href: '/sales',
-              title: formatDual("Savdo", "Продажи", "Sales"),
-              subtitle: formatDual("Mijozlar, sotuvlar va buyurtmalar", "Клиенты, продажи и заказы", "Clients, sales & orders"),
-              icon: TrendingUp,
-              accent: "text-teal-600 dark:text-teal-400 bg-teal-500/10 border-teal-500/20",
-            },
-            {
-              href: '/shop-report',
-              title: formatDual("Sex Hisoboti", "Отчет цеха", "Shop Report"),
-              subtitle: formatDual("Kunlik kirim-chiqim va jurnallar", "Дневной отчет и журналы", "Daily inflows, outputs & logs"),
-              icon: Factory,
-              accent: "text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
-            },
-            {
-              href: '/hr',
-              title: formatDual("Kadrlar (HR)", "Кадры (HR)", "Human Resources"),
-              subtitle: formatDual("Xodimlar, davomat va tibbiy ko'rik", "Сотрудники, табель и медосмотр", "Staff, attendance & medical"),
-              icon: Briefcase,
-              accent: "text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20",
-            },
-            {
-              href: '/kitchen',
-              title: formatDual("Oshxona", "Кухня", "Kitchen"),
-              subtitle: formatDual("Xodimlar oshxonasi va taomnoma", "Кухня персонала и меню", "Staff kitchen & meals"),
-              icon: Utensils,
-              accent: "text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/20",
-            },
-            {
-              href: '/degustatsiya',
-              title: formatDual("Degustatsiya", "Дегустация", "Degustation"),
-              subtitle: formatDual("Brakeraj va SanPiN jurnallari", "Бракераж и журналы СанПиН", "Brakerage & SanPiN logs"),
-              icon: UtensilsCrossed,
-              accent: "text-yellow-600 dark:text-yellow-400 bg-yellow-500/10 border-yellow-500/20",
-            },
-            {
-              href: '/security',
-              title: formatDual("Xavfsizlik", "Безопасность", "Security"),
-              subtitle: formatDual("Texnik xizmat va nosozliklar", "Техсервис и безопасность", "Maintenance & security"),
-              icon: ShieldAlert,
-              accent: "text-red-600 dark:text-red-400 bg-red-500/10 border-red-500/20",
-            },
-            {
-              href: '/documents',
-              title: formatDual("Elektron Hujjatlar", "Эл. Документы", "Digital Documents"),
-              subtitle: formatDual("Tasdiqlash, dalolatnoma va jadvallar", "Согласование, акты и таблицы", "Approvals, acts & sheets"),
-              icon: FileText,
-              accent: "text-violet-600 dark:text-violet-400 bg-violet-500/10 border-violet-500/20",
-            },
-            {
-              href: '/users',
-              title: formatDual("Tizim va Foydalanuvchilar", "Система и Пользователи", "System & Users"),
-              subtitle: formatDual("Akkauntlar, audit va zaxira nusxa", "Аккаунты, аудит и бэкап", "Accounts, audit & backups"),
-              icon: Users,
-              accent: "text-purple-600 dark:text-purple-400 bg-purple-500/10 border-purple-500/20",
-            },
-          ].map((dept) => {
-            const DeptIcon = dept.icon
-            return (
-              <Link
-                key={dept.href}
-                href={dept.href}
-                className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50/80 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 hover:border-indigo-400 dark:hover:border-indigo-500/60 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 hover:shadow-sm transition-all group"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${dept.accent}`}>
-                    <DeptIcon size={18} />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-indigo-700 dark:group-hover:text-indigo-300 truncate transition-colors">
-                      {dept.title}
-                    </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      {dept.subtitle}
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight size={16} className="text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 shrink-0 transition-all" />
-              </Link>
-            )
-          })}
-        </div>
-      </div>
+      {renderOtherDepartmentsSection()}
 
       {/* ========================================================================= */}
       {/* 5. DRILL-DOWN MODAL FOR DEPARTMENTS / AUDIT */}
@@ -3164,50 +3251,6 @@ export default function DirectorPage() {
                               <ChevronRight size={14} />
                             </button>
                           </div>
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-3">
-                        {formatDual("Ombor transferlari", "Складские перемещения", "Warehouse transfers")}:
-                      </h4>
-                      {filteredTransfers.length === 0 ? (
-                        <p className="text-slate-400 italic p-4 text-center">{formatDual("Transferlar yozuvi topilmadi", "Записи перемещений не найдены", "No transfer records found")}</p>
-                      ) : (
-                        <div className="border border-slate-200 dark:border-dark-700 rounded-2xl overflow-x-auto shadow-sm">
-                          <table className="w-full text-left">
-                            <thead className="bg-slate-50 dark:bg-dark-800 border-b border-slate-200 dark:border-dark-700 font-bold text-slate-600 dark:text-slate-300">
-                              <tr>
-                                <th className="p-3">{formatDual("Sana", "Дата", "Date")}</th>
-                                <th className="p-3">{formatDual("Mahsulot", "Продукт", "Product")}</th>
-                                <th className="p-3">{formatDual("Kim chiqardi", "Отпустил", "Issued by")}</th>
-                                <th className="p-3">{formatDual("Kim qabul qildi", "Принял", "Received by")}</th>
-                                <th className="p-3 text-center">{formatDual("Chiqarilgan", "Отпущено", "Issued")}</th>
-                                <th className="p-3 text-center">{formatDual("Qabul", "Принято", "Received")}</th>
-                                <th className="p-3 text-center">{formatDual("Farq", "Разница", "Discrepancy")}</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
-                              {filteredTransfers.map((tr: any) => (
-                                <tr key={tr.id} className="hover:bg-slate-50/50 dark:hover:bg-dark-800/40">
-                                  <td className="p-3 text-slate-500 whitespace-nowrap text-xs font-mono">{formatCleanDate(tr.createdAt)}</td>
-                                  <td className="p-3 font-bold text-slate-900 dark:text-white">{tr.product?.name || "-"}</td>
-                                  <td className="p-3 text-slate-700 dark:text-slate-300">{tr.issuedByName || "-"}</td>
-                                  <td className="p-3 text-slate-700 dark:text-slate-300">{tr.receivedByName || "-"}</td>
-                                  <td className="p-3 text-center font-mono">{tr.quantityRequested} {tr.product?.unit || 'kg'}</td>
-                                  <td className="p-3 text-center font-mono">{tr.quantityReceived || "-"} {tr.product?.unit || 'kg'}</td>
-                                  <td className="p-3 text-center font-mono">
-                                    {tr.quantityDifference ? (
-                                      <span className={tr.quantityDifference < 0 ? "text-red-500 font-bold" : "text-emerald-500 font-bold"}>
-                                        {tr.quantityDifference}
-                                      </span>
-                                    ) : "-"}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
                         </div>
                       )}
                     </div>

@@ -99,7 +99,7 @@ const navSections = [
     key: 'navTrade',
     title: "Savdo va Ta'minot",
     items: [
-      { key: 'sales', href: '/sales', icon: ShoppingCart, roles: ['ADMIN', 'DIRECTOR', 'SALES'] },
+      { key: 'sales', href: '/sales', icon: ShoppingCart, roles: ['ADMIN', 'SALES'] },
       { key: 'supply', href: '/supply', icon: Package, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE', 'QUALITY_CONTROL', 'ACCOUNTING'] },
       { key: 'orders', href: '/orders', icon: ShoppingCart, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE'] },
       { key: 'supplyShortages', href: '/supply/shortages', icon: AlertTriangle, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY'] },
@@ -125,12 +125,12 @@ const navSections = [
     title: 'Tizim va Boshqaruv',
     items: [
       { key: 'customTables', href: '/custom-tables', icon: Table2, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
-      { key: 'documents', href: '/documents', icon: FileSpreadsheet, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE', 'QUALITY_CONTROL', 'PRODUCTION'] },
+      { key: 'documents', href: '/documents', icon: FileSpreadsheet, roles: ['ADMIN', 'SUPPLY', 'WAREHOUSE', 'QUALITY_CONTROL', 'PRODUCTION'] },
       { key: 'reconciliation', href: '/admin/reconciliation', icon: ShieldAlert, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'users', href: '/users', icon: Users, roles: ['ADMIN', 'DIRECTOR', 'HR'] },
       { key: 'supervisors', href: '/supervisors', icon: UserCheck, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
       { key: 'chat', href: '/chat', icon: MessageSquare, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'INSPECTOR', 'SUPPLY', 'WAREHOUSE', 'PRODUCTION', 'HR', 'ACCOUNTING', 'ACCOUNTANT', 'KITCHEN', 'DEGUSTATION'] },
-      { key: 'security', href: '/security', icon: ShieldAlert, roles: ['ADMIN', 'DIRECTOR', 'SECURITY'] },
+      { key: 'security', href: '/security', icon: ShieldAlert, roles: ['ADMIN', 'SECURITY'] },
       { key: 'backup', href: '/backup', icon: Database, roles: ['ADMIN'] },
       { key: 'archive', href: '/archive', icon: Archive, roles: ['ADMIN', 'DIRECTOR'] },
     ]
