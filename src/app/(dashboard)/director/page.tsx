@@ -113,8 +113,42 @@ export interface WeekOption {
   to: string
 }
 
-const DIRECTOR_SKELETON_MAX_MS = 900
 const DIRECTOR_SESSION_CACHE_KEY = 'gp_director_snapshot_v1'
+
+const EMPTY_DIRECTOR_SHELL: any = {
+  hasData: true,
+  period: { from: null, to: '', today: '', future: false },
+  alerts: [],
+  kpis: {
+    arrivals: { totalKg: 0, acceptedKg: 0, rejectedKg: 0, rejectionRate: 0, totalCount: 0, rejectedCount: 0 },
+    warehouse: { totalInventoryKg: 0, totalInventoryDona: 0, primaryByUnit: {}, secondaryByUnit: {} },
+    production: { totalConsumedKg: 0, totalFinishedKg: 0, avgYieldPercent: 0, totalScrapKg: 0 },
+    defectAnalytics: { totalBrakKg: 0, actualDefectKg: 0, totalBrakDona: 0, naturalTechWasteKg: 0, defectRatePercent: 0 },
+    hr: { totalEmployees: 0, activeUsersWithActions: 0, roleBreakdown: {} },
+    debts: { totalSupplierDebtUzs: 0, totalOverdueDebtUzs: 0, indebtedSuppliersCount: 0 },
+    kitchen: { mealsCount: 0, latestMeal: null, totalFeedbacks: 0, satisfactionPercent: 0 },
+  },
+  operationsSummary: {
+    prixod: { items: [], count: 0 },
+    rasxod: { items: [], count: 0 },
+    brak: { items: [], count: 0 },
+    ombor: { items: [], count: 0 },
+  },
+  charts: {
+    dailyTrends: [],
+    productionDynamics: [],
+    defectsByStage: [],
+    inventoryStockCoverage: [],
+    supplierDebts: [],
+    productionPlanVsActual: { hasPlan: false, items: [] },
+    liveProductionOrders: [],
+    supplierPerformance: [],
+    stockDistribution: [],
+    shiftComparison: [],
+    employeeActivityChart: [],
+  },
+  details: {},
+}
 
 interface DirectorClientSnapshot {
   data: any
@@ -263,10 +297,10 @@ export default function DirectorPage() {
   const reportKey = JSON.stringify([period, dateHierarchy, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
   const initialSnapshot = useMemo(() => readDirectorClientSnapshot(reportKey), [reportKey])
   const [loading, setLoading] = useState(!initialSnapshot)
-  const [skeletonTimedOut, setSkeletonTimedOut] = useState(false)
   const [rawData, setData] = useState<any>(() => initialSnapshot?.data ?? null)
   const [dataKey, setDataKey] = useState(() => (initialSnapshot ? reportKey : ''))
-  const data = rawData
+  const hasLoadedData = Boolean(rawData)
+  const data = rawData || EMPTY_DIRECTOR_SHELL
   const requestVersion = useRef(0)
   const requestController = useRef<AbortController | null>(null)
   const lastDomainSigRef = useRef<string | null>(initialSnapshot?.depSig ?? null)
@@ -366,17 +400,6 @@ export default function DirectorPage() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [selectedAuditAction, closeActiveModal])
-
-  // Cap skeleton loading cleanly under 1 second so the dashboard never feels stuck behind pulse placeholders
-  useEffect(() => {
-    if (!loading || rawData) {
-      setSkeletonTimedOut(false)
-      return
-    }
-    setSkeletonTimedOut(false)
-    const timer = setTimeout(() => setSkeletonTimedOut(true), DIRECTOR_SKELETON_MAX_MS)
-    return () => clearTimeout(timer)
-  }, [loading, rawData, reportKey])
 
   // Fetch dashboard data (restores client cache instantly on page switch and decouples executive payload)
   const fetchData = async (forceFresh = false, silent = false) => {
@@ -1546,133 +1569,6 @@ export default function DirectorPage() {
     </div>
   )
 
-  if (!data) {
-    return (
-      <div className="space-y-6 max-w-7xl mx-auto pb-12">
-        {/* Styled Header & Interactive Period Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-dark-900 p-5 rounded-3xl border border-slate-200 dark:border-dark-750 shadow-sm no-print">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-black shadow-md shadow-indigo-600/20">
-              <Activity size={20} />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                {formatDual('Direktor Paneli', 'Панель Директора', 'Director Dashboard')}
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {formatDual('Zavod monitoringi', 'Мониторинг завода', 'Factory monitoring')}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link href="/director/dynamics" className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-dark-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-dark-800">
-              {formatDual('Zaxiralar balansi', 'Баланс запасов', 'Stock Balance')}
-            </Link>
-            <button
-              onClick={() => fetchData(true)}
-              disabled={loading}
-              className="p-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl transition-all"
-              title="Yangilash"
-            >
-              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-            </button>
-          </div>
-        </div>
-
-        <div className="bg-slate-100/80 dark:bg-dark-850 p-1.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 border border-slate-200 dark:border-dark-750 no-print">
-          <div className="flex items-center gap-1 overflow-x-auto">
-            {[
-              { id: 'today', label: formatDual('Bugun', 'Сегодня', 'Today') },
-              { id: 'week', label: formatDual('Hafta', 'Неделя', 'Week') },
-              { id: 'month', label: formatDual('Oy', 'Месяц', 'Month') },
-              { id: 'year', label: formatDual('Yil', 'Год', 'Year') },
-              { id: 'all', label: formatDual('Barchasi', 'Все', 'All') },
-              { id: 'custom', label: formatDual('Oraliq', 'Период', 'Custom') },
-            ].map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setPeriod(p.id as any)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                  period === p.id
-                    ? 'bg-white dark:bg-dark-900 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200 dark:border-dark-700'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          {period === 'year' && (
-            <select aria-label="Hisobot yili" value={selectedYear.year} onChange={(e) => setSelectedYear(availableYears.find((y) => y.year === Number(e.target.value))!)} className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl px-3 py-1.5 text-xs font-bold">
-              {availableYears.map((y) => <option key={y.year} value={y.year}>{y.label}</option>)}
-            </select>
-          )}
-          {period === 'month' && (
-            <select aria-label="Hisobot oyi" value={selectedMonth.yearMonth} onChange={(e) => setSelectedMonth(allYearMonths.find((m) => m.yearMonth === e.target.value)!)} className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl px-3 py-1.5 text-xs font-bold">
-              {allYearMonths.map((m) => <option key={m.yearMonth} value={m.yearMonth}>{m.labelUz}</option>)}
-            </select>
-          )}
-          {period === 'custom' && (
-            <div className="flex items-center gap-2">
-              <input type="date" aria-label="Boshlanish sanasi" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1 text-xs" />
-              <input type="date" aria-label="Tugash sanasi" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl px-2.5 py-1 text-xs" />
-            </div>
-          )}
-        </div>
-
-        {loading && !skeletonTimedOut ? (
-          <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Dashboard skeleton loading">
-            {/* KPI Skeleton Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {Array.from({ length: 4 }).map((_, idx) => (
-                <div key={idx} className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="h-3.5 w-24 rounded-lg bg-slate-200 dark:bg-dark-700" />
-                    <div className="h-9 w-9 rounded-2xl bg-slate-200 dark:bg-dark-700" />
-                  </div>
-                  <div className="h-7 w-36 rounded-xl bg-slate-200 dark:bg-dark-700" />
-                  <div className="h-3 w-28 rounded-lg bg-slate-100 dark:bg-dark-800" />
-                </div>
-              ))}
-            </div>
-
-            {/* Two-Column Operations & Charts Skeleton */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {Array.from({ length: 2 }).map((_, idx) => (
-                <div key={idx} className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 p-5 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="h-4 w-44 rounded-lg bg-slate-200 dark:bg-dark-700" />
-                    <div className="h-6 w-20 rounded-xl bg-slate-100 dark:bg-dark-800" />
-                  </div>
-                  <div className="h-44 w-full rounded-2xl bg-slate-100 dark:bg-dark-800" />
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="h-10 rounded-xl bg-slate-100 dark:bg-dark-800" />
-                    <div className="h-10 rounded-xl bg-slate-100 dark:bg-dark-800" />
-                    <div className="h-10 rounded-xl bg-slate-100 dark:bg-dark-800" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : loading ? (
-          <div className="rounded-2xl border border-indigo-200/70 dark:border-indigo-500/20 bg-white dark:bg-dark-900 px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
-            <div className="flex items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-              <RefreshCw size={15} className="animate-spin text-indigo-600 dark:text-indigo-400" />
-              <span>{formatDual("Hisobot va grafiklar tayyorlanmoqda...", "Отчет и графики подготавливаются...", "Preparing report and charts...")}</span>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 p-8 text-center text-sm text-slate-600 dark:text-slate-300" role={reportError ? 'alert' : 'status'}>
-            {reportError || formatDual('Tanlangan davr uchun hali real ma’lumotlar mavjud emas.', 'За выбранный период реальные данные отсутствуют.', 'No real records available for the selected period.')}
-          </div>
-        )}
-
-        {/* Modullar har doim darhol ko'rinadi (kutishsiz) */}
-        {renderOtherDepartmentsSection()}
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-enter">
       {/* ========================================================================= */}
@@ -2420,10 +2316,12 @@ export default function DirectorPage() {
                     />
                   </AreaChart>
                 </ResponsiveContainer>
-              ) : (
+              ) : hasLoadedData ? (
                 <div className="h-full flex items-center justify-center text-slate-400 text-xs">
                   {formatDual("Tanlangan davr uchun ishlab chiqarish dinamikasi mavjud emas", "Нет данных о производстве за период", "No production dynamics data")}
                 </div>
+              ) : (
+                <div className="h-full" />
               )}
             </div>
             <p className="text-[11px] text-slate-400 mt-2 text-right">
@@ -2522,10 +2420,12 @@ export default function DirectorPage() {
                     <Bar dataKey="storageKg" stackId="def" fill="#8b5cf6" radius={[4, 4, 0, 0]} animationDuration={400} animationEasing="ease-out" />
                   </BarChart>
                 </ResponsiveContainer>
-              ) : (
+              ) : hasLoadedData ? (
                 <div className="h-full flex items-center justify-center text-slate-400 text-xs">
                   {formatDual("Tanlangan davr uchun brak qaydlari mavjud emas", "Нет зарегистрированных актов о браке", "No defect records available")}
                 </div>
+              ) : (
+                <div className="h-full" />
               )}
             </div>
             <p className="text-[11px] text-slate-400 mt-2 text-right">
@@ -2632,10 +2532,12 @@ export default function DirectorPage() {
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
-              ) : (
+              ) : hasLoadedData ? (
                 <div className="h-full flex items-center justify-center text-slate-400 text-xs">
                   {formatDual("Zaxira qoplash muddati hisob-kitobi uchun ma'lumot yo'q", "Нет данных для расчета запасов", "No stock coverage data")}
                 </div>
+              ) : (
+                <div className="h-full" />
               )}
             </div>
             <p className="text-[11px] text-slate-400 mt-2 text-right">
@@ -2751,10 +2653,12 @@ export default function DirectorPage() {
                     <Bar dataKey="rejectedKg" fill="#ef4444" radius={[4, 4, 0, 0]} animationDuration={400} animationEasing="ease-out" />
                   </BarChart>
                 </ResponsiveContainer>
-              ) : (
+              ) : hasLoadedData ? (
                 <div className="h-full flex items-center justify-center text-slate-400 text-xs">
                   {formatDual("Tanlangan davr uchun ta'minotchilar bo'yicha ma'lumot yo'q", "Нет данных о поставках за выбранный период", "No supplier delivery data for selected period")}
                 </div>
+              ) : (
+                <div className="h-full" />
               )}
             </div>
             <p className="text-[11px] text-slate-400 mt-2 text-right">
@@ -2848,10 +2752,12 @@ export default function DirectorPage() {
                     <Bar dataKey="overdueUzs" stackId="debt" fill="#f59e0b" radius={[4, 4, 0, 0]} animationDuration={400} animationEasing="ease-out" />
                   </BarChart>
                 </ResponsiveContainer>
-              ) : (
+              ) : hasLoadedData ? (
                 <div className="h-full flex items-center justify-center text-slate-400 text-xs">
                   {formatDual("Qarzdorlik majburiyatlari mavjud emas", "Нет задолженности перед поставщиками", "No supplier debt records")}
                 </div>
+              ) : (
+                <div className="h-full" />
               )}
             </div>
             <p className="text-[11px] text-slate-400 mt-2 text-right">
