@@ -122,6 +122,16 @@ export function extractVerifiedActualProductionFromRecords(params: {
     outputs?: any
     balances?: any
   }>
+  liveOrders?: Array<{
+    id: string
+    date: string
+    status: string
+    actualOutput: number | null
+    productId?: number
+    productName: string
+    canonicalId: string
+    unit?: string
+  }>
   todayStr?: string
 }): ActualProductionEntry[] {
   const todayStr = params.todayStr || tashkentDate()
@@ -152,6 +162,7 @@ export function extractVerifiedActualProductionFromRecords(params: {
   }
 
   // 2. ShopExpense outputs (never use raw materials as finished output; never use cancelled/auto-generated empty reports)
+  const expenseCoveredKeys = new Set<string>()
   for (const e of params.expenses) {
     if (!e.date || e.date > todayStr) continue
     if (e.status && !['COMPLETED', 'APPROVED', 'RECORDED'].includes(String(e.status).toUpperCase())) continue
@@ -165,6 +176,9 @@ export function extractVerifiedActualProductionFromRecords(params: {
       const qty = realNumber(value)
       if (qty === null || qty <= 0) continue
       const meta = resolveProductMeta(name)
+      if (meta.canonicalId && meta.canonicalId !== 'unknown') {
+        expenseCoveredKeys.add(`${e.date}::${meta.canonicalId}`)
+      }
       entries.push({
         date: e.date,
         productId: null,
@@ -175,6 +189,26 @@ export function extractVerifiedActualProductionFromRecords(params: {
         source: `ShopExpense:${e.id}:outputs`,
       })
     }
+  }
+
+  // 3. Completed LiveProductionOrder records (auto-completed or manually saved), deduplicated against ShopExpense
+  for (const lo of params.liveOrders || []) {
+    if (lo.status !== 'COMPLETED' || lo.actualOutput === null || !Number.isFinite(lo.actualOutput) || lo.actualOutput <= 0) {
+      continue
+    }
+    if (!lo.date || lo.date > todayStr) continue
+    if (lo.canonicalId && lo.canonicalId !== 'unknown' && expenseCoveredKeys.has(`${lo.date}::${lo.canonicalId}`)) {
+      continue
+    }
+    entries.push({
+      date: lo.date,
+      productId: lo.productId ?? null,
+      canonicalId: lo.canonicalId,
+      productName: lo.productName,
+      quantity: lo.actualOutput,
+      unit: lo.unit || 'kg',
+      source: `LiveProductionOrder:${lo.id}`,
+    })
   }
 
   return entries

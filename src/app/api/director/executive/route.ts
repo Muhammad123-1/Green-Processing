@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { getCachedComputed } from '@/lib/erpCache'
 import { loadInventoryReport, loadRawInventorySource, inventoryProductBalances } from '@/lib/inventoryReportService'
 import { resolveReportPeriod, ReportInputError } from '@/lib/reportPeriod'
 import { sumKnown } from '@/lib/inventoryReport'
@@ -8,9 +9,6 @@ import { toNum } from '@/lib/shopReport'
 import { resolveProductMeta } from '@/lib/productTaxonomy'
 
 export const dynamic = 'force-dynamic'
-
-const EXEC_CACHE_TTL_MS = 60_000
-const execResponseCache = new Map<string, { payload: any; expiresAt: number }>()
 
 function norm(s: any): string {
   return String(s ?? '').trim().toLowerCase()
@@ -26,13 +24,12 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const forceFresh = searchParams.get('fresh') === '1' || searchParams.get('fresh') === 'true'
     const reportPeriod = resolveReportPeriod({ from: searchParams.get('dateFrom') || searchParams.get('from'), to: searchParams.get('dateTo') || searchParams.get('to'), period: searchParams.get('period') })
-    const cacheKey = `${reportPeriod.today}|${reportPeriod.from || ''}|${reportPeriod.to}`
-    if (!forceFresh) {
-      const cached = execResponseCache.get(cacheKey)
-      if (cached && cached.expiresAt > Date.now()) {
-        return NextResponse.json(cached.payload, { headers: { 'X-Director-Cache': 'HIT' } })
-      }
-    }
+    const cacheKey = `director:exec:${reportPeriod.today}|${reportPeriod.from || ''}|${reportPeriod.to}`
+
+    const { data: payload, hit, depSig } = await getCachedComputed(
+      cacheKey,
+      ['arrivals', 'expenses', 'acts', 'products', 'inspections', 'warehouse', 'director', 'operations'],
+      async () => {
 
     const dateFrom = reportPeriod.from || ''
     const dateTo = reportPeriod.to
@@ -901,9 +898,16 @@ export async function GET(req: NextRequest) {
       })),
       totalCount: productBalances.length,
     }
-    if (execResponseCache.size > 20) execResponseCache.clear()
-    execResponseCache.set(cacheKey, { payload, expiresAt: Date.now() + EXEC_CACHE_TTL_MS })
-    return NextResponse.json(payload)
+      return payload
+      },
+      { forceFresh, client: prisma }
+    )
+    return NextResponse.json(payload, {
+      headers: {
+        'X-Director-Cache': hit ? 'HIT' : 'MISS',
+        'X-Cache-Dep-Sig': depSig,
+      },
+    })
   } catch (error: any) {
     if (error instanceof ReportInputError) return NextResponse.json({ error: error.message }, { status: 400 })
     console.error('Executive overview error:', error)

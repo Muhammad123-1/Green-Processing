@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import {
   Factory,
   Settings2,
@@ -38,6 +38,13 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
 import ProductionPlanManager from '@/components/production/ProductionPlanManager'
 import ProductionWasteEntry from '@/components/production/ProductionWasteEntry'
+import DateHierarchyFilter, {
+  createInitialDateHierarchyValue,
+  DateHierarchyFilterValue,
+  getDateHierarchyEffectiveRange
+} from '@/components/director/DateHierarchyFilter'
+import { doesOutputMatchSelection, doesRawMaterialMatchSelection } from '@/lib/productionFilters'
+import { resolveLocalizedProductName } from '@/lib/productI18n'
 
 const tBase = {
   uz: {
@@ -199,6 +206,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
   } | null>(null)
   const [finishedGoodsPortfolio, setFinishedGoodsPortfolio] = useState<Array<{
     name: string
+    nameUz?: string
+    nameRu?: string
+    nameEn?: string
     totalKg: number
     totalTonnes: number
     percent: number
@@ -209,6 +219,8 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
   const [categoriesList, setCategoriesList] = useState<Array<{
     id: string
     nameUz: string
+    nameRu?: string
+    nameEn?: string
     totalKg: number
     totalTonnes: number
     percent: number
@@ -217,7 +229,16 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
   // Search & Filter states
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'IN_PROGRESS' | 'COMPLETED'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
-  const [dateFilter, setDateFilter] = useState('')
+  const [dateHierarchy, setDateHierarchy] = useState<DateHierarchyFilterValue>(() => ({
+    ...createInitialDateHierarchyValue(),
+    mode: 'all'
+  }))
+  const effectiveRange = useMemo(() => getDateHierarchyEffectiveRange(dateHierarchy), [dateHierarchy])
+  const [ordersLoading, setOrdersLoading] = useState(false)
+  const ordersAbortRef = useRef<AbortController | null>(null)
+  const hasLoadedOnceRef = useRef(false)
+  const lastProdSigRef = useRef<string | null>(null)
+  const ordersRef = useRef<any[]>([])
   const [selectedOrderModal, setSelectedOrderModal] = useState<any | null>(null)
   const [showBatchDetails, setShowBatchDetails] = useState<boolean>(false)
   const [expandedProductIndices, setExpandedProductIndices] = useState<Record<number, boolean>>({})
@@ -229,12 +250,15 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
   const openOrderModal = (o: any) => {
     setShowBatchDetails(false)
     setExpandedProductIndices({})
+    setManualCompleteQty(String(o.actualOutput || o.plannedOutput || ''))
     setSelectedOrderModal(o)
   }
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
+  const [dailyPlans, setDailyPlans] = useState<any[]>([])
+  const [manualCompleteQty, setManualCompleteQty] = useState('')
   const [showBomModal, setShowBomModal] = useState(false)
   const [showProdModal, setShowProdModal] = useState(false)
   const [showProcessModal, setShowProcessModal] = useState(false)
@@ -246,9 +270,13 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
   })
 
   const [prodForm, setProdForm] = useState({
+    productId: '',
+    planId: '',
     recipeId: '',
     plannedOutput: '',
     actualOutput: '',
+    durationMinutes: '',
+    linkToDailyPlan: true,
     lineName: '1-Liniya: Salat Yuvish & Kesish',
     supervisorName: '',
     workerPinCode: '',
@@ -273,69 +301,143 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     notes: ''
   })
 
-  useEffect(() => {
-    fetchData()
-  }, [])
+  const fetchOrdersForRange = useCallback(async (fromStr: string, toStr: string, isInitial = false, silent = false) => {
+    if (ordersAbortRef.current) {
+      ordersAbortRef.current.abort()
+    }
+    const controller = new AbortController()
+    ordersAbortRef.current = controller
 
-  async function fetchData() {
-    setLoading(true)
+    if (isInitial) {
+      setLoading(true)
+    } else if (!silent) {
+      setOrdersLoading(true)
+    }
+
     try {
-      const [resR, resP, resO, resQC] = await Promise.all([
-        fetch('/api/recipes'),
-        fetch('/api/products'),
-        fetch('/api/production?format=detailed'),
-        fetch('/api/inspector/process-logs')
-      ])
-      
-      if (resR.ok) setRecipes(await resR.json())
-      if (resP.ok) setProducts(await resP.json())
+      const qs = new URLSearchParams({ format: 'detailed' })
+      if (fromStr) qs.set('from', fromStr)
+      if (toStr) qs.set('to', toStr)
+
+      const resO = await fetch(`/api/production?${qs.toString()}`, {
+        cache: 'no-store',
+        signal: controller.signal
+      })
       if (resO.ok) {
+        const depSig = resO.headers.get('X-Cache-Dep-Sig')
+        if (depSig) lastProdSigRef.current = depSig
         const prodData = await resO.json()
+        if (controller.signal.aborted) return
         if (Array.isArray(prodData)) {
+          ordersRef.current = prodData
           setOrders(prodData)
         } else if (prodData && Array.isArray(prodData.orders)) {
+          ordersRef.current = prodData.orders
           setOrders(prodData.orders)
           if (prodData.summary) setProductionSummary(prodData.summary)
           if (prodData.categories) setCategoriesList(prodData.categories)
           if (prodData.byProduct) setFinishedGoodsPortfolio(prodData.byProduct)
+          if (Array.isArray(prodData.dailyPlans)) setDailyPlans(prodData.dailyPlans)
+          setSelectedOrderModal((prev: any) => {
+            if (!prev) return null
+            const updated = prodData.orders.find((x: any) => String(x.id) === String(prev.id))
+            return updated || prev
+          })
         }
       }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return
+      if (!silent) toast.error(l.msgError)
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false)
+        setOrdersLoading(false)
+        hasLoadedOnceRef.current = true
+      }
+    }
+  }, [l.msgError])
+
+  const fetchData = useCallback(async () => {
+    const isInitial = !hasLoadedOnceRef.current
+    try {
+      const [, resR, resP, resQC] = await Promise.all([
+        fetchOrdersForRange(effectiveRange.from, effectiveRange.to, isInitial),
+        fetch('/api/recipes'),
+        fetch('/api/products'),
+        fetch('/api/inspector/process-logs')
+      ])
+      if (resR.ok) setRecipes(await resR.json())
+      if (resP.ok) setProducts(await resP.json())
       if (resQC.ok) setProcessLogs(await resQC.json())
     } catch {
       toast.error(l.msgError)
-    } finally {
-      setLoading(false)
     }
-  }
+  }, [effectiveRange.from, effectiveRange.to, fetchOrdersForRange, l.msgError])
 
-  // Filtered orders with multi-level product & category matching
+  useEffect(() => {
+    if (!hasLoadedOnceRef.current) {
+      fetchData()
+    } else {
+      fetchOrdersForRange(effectiveRange.from, effectiveRange.to, false)
+    }
+  }, [effectiveRange.from, effectiveRange.to, fetchData, fetchOrdersForRange])
+
+  // Real-time background polling (10s): checks lightweight cache epochs first;
+  // re-fetches full production list only when affected domains change or an IN_PROGRESS order hits its cutoff.
+  useEffect(() => {
+    if (activeTab !== 'orders') return
+    const timer = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      const nowMs = Date.now()
+      const hasDueOrder = ordersRef.current.some(
+        (o: any) =>
+          o?.status === 'IN_PROGRESS' &&
+          ((o.estimatedFinishAt && new Date(o.estimatedFinishAt).getTime() <= nowMs) ||
+            (o.workdayCutoffAt && new Date(o.workdayCutoffAt).getTime() <= nowMs))
+      )
+      if (hasDueOrder) {
+        fetchOrdersForRange(effectiveRange.from, effectiveRange.to, false, true)
+        return
+      }
+      try {
+        const res = await fetch('/api/cache/epochs?domains=production,expenses,arrivals,products', {
+          cache: 'no-store',
+        })
+        if (!res.ok) return
+        const { signature } = await res.json()
+        if (signature && lastProdSigRef.current && signature !== lastProdSigRef.current) {
+          lastProdSigRef.current = signature
+          fetchOrdersForRange(effectiveRange.from, effectiveRange.to, false, true)
+        } else if (signature && !lastProdSigRef.current) {
+          lastProdSigRef.current = signature
+        }
+      } catch {}
+    }, 10_000)
+    return () => clearInterval(timer)
+  }, [activeTab, effectiveRange.from, effectiveRange.to, fetchOrdersForRange])
+
+  useEffect(() => {
+    return () => {
+      if (ordersAbortRef.current) ordersAbortRef.current.abort()
+    }
+  }, [])
+
+  // Filtered orders with single-product & category matching
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
       if (selectedCategory !== 'all') {
-        const filterNorm = selectedCategory.toLowerCase()
-        const matchesCategory =
-          o.category === selectedCategory ||
-          (Array.isArray(o.categories) && o.categories.includes(selectedCategory))
-        const matchesOutput = (o.allOutputs || []).some((out: any) => {
-          const outName = (out.name || '').toLowerCase()
-          if (filterNorm === 'tomato') return outName.includes('tomat') || outName.includes('pomidor')
-          if (filterNorm === 'iceberg') return outName.includes('aysberg') || outName.includes('айсберг')
-          if (filterNorm === 'coleslaw') return outName.includes('koul') || outName.includes('коул') || outName.includes('karam') || outName.includes('slou')
-          if (filterNorm === 'onion') return outName.includes('piyoz') || outName.includes('лук')
-          if (filterNorm === 'other') {
-            return !outName.includes('tomat') && !outName.includes('pomidor') && !outName.includes('aysberg') && !outName.includes('koul') && !outName.includes('slou') && !outName.includes('piyoz')
-          }
-          return outName.includes(filterNorm) || filterNorm.includes(outName)
-        })
-        const matchesPrimary = (o.productName || '').toLowerCase().includes(filterNorm)
-        if (!matchesCategory && !matchesOutput && !matchesPrimary) {
+        const hasMatchedOutput = (o.allOutputs || []).some((out: any) =>
+          doesOutputMatchSelection(out, selectedCategory)
+        )
+        const hasMatchedPrimary = doesOutputMatchSelection(
+          { name: o.productName || o.recipe?.outputProduct?.name || '' },
+          selectedCategory
+        )
+        if (!hasMatchedOutput && !hasMatchedPrimary) {
           return false
         }
       }
       if (statusFilter !== 'ALL' && o.status !== statusFilter) {
-        return false
-      }
-      if (dateFilter && o.date !== dateFilter) {
         return false
       }
       if (searchQuery.trim()) {
@@ -344,34 +446,68 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
         const matchOrder = (o.orderNumber || '').toLowerCase().includes(q)
         const matchLine = (o.lineName || '').toLowerCase().includes(q)
         const matchBatch = (o.finishedBatchCode || '').toLowerCase().includes(q) || (o.rawBatchCode || '').toLowerCase().includes(q) || (o.usedBatchesDisplay || '').toLowerCase().includes(q)
-        const matchOut = (o.allOutputs || []).some((out: any) => (out.name || '').toLowerCase().includes(q))
-        const matchMat = (o.allMaterials || []).some((m: any) => (m.name || '').toLowerCase().includes(q))
+        const matchOut = (o.allOutputs || []).some((out: any) => (out.name || '').toLowerCase().includes(q) || (out.nameRu || '').toLowerCase().includes(q) || (out.nameEn || '').toLowerCase().includes(q))
+        const matchMat = (o.allMaterials || []).some((m: any) => (m.name || '').toLowerCase().includes(q) || (m.nameRu || '').toLowerCase().includes(q) || (m.nameEn || '').toLowerCase().includes(q))
         if (!matchProduct && !matchOrder && !matchLine && !matchBatch && !matchOut && !matchMat) return false
       }
       return true
     })
-  }, [orders, selectedCategory, statusFilter, dateFilter, searchQuery])
+  }, [orders, selectedCategory, statusFilter, searchQuery])
+
+  // Scoped KPI summary for currently selected product / category & date range
+  const scopedKpiTotals = useMemo(() => {
+    if (selectedCategory === 'all' && statusFilter === 'ALL' && !searchQuery.trim()) {
+      return {
+        finishedTonnes: productionSummary?.totalFinishedGoodsTonnes ?? 0,
+        rawTonnes: productionSummary?.totalRawConsumedTonnes ?? 0,
+      }
+    }
+    let finKg = 0
+    let rawKg = 0
+    for (const o of filteredOrders) {
+      if (o.status === 'IN_PROGRESS') continue
+      const outs = (o.allOutputs || []).filter((out: any) => doesOutputMatchSelection(out, selectedCategory))
+      finKg += outs.reduce((s: number, out: any) => s + (Number(out.quantityKg) || 0), 0)
+      const mats = (o.rawMaterialsDetailed || []).filter((m: any) => doesRawMaterialMatchSelection(m, selectedCategory))
+      if (mats.length > 0) {
+        rawKg += mats.reduce((s: number, m: any) => s + (Number(m.quantityKg) || 0), 0)
+      } else if (selectedCategory === 'all') {
+        rawKg += Number(o.rawConsumedKg) || 0
+      }
+    }
+    return {
+      finishedTonnes: Math.round((finKg / 1000) * 10) / 10,
+      rawTonnes: Math.round((rawKg / 1000) * 10) / 10,
+    }
+  }, [selectedCategory, statusFilter, searchQuery, filteredOrders, productionSummary])
+
+  const getLocalizedCatName = useCallback((cat: { nameUz: string; nameRu?: string; nameEn?: string }) => {
+    if (lang === 'ru') return cat.nameRu || cat.nameUz
+    if (lang === 'en') return cat.nameEn || cat.nameUz
+    return cat.nameUz
+  }, [lang])
 
   const selectedFilterDisplay = useMemo(() => {
     if (selectedCategory === 'all') {
       return {
         name: formatDual("Barcha Mahsulotlar", "Все Продукты", "All Products"),
-        totalTonnes: productionSummary?.totalFinishedGoodsTonnes !== undefined ? productionSummary.totalFinishedGoodsTonnes : 871.2,
-        percent: 100
+        totalTonnes: productionSummary?.totalFinishedGoodsTonnes !== undefined ? productionSummary.totalFinishedGoodsTonnes : 0,
+        percent: (productionSummary?.totalFinishedGoodsTonnes || 0) > 0 ? 100 : 0
       }
     }
     const cat = categoriesList.find((c) => c.id === selectedCategory)
     if (cat) {
       return {
-        name: cat.nameUz,
+        name: getLocalizedCatName(cat),
         totalTonnes: cat.totalTonnes,
         percent: cat.percent
       }
     }
     const prod = finishedGoodsPortfolio.find((p) => p.name.toLowerCase() === selectedCategory.toLowerCase())
     if (prod) {
+      const pName = lang === 'ru' ? (prod.nameRu || prod.name) : lang === 'en' ? (prod.nameEn || prod.name) : (prod.nameUz || prod.name)
       return {
-        name: prod.name,
+        name: pName,
         totalTonnes: prod.totalTonnes,
         percent: prod.percent
       }
@@ -381,7 +517,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       totalTonnes: 0,
       percent: 0
     }
-  }, [selectedCategory, categoriesList, finishedGoodsPortfolio, productionSummary, formatDual])
+  }, [selectedCategory, categoriesList, finishedGoodsPortfolio, productionSummary, formatDual, getLocalizedCatName, lang])
 
   // 25 tadan bosqichma-bosqich yuklash va infinite scroll
   const {
@@ -393,7 +529,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     sentinelRef,
     loadMore,
     toggleShowAll
-  } = useInfiniteTable(filteredOrders, 25, [selectedCategory, statusFilter, dateFilter, searchQuery])
+  } = useInfiniteTable(filteredOrders, 25, [selectedCategory, statusFilter, effectiveRange.from, effectiveRange.to, searchQuery])
 
   const addMatRow = () => {
     setBomForm(prev => ({
@@ -442,7 +578,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
   }
 
   async function handleProduce() {
-    if (!prodForm.recipeId || !prodForm.plannedOutput) {
+    if ((!prodForm.productId && !prodForm.recipeId) || !prodForm.plannedOutput || Number(prodForm.plannedOutput) <= 0) {
       toast.error(l.msgFillAll)
       return
     }
@@ -451,15 +587,32 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       const res = await fetch('/api/production', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(prodForm)
+        body: JSON.stringify({
+          ...prodForm,
+          productId: prodForm.productId ? Number(prodForm.productId) : undefined,
+          recipeId: prodForm.recipeId ? Number(prodForm.recipeId) : undefined,
+          planId: prodForm.planId || undefined,
+          durationMinutes: prodForm.durationMinutes ? Number(prodForm.durationMinutes) : null,
+          deductInventory: false
+        })
       })
       if (res.ok) {
-        toast.success(l.msgSuccess)
+        toast.success(
+          formatDual(
+            "Buyurtma tizimga kiritildi (Jarayonda)! Direktor paneliga real vaqtda yuborildi.",
+            "Заказ запущен (В процессе)! Отображается у директора в реальном времени.",
+            "Order started (In Progress)! Visible on Director Dashboard in real-time."
+          )
+        )
         setShowProdModal(false)
         setProdForm({
+          productId: '',
+          planId: '',
           recipeId: '',
           plannedOutput: '',
           actualOutput: '',
+          durationMinutes: '',
+          linkToDailyPlan: true,
           lineName: '1-Liniya: Salat Yuvish & Kesish',
           supervisorName: '',
           workerPinCode: '',
@@ -471,6 +624,42 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       } else {
         const err = await res.json()
         toast.error(err.error || l.msgError)
+      }
+    } catch {
+      toast.error(l.msgError)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleCompleteOrder(order: any, actualQtyValue?: string) {
+    if (!order?.id) return
+    const qtyToSave = actualQtyValue && Number(actualQtyValue) > 0
+      ? Number(actualQtyValue)
+      : Number(order.actualOutput || order.plannedOutput || 0)
+    setSaving(true)
+    try {
+      const res = await fetch('/api/production', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: order.id,
+          actualOutput: qtyToSave > 0 ? qtyToSave : undefined
+        })
+      })
+      const json = await res.json()
+      if (res.ok) {
+        toast.success(
+          formatDual(
+            "Buyurtma 'Chiqarilgan' deb saqlandi!",
+            "Заказ сохранен со статусом 'Выпущено'!",
+            "Order saved as 'Completed'!"
+          )
+        )
+        setSelectedOrderModal(null)
+        fetchOrdersForRange(effectiveRange.from, effectiveRange.to, false)
+      } else {
+        toast.error(json.error || l.msgError)
       }
     } catch {
       toast.error(l.msgError)
@@ -545,27 +734,29 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
         </div>
       </div>
 
-      {/* Production Sub-Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-1.5 rounded-2xl shadow-xs">
-        {[
-          { id: 'orders' as const, label: formatDual('Ishlab chiqarish jarayoni', 'Выпуск продукции', 'Production Orders') },
-          { id: 'plans' as const, label: formatDual('Kunlik Reja (Plan)', 'Дневной план', 'Daily Production Plan') },
-          { id: 'waste' as const, label: formatDual('Brak va Texnologik Chiqindi', 'Брак и отходы', 'Defects & Tech Waste') },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeTab === tab.id
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-dark-800'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {/* Production Sub-Navigation Tabs (hidden for Director panel) */}
+      {!isDirector && (
+        <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-1.5 rounded-2xl shadow-xs">
+          {[
+            { id: 'orders' as const, label: formatDual('Ishlab chiqarish jarayoni', 'Выпуск продукции', 'Production Orders') },
+            { id: 'plans' as const, label: formatDual('Kunlik Reja (Plan)', 'Дневной план', 'Daily Production Plan') },
+            { id: 'waste' as const, label: formatDual('Brak va Texnologik Chiqindi', 'Брак и отходы', 'Defects & Tech Waste') },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                activeTab === tab.id
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-dark-800'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Tab Contents */}
       <div className="flex-1 relative">
@@ -573,12 +764,37 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
           <div className="p-16 flex items-center justify-center">
             <Loader2 className="animate-spin text-indigo-500" size={36} />
           </div>
-        ) : activeTab === 'plans' ? (
-          <ProductionPlanManager products={products} lang={lang} canEdit={canManagePlans} />
-        ) : activeTab === 'waste' ? (
+        ) : !isDirector && activeTab === 'plans' ? (
+          <ProductionPlanManager
+            products={products}
+            lang={lang}
+            canEdit={canManagePlans}
+            onStartProductionFromPlan={(plan) => {
+              setProdForm((prev) => ({
+                ...prev,
+                productId: String(plan.productId),
+                planId: plan.id,
+                recipeId: '',
+                plannedOutput: String(plan.plannedQuantity),
+                notes: plan.notes || '',
+                linkToDailyPlan: true,
+              }))
+              setShowProdModal(true)
+            }}
+          />
+        ) : !isDirector && activeTab === 'waste' ? (
           <ProductionWasteEntry products={products} lang={lang} userName={userName} />
         ) : (
           <div className="space-y-5">
+            {/* Oraliq muddat va Yil -> Oy -> Hafta -> Kun filtri (real DB ma'lumotlari bilan) */}
+            <DateHierarchyFilter
+              value={dateHierarchy}
+              onChange={(next) => setDateHierarchy(next)}
+              lang={lang}
+              allowAllOption
+              compact
+            />
+
             {/* Executive KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Total Finished Goods */}
@@ -593,10 +809,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
-                    {productionSummary?.totalFinishedGoodsTonnes !== undefined
-                      ? `${productionSummary.totalFinishedGoodsTonnes} tn`
-                      : '—'}
+                    {`${scopedKpiTotals.finishedTonnes} tn`}
                   </span>
+                  {ordersLoading && <Loader2 size={14} className="animate-spin text-indigo-500" />}
                 </div>
               </div>
 
@@ -612,10 +827,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
-                    {productionSummary?.totalRawConsumedTonnes !== undefined
-                      ? `${productionSummary.totalRawConsumedTonnes} tn`
-                      : '—'}
+                    {`${scopedKpiTotals.rawTonnes} tn`}
                   </span>
+                  {ordersLoading && <Loader2 size={14} className="animate-spin text-indigo-500" />}
                 </div>
               </div>
             </div>
@@ -646,9 +860,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <Filter size={13} className="text-indigo-500 dark:text-indigo-400" />
                   <span>
                     {formatDual(
-                      `Barcha ${finishedGoodsPortfolio.length > 0 ? finishedGoodsPortfolio.length : 14} tur mahsulot...`,
-                      `Все ${finishedGoodsPortfolio.length > 0 ? finishedGoodsPortfolio.length : 14} видов продукции...`,
-                      `All ${finishedGoodsPortfolio.length > 0 ? finishedGoodsPortfolio.length : 14} products...`
+                      `Barcha ${finishedGoodsPortfolio.length} tur mahsulot...`,
+                      `Все ${finishedGoodsPortfolio.length} видов продукции...`,
+                      `All ${finishedGoodsPortfolio.length} products...`
                     )}
                   </span>
                 </button>
@@ -657,12 +871,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
               {/* 1-Tugma Bilan Kategoriyalar */}
               <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
                 {(categoriesList.length > 0 ? categoriesList : [
-                  { id: 'all', nameUz: 'Barchasi', totalTonnes: 871.2, percent: 100 },
-                  { id: 'tomato', nameUz: 'Pomidor (Tomat)', totalTonnes: 412.1, percent: 47 },
-                  { id: 'iceberg', nameUz: 'Aysberg', totalTonnes: 345.4, percent: 40 },
-                  { id: 'coleslaw', nameUz: 'Koul Slou', totalTonnes: 85.2, percent: 10 },
-                  { id: 'onion', nameUz: 'Piyoz', totalTonnes: 26.0, percent: 3 },
-                  { id: 'other', nameUz: 'Boshqa mahsulotlar', totalTonnes: 2.4, percent: 0 }
+                  { id: 'all', nameUz: 'Barchasi', nameRu: 'Все', nameEn: 'All', totalKg: 0, totalTonnes: 0, percent: 0 }
                 ]).map((cat) => {
                   const isSelected = selectedCategory === cat.id
                   return (
@@ -676,7 +885,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                           : 'bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-dark-700'
                       }`}
                     >
-                      <span>{cat.nameUz}</span>
+                      <span>{getLocalizedCatName(cat)}</span>
                       <span className={`font-mono text-[10px] px-1.5 py-0.5 rounded-md ${
                         isSelected
                           ? 'bg-indigo-900/70 text-indigo-200'
@@ -698,7 +907,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                   <input
                     type="text"
-                    placeholder={formatDual("Mahsulot, liniya yoki partiya kodi bo'yicha qidirish...", "Поиск по продукту, линии или партии...", "Search product, line or batch...")}
+                    placeholder={formatDual("Mahsulot yoki partiya kodi bo'yicha qidirish...", "Поиск по продукту или партии...", "Search product or batch...")}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-750 rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-indigo-500 transition-colors"
@@ -706,22 +915,6 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   {searchQuery && (
                     <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white">
                       <X size={13} />
-                    </button>
-                  )}
-                </div>
-
-                {/* Date Filter */}
-                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-750 rounded-xl px-3 py-1.5">
-                  <Calendar size={14} className="text-slate-500 dark:text-slate-400" />
-                  <input
-                    type="date"
-                    value={dateFilter}
-                    onChange={(e) => setDateFilter(e.target.value)}
-                    className="bg-transparent text-xs text-slate-800 dark:text-white outline-none cursor-pointer"
-                  />
-                  {dateFilter && (
-                    <button onClick={() => setDateFilter('')} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                      <X size={12} />
                     </button>
                   )}
                 </div>
@@ -786,34 +979,49 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       <tr>
                         <td colSpan={6} className="p-16 text-center text-slate-500">
                           <Factory size={48} className="mx-auto text-slate-300 dark:text-dark-600 mb-3 opacity-40" />
-                          <p className="text-base font-bold text-slate-800 dark:text-white">{l.emptyOrdersTitle}</p>
-                          <p className="text-xs text-slate-400 mt-1">{l.emptyOrdersSub}</p>
+                          <p className="text-base font-bold text-slate-800 dark:text-white">
+                            {dateHierarchy.mode !== 'all'
+                              ? formatDual(
+                                  "Tanlangan davr uchun ma'lumotlar topilmadi.",
+                                  "Данные за выбранный период не найдены.",
+                                  "No records found for the selected period."
+                                )
+                              : l.emptyOrdersTitle}
+                          </p>
+                          <p className="text-xs text-slate-400 mt-1">
+                            {dateHierarchy.mode !== 'all'
+                              ? formatDual(
+                                  "Boshqa sana yoki oraliq muddatni tanlang.",
+                                  "Выберите другую дату или диапазон дат.",
+                                  "Select another date or custom range."
+                                )
+                              : l.emptyOrdersSub}
+                          </p>
                         </td>
                       </tr>
                     ) : (
                       displayedOrders.map((o) => {
                         const relevantOutputs = selectedCategory === 'all'
                           ? (o.allOutputs || [])
-                          : (o.allOutputs || []).filter((out: any) => {
-                              const outName = (out.name || '').toLowerCase()
-                              if (selectedCategory === 'tomato') return outName.includes('tomat') || outName.includes('pomidor')
-                              if (selectedCategory === 'iceberg') return outName.includes('aysberg') || outName.includes('айсберг')
-                              if (selectedCategory === 'coleslaw') return outName.includes('koul') || outName.includes('коул') || outName.includes('karam') || outName.includes('slou')
-                              if (selectedCategory === 'onion') return outName.includes('piyoz') || outName.includes('лук')
-                              return outName.includes(selectedCategory.toLowerCase())
-                            })
+                          : (o.allOutputs || []).filter((out: any) => doesOutputMatchSelection(out, selectedCategory))
+
+                        const relevantRawMaterials = selectedCategory === 'all'
+                          ? (o.rawMaterialsDetailed || [])
+                          : (o.rawMaterialsDetailed || []).filter((m: any) => doesRawMaterialMatchSelection(m, selectedCategory))
 
                         const finishedCount = selectedCategory === 'all'
                           ? (o.finishedProductCount ?? (o.allOutputs?.length || 0))
                           : relevantOutputs.length
 
-                        const rawCount = o.rawMaterialCount ?? (
-                          o.rawMaterialsDetailed?.length ||
-                          (o.rawMaterialBatches ? new Set(o.rawMaterialBatches.map((b: any) => b.name)).size : 0)
-                        )
+                        const rawCount = selectedCategory === 'all'
+                          ? (o.rawMaterialCount ?? (
+                              o.rawMaterialsDetailed?.length ||
+                              (o.rawMaterialBatches ? new Set(o.rawMaterialBatches.map((b: any) => b.name)).size : 0)
+                            ))
+                          : relevantRawMaterials.length
 
-                        const relevantQty = selectedCategory === 'all' || relevantOutputs.length === 0
-                          ? (o.actualOutput || o.plannedOutput || 0)
+                        const relevantQty = selectedCategory === 'all'
+                          ? (o.status === 'IN_PROGRESS' ? (o.plannedOutput || 0) : (o.actualOutput || o.plannedOutput || 0))
                           : relevantOutputs.reduce((sum: number, r: any) => sum + (Number(r.quantityKg) || 0), 0)
 
                         return (
@@ -824,7 +1032,12 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                           >
                             {/* Sana */}
                             <td className="p-4 font-mono font-bold text-slate-900 dark:text-white text-xs">
-                              {o.date || (o.createdAt ? o.createdAt.slice(0, 10) : '—')}
+                              <div>{o.date || (o.createdAt ? o.createdAt.slice(0, 10) : '—')}</div>
+                              {o.isLiveOrder && (
+                                <div className="text-[10px] text-indigo-500 font-semibold mt-0.5">
+                                  {o.orderNumber}
+                                </div>
+                              )}
                             </td>
 
                             {/* Tayyor Mahsulot (faqat xil soni) */}
@@ -839,7 +1052,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                               <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs bg-emerald-50 dark:bg-dark-800/90 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-dark-700 whitespace-nowrap">
                                 {relevantQty >= 1000
                                   ? `${(relevantQty / 1000).toFixed(2)} tn`
-                                  : `${Math.round(relevantQty).toLocaleString()} kg`}
+                                  : `${Math.round(relevantQty * 10) / 10} kg`}
                               </span>
                             </td>
 
@@ -852,31 +1065,56 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
 
                             {/* Holat */}
                           <td className="p-4 text-center">
-                            {o.status === 'IN_PROGRESS' ? (
-                              <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 px-2.5 py-1 rounded-full text-xs font-bold animate-pulse">
-                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                                {formatDual("Jarayonda", "В процессе", "In Progress")}
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 rounded-full text-xs font-bold">
-                                <CheckCircle2 size={13} />
-                                {formatDual("Chiqarilgan", "Выпущено", "Completed")}
-                              </span>
-                            )}
+                            <div className="inline-flex flex-col items-center gap-1">
+                              {o.status === 'IN_PROGRESS' ? (
+                                <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 px-2.5 py-1 rounded-full text-xs font-bold animate-pulse">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                                  {formatDual("Jarayonda", "В процессе", "In Progress")}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 rounded-full text-xs font-bold">
+                                  <CheckCircle2 size={13} />
+                                  {formatDual("Chiqarilgan", "Выпущено", "Completed")}
+                                </span>
+                              )}
+                              {o.autoCompleted && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-dark-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-dark-700">
+                                  {o.completionReason === 'END_OF_WORKDAY_AUTOSAVE'
+                                    ? formatDual("Avto-save (ish kuni)", "Автосохр. (конец дня)", "Auto-saved (EOD)")
+                                    : formatDual("Avto-tugatildi", "Автозавершено", "Auto-completed")}
+                                </span>
+                              )}
+                            </div>
                           </td>
 
-                          {/* Batafsil tugmasi */}
+                          {/* Batafsil / Chiqarildi tugmalari */}
                           <td className="p-4 text-center">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                openOrderModal(o)
-                              }}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-white bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:hover:bg-indigo-600/30 border border-indigo-200 dark:border-indigo-500/20 transition-colors"
-                            >
-                              <Eye size={13} />
-                            </button>
+                            <div className="inline-flex items-center justify-center gap-1.5">
+                              {!isDirector && o.status === 'IN_PROGRESS' && o.isLiveOrder && (
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleCompleteOrder(o)
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors whitespace-nowrap"
+                                  title={formatDual("Chiqarildi deb saqlash", "Сохранить как выпущено", "Save as Completed")}
+                                >
+                                  {formatDual("Chiqarildi", "Выпущено", "Complete")}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  openOrderModal(o)
+                                }}
+                                className="px-2.5 py-1 rounded-lg text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-white bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:hover:bg-indigo-600/30 border border-indigo-200 dark:border-indigo-500/20 transition-colors"
+                              >
+                                <Eye size={13} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       )
@@ -998,7 +1236,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {categoriesList
                     .filter((c) => c.id !== 'all')
-                    .filter((c) => !productModalSearch.trim() || c.nameUz.toLowerCase().includes(productModalSearch.toLowerCase()))
+                    .filter((c) => !productModalSearch.trim() || getLocalizedCatName(c).toLowerCase().includes(productModalSearch.toLowerCase()))
                     .map((cat) => {
                       const isSel = selectedCategory === cat.id
                       return (
@@ -1017,7 +1255,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                         >
                           <div className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-indigo-500" />
-                            <span className="font-bold text-xs text-slate-900 dark:text-white">{cat.nameUz}</span>
+                            <span className="font-bold text-xs text-slate-900 dark:text-white">{getLocalizedCatName(cat)}</span>
                           </div>
                           <div className="font-mono text-xs">
                             <span className="font-black text-indigo-600 dark:text-indigo-300">{cat.totalTonnes} tn</span>
@@ -1036,9 +1274,14 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 </span>
                 <div className="space-y-1.5">
                   {finishedGoodsPortfolio
-                    .filter((p) => !productModalSearch.trim() || p.name.toLowerCase().includes(productModalSearch.toLowerCase()))
+                    .filter((p) => {
+                      if (!productModalSearch.trim()) return true
+                      const q = productModalSearch.toLowerCase()
+                      return (p.name || '').toLowerCase().includes(q) || (p.nameRu || '').toLowerCase().includes(q) || (p.nameEn || '').toLowerCase().includes(q)
+                    })
                     .map((p, idx) => {
                       const isSel = selectedCategory.toLowerCase() === p.name.toLowerCase()
+                      const pDisplay = lang === 'ru' ? (p.nameRu || p.name) : lang === 'en' ? (p.nameEn || p.name) : (p.nameUz || p.name)
                       return (
                         <button
                           key={idx}
@@ -1055,7 +1298,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                         >
                           <div className="flex items-center gap-2">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                            <span className="font-medium text-xs text-slate-200">{p.name}</span>
+                            <span className="font-medium text-xs text-slate-800 dark:text-slate-200">{pDisplay}</span>
                           </div>
                           <div className="font-mono text-xs">
                             <span className="font-bold text-emerald-400">{p.totalTonnes} tn</span>
@@ -1083,7 +1326,29 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       )}
 
       {/* Read-Only Modal: Order Detail Drill-down */}
-      {selectedOrderModal && (
+      {selectedOrderModal && (() => {
+        const modalOutputs = selectedCategory === 'all'
+          ? (selectedOrderModal.allOutputs || [])
+          : (selectedOrderModal.allOutputs || []).filter((out: any) => doesOutputMatchSelection(out, selectedCategory))
+        const modalRawMaterials = selectedCategory === 'all'
+          ? (selectedOrderModal.rawMaterialsDetailed || [])
+          : (selectedOrderModal.rawMaterialsDetailed || []).filter((m: any) => doesRawMaterialMatchSelection(m, selectedCategory))
+
+        const modalTotalOutputKg = selectedCategory === 'all'
+          ? (selectedOrderModal.status === 'IN_PROGRESS'
+              ? (selectedOrderModal.plannedOutput || 0)
+              : (selectedOrderModal.actualOutput || selectedOrderModal.plannedOutput || 0))
+          : Math.round(modalOutputs.reduce((s: number, o: any) => s + (Number(o.quantityKg) || 0), 0) * 10) / 10
+
+        const modalTotalRawKg = selectedCategory === 'all'
+          ? (selectedOrderModal.rawConsumedKg || 0)
+          : Math.round(modalRawMaterials.reduce((s: number, m: any) => s + (Number(m.quantityKg) || 0), 0) * 10) / 10
+
+        const modalYieldPercent = modalTotalRawKg > 0
+          ? Math.round((modalTotalOutputKg / modalTotalRawKg) * 1000) / 10
+          : (selectedOrderModal.yieldPercent || 0)
+
+        return (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm animate-enter"
           onClick={() => setSelectedOrderModal(null)}
@@ -1099,7 +1364,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <Factory size={20} />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-lg font-black text-slate-900 dark:text-white font-mono">{selectedOrderModal.orderNumber}</h2>
                     {selectedOrderModal.status === 'IN_PROGRESS' ? (
                       <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 px-2.5 py-0.5 rounded-full text-xs font-bold animate-pulse">
@@ -1110,6 +1375,18 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       <span className="inline-flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-0.5 rounded-full text-xs font-bold">
                         <CheckCircle2 size={13} />
                         {formatDual("Chiqarilgan", "Выпущено", "Completed")}
+                      </span>
+                    )}
+                    {selectedOrderModal.autoCompleted && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-dark-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-dark-700">
+                        {selectedOrderModal.completionReason === 'END_OF_WORKDAY_AUTOSAVE'
+                          ? formatDual("Ish kuni yakuni avto-save", "Автосохр. в конце дня", "Auto-saved (End of Day)")
+                          : formatDual("Avtomatik tugatildi", "Автозавершено", "Auto-completed")}
+                      </span>
+                    )}
+                    {selectedCategory !== 'all' && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
+                        {formatDual("Filtr:", "Фильтр:", "Filter:")} {selectedFilterDisplay.name}
                       </span>
                     )}
                   </div>
@@ -1128,14 +1405,53 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
 
             {/* Content */}
             <div className="p-6 space-y-5 overflow-y-auto custom-scrollbar">
+              {/* Inline Manual Save Action for IN_PROGRESS orders (non-director) */}
+              {!isDirector && selectedOrderModal.status === 'IN_PROGRESS' && selectedOrderModal.isLiveOrder && (
+                <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/25 border border-blue-200 dark:border-blue-800/40 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs">
+                    <div className="font-bold text-blue-900 dark:text-blue-200">
+                      {formatDual("Buyurtma hozir ishlab chiqarish jarayonida", "Заказ сейчас в процессе производства", "Order is currently in progress")}
+                    </div>
+                    <div className="text-[11px] text-blue-700 dark:text-blue-300/80 mt-0.5">
+                      {formatDual(
+                        "Tugallangach 'Chiqarildi' deb saqlang; aks holda ish kuni oxirida tizim avtomatik saqlaydi.",
+                        "По завершении сохраните как 'Выпущено'; иначе система автосохранит в конце рабочего дня.",
+                        "Save as 'Completed' when finished; otherwise the system auto-saves at end of workday."
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="0.1"
+                      step="0.1"
+                      value={manualCompleteQty}
+                      onChange={(e) => setManualCompleteQty(e.target.value)}
+                      placeholder="kg"
+                      className="w-24 rounded-xl border border-blue-200 dark:border-blue-700 bg-white dark:bg-dark-900 px-3 py-1.5 font-mono font-bold text-xs text-slate-900 dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleCompleteOrder(selectedOrderModal, manualCompleteQty)}
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
+                    >
+                      {formatDual("Chiqarildi (Saqlash)", "Сохранить (Выпущено)", "Save as Completed")}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Summary Metrics */}
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="bg-slate-50 dark:bg-dark-850 p-3 rounded-2xl border border-slate-200 dark:border-dark-750">
                   <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-0.5">
-                    {formatDual("Umumiy Chiqish", "Общий Выпуск", "Total Output")}
+                    {selectedOrderModal.status === 'IN_PROGRESS'
+                      ? formatDual("Reja Chiqish", "План. выпуск", "Planned Output")
+                      : formatDual("Umumiy Chiqish", "Общий Выпуск", "Total Output")}
                   </span>
                   <span className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                    {(selectedOrderModal.actualOutput || selectedOrderModal.plannedOutput || 0).toLocaleString()} kg
+                    {modalTotalOutputKg.toLocaleString()} kg
                   </span>
                 </div>
                 <div className="bg-slate-50 dark:bg-dark-850 p-3 rounded-2xl border border-slate-200 dark:border-dark-750">
@@ -1143,7 +1459,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     {formatDual("Sarflangan Xomashyo", "Расход сырья", "Raw Consumed")}
                   </span>
                   <span className="text-lg sm:text-xl font-black text-amber-600 dark:text-amber-400 font-mono">
-                    {(selectedOrderModal.rawConsumedKg || 0).toLocaleString()} kg
+                    {modalTotalRawKg.toLocaleString()} kg
                   </span>
                 </div>
                 <div className="bg-slate-50 dark:bg-dark-850 p-3 rounded-2xl border border-slate-200 dark:border-dark-750">
@@ -1151,7 +1467,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     {formatDual("Chiqish Normasi", "Норма выхода", "Yield Rate")}
                   </span>
                   <span className="text-lg sm:text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
-                    {selectedOrderModal.yieldPercent || 0}%
+                    {modalYieldPercent}%
                   </span>
                 </div>
               </div>
@@ -1165,21 +1481,21 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       {formatDual("Tayyor Mahsulotlar", "Готовая продукция", "Finished Products")}
                     </span>
                     <span className="text-[11px] text-slate-400 font-mono">
-                      ({(selectedOrderModal.allOutputs || []).length} {formatDual("xil", "видов", "types")})
+                      ({modalOutputs.length} {formatDual("xil", "видов", "types")})
                     </span>
                   </span>
                   <span className="text-xs font-mono font-black text-emerald-600 dark:text-emerald-400">
-                    {(selectedOrderModal.actualOutput || selectedOrderModal.plannedOutput || 0).toLocaleString()} kg
+                    {modalTotalOutputKg.toLocaleString()} kg
                   </span>
                 </div>
 
-                {(selectedOrderModal.allOutputs || []).length === 0 ? (
+                {modalOutputs.length === 0 ? (
                   <div className="text-xs text-slate-500 italic p-3 bg-slate-50 dark:bg-dark-850 rounded-2xl border border-slate-200 dark:border-dark-750">
-                    {formatDual("Tayyor mahsulot chiqishi qayd etilmagan", "Выпуск готовой продукции не зафиксирован", "No finished outputs recorded")}
+                    {formatDual("Tanlangan mahsulot bo'yicha chiqish qayd etilmagan", "Выпуск по выбранному продукту не зафиксирован", "No finished outputs recorded for selection")}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {(selectedOrderModal.allOutputs || []).map((out: any, idx: number) => {
+                    {modalOutputs.map((out: any, idx: number) => {
                       const outLabel =
                         lang === 'ru'
                           ? (out.nameRu || out.name)
@@ -1223,17 +1539,17 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       {formatDual("Ishlatilgan Xomashyo va FIFO Partiyalar", "Использованное сырье и партии FIFO", "Raw Materials & FIFO Batch Allocations")}
                     </span>
                     <span className="text-[11px] text-slate-400 font-mono">
-                      ({(selectedOrderModal.rawMaterialsDetailed?.length ?? (selectedOrderModal.rawMaterialBatches ? new Set(selectedOrderModal.rawMaterialBatches.map((b: any) => b.name)).size : 0))} {formatDual("xil", "видов", "types")})
+                      ({modalRawMaterials.length} {formatDual("xil", "видов", "types")})
                     </span>
                   </span>
                   <span className="text-xs font-mono font-black text-amber-600 dark:text-amber-400">
-                    {(selectedOrderModal.rawConsumedKg || 0).toLocaleString()} kg
+                    {modalTotalRawKg.toLocaleString()} kg
                   </span>
                 </div>
 
-                {selectedOrderModal.rawMaterialsDetailed && selectedOrderModal.rawMaterialsDetailed.length > 0 ? (
+                {modalRawMaterials.length > 0 ? (
                   <div className="space-y-2.5">
-                    {selectedOrderModal.rawMaterialsDetailed.map((mat: any, mIdx: number) => {
+                    {modalRawMaterials.map((mat: any, mIdx: number) => {
                       const matLabel =
                         lang === 'ru'
                           ? (mat.nameRu || mat.name)
@@ -1301,7 +1617,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       )
                     })}
                   </div>
-                ) : selectedOrderModal.rawMaterialBatches && selectedOrderModal.rawMaterialBatches.length > 0 ? (
+                ) : selectedOrderModal.rawMaterialBatches && selectedOrderModal.rawMaterialBatches.length > 0 && selectedCategory === 'all' ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {selectedOrderModal.rawMaterialBatches.map((inp: any, iIdx: number) => (
                       <div
@@ -1340,7 +1656,8 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
             </div>
           </div>
         </div>
-      )}
+        )
+      })()}
 
       {/* Modal: New Production Order */}
       {!isDirector && showProdModal && (
@@ -1362,21 +1679,72 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
             </div>
             
             <div className="p-4 sm:p-6 space-y-4">
+              {/* Today's Kunlik Reja quick-pick */}
+              {dailyPlans.length > 0 && (
+                <div className="bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-800/40 rounded-2xl p-3 space-y-2">
+                  <span className="text-[11px] font-bold uppercase text-indigo-700 dark:text-indigo-300 block">
+                    {formatDual("Kunlik Rejadan tanlash (avto-bog'lash):", "Выбрать из дневного плана:", "Pick from Daily Plan:")}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {dailyPlans.slice(0, 8).map((pl: any) => {
+                      const active = prodForm.planId === pl.id
+                      return (
+                        <button
+                          key={pl.id}
+                          type="button"
+                          onClick={() =>
+                            setProdForm((prev) => ({
+                              ...prev,
+                              planId: pl.id,
+                              productId: String(pl.productId),
+                              plannedOutput: String(pl.plannedQuantity),
+                              notes: pl.notes || prev.notes,
+                            }))
+                          }
+                          className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all ${
+                            active
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-white dark:bg-dark-900 text-slate-700 dark:text-slate-200 border-indigo-200 dark:border-indigo-800/50 hover:border-indigo-400'
+                          }`}
+                        >
+                          {resolveLocalizedProductName({ productId: pl.productId, rawName: pl.productName, lang })} ({pl.plannedQuantity} {pl.unit})
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">{l.selectBOM} <span className="text-indigo-600 dark:text-indigo-400">*</span></label>
-                <select 
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
+                  {formatDual("Tayyor Mahsulot", "Готовый продукт", "Finished Product")} <span className="text-indigo-600 dark:text-indigo-400">*</span>
+                </label>
+                <select
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 dark:text-white text-sm"
-                  value={prodForm.recipeId}
-                  onChange={e => setProdForm(prev => ({...prev, recipeId: e.target.value}))}
+                  value={prodForm.productId}
+                  onChange={(e) => {
+                    const nextPid = e.target.value
+                    const matchedPlan = dailyPlans.find((pl: any) => String(pl.productId) === nextPid)
+                    setProdForm((prev) => ({
+                      ...prev,
+                      productId: nextPid,
+                      planId: matchedPlan ? matchedPlan.id : '',
+                      plannedOutput: matchedPlan && !prev.plannedOutput ? String(matchedPlan.plannedQuantity) : prev.plannedOutput,
+                    }))
+                  }}
                 >
                   <option value="">{l.select}</option>
-                  {recipes.map(r => <option key={r.id} value={r.id}>{r.outputProduct?.name} (Norma: {r.baseYieldQty} {r.outputProduct?.unit})</option>)}
+                  {products.map((p: any) => (
+                    <option key={p.id} value={p.id}>
+                      {resolveLocalizedProductName({ productId: p.id, rawName: p.name, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, lang })} ({p.unit})
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">{l.planQty} <span className="text-indigo-600 dark:text-indigo-400">*</span></label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">{l.planQty} (kg) <span className="text-indigo-600 dark:text-indigo-400">*</span></label>
                   <input 
                     type="number" 
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-lg font-black text-indigo-600 dark:text-indigo-400 focus:ring-2 focus:ring-indigo-500 outline-none text-center font-mono"
@@ -1387,14 +1755,20 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">{l.actualQty}</label>
-                  <input 
-                    type="number" 
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-lg font-black text-emerald-600 dark:text-emerald-400 focus:ring-2 focus:ring-emerald-500 outline-none text-center font-mono"
-                    placeholder="0.0" min="0.1" step="0.1"
-                    value={prodForm.actualOutput}
-                    onChange={e => setProdForm(prev => ({...prev, actualOutput: e.target.value}))}
-                  />
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
+                    {formatDual("Avto-tugash vaqti (daq)", "Автозавершение (мин)", "Auto-complete (min)")}
+                  </label>
+                  <select
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-white"
+                    value={prodForm.durationMinutes}
+                    onChange={(e) => setProdForm((prev) => ({ ...prev, durationMinutes: e.target.value }))}
+                  >
+                    <option value="">{formatDual("Ish kuni yakunida avto-save", "Автосохранение в конце дня", "Auto-save at end of workday")}</option>
+                    <option value="30">{formatDual("30 daqiqadan keyin", "Через 30 минут", "In 30 minutes")}</option>
+                    <option value="60">{formatDual("1 soatdan keyin", "Через 1 час", "In 1 hour")}</option>
+                    <option value="120">{formatDual("2 soatdan keyin", "Через 2 часа", "In 2 hours")}</option>
+                    <option value="240">{formatDual("4 soatdan keyin", "Через 4 часа", "In 4 hours")}</option>
+                  </select>
                 </div>
               </div>
 

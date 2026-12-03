@@ -3,6 +3,10 @@
     {
       "path": "/api/shop-report/auto-archive",
       "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cache/refresh",
+      "schedule": "0 19 * * 0"
     }
   ]
 }

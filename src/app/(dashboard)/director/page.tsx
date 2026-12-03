@@ -224,6 +224,8 @@ export default function DirectorPage() {
   const data = rawData
   const requestVersion = useRef(0)
   const requestController = useRef<AbortController | null>(null)
+  const lastDomainSigRef = useRef<string | null>(null)
+  const liveOrdersRef = useRef<any[]>([])
   const [reportError, setReportError] = useState<string | null>(null)
 
   // Drill-down modal state
@@ -317,14 +319,19 @@ export default function DirectorPage() {
   }, [selectedAuditAction, closeActiveModal])
 
   // Fetch dashboard data
-  const fetchData = async (forceFresh = false) => {
+  const fetchData = async (forceFresh = false, silent = false) => {
     if (period === 'custom' && (!customFrom || !customTo)) return
     const version = ++requestVersion.current
     requestController.current?.abort()
     const controller = new AbortController()
     requestController.current = controller
-    setLoading(true); setReportError(null)
-    setSelectedProduct(null); setSelectedOperationItem(null); setChartDrillModal(null)
+    if (!silent) {
+      setLoading(true)
+      setReportError(null)
+      setSelectedProduct(null)
+      setSelectedOperationItem(null)
+      setChartDrillModal(null)
+    }
     try {
       const { from: effFrom, to: effTo } = getEffectiveRange()
       const apiPeriod = period === 'hierarchy' ? (dateHierarchy.mode === 'all' ? 'all' : 'custom') : period
@@ -351,6 +358,9 @@ export default function DirectorPage() {
       const json = await res.json()
       if (!res.ok || !execRes.ok) throw new Error(json.error || 'Hisobot yuklanmadi')
       if (version !== requestVersion.current) return
+      const depSig = res.headers.get('X-Cache-Dep-Sig')
+      if (depSig) lastDomainSigRef.current = depSig
+      liveOrdersRef.current = Array.isArray(json?.charts?.liveProductionOrders) ? json.charts.liveProductionOrders : []
       setData(json); setDataKey(reportKey)
 
       if (execRes && execRes.ok) {
@@ -364,15 +374,46 @@ export default function DirectorPage() {
         setExecutiveProductBalances(json.operationsSummary.ombor.items)
       }
     } catch (err: any) {
-      if (!controller.signal.aborted && version === requestVersion.current) { setReportError(err.message); toast.error(err.message) }
+      if (!controller.signal.aborted && version === requestVersion.current && !silent) { setReportError(err.message); toast.error(err.message) }
     } finally {
-      if (version === requestVersion.current) setLoading(false)
+      if (version === requestVersion.current && !silent) setLoading(false)
     }
   }
 
   useEffect(() => {
     fetchData()
     return () => requestController.current?.abort()
+  }, [period, dateHierarchy, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
+
+  // Real-time background refresh (10s): polls ONLY lightweight cache epoch check first;
+  // re-fetches full director data only when a domain actually changed or an IN_PROGRESS order is due.
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      const nowMs = Date.now()
+      const hasDueLiveOrder = liveOrdersRef.current.some(
+        (lo: any) =>
+          lo?.status === 'IN_PROGRESS' &&
+          ((lo.estimatedFinishAt && new Date(lo.estimatedFinishAt).getTime() <= nowMs) ||
+            (lo.workdayCutoffAt && new Date(lo.workdayCutoffAt).getTime() <= nowMs))
+      )
+      if (hasDueLiveOrder) {
+        fetchData(false, true)
+        return
+      }
+      try {
+        const res = await fetch('/api/cache/epochs', { cache: 'no-store' })
+        if (!res.ok) return
+        const { signature } = await res.json()
+        if (signature && lastDomainSigRef.current && signature !== lastDomainSigRef.current) {
+          lastDomainSigRef.current = signature
+          fetchData(false, true)
+        } else if (signature && !lastDomainSigRef.current) {
+          lastDomainSigRef.current = signature
+        }
+      } catch {}
+    }, 10_000)
+    return () => clearInterval(timer)
   }, [period, dateHierarchy, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
 
   // Lazy load archive events for director modal
@@ -459,6 +500,7 @@ export default function DirectorPage() {
   }, [charts.inventoryStockCoverage, directorLang])
   const supplierDebts: any[] = charts.supplierDebts || []
   const productionPlanVsActual: any = charts.productionPlanVsActual || { hasPlan: false, items: [] }
+  const liveProductionOrders: any[] = charts.liveProductionOrders || []
   const supplierPerformance: any[] = charts.supplierPerformance || []
   const operationsSummary = data?.operationsSummary
 
@@ -1709,6 +1751,114 @@ export default function DirectorPage() {
         </div>
       )}
       </div>
+
+      {/* ========================================================================= */}
+      {/* 3.2 REAL-TIME ISHLAB CHIQARISH JARAYONI (BUYURTMALAR VA KUNLIK REJA) */}
+      {/* ========================================================================= */}
+      {liveProductionOrders.length > 0 && (
+        <div className="bg-white dark:bg-dark-900 border-2 border-indigo-500/25 rounded-3xl p-5 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                <Factory size={18} />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>
+                    {formatDual(
+                      "Real vaqtda ishlab chiqarish jarayoni",
+                      "Производство в реальном времени",
+                      "Live Production Status"
+                    )}
+                  </span>
+                  {liveProductionOrders.some((lo) => lo.status === 'IN_PROGRESS') && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 animate-pulse">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                      {liveProductionOrders.filter((lo) => lo.status === 'IN_PROGRESS').length}{' '}
+                      {formatDual("jarayonda", "в процессе", "in progress")}
+                    </span>
+                  )}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  {formatDual(
+                    "Kunlik reja asosida kiritilgan buyurtmalar (tugagach yoki ish kuni yakunida avto-saqlanadi)",
+                    "Заказы по дневному плану (автосохранение по завершении или в конце рабочего дня)",
+                    "Orders linked to Daily Plan (auto-completed when finished or at end of workday)"
+                  )}
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/production"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 text-xs font-bold border border-indigo-200 dark:border-indigo-800/50"
+            >
+              <span>{formatDual("Ishlab chiqarishga o'tish", "Перейти в производство", "Open Production")}</span>
+              <ChevronRight size={14} />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {liveProductionOrders.slice(0, 6).map((lo: any) => {
+              const prodLabel =
+                directorLang === 'ru'
+                  ? (lo.nameRu || lo.productName)
+                  : directorLang === 'en'
+                    ? (lo.nameEn || lo.productName)
+                    : (lo.nameUz || lo.productName)
+              const isProg = lo.status === 'IN_PROGRESS'
+              return (
+                <div
+                  key={lo.id}
+                  className={`p-3.5 rounded-2xl border space-y-2 ${
+                    isProg
+                      ? 'bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/50'
+                      : 'bg-slate-50 dark:bg-dark-850 border-slate-200 dark:border-dark-750'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-bold text-slate-500">{lo.orderNumber} · {lo.date}</span>
+                    {isProg ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 animate-pulse">
+                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                        {formatDual("Jarayonda", "В процессе", "In Progress")}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 size={11} />
+                        {formatDual("Chiqarilgan", "Выпущено", "Completed")}
+                        {lo.autoCompleted ? ` (${formatDual("Avto", "Авто", "Auto")})` : ''}
+                      </span>
+                    )}
+                  </div>
+                  <div className="font-black text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                    {prodLabel}
+                  </div>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-500">
+                      {formatDual("Reja:", "План:", "Plan:")}{' '}
+                      <b className="font-mono text-slate-800 dark:text-slate-200">
+                        {Number(lo.plannedOutput || 0).toLocaleString()} {lo.unit || 'kg'}
+                      </b>
+                    </span>
+                    {!isProg && (
+                      <span className="text-emerald-600 dark:text-emerald-400 font-bold font-mono">
+                        {formatDual("Chiqdi:", "Выход:", "Actual:")} {Number(lo.actualOutput || lo.plannedOutput || 0).toLocaleString()} {lo.unit || 'kg'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-200/70 dark:border-dark-800">
+                    <span className="truncate">{lo.supervisorName || lo.createdBy || '—'}</span>
+                    <span className="flex items-center gap-1 font-mono shrink-0">
+                      <Clock size={10} />
+                      {lo.startedAt ? new Date(lo.startedAt).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' }) : '—'}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {data.hasData === false ? (
         <div

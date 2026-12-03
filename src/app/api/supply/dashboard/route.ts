@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
-import { getSupplyDashboardCache, setSupplyDashboardCache } from '@/lib/supplyDashboardCache'
+import { getCachedSupplyDashboard } from '@/lib/supplyDashboardCache'
 import { matchSyrye12Key, getLatestSyryeClosingBalances, toNum } from '@/lib/shopReport'
 import { matchNonSyryeGroupKey } from '@/lib/fifoSync'
 import { getProductName } from '@/lib/productTranslation'
@@ -40,21 +40,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const forceFresh = request.nextUrl.searchParams.get('fresh') === 'true'
+    const freshParam = request.nextUrl.searchParams.get('fresh')
+    const forceFresh = freshParam === 'true' || freshParam === '1'
 
-    // Return instant cached data when fresh
-    if (!forceFresh) {
-      const cached = getSupplyDashboardCache()
-      if (cached) {
-        return NextResponse.json(cached, {
-          headers: {
-            'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
-            'X-Cache': 'HIT',
-          },
-        })
-      }
-    }
-
+    const { data: responsePayload, hit } = await getCachedSupplyDashboard(async () => {
     // 1. Parallel fetch of pruned product, supplier, order, arrival and shop expense records
     const [products, suppliers, rawOrders, arrivals, expenses] = await Promise.all([
       prisma.product.findMany({
@@ -537,12 +526,13 @@ export async function GET(request: NextRequest) {
       suppliers,
     }
 
-    setSupplyDashboardCache(responsePayload)
+    return responsePayload
+    }, forceFresh)
 
     return NextResponse.json(responsePayload, {
       headers: {
-        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
-        'X-Cache': 'MISS',
+        'Cache-Control': 'no-store',
+        'X-Cache': hit ? 'HIT' : 'MISS',
       },
     })
   } catch (error) {

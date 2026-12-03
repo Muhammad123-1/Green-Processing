@@ -10,11 +10,25 @@ import { resolveProductMeta, ProductMeta } from '@/lib/productTaxonomy'
 import { resolveAllProductNames } from '@/lib/productI18n'
 import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
 import { summarizeWarehouseTotals } from '@/lib/warehouseStockMetrics'
+import { ALL_CACHE_DOMAINS, getCachedComputed } from '@/lib/erpCache'
+import { reconcileAndAutoCompleteLiveOrders } from '@/lib/productionLiveOrderService'
+import {
+  calculatePlanVsActual,
+  extractVerifiedActualProductionFromRecords,
+  loadDailyProductionPlans,
+} from '@/lib/productionPlanService'
 
 export const dynamic = 'force-dynamic'
 
-const DIRECTOR_CACHE_TTL_MS = 60_000
-const directorResponseCache = new Map<string, { payload: any; expiresAt: number }>()
+function hasOverdueLiveOrder(liveOrders: any[], nowMs = Date.now()): boolean {
+  if (!Array.isArray(liveOrders)) return false
+  for (const lo of liveOrders) {
+    if (!lo || lo.status !== 'IN_PROGRESS') continue
+    if (lo.estimatedFinishAt && new Date(lo.estimatedFinishAt).getTime() <= nowMs) return true
+    if (lo.workdayCutoffAt && new Date(lo.workdayCutoffAt).getTime() <= nowMs) return true
+  }
+  return false
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,15 +49,9 @@ export async function GET(request: NextRequest) {
     const maxRejectThreshold = parseFloat(searchParams.get('maxRejectThreshold') || '10') // %
 
     const reportPeriod = resolveReportPeriod({ from, to, period })
-    const cacheKey = `${reportPeriod.today}|${period}|${reportPeriod.from || ''}|${reportPeriod.to}|${discrepancyThreshold}|${minYieldThreshold}|${maxRejectThreshold}`
-    if (!forceFresh) {
-      const cached = directorResponseCache.get(cacheKey)
-      if (cached && cached.expiresAt > Date.now()) {
-        return NextResponse.json(cached.payload, {
-          headers: { 'X-Director-Cache': 'HIT' },
-        })
-      }
-    }
+    const cacheKey = `director:main:${reportPeriod.today}|${period}|${reportPeriod.from || ''}|${reportPeriod.to}|${discrepancyThreshold}|${minYieldThreshold}|${maxRejectThreshold}`
+
+    const computeDirectorPayload = async (bypassRawCache: boolean) => {
 
     const now = new Date()
     const startDate = reportPeriod.startInstant
@@ -76,8 +84,8 @@ export async function GET(request: NextRequest) {
       mealLogs,
       dailyChecklists,
     ] = await Promise.all([
-      loadInventoryReport(reportPeriod, { forceFresh }),
-      loadRawInventorySource(forceFresh),
+      loadInventoryReport(reportPeriod, { forceFresh: bypassRawCache }),
+      loadRawInventorySource(bypassRawCache),
       prisma.user.findMany({
         select: {
           id: true,
@@ -188,6 +196,26 @@ export async function GET(request: NextRequest) {
     const shopArrivals = rawSource.arrivals.filter((a) => inStringRange(a.date)).slice().sort((a, b) => b.date.localeCompare(a.date))
     const incomingActs = rawSource.acts.filter((a) => inStringRange(a.actDate))
     const shopExpenses = rawSource.expenses.filter((e) => inStringRange(e.date)).slice().sort((a, b) => b.date.localeCompare(a.date))
+
+    const [{ orders: allLiveProductionOrders }, dailyProductionPlans] = await Promise.all([
+      reconcileAndAutoCompleteLiveOrders({ shopExpenses: rawSource.expenses }),
+      loadDailyProductionPlans(),
+    ])
+    const planById = new Map(dailyProductionPlans.map((p) => [p.id, p]))
+    const liveProductionOrders = allLiveProductionOrders
+      .filter((lo) => lo.status === 'IN_PROGRESS' || lo.date === reportPeriod.today || inStringRange(lo.date))
+      .sort((a, b) => {
+        if (a.status === 'IN_PROGRESS' && b.status !== 'IN_PROGRESS') return -1
+        if (b.status === 'IN_PROGRESS' && a.status !== 'IN_PROGRESS') return 1
+        return b.startedAt.localeCompare(a.startedAt)
+      })
+      .map((lo) => {
+        const linkedPlan = lo.planId ? planById.get(lo.planId) : null
+        return {
+          ...lo,
+          planTargetQty: linkedPlan?.plannedQuantity ?? null,
+        }
+      })
 
     // Product config lookup by normalized name
     const productConfigMap = new Map<string, (typeof products)[0]>()
@@ -1439,23 +1467,64 @@ export async function GET(request: NextRequest) {
     const totalSupplierDebtUzs = supplierDebts.reduce((sum, s) => sum + s.totalDebtUzs, 0)
     const totalOverdueDebtUzs = supplierDebts.reduce((sum, s) => sum + s.overdueUzs, 0)
 
-    // CHART 5: PRODUCTION PLAN VS ACTUAL
+    // CHART 5: PRODUCTION PLAN VS ACTUAL (linked to real DailyProductionPlans + LiveOrders + ShopExpenses)
     const topCategories = Array.from(categoryOutputMap.entries())
       .sort((a, b) => b[1].boxes - a[1].boxes)
       .slice(0, 5)
 
-    const productionPlanVsActual = {
-      hasPlan: false,
-      message: "Tasdiqlangan ishlab chiqarish rejasi (ProductionPlan) kiritilmagan",
-      items: topCategories.map(([catName, val]) => ({
-        product: catName,
-        plannedKg: 0,
-        actualKg: Math.round(val.kg),
-        actualBoxes: Math.round(val.boxes),
-        deviationKg: Math.round(val.kg),
-        completionPercent: 0,
-        status: 'NO_PLAN',
-      })),
+    const planFrom = reportPeriod.from || (dailyProductionPlans.length > 0 ? dailyProductionPlans.reduce((m, p) => (p.planDate < m ? p.planDate : m), reportPeriod.today) : reportPeriod.today)
+    const planTo = reportPeriod.requestedTo || reportPeriod.today
+    const scopedPlans = dailyProductionPlans.filter(
+      (p) => p.status === 'ACTIVE' && p.planDate >= planFrom && p.planDate <= planTo
+    )
+
+    let productionPlanVsActual: any
+    if (scopedPlans.length > 0) {
+      const planActuals = extractVerifiedActualProductionFromRecords({
+        orders: [],
+        expenses: shopExpenses,
+        liveOrders: allLiveProductionOrders,
+        todayStr: reportPeriod.today,
+      })
+      const pvaSummary = calculatePlanVsActual({
+        plans: dailyProductionPlans,
+        actuals: planActuals,
+        from: planFrom,
+        to: planTo,
+        todayStr: reportPeriod.today,
+        productsCatalog: products,
+        translationCatalog,
+      })
+      productionPlanVsActual = {
+        hasPlan: true,
+        message: null,
+        items: pvaSummary.rows.slice(0, 8).map((r) => ({
+          product: r.nameUz,
+          nameUz: r.nameUz,
+          nameRu: r.nameRu,
+          nameEn: r.nameEn,
+          plannedKg: Math.round(r.comparablePlanQty || r.plannedQty),
+          actualKg: Math.round(r.actualQty || 0),
+          actualBoxes: 0,
+          deviationKg: Math.round(r.variance || 0),
+          completionPercent: Math.round(r.achievementPercent || 0),
+          status: r.status,
+        })),
+      }
+    } else {
+      productionPlanVsActual = {
+        hasPlan: false,
+        message: "Tasdiqlangan ishlab chiqarish rejasi (ProductionPlan) kiritilmagan",
+        items: topCategories.map(([catName, val]) => ({
+          product: catName,
+          plannedKg: 0,
+          actualKg: Math.round(val.kg),
+          actualBoxes: Math.round(val.boxes),
+          deviationKg: Math.round(val.kg),
+          completionPercent: 0,
+          status: 'NO_PLAN',
+        })),
+      }
     }
 
     // CHART 6: SUPPLIER DELIVERY PERFORMANCE & QUALITY
@@ -1981,6 +2050,7 @@ export async function GET(request: NextRequest) {
         inventoryStockCoverage,
         supplierDebts,
         productionPlanVsActual,
+        liveProductionOrders,
         supplierPerformance,
         stockDistribution,
         shiftComparison,
@@ -2121,12 +2191,31 @@ export async function GET(request: NextRequest) {
       },
     }
 
-    if (directorResponseCache.size > 20) {
-      directorResponseCache.clear()
+      return payload
     }
-    directorResponseCache.set(cacheKey, { payload, expiresAt: Date.now() + DIRECTOR_CACHE_TTL_MS })
 
-    return NextResponse.json(payload)
+    let cachedResult = await getCachedComputed(
+      cacheKey,
+      ALL_CACHE_DOMAINS,
+      () => computeDirectorPayload(forceFresh),
+      { forceFresh, client: prisma }
+    )
+
+    if (!forceFresh && cachedResult.hit && hasOverdueLiveOrder(cachedResult.data?.charts?.liveProductionOrders)) {
+      cachedResult = await getCachedComputed(
+        cacheKey,
+        ALL_CACHE_DOMAINS,
+        () => computeDirectorPayload(true),
+        { forceFresh: true, client: prisma }
+      )
+    }
+
+    return NextResponse.json(cachedResult.data, {
+      headers: {
+        'X-Director-Cache': cachedResult.hit ? 'HIT' : 'MISS',
+        'X-Cache-Dep-Sig': cachedResult.depSig,
+      },
+    })
   } catch (error: any) {
     if (error instanceof ReportInputError) return NextResponse.json({ error: error.message }, { status: 400 })
     console.error('Error fetching director dashboard stats:', error)

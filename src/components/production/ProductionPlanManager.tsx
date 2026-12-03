@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useState } from 'react'
-import { Calendar, CheckCircle2, Edit3, Loader2, Plus, Save, Trash2, X } from 'lucide-react'
+import { Calendar, CheckCircle2, Edit3, Loader2, Play, Plus, Save, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { tashkentDate } from '@/lib/reportPeriod'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
@@ -33,9 +33,10 @@ interface Props {
   products: ProductOption[]
   lang: string
   canEdit: boolean
+  onStartProductionFromPlan?: (plan: PlanRecord) => void
 }
 
-export default function ProductionPlanManager({ products, lang, canEdit }: Props) {
+export default function ProductionPlanManager({ products, lang, canEdit, onStartProductionFromPlan }: Props) {
   const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
   const [planDate, setPlanDate] = useState(() => tashkentDate())
   const [productId, setProductId] = useState<string>('')
@@ -44,6 +45,7 @@ export default function ProductionPlanManager({ products, lang, canEdit }: Props
   const [notes, setNotes] = useState<string>('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [plans, setPlans] = useState<PlanRecord[]>([])
+  const [liveOrders, setLiveOrders] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -65,6 +67,7 @@ export default function ProductionPlanManager({ products, lang, canEdit }: Props
       const json = await res.json()
       if (res.ok && json.success) {
         setPlans(json.plans || [])
+        setLiveOrders(json.liveOrders || [])
       }
     } catch {
       toast.error(t('Rejalarni yuklashda xatolik', 'Ошибка загрузки планов', 'Failed to load plans'))
@@ -279,13 +282,23 @@ export default function ProductionPlanManager({ products, lang, canEdit }: Props
                   <th className="p-3.5">{t('Sana', 'Дата', 'Date')}</th>
                   <th className="p-3.5">{t('Mahsulot', 'Продукт', 'Product')}</th>
                   <th className="p-3.5 text-right">{t('Reja miqdori', 'План', 'Planned')}</th>
+                  <th className="p-3.5 text-center">{t('Holat', 'Статус', 'Status')}</th>
                   <th className="p-3.5">{t('Kiritgan', 'Автор', 'Created by')}</th>
                   <th className="p-3.5">{t('Izoh', 'Примечание', 'Note')}</th>
                   {canEdit && <th className="p-3.5 text-right">{t('Amallar', 'Действия', 'Actions')}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
-                {plans.map((p) => (
+                {plans.map((p) => {
+                  const matchedOrders = liveOrders.filter(
+                    (lo) => lo.planId === p.id || (lo.date === p.planDate && lo.productId === p.productId)
+                  )
+                  const inProg = matchedOrders.some((lo) => lo.status === 'IN_PROGRESS')
+                  const completedQty = matchedOrders
+                    .filter((lo) => lo.status === 'COMPLETED')
+                    .reduce((sum, lo) => sum + (Number(lo.actualOutput ?? lo.plannedOutput) || 0), 0)
+                  const allAutoSaved = completedQty > 0 && matchedOrders.some((lo) => lo.autoCompleted)
+                  return (
                   <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-dark-800/40">
                     <td className="p-3.5 font-mono font-bold text-slate-800 dark:text-slate-200">{p.planDate}</td>
                     <td className="p-3.5 font-bold text-slate-900 dark:text-white">
@@ -294,11 +307,39 @@ export default function ProductionPlanManager({ products, lang, canEdit }: Props
                     <td className="p-3.5 text-right font-mono font-black text-indigo-600 dark:text-indigo-400">
                       {p.plannedQuantity.toLocaleString()} {p.unit}
                     </td>
+                    <td className="p-3.5 text-center">
+                      {inProg ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 animate-pulse">
+                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                          {t('Jarayonda', 'В процессе', 'In Progress')}
+                        </span>
+                      ) : completedQty > 0 ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                          {t('Chiqarilgan', 'Выпущено', 'Completed')} ({completedQty.toLocaleString()} {p.unit})
+                          {allAutoSaved ? ` · ${t('Avto', 'Авто', 'Auto')}` : ''}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-dark-800 text-slate-500 dark:text-slate-400">
+                          {t('Rejada', 'В плане', 'Planned')}
+                        </span>
+                      )}
+                    </td>
                     <td className="p-3.5 text-slate-500">{p.updatedBy || p.createdBy || '—'}</td>
                     <td className="p-3.5 text-slate-500">{p.notes || '—'}</td>
                     {canEdit && (
                       <td className="p-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          {onStartProductionFromPlan && (
+                            <button
+                              type="button"
+                              onClick={() => onStartProductionFromPlan(p)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold transition-colors"
+                              title={t('Ishlab chiqarishni boshlash', 'Начать производство', 'Start production')}
+                            >
+                              <Play size={11} fill="currentColor" />
+                              <span>{t('Boshlash', 'Начать', 'Start')}</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
@@ -324,7 +365,8 @@ export default function ProductionPlanManager({ products, lang, canEdit }: Props
                       </td>
                     )}
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>

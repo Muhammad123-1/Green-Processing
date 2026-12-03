@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/app/actions/auth'
 import { prisma } from '@/lib/prisma'
+import { getCachedComputed } from '@/lib/erpCache'
 import { resolveProductMeta } from '@/lib/productTaxonomy'
 import { resolveReportPeriod, tashkentDate, ReportInputError } from '@/lib/reportPeriod'
 import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
@@ -11,6 +12,7 @@ import {
   loadDailyProductionPlans,
   saveDailyProductionPlans,
 } from '@/lib/productionPlanService'
+import { reconcileAndAutoCompleteLiveOrders } from '@/lib/productionLiveOrderService'
 import { randomUUID } from 'node:crypto'
 
 export const dynamic = 'force-dynamic'
@@ -44,6 +46,8 @@ export async function GET(request: NextRequest) {
       period: periodParam,
     })
 
+    const forceFreshParam = searchParams.get('fresh')
+    const forceFresh = forceFreshParam === '1' || forceFreshParam === 'true'
     const todayStr = resolved.today
     const effectiveFrom = resolved.from || `${todayStr.slice(0, 7)}-01`
     const effectiveTo = resolved.requestedTo
@@ -57,75 +61,143 @@ export async function GET(request: NextRequest) {
 
     const yearNum = Number(effectiveFrom.slice(0, 4))
     const monthNum = Number(effectiveFrom.slice(5, 7))
+    const cacheKey = `production:plans:${todayStr}:${effectiveFrom}:${effectiveTo}:${resolved.to}:${groupByChart}`
 
-    const [plans, orders, expenses, products, translationCatalog] = await Promise.all([
-      loadDailyProductionPlans(),
-      prisma.productionOrder.findMany({
-        where: {
-          createdAt: {
-            ...(resolved.startInstant ? { gte: resolved.startInstant } : {}),
-            lt: resolved.endExclusive,
-          },
-        },
-        include: {
-          recipe: {
-            include: {
-              outputProduct: { select: { id: true, name: true, unit: true } },
+    const computePlansPayload = async (bypassSubCaches: boolean) => {
+      const [{ data: plans }, orders, { data: expenses }, { data: products }, { data: translationCatalog }] = await Promise.all([
+        getCachedComputed(
+          'slice:production:dailyPlans',
+          ['production'],
+          () => loadDailyProductionPlans(),
+          { forceFresh: bypassSubCaches, client: prisma }
+        ),
+        prisma.productionOrder.findMany({
+          where: {
+            createdAt: {
+              ...(resolved.startInstant ? { gte: resolved.startInstant } : {}),
+              lt: resolved.endExclusive,
             },
           },
-        },
-      }),
-      prisma.shopExpense.findMany({
-        where: {
-          date: {
-            gte: effectiveFrom,
-            lte: resolved.to,
+          include: {
+            recipe: {
+              include: {
+                outputProduct: { select: { id: true, name: true, unit: true } },
+              },
+            },
           },
-        },
-        select: { id: true, date: true, outputs: true, balances: true },
-      }),
-      prisma.product.findMany({
-        where: { isActive: true },
-        select: { id: true, name: true, unit: true, type: true },
-        orderBy: { name: 'asc' },
-      }),
-      loadProductTranslationCatalog(),
-    ])
+        }),
+        getCachedComputed(
+          `slice:plans:expenses:${effectiveFrom}:${resolved.to}`,
+          ['expenses'],
+          () =>
+            prisma.shopExpense.findMany({
+              where: {
+                date: {
+                  gte: effectiveFrom,
+                  lte: resolved.to,
+                },
+              },
+              select: { id: true, date: true, outputs: true, balances: true, createdAt: true, updatedAt: true, editedAt: true },
+            }),
+          { forceFresh: bypassSubCaches, client: prisma }
+        ),
+        getCachedComputed(
+          'slice:plans:activeProducts',
+          ['products'],
+          () =>
+            prisma.product.findMany({
+              where: { isActive: true },
+              select: { id: true, name: true, unit: true, type: true },
+              orderBy: { name: 'asc' },
+            }),
+          { forceFresh: bypassSubCaches, client: prisma }
+        ),
+        getCachedComputed(
+          'slice:shared:translationCatalog',
+          ['products'],
+          () => loadProductTranslationCatalog(),
+          { forceFresh: bypassSubCaches, client: prisma }
+        ),
+      ])
 
-    const actuals = extractVerifiedActualProductionFromRecords({
-      orders,
-      expenses,
-      todayStr,
-    })
+      const { orders: liveOrders } = await reconcileAndAutoCompleteLiveOrders({ shopExpenses: expenses })
 
-    const summary = calculatePlanVsActual({
-      plans,
-      actuals,
-      from: effectiveFrom,
-      to: effectiveTo,
-      todayStr,
-      groupByChart,
-      year: yearNum,
-      month: monthNum,
-      productsCatalog: products,
-      translationCatalog,
-    })
+      const actuals = extractVerifiedActualProductionFromRecords({
+        orders,
+        expenses,
+        liveOrders,
+        todayStr,
+      })
 
-    const periodPlans = plans
-      .filter((p) => p.status === 'ACTIVE' && p.planDate >= effectiveFrom && p.planDate <= effectiveTo)
-      .sort((a, b) => b.planDate.localeCompare(a.planDate))
+      const summary = calculatePlanVsActual({
+        plans,
+        actuals,
+        from: effectiveFrom,
+        to: effectiveTo,
+        todayStr,
+        groupByChart,
+        year: yearNum,
+        month: monthNum,
+        productsCatalog: products,
+        translationCatalog,
+      })
 
-    return NextResponse.json(
-      {
+      const periodPlans = plans
+        .filter((p) => p.status === 'ACTIVE' && p.planDate >= effectiveFrom && p.planDate <= effectiveTo)
+        .sort((a, b) => b.planDate.localeCompare(a.planDate))
+
+      const periodLiveOrders = liveOrders.filter(
+        (lo) => lo.date >= effectiveFrom && lo.date <= effectiveTo
+      )
+
+      return {
         success: true,
         selectedPeriod: { from: effectiveFrom, to: effectiveTo },
         effectivePeriod: summary.effectivePeriod,
         generatedAt: new Date().toISOString(),
         plans: periodPlans,
+        liveOrders: periodLiveOrders,
+        allLiveOrders: liveOrders,
         summary,
-      },
-      { headers: { 'Cache-Control': 'no-store' } }
+      }
+    }
+
+    let cachedPlans = await getCachedComputed(
+      cacheKey,
+      ['production', 'expenses', 'products'],
+      () => computePlansPayload(forceFresh),
+      { forceFresh, client: prisma }
     )
+
+    const nowMs = Date.now()
+    const hasDueLiveOrder =
+      !forceFresh &&
+      cachedPlans.hit &&
+      (cachedPlans.data.allLiveOrders || []).some(
+        (lo) =>
+          lo.status === 'IN_PROGRESS' &&
+          ((lo.estimatedFinishAt && new Date(lo.estimatedFinishAt).getTime() <= nowMs) ||
+            (lo.workdayCutoffAt && new Date(lo.workdayCutoffAt).getTime() <= nowMs))
+      )
+
+    if (hasDueLiveOrder) {
+      cachedPlans = await getCachedComputed(
+        cacheKey,
+        ['production', 'expenses', 'products'],
+        () => computePlansPayload(true),
+        { forceFresh: true, client: prisma }
+      )
+    }
+
+    const { allLiveOrders: _ignoredLiveOrders, ...responsePayload } = cachedPlans.data
+
+    return NextResponse.json(responsePayload, {
+      headers: {
+        'Cache-Control': 'no-store',
+        'X-Plans-Cache': cachedPlans.hit ? 'HIT' : 'MISS',
+        'X-Cache-Dep-Sig': cachedPlans.depSig,
+      },
+    })
   } catch (error: any) {
     if (error instanceof ReportInputError) {
       return NextResponse.json({ error: error.message }, { status: 400 })

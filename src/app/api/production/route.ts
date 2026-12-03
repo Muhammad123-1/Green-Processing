@@ -2,28 +2,101 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { getTodayTashkent } from '@/lib/auditRules'
+import { getCachedComputed } from '@/lib/erpCache'
 import { extractCleanDailyOutputs } from '@/lib/shopReport'
 import { acceptedArrival, inventoryMeta } from '@/lib/inventoryReport'
 import { resolveAllProductNames } from '@/lib/productI18n'
 import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
+import {
+  completeLiveProductionOrder,
+  createLiveProductionOrder,
+  LiveProductionOrderRecord,
+  reconcileAndAutoCompleteLiveOrders,
+} from '@/lib/productionLiveOrderService'
+import { loadDailyProductionPlans } from '@/lib/productionPlanService'
+
+export const dynamic = 'force-dynamic'
+
+const PRODUCTION_WRITE_ROLES = new Set(['ADMIN', 'PRODUCTION_MANAGER', 'PRODUCTION', 'OPERATOR', 'TECHNOLOGY'])
 
 export async function POST(request: NextRequest) {
   try {
     const session = await getSession()
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+    const role = String(session.role || '').toUpperCase().trim()
+    if (!PRODUCTION_WRITE_ROLES.has(role)) {
+      return NextResponse.json({ error: 'Ishlab chiqarish buyurtmasi kiritishga ruxsat yo‘q (RBAC)' }, { status: 403 })
+    }
+
     const body = await request.json()
     const {
+      productId,
+      planId = null,
       recipeId,
       plannedOutput,
       actualOutput,
+      durationMinutes = null,
+      linkToDailyPlan = true,
+      markCompletedNow = false,
+      deductInventory = false,
       lineName = '1-Sex / Asosiy Liniya',
       supervisorName = session.name || 'Sex Nazoratchisi',
       notes,
-      workerPinCode, // NEW
-      reagentUsages = [], // NEW
-      processTemps = [] // NEW
+      workerPinCode = '',
+      reagentUsages = [],
+      processTemps = []
     } = body
+
+    const parsedPlanned = Number(plannedOutput)
+    if (!Number.isFinite(parsedPlanned) || parsedPlanned <= 0) {
+      return NextResponse.json({ error: "Rejalashtirilgan miqdor 0 dan katta bo'lishi kerak" }, { status: 400 })
+    }
+
+    // Standard live-order workflow linked with Kunlik Reja (supports any product in catalog)
+    if (!deductInventory) {
+      let resolvedProductId = productId ? Number(productId) : 0
+      if (!resolvedProductId && recipeId) {
+        const rec = await prisma.recipe.findUnique({
+          where: { id: parseInt(String(recipeId)) },
+          select: { outputProductId: true }
+        })
+        if (rec) resolvedProductId = rec.outputProductId
+      }
+
+      if (!resolvedProductId || !Number.isInteger(resolvedProductId)) {
+        return NextResponse.json({ error: 'Tayyor mahsulot yoki retseptni tanlang' }, { status: 400 })
+      }
+
+      const catalogMap = await loadProductTranslationCatalog()
+      const { order, createdPlan } = await createLiveProductionOrder({
+        productId: resolvedProductId,
+        plannedOutput: parsedPlanned,
+        actualOutput: actualOutput ? Number(actualOutput) : null,
+        durationMinutes: durationMinutes ? Number(durationMinutes) : null,
+        planId: planId ? String(planId) : null,
+        linkToDailyPlan: Boolean(linkToDailyPlan),
+        lineName: String(lineName || '1-Sex / Asosiy Liniya'),
+        supervisorName: String(supervisorName || session.name || 'Ishlab Chiqarish'),
+        workerPinCode: String(workerPinCode || ''),
+        notes: notes ? String(notes) : null,
+        markCompletedNow: Boolean(markCompletedNow),
+        user: { id: session.id, name: session.name },
+        catalogMap,
+      })
+
+      await prisma.log.create({
+        data: {
+          userId: session.id,
+          action: order.status === 'COMPLETED' ? 'EXECUTE_PRODUCTION' : 'START_PRODUCTION',
+          entity: 'LiveProductionOrder',
+          entityId: 0,
+          details: `Ishlab chiqarish buyurtmasi (${order.orderNumber}): ${order.nameUz}, Reja: ${order.plannedOutput} ${order.unit}, Holat: ${order.status}`,
+        },
+      })
+
+      return NextResponse.json({ ...order, order, createdPlan }, { status: 201 })
+    }
 
     if (!recipeId || !plannedOutput || parseFloat(plannedOutput) <= 0) {
       return NextResponse.json({ error: 'Noto\'g\'ri ma\'lumotlar' }, { status: 400 })
@@ -204,6 +277,54 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export async function PATCH(request: NextRequest) {
+  try {
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const role = String(session.role || '').toUpperCase().trim()
+    if (!PRODUCTION_WRITE_ROLES.has(role)) {
+      return NextResponse.json({ error: 'Ishlab chiqarish buyurtmasini yakunlashga ruxsat yo‘q (RBAC)' }, { status: 403 })
+    }
+
+    const body = await request.json()
+    const orderId = String(body?.orderId || body?.id || '').trim()
+    if (!orderId) {
+      return NextResponse.json({ error: 'Buyurtma ID si ko‘rsatilmagan' }, { status: 400 })
+    }
+
+    const actualOutput =
+      body?.actualOutput !== undefined && body?.actualOutput !== null && body?.actualOutput !== ''
+        ? Number(body.actualOutput)
+        : null
+    if (actualOutput !== null && (!Number.isFinite(actualOutput) || actualOutput <= 0)) {
+      return NextResponse.json({ error: "Amaldagi chiqish miqdori 0 dan katta bo'lishi kerak" }, { status: 400 })
+    }
+
+    const updated = await completeLiveProductionOrder({
+      orderId,
+      actualOutput,
+      notes: body?.notes !== undefined ? String(body.notes) : undefined,
+      user: { id: session.id, name: session.name },
+    })
+
+    await prisma.log.create({
+      data: {
+        userId: session.id,
+        action: 'COMPLETE_PRODUCTION',
+        entity: 'LiveProductionOrder',
+        entityId: 0,
+        details: `Ishlab chiqarish chiqarildi deb saqlandi (${updated.orderNumber}): ${updated.nameUz}, Chiqish: ${updated.actualOutput} ${updated.unit}`,
+      },
+    })
+
+    return NextResponse.json({ success: true, order: updated })
+  } catch (error: any) {
+    console.error('Error completing production order:', error)
+    return NextResponse.json({ error: error.message || 'Buyurtmani saqlashda xatolik' }, { status: 400 })
+  }
+}
+
 function getProductCategory(allNames: string): 'tomato' | 'iceberg' | 'coleslaw' | 'onion' | 'other' {
   const p = (allNames || '').toLowerCase()
   if (p.includes('томат') || p.includes('помидор') || p.includes('tomat') || p.includes('pomidor')) return 'tomato'
@@ -236,37 +357,75 @@ function getCleanUzbekProductName(rawName: string): string {
   return rawName
 }
 
+function hasOverdueInProgressLiveOrder(orders: Array<Pick<LiveProductionOrderRecord, 'status' | 'estimatedFinishAt' | 'workdayCutoffAt'>>, nowMs = Date.now()): boolean {
+  for (const lo of orders) {
+    if (lo.status !== 'IN_PROGRESS') continue
+    if (lo.estimatedFinishAt && new Date(lo.estimatedFinishAt).getTime() <= nowMs) return true
+    if (lo.workdayCutoffAt && new Date(lo.workdayCutoffAt).getTime() <= nowMs) return true
+  }
+  return false
+}
+
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession()
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const format = request.nextUrl.searchParams.get('format')
+    const fromParam = (request.nextUrl.searchParams.get('from') || '').trim()
+    const toParam = (request.nextUrl.searchParams.get('to') || '').trim()
+    const forceFreshParam = request.nextUrl.searchParams.get('fresh')
+    const forceFresh = forceFreshParam === '1' || forceFreshParam === 'true'
     const today = getTodayTashkent()
+    const cacheKey = `production:get:${format || 'list'}:${fromParam}:${toParam}:${today}`
 
-    const [dbOrders, expenses, arrivals, catalogMap] = await Promise.all([
-      prisma.productionOrder.findMany({
-        include: {
-          recipe: {
-            include: {
-              outputProduct: true,
-              ingredients: {
-                include: { inputProduct: true }
-              }
-            }
-          }
-        },
-        orderBy: { createdAt: 'desc' }
-      }),
-      prisma.shopExpense.findMany({
-        orderBy: [{ date: 'asc' }, { id: 'asc' }]
-      }),
-      prisma.shopArrival.findMany({
-        select: { id: true, date: true, nomenclature: true, batch: true, quantity: true, supplier: true, finalDecision: true },
-        orderBy: [{ date: 'asc' }, { id: 'asc' }]
-      }),
-      loadProductTranslationCatalog()
-    ])
+    const computeProductionPayload = async (bypassSubCaches: boolean) => {
+      const [{ data: dbOrders }, { data: expenses }, { data: arrivals }, { data: catalogMap }] = await Promise.all([
+        getCachedComputed(
+          'slice:production:dbOrders',
+          ['production'],
+          () =>
+            prisma.productionOrder.findMany({
+              include: {
+                recipe: {
+                  include: {
+                    outputProduct: true,
+                    ingredients: {
+                      include: { inputProduct: true },
+                    },
+                  },
+                },
+              },
+              orderBy: { createdAt: 'desc' },
+            }),
+          { forceFresh: bypassSubCaches, client: prisma }
+        ),
+        getCachedComputed(
+          'slice:production:shopExpenses',
+          ['expenses'],
+          () =>
+            prisma.shopExpense.findMany({
+              orderBy: [{ date: 'asc' }, { id: 'asc' }],
+            }),
+          { forceFresh: bypassSubCaches, client: prisma }
+        ),
+        getCachedComputed(
+          'slice:production:shopArrivals',
+          ['arrivals'],
+          () =>
+            prisma.shopArrival.findMany({
+              select: { id: true, date: true, nomenclature: true, batch: true, quantity: true, supplier: true, finalDecision: true },
+              orderBy: [{ date: 'asc' }, { id: 'asc' }],
+            }),
+          { forceFresh: bypassSubCaches, client: prisma }
+        ),
+        getCachedComputed(
+          'slice:shared:translationCatalog',
+          ['products'],
+          () => loadProductTranslationCatalog(),
+          { forceFresh: bypassSubCaches, client: prisma }
+        ),
+      ])
 
     const round1 = (n: number) => Math.round(n * 10) / 10
 
@@ -330,10 +489,6 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    let totalFinishedGoodsKg = 0
-    let totalRawConsumedKg = 0
-    const byProduct: Record<string, number> = {}
-
     const chronologicalExpenses = [...expenses].sort(
       (a, b) => a.date.localeCompare(b.date) || a.id - b.id
     )
@@ -369,7 +524,6 @@ export async function GET(request: NextRequest) {
           : getCleanUzbekProductName(pName)
 
         totalOutputKg += kg
-        byProduct[cleanName] = (byProduct[cleanName] || 0) + kg
 
         const prev = outputAgg.get(cleanName)
         if (prev) {
@@ -520,9 +674,6 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      totalFinishedGoodsKg += totalOutputKg
-      totalRawConsumedKg += totalRawKg
-
       const yieldPercent = totalRawKg > 0 ? Math.round((totalOutputKg / totalRawKg) * 1000) / 10 : 0
 
       const isToday = exp.date === today
@@ -665,7 +816,6 @@ export async function GET(request: NextRequest) {
       .filter((o) => !o.orderNumber || !existingOrderNumbers.has(o.orderNumber))
       .map((o) => {
         const outKg = o.actualOutput || o.plannedOutput || 0
-        totalFinishedGoodsKg += outKg
         const yp = typeof o.yieldPercent === 'number' ? o.yieldPercent : 100
         const pName = getCleanUzbekProductName(o.recipe?.outputProduct?.name || 'Tayyor Mahsulot')
         const resolved = resolveAllProductNames({ rawName: o.recipe?.outputProduct?.name || pName, catalogMap })
@@ -706,9 +856,150 @@ export async function GET(request: NextRequest) {
         }
       })
 
-    const combinedOrders = [...formattedDbOrders, ...mappedExpenseOrders].sort((a, b) => {
+    const [{ orders: liveOrders }, allPlans] = await Promise.all([
+      reconcileAndAutoCompleteLiveOrders({ shopExpenses: expenses }),
+      loadDailyProductionPlans(),
+    ])
+
+    const expenseCoveredKeys = new Set<string>()
+    for (const expOrder of mappedExpenseOrders) {
+      for (const out of expOrder.allOutputs || []) {
+        const cid = inventoryMeta((out as any).nameUz || out.name).canonicalId
+        if (cid && cid !== 'unknown') {
+          expenseCoveredKeys.add(`${expOrder.date}::${cid}`)
+        }
+      }
+    }
+
+    const formattedLiveOrders = liveOrders.map((lo) => {
+      const cat = getProductCategory(`${lo.nameUz} ${lo.nameRu} ${lo.nameEn}`)
+      const displayQty = lo.status === 'COMPLETED' ? (lo.actualOutput ?? lo.plannedOutput) : lo.plannedOutput
+      return {
+        id: lo.id,
+        orderNumber: lo.orderNumber,
+        date: lo.date,
+        createdAt: lo.startedAt,
+        isLiveOrder: true,
+        canonicalId: lo.canonicalId,
+        recipe: {
+          outputProduct: {
+            name: lo.nameUz,
+            code: lo.orderNumber,
+            unit: lo.unit || 'kg',
+          },
+        },
+        productName: lo.nameUz,
+        category: cat,
+        categories: [cat],
+        finishedProductCount: 1,
+        rawMaterialCount: 0,
+        allOutputs: [
+          {
+            name: lo.nameUz,
+            nameUz: lo.nameUz,
+            nameRu: lo.nameRu,
+            nameEn: lo.nameEn,
+            quantityKg: displayQty,
+            korobki: 0,
+            unit: lo.unit || 'kg',
+          },
+        ],
+        allMaterials: [],
+        rawMaterialsDetailed: [],
+        rawMaterialBatches: [],
+        traceability: [],
+        usedBatchesDisplay: lo.orderNumber,
+        plannedOutput: lo.plannedOutput,
+        actualOutput: lo.status === 'COMPLETED' ? (lo.actualOutput ?? lo.plannedOutput) : 0,
+        rawConsumedKg: lo.rawConsumedKg || 0,
+        yieldPercent: 100,
+        finishedBatchCode: lo.orderNumber,
+        rawBatchCode: '',
+        lineName: lo.lineName,
+        supervisorName: lo.supervisorName,
+        workerPinCode: lo.workerPinCode,
+        status: lo.status,
+        planId: lo.planId,
+        startedAt: lo.startedAt,
+        estimatedFinishAt: lo.estimatedFinishAt,
+        workdayCutoffAt: lo.workdayCutoffAt,
+        endedAt: lo.endedAt,
+        autoCompleted: lo.autoCompleted,
+        completionReason: lo.completionReason,
+        notes: lo.notes,
+      }
+    })
+
+    const allOrders = [...formattedLiveOrders, ...formattedDbOrders, ...mappedExpenseOrders].sort((a, b) => {
+      if (a.status === 'IN_PROGRESS' && b.status !== 'IN_PROGRESS') return -1
+      if (b.status === 'IN_PROGRESS' && a.status !== 'IN_PROGRESS') return 1
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     })
+
+    const cleanFrom = /^\d{4}-\d{2}-\d{2}$/.test(fromParam) ? fromParam : ''
+    const cleanTo = /^\d{4}-\d{2}-\d{2}$/.test(toParam) ? toParam : ''
+    const isFutureRange = Boolean(cleanFrom && cleanFrom > today) || Boolean(cleanFrom && cleanTo && cleanFrom > cleanTo)
+    const effectiveTo = cleanTo && cleanTo > today ? today : cleanTo
+
+    const combinedOrders = isFutureRange
+      ? []
+      : allOrders.filter((o) => {
+          if (cleanFrom && o.date < cleanFrom) return false
+          if (effectiveTo && o.date > effectiveTo) return false
+          return true
+        })
+
+    let totalFinishedGoodsKg = 0
+    let totalRawConsumedKg = 0
+    const byProductMap = new Map<string, { name: string; nameUz: string; nameRu: string; nameEn: string; kg: number }>()
+
+    const catTotals: Record<string, number> = {
+      all: 0,
+      tomato: 0,
+      iceberg: 0,
+      coleslaw: 0,
+      onion: 0,
+      other: 0
+    }
+
+    for (const o of combinedOrders) {
+      if (o.status === 'IN_PROGRESS') continue
+      const isCoveredLive =
+        (o as any).isLiveOrder &&
+        (o as any).canonicalId &&
+        (o as any).canonicalId !== 'unknown' &&
+        expenseCoveredKeys.has(`${o.date}::${(o as any).canonicalId}`)
+      if (isCoveredLive) continue
+
+      totalFinishedGoodsKg += Number(o.actualOutput) || 0
+      totalRawConsumedKg += Number(o.rawConsumedKg) || 0
+      if (Array.isArray(o.allOutputs)) {
+        for (const out of o.allOutputs) {
+          const kg = Number(out.quantityKg) || 0
+          if (kg <= 0) continue
+          const cat = getProductCategory(out.name)
+          if (cat in catTotals) {
+            catTotals[cat] += kg
+          } else {
+            catTotals.other += kg
+          }
+          const key = (out as any).nameUz || out.name
+          const prev = byProductMap.get(key)
+          if (prev) {
+            prev.kg += kg
+          } else {
+            byProductMap.set(key, {
+              name: out.name,
+              nameUz: (out as any).nameUz || out.name,
+              nameRu: (out as any).nameRu || out.name,
+              nameEn: (out as any).nameEn || out.name,
+              kg
+            })
+          }
+        }
+      }
+    }
+    catTotals.all = totalFinishedGoodsKg
 
     const completedBatchesCount = combinedOrders.filter((o) => o.status === 'COMPLETED').length
     const inProgressBatchesCount = combinedOrders.filter((o) => o.status === 'IN_PROGRESS').length
@@ -718,66 +1009,95 @@ export async function GET(request: NextRequest) {
       totalFinishedGoodsTonnes: Math.round((totalFinishedGoodsKg / 1000) * 10) / 10,
       totalRawConsumedKg: Math.round(totalRawConsumedKg * 10) / 10,
       totalRawConsumedTonnes: Math.round((totalRawConsumedKg / 1000) * 10) / 10,
-      averageYieldPercent: totalRawConsumedKg > 0 ? Math.round((totalFinishedGoodsKg / totalRawConsumedKg) * 100) : 78,
+      averageYieldPercent: totalRawConsumedKg > 0 ? Math.round((totalFinishedGoodsKg / totalRawConsumedKg) * 1000) / 10 : 0,
       totalProductionDays: combinedOrders.length,
       completedBatchesCount,
       inProgressBatchesCount
     }
 
-    // Categories breakdown computed by summing each finished good output individually
-    const catTotals: Record<string, number> = {
-      all: totalFinishedGoodsKg,
-      tomato: 0,
-      iceberg: 0,
-      coleslaw: 0,
-      onion: 0,
-      other: 0
-    }
-
-    for (const o of combinedOrders) {
-      if (Array.isArray(o.allOutputs)) {
-        for (const out of o.allOutputs) {
-          const kg = Number(out.quantityKg) || 0
-          const cat = getProductCategory(out.name)
-          if (cat in catTotals) {
-            catTotals[cat] += kg
-          } else {
-            catTotals.other += kg
-          }
-        }
-      }
-    }
-
     const categoriesStats = [
-      { id: 'all', nameUz: 'Barchasi', totalKg: Math.round(totalFinishedGoodsKg * 10) / 10, totalTonnes: Math.round((totalFinishedGoodsKg / 1000) * 10) / 10, percent: 100 },
-      { id: 'tomato', nameUz: 'Pomidor (Tomat)', totalKg: Math.round(catTotals.tomato * 10) / 10, totalTonnes: Math.round((catTotals.tomato / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? Math.round((catTotals.tomato / totalFinishedGoodsKg) * 100) : 0 },
-      { id: 'iceberg', nameUz: 'Aysberg', totalKg: Math.round(catTotals.iceberg * 10) / 10, totalTonnes: Math.round((catTotals.iceberg / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? Math.round((catTotals.iceberg / totalFinishedGoodsKg) * 100) : 0 },
-      { id: 'coleslaw', nameUz: 'Koul Slou', totalKg: Math.round(catTotals.coleslaw * 10) / 10, totalTonnes: Math.round((catTotals.coleslaw / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? Math.round((catTotals.coleslaw / totalFinishedGoodsKg) * 100) : 0 },
-      { id: 'onion', nameUz: 'Piyoz', totalKg: Math.round(catTotals.onion * 10) / 10, totalTonnes: Math.round((catTotals.onion / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? Math.round((catTotals.onion / totalFinishedGoodsKg) * 100) : 0 },
-      { id: 'other', nameUz: 'Boshqa mahsulotlar', totalKg: Math.round(catTotals.other * 10) / 10, totalTonnes: Math.round((catTotals.other / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? Math.round((catTotals.other / totalFinishedGoodsKg) * 100) : 0 }
+      { id: 'all', nameUz: 'Barchasi', nameRu: 'Все', nameEn: 'All', totalKg: Math.round(totalFinishedGoodsKg * 10) / 10, totalTonnes: Math.round((totalFinishedGoodsKg / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? 100 : 0 },
+      { id: 'tomato', nameUz: 'Pomidor (Tomat)', nameRu: 'Томаты', nameEn: 'Tomatoes', totalKg: Math.round(catTotals.tomato * 10) / 10, totalTonnes: Math.round((catTotals.tomato / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? Math.round((catTotals.tomato / totalFinishedGoodsKg) * 100) : 0 },
+      { id: 'iceberg', nameUz: 'Aysberg', nameRu: 'Айсберг', nameEn: 'Iceberg', totalKg: Math.round(catTotals.iceberg * 10) / 10, totalTonnes: Math.round((catTotals.iceberg / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? Math.round((catTotals.iceberg / totalFinishedGoodsKg) * 100) : 0 },
+      { id: 'coleslaw', nameUz: 'Koul Slou', nameRu: 'Коул Слоу', nameEn: 'Coleslaw', totalKg: Math.round(catTotals.coleslaw * 10) / 10, totalTonnes: Math.round((catTotals.coleslaw / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? Math.round((catTotals.coleslaw / totalFinishedGoodsKg) * 100) : 0 },
+      { id: 'onion', nameUz: 'Piyoz', nameRu: 'Лук', nameEn: 'Onion', totalKg: Math.round(catTotals.onion * 10) / 10, totalTonnes: Math.round((catTotals.onion / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? Math.round((catTotals.onion / totalFinishedGoodsKg) * 100) : 0 },
+      { id: 'other', nameUz: 'Boshqa mahsulotlar', nameRu: 'Прочее', nameEn: 'Other', totalKg: Math.round(catTotals.other * 10) / 10, totalTonnes: Math.round((catTotals.other / 1000) * 10) / 10, percent: totalFinishedGoodsKg > 0 ? Math.round((catTotals.other / totalFinishedGoodsKg) * 100) : 0 }
     ]
 
     // Sort byProduct portfolio descending
-    const sortedPortfolio = Object.entries(byProduct)
-      .map(([name, kg]) => ({
-        name,
-        totalKg: Math.round(kg * 10) / 10,
-        totalTonnes: Math.round((kg / 1000) * 10) / 10,
-        percent: totalFinishedGoodsKg > 0 ? Math.round((kg / totalFinishedGoodsKg) * 100) : 0
+    const sortedPortfolio = Array.from(byProductMap.values())
+      .map((item) => ({
+        name: item.name,
+        nameUz: item.nameUz,
+        nameRu: item.nameRu,
+        nameEn: item.nameEn,
+        totalKg: Math.round(item.kg * 10) / 10,
+        totalTonnes: Math.round((item.kg / 1000) * 10) / 10,
+        percent: totalFinishedGoodsKg > 0 ? Math.round((item.kg / totalFinishedGoodsKg) * 100) : 0
       }))
       .sort((a, b) => b.totalKg - a.totalKg)
 
+    const scopedLiveOrders = isFutureRange
+      ? []
+      : liveOrders.filter((lo) => {
+          if (cleanFrom && lo.date < cleanFrom) return false
+          if (effectiveTo && lo.date > effectiveTo) return false
+          return true
+        })
+
+    const scopedDailyPlans = allPlans.filter((p) => {
+      if (p.status !== 'ACTIVE') return false
+      if (cleanFrom && p.planDate < cleanFrom) return false
+      if (cleanTo && p.planDate > cleanTo) return false
+      return true
+    })
+
     if (format === 'detailed') {
-      return NextResponse.json({
-        orders: combinedOrders,
-        summary,
-        categories: categoriesStats,
-        byProduct: sortedPortfolio,
-        productsList: sortedPortfolio
-      })
+      return {
+        body: {
+          orders: combinedOrders,
+          liveOrders: scopedLiveOrders,
+          dailyPlans: scopedDailyPlans,
+          inProgressCount: inProgressBatchesCount,
+          summary,
+          categories: categoriesStats,
+          byProduct: sortedPortfolio,
+          productsList: sortedPortfolio,
+          hasData: combinedOrders.length > 0,
+          isFutureRange,
+        },
+        liveOrders,
+      }
     }
 
-    return NextResponse.json(combinedOrders)
+    return {
+      body: combinedOrders,
+      liveOrders,
+    }
+    }
+
+    let cachedResult = await getCachedComputed(
+      cacheKey,
+      ['production', 'expenses', 'arrivals', 'products'],
+      () => computeProductionPayload(forceFresh),
+      { forceFresh, client: prisma }
+    )
+
+    if (!forceFresh && cachedResult.hit && hasOverdueInProgressLiveOrder(cachedResult.data.liveOrders || [])) {
+      cachedResult = await getCachedComputed(
+        cacheKey,
+        ['production', 'expenses', 'arrivals', 'products'],
+        () => computeProductionPayload(true),
+        { forceFresh: true, client: prisma }
+      )
+    }
+
+    return NextResponse.json(cachedResult.data.body, {
+      headers: {
+        'X-Production-Cache': cachedResult.hit ? 'HIT' : 'MISS',
+        'X-Cache-Dep-Sig': cachedResult.depSig,
+      },
+    })
   } catch (error) {
     console.error('Error fetching production orders:', error)
     return NextResponse.json({ error: 'Failed to fetch' }, { status: 500 })

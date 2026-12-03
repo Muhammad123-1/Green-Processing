@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { getTodayTashkent } from '@/lib/auditRules'
+import { getCachedComputed } from '@/lib/erpCache'
 import { getProductName } from '@/lib/productTranslation'
 
 export async function GET(request: NextRequest) {
@@ -8,86 +10,102 @@ export async function GET(request: NextRequest) {
     const session = await getSession()
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    // Fetch all products with their approved batches
-    const products = await prisma.product.findMany({
-      where: {
-        isActive: true,
-      },
-      include: {
-        batches: {
+    const freshParam = request.nextUrl.searchParams.get('fresh')
+    const forceFresh = freshParam === '1' || freshParam === 'true'
+    const today = getTodayTashkent()
+
+    const { data: inventory, hit, depSig } = await getCachedComputed(
+      `warehouse:inventory:${today}`,
+      ['warehouse', 'products', 'supply'],
+      async () => {
+        // Fetch all products with their approved batches
+        const products = await prisma.product.findMany({
           where: {
-            qcStatus: 'APPROVED',
-            quantity: { gt: 0 } // Faqat qoldig'i bor partiyalar
+            isActive: true,
           },
           include: {
-            zone: true,
-            supplier: { select: { id: true, name: true } }
+            batches: {
+              where: {
+                qcStatus: 'APPROVED',
+                quantity: { gt: 0 }, // Faqat qoldig'i bor partiyalar
+              },
+              include: {
+                zone: true,
+                supplier: { select: { id: true, name: true } },
+              },
+              orderBy: [
+                { expirationDate: 'asc' },
+                { receivedAt: 'asc' },
+                { id: 'asc' },
+              ],
+            },
           },
-          orderBy: [
-            { expirationDate: 'asc' },
-            { receivedAt: 'asc' },
-            { id: 'asc' }
-          ]
-        }
+          orderBy: { name: 'asc' },
+        })
+
+        // Calculate metrics and Svetofor status for each product
+        return products
+          .filter((p) => p.id !== 284) // skip secondary duplicate of ID=288 "Огурцы свежие"
+          .map((product) => {
+            const totalQuantity = Math.round(product.batches.reduce((sum, batch) => sum + batch.quantity, 0) * 100) / 100
+
+            let status = 'green'
+            const minStock = product.minStockLevel || 0
+
+            if (totalQuantity === 0) {
+              status = 'red' // Agar omborda umuman qolmagan bo'lsa, qizil yonadi
+            } else if (minStock > 0) {
+              if (totalQuantity <= minStock) {
+                status = 'red'
+              } else if (totalQuantity <= minStock * 1.5) {
+                status = 'yellow'
+              }
+            }
+
+            return {
+              id: product.id,
+              name: product.name,
+              nameUz: getProductName(product.name, 'uz'),
+              nameRu: product.name,
+              nameEn: getProductName(product.name, 'en'),
+              code: product.code,
+              category: product.category,
+              unit: product.unit,
+              imageUrl: product.imageUrl,
+              minStockLevel: minStock,
+              totalQuantity,
+              status, // 'red', 'yellow', 'green'
+              batches: product.batches.map((b, idx) => ({
+                id: b.id,
+                batchNumber: b.batchNumber,
+                quantity: Math.round(b.quantity * 100) / 100,
+                receivedAt: b.receivedAt,
+                expirationDate: b.expirationDate,
+                fefoOrder: idx + 1,
+                isFefoActive: idx === 0,
+                daysUntilExpiry: b.expirationDate
+                  ? Math.ceil((new Date(b.expirationDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+                  : null,
+                arrivalPhotoUrl: b.arrivalPhotoUrl,
+                arrivalTemperature: b.arrivalTemperature,
+                supplierBatchNumber: b.supplierBatchNumber,
+                cost: b.cost,
+                zoneId: b.zoneId,
+                zone: b.zone ? { id: b.zone.id, name: b.zone.name } : null,
+                supplier: b.supplier ? { id: b.supplier.id, name: b.supplier.name } : null,
+              })),
+            }
+          })
       },
-      orderBy: { name: 'asc' }
+      { forceFresh, client: prisma }
+    )
+
+    return NextResponse.json(inventory, {
+      headers: {
+        'X-Warehouse-Cache': hit ? 'HIT' : 'MISS',
+        'X-Cache-Dep-Sig': depSig,
+      },
     })
-
-    // Calculate metrics and Svetofor status for each product
-    const inventory = products
-      .filter(p => p.id !== 284) // skip secondary duplicate of ID=288 "Огурцы свежие"
-      .map(product => {
-      const totalQuantity = Math.round(product.batches.reduce((sum, batch) => sum + batch.quantity, 0) * 100) / 100
-      
-      let status = 'green'
-      const minStock = product.minStockLevel || 0
-      
-      if (totalQuantity === 0) {
-        status = 'red' // Agar omborda umuman qolmagan bo'lsa, qizil yonadi
-      } else if (minStock > 0) {
-        if (totalQuantity <= minStock) {
-          status = 'red'
-        } else if (totalQuantity <= minStock * 1.5) {
-          status = 'yellow'
-        }
-      }
-
-      return {
-        id: product.id,
-        name: product.name,
-        nameUz: getProductName(product.name, 'uz'),
-        nameRu: product.name,
-        nameEn: getProductName(product.name, 'en'),
-        code: product.code,
-        category: product.category,
-        unit: product.unit,
-        imageUrl: product.imageUrl,
-        minStockLevel: minStock,
-        totalQuantity,
-        status, // 'red', 'yellow', 'green'
-        batches: product.batches.map((b, idx) => ({
-          id: b.id,
-          batchNumber: b.batchNumber,
-          quantity: Math.round(b.quantity * 100) / 100,
-          receivedAt: b.receivedAt,
-          expirationDate: b.expirationDate,
-          fefoOrder: idx + 1,
-          isFefoActive: idx === 0,
-          daysUntilExpiry: b.expirationDate
-            ? Math.ceil((new Date(b.expirationDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-            : null,
-          arrivalPhotoUrl: b.arrivalPhotoUrl,
-          arrivalTemperature: b.arrivalTemperature,
-          supplierBatchNumber: b.supplierBatchNumber,
-          cost: b.cost,
-          zoneId: b.zoneId,
-          zone: b.zone ? { id: b.zone.id, name: b.zone.name } : null,
-          supplier: b.supplier ? { id: b.supplier.id, name: b.supplier.name } : null
-        }))
-      }
-    })
-
-    return NextResponse.json(inventory)
   } catch (error) {
     console.error('Inventory fetch error:', error)
     return NextResponse.json({ error: 'Failed to fetch inventory' }, { status: 500 })

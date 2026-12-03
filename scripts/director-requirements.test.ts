@@ -38,6 +38,24 @@ import {
   formatDailyConsumption,
   summarizeWarehouseTotals,
 } from '../src/lib/warehouseStockMetrics'
+import {
+  doesOutputMatchSelection,
+  doesRawMaterialMatchSelection,
+} from '../src/lib/productionFilters'
+import {
+  computeWorkdayCutoffIso,
+  evaluateLiveOrderAutoCompletion,
+  LiveProductionOrderRecord,
+} from '../src/lib/productionLiveOrderService'
+import {
+  bumpCacheDomains,
+  ERP_CACHE_EPOCHS_SETTING_KEY,
+  getCachedComputed,
+  getCachedSlice,
+  refreshAllCacheDomains,
+  resolveCacheDomainsForPrismaWrite,
+  WEEKLY_CACHE_TTL_MS,
+} from '../src/lib/erpCache'
 
 // ---------------------------------------------------------------------------
 // 1. SANA FILTRLARI & INTRA-MONTH WEEKS (TASK 1)
@@ -405,4 +423,232 @@ test('Defects & Waste: ShopExpense matrix vs outputs tech waste & dedupe against
   // Tomato tech waste remains 35 kg (no double counting of 200 - 165 = 35 kg!)
   assert.equal(tomato.techWasteQty, 35)
   assert.equal(tomato.rawUsedQty, 200)
+})
+
+// ---------------------------------------------------------------------------
+// 7. PRODUCTION SINGLE-PRODUCT ISOLATION & LIVE ORDER AUTO-COMPLETE LIFECYCLE
+// ---------------------------------------------------------------------------
+test('Production single-product filter: selecting tomato excludes iceberg, cabbage, carrot, onion and chemicals', () => {
+  const outputs = [
+    { name: 'Butun pomidor', nameUz: 'Butun pomidor', nameRu: 'Томаты целые', nameEn: 'Whole Tomato' },
+    { name: 'Kesilgan Aysberg salati', nameUz: 'Kesilgan Aysberg salati', nameRu: 'Салат Айсберг нарезанный', nameEn: 'Chopped Iceberg' },
+    { name: 'Koul Slou salati', nameUz: 'Koul Slou salati', nameRu: 'Коул Слоу', nameEn: 'Coleslaw' },
+  ]
+  const rawMaterials = [
+    { canonicalId: 'prod_tomato', name: 'Pomidor (Tomat)', nameUz: 'Pomidor (Tomat)', nameRu: 'Томаты', nameEn: 'Tomatoes' },
+    { canonicalId: 'prod_iceberg', name: 'Bargli Aysberg', nameUz: 'Bargli Aysberg', nameRu: 'Айсберг (листовой)', nameEn: 'Iceberg Leaf' },
+    { canonicalId: 'prod_cabbage_white', name: 'Karam', nameUz: 'Karam', nameRu: 'Капуста', nameEn: 'Cabbage' },
+    { canonicalId: 'prod_carrot', name: 'Sabzi', nameUz: 'Sabzi', nameRu: 'Морковь', nameEn: 'Carrot' },
+    { canonicalId: 'chem_chlorine', name: 'Xlor', nameUz: 'Xlor', nameRu: 'Хлор', nameEn: 'Chlorine' },
+  ]
+
+  const tomOut = outputs.filter((o) => doesOutputMatchSelection(o, 'tomato'))
+  const tomRaw = rawMaterials.filter((m) => doesRawMaterialMatchSelection(m, 'tomato'))
+  assert.equal(tomOut.length, 1)
+  assert.equal(tomOut[0].nameUz, 'Butun pomidor')
+  assert.equal(tomRaw.length, 1)
+  assert.equal(tomRaw[0].canonicalId, 'prod_tomato')
+
+  // Specific SKU selection ("Butun pomidor") also keeps ONLY Tomato outputs & raw materials
+  assert.equal(outputs.filter((o) => doesOutputMatchSelection(o, 'Butun pomidor')).length, 1)
+  assert.equal(rawMaterials.filter((m) => doesRawMaterialMatchSelection(m, 'Butun pomidor')).length, 1)
+
+  // Coleslaw keeps both Cabbage + Carrot raw materials
+  const slawRaw = rawMaterials.filter((m) => doesRawMaterialMatchSelection(m, 'coleslaw'))
+  assert.equal(slawRaw.length, 2)
+})
+
+test('Live Production Orders: IN_PROGRESS stays active in shift, auto-completes on finish & auto-saves at end of workday', () => {
+  const startMorning = new Date('2026-12-03T05:00:00Z') // 10:00 Tashkent
+  const cutoffMorning = computeWorkdayCutoffIso('2026-12-03', startMorning)
+  assert.equal(cutoffMorning, new Date('2026-12-03T18:00:00+05:00').toISOString())
+
+  const startEvening = new Date('2026-12-03T14:30:00Z') // 19:30 Tashkent
+  const cutoffEvening = computeWorkdayCutoffIso('2026-12-03', startEvening)
+  assert.equal(cutoffEvening, new Date('2026-12-03T23:55:00+05:00').toISOString())
+
+  const baseOrder: LiveProductionOrderRecord = {
+    id: 'ord-1',
+    orderNumber: 'PRD-20261203-001',
+    date: '2026-12-03',
+    productId: 10,
+    productName: 'Pomidor (Tomat)',
+    nameUz: 'Pomidor (Tomat)',
+    nameRu: 'Томаты',
+    nameEn: 'Tomatoes',
+    canonicalId: 'prod_tomato',
+    unit: 'kg',
+    plannedOutput: 500,
+    actualOutput: null,
+    lineName: '1-Liniya',
+    supervisorName: 'Ali',
+    workerPinCode: '',
+    notes: null,
+    status: 'IN_PROGRESS',
+    planId: 'plan-1',
+    startedAt: startMorning.toISOString(),
+    estimatedFinishAt: new Date('2026-12-03T07:00:00Z').toISOString(), // 12:00 Tashkent
+    workdayCutoffAt: cutoffMorning,
+    endedAt: null,
+    autoCompleted: false,
+    completionReason: null,
+    createdBy: 'Ali',
+    createdById: 2,
+    updatedBy: 'Ali',
+    updatedById: 2,
+    updatedAt: startMorning.toISOString(),
+  }
+
+  // 1. At 11:00 Tashkent -> still IN_PROGRESS
+  const midShift = evaluateLiveOrderAutoCompletion([baseOrder], {
+    now: new Date('2026-12-03T06:00:00Z'),
+    todayYmd: '2026-12-03',
+  })
+  assert.equal(midShift.changed, false)
+  assert.equal(midShift.orders[0].status, 'IN_PROGRESS')
+
+  // 2. At 12:05 Tashkent -> estimatedFinishAt passed -> PRODUCTION_FINISHED
+  const afterEst = evaluateLiveOrderAutoCompletion([baseOrder], {
+    now: new Date('2026-12-03T07:05:00Z'),
+    todayYmd: '2026-12-03',
+  })
+  assert.equal(afterEst.changed, true)
+  assert.equal(afterEst.orders[0].status, 'COMPLETED')
+  assert.equal(afterEst.orders[0].autoCompleted, true)
+  assert.equal(afterEst.orders[0].completionReason, 'PRODUCTION_FINISHED')
+  assert.equal(afterEst.orders[0].actualOutput, 500)
+
+  // 3. Without estimatedFinishAt -> at 18:05 Tashkent -> END_OF_WORKDAY_AUTOSAVE
+  const noEstOrder: LiveProductionOrderRecord = { ...baseOrder, estimatedFinishAt: null }
+  const afterEod = evaluateLiveOrderAutoCompletion([noEstOrder], {
+    now: new Date('2026-12-03T13:05:00Z'), // 18:05 Tashkent
+    todayYmd: '2026-12-03',
+  })
+  assert.equal(afterEod.changed, true)
+  assert.equal(afterEod.orders[0].status, 'COMPLETED')
+  assert.equal(afterEod.orders[0].completionReason, 'END_OF_WORKDAY_AUTOSAVE')
+  assert.equal(afterEod.orders[0].actualOutput, 500)
+
+  // 4. GP output in ShopExpense recorded after startedAt >= plannedOutput -> auto-completes with real GP kg
+  const gpDone = evaluateLiveOrderAutoCompletion([noEstOrder], {
+    now: new Date('2026-12-03T06:30:00Z'),
+    todayYmd: '2026-12-03',
+    shopExpenseOutputs: [
+      { date: '2026-12-03', canonicalId: 'prod_tomato', kg: 540, updatedAtMs: Date.parse('2026-12-03T06:25:00Z') },
+    ],
+  })
+  assert.equal(gpDone.changed, true)
+  assert.equal(gpDone.orders[0].status, 'COMPLETED')
+  assert.equal(gpDone.orders[0].actualOutput, 540)
+  assert.equal(gpDone.orders[0].completionReason, 'PRODUCTION_FINISHED')
+})
+
+// ---------------------------------------------------------------------------
+// 9. WEEKLY CACHE (7-DAY TTL) & SURGICAL DOMAIN INVALIDATION
+// ---------------------------------------------------------------------------
+test('ERP Cache: 7-day TTL, Prisma write model mapping, and surgical domain invalidation', async () => {
+  assert.equal(WEEKLY_CACHE_TTL_MS, 7 * 24 * 60 * 60 * 1000)
+
+  assert.deepEqual(resolveCacheDomainsForPrismaWrite('ShopArrival', {}), ['arrivals'])
+  assert.deepEqual(resolveCacheDomainsForPrismaWrite('ShopExpense', {}), ['expenses'])
+  assert.deepEqual(resolveCacheDomainsForPrismaWrite('ProductionOrder', {}), ['production'])
+  assert.deepEqual(
+    resolveCacheDomainsForPrismaWrite('Setting', { where: { key: 'PRODUCTION_LIVE_ORDERS_V1' } }),
+    ['production']
+  )
+  assert.deepEqual(
+    resolveCacheDomainsForPrismaWrite('Setting', { where: { key: ERP_CACHE_EPOCHS_SETTING_KEY } }),
+    []
+  )
+  assert.deepEqual(resolveCacheDomainsForPrismaWrite('AuditLog', {}), [])
+
+  const settingsStore = new Map<string, string>()
+  const mockPrisma: any = {
+    setting: {
+      findUnique: async ({ where }: any) => {
+        const val = settingsStore.get(where.key)
+        return val !== undefined ? { value: val } : null
+      },
+      upsert: async ({ where, create, update }: any) => {
+        const nextVal = settingsStore.has(where.key) ? update.value : create.value
+        settingsStore.set(where.key, nextVal)
+        return { key: where.key, value: nextVal }
+      },
+    },
+  }
+
+  let arrivalsLoads = 0
+  let productionLoads = 0
+  let financeComputes = 0
+  let directorComputes = 0
+
+  const rArr1 = await getCachedSlice(
+    'arrivals',
+    async () => {
+      arrivalsLoads += 1
+      return [{ id: 1 }]
+    },
+    { client: mockPrisma }
+  )
+  const rProd1 = await getCachedSlice(
+    'production',
+    async () => {
+      productionLoads += 1
+      return [{ id: 10 }]
+    },
+    { client: mockPrisma }
+  )
+  const rFin1 = await getCachedComputed(
+    'test:cache:finance',
+    ['finance'],
+    async () => {
+      financeComputes += 1
+      return { total: 100 }
+    },
+    { client: mockPrisma }
+  )
+  const rDir1 = await getCachedComputed(
+    'test:cache:director',
+    ['arrivals', 'production'],
+    async () => {
+      directorComputes += 1
+      return { ok: true }
+    },
+    { client: mockPrisma }
+  )
+
+  assert.equal(rArr1.hit, false)
+  assert.equal(rProd1.hit, false)
+  assert.equal(rFin1.hit, false)
+  assert.equal(rDir1.hit, false)
+
+  // Immediate repeat reads must all serve from cache (0 DB queries)
+  const rArr2 = await getCachedSlice('arrivals', async () => { arrivalsLoads += 1; return [] }, { client: mockPrisma })
+  const rFin2 = await getCachedComputed('test:cache:finance', ['finance'], async () => { financeComputes += 1; return { total: 0 } }, { client: mockPrisma })
+  assert.equal(rArr2.hit, true)
+  assert.equal(rFin2.hit, true)
+
+  // Bump ONLY production -> arrivals & finance stay cached HIT; ONLY production & director re-compute
+  await bumpCacheDomains(['production'], { client: mockPrisma })
+
+  const rArrAfter = await getCachedSlice('arrivals', async () => { arrivalsLoads += 1; return [] }, { client: mockPrisma })
+  const rFinAfter = await getCachedComputed('test:cache:finance', ['finance'], async () => { financeComputes += 1; return { total: 0 } }, { client: mockPrisma })
+  const rProdAfter = await getCachedSlice('production', async () => { productionLoads += 1; return [{ id: 20 }] }, { client: mockPrisma })
+  const rDirAfter = await getCachedComputed('test:cache:director', ['arrivals', 'production'], async () => { directorComputes += 1; return { ok: true } }, { client: mockPrisma })
+
+  assert.equal(rArrAfter.hit, true)
+  assert.equal(rFinAfter.hit, true)
+  assert.equal(rProdAfter.hit, false)
+  assert.equal(rDirAfter.hit, false)
+  assert.equal(arrivalsLoads, 1)
+  assert.equal(financeComputes, 1)
+  assert.equal(productionLoads, 2)
+  assert.equal(directorComputes, 2)
+
+  // Weekly refresh stamps lastWeeklyRefreshAt and invalidates all domains
+  const weekly = await refreshAllCacheDomains(mockPrisma)
+  assert.ok(weekly.lastWeeklyRefreshAt)
+  const rArrAfterWeekly = await getCachedSlice('arrivals', async () => { arrivalsLoads += 1; return [{ id: 2 }] }, { client: mockPrisma })
+  assert.equal(rArrAfterWeekly.hit, false)
+  assert.equal(arrivalsLoads, 2)
 })

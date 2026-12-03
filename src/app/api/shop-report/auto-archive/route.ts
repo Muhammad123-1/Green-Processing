@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { autoSyncShopReportForDates } from '@/lib/shopReportSync'
+import { reconcileAndAutoCompleteLiveOrders } from '@/lib/productionLiveOrderService'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,11 +41,13 @@ export async function POST(req: NextRequest) {
 
     const sortedDates = Array.from(dateSet).sort()
     const processedCount = await autoSyncShopReportForDates(sortedDates)
+    const { autoCompletedCount } = await reconcileAndAutoCompleteLiveOrders()
 
     return NextResponse.json({
       success: true,
       todayUz,
       processedCount,
+      autoCompletedProductionOrders: autoCompletedCount,
       dates: sortedDates,
     })
   } catch (error: any) {

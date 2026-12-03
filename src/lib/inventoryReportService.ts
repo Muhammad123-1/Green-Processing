@@ -1,22 +1,38 @@
 import { prisma } from './prisma'
 import { calculateInventoryReport } from './inventoryReport'
 import { ReportPeriod } from './reportPeriod'
+import { getCachedComputed, getCachedSlice } from './erpCache'
 import {
   calculateStockCoverage,
   calculateStockStatus,
   calculateTheoreticalMaxStock,
 } from './warehouseStockMetrics'
 
-const RAW_SOURCE_TTL_MS = 60_000
-
-async function fetchRawInventorySource() {
-  return prisma.$transaction(
-    async (tx) => {
-      const [arrivals, expenses, acts, products] = await Promise.all([
-        tx.shopArrival.findMany({ orderBy: [{ date: 'asc' }, { id: 'asc' }] }),
-        tx.shopExpense.findMany({ orderBy: { date: 'asc' } }),
-        tx.incomingRawMaterialAct.findMany({ orderBy: [{ actDate: 'desc' }, { id: 'desc' }] }),
-        tx.product.findMany({
+/**
+ * Loads raw inventory slices independently from the 7-day domain cache.
+ * Only a slice whose domain epoch changed (via a write) re-queries PostgreSQL.
+ */
+export async function loadRawInventorySource(forceFresh = false) {
+  const [arrivalsRes, expensesRes, actsRes, productsRes] = await Promise.all([
+    getCachedSlice(
+      'arrivals',
+      () => prisma.shopArrival.findMany({ orderBy: [{ date: 'asc' }, { id: 'asc' }] }),
+      { forceFresh }
+    ),
+    getCachedSlice(
+      'expenses',
+      () => prisma.shopExpense.findMany({ orderBy: { date: 'asc' } }),
+      { forceFresh }
+    ),
+    getCachedSlice(
+      'acts',
+      () => prisma.incomingRawMaterialAct.findMany({ orderBy: [{ actDate: 'desc' }, { id: 'desc' }] }),
+      { forceFresh }
+    ),
+    getCachedSlice(
+      'products',
+      () =>
+        prisma.product.findMany({
           select: {
             id: true,
             name: true,
@@ -30,74 +46,38 @@ async function fetchRawInventorySource() {
           },
           orderBy: { id: 'asc' },
         }),
-      ])
-      return { arrivals, expenses, acts, products }
-    },
-    { isolationLevel: 'RepeatableRead', timeout: 120000 }
-  )
-}
+      { forceFresh }
+    ),
+  ])
 
-type RawInventorySource = Awaited<ReturnType<typeof fetchRawInventorySource>>
-
-let cachedRawSource: { data: RawInventorySource; expiresAt: number } | null = null
-let inFlightRawSource: Promise<RawInventorySource> | null = null
-
-export async function loadRawInventorySource(forceFresh = false): Promise<RawInventorySource> {
-  if (!forceFresh && cachedRawSource && cachedRawSource.expiresAt > Date.now()) {
-    return cachedRawSource.data
+  return {
+    arrivals: arrivalsRes.data,
+    expenses: expensesRes.data,
+    acts: actsRes.data,
+    products: productsRes.data,
   }
-  if (!forceFresh && inFlightRawSource) {
-    return inFlightRawSource
-  }
-
-  const runner = fetchRawInventorySource()
-    .then((data) => {
-      cachedRawSource = { data, expiresAt: Date.now() + RAW_SOURCE_TTL_MS }
-      inFlightRawSource = null
-      return data
-    })
-    .catch((err) => {
-      inFlightRawSource = null
-      throw err
-    })
-
-  inFlightRawSource = runner
-  return runner
 }
-
-type InventoryReportResult = ReturnType<typeof calculateInventoryReport>
-const cachedReports = new Map<string, { data: InventoryReportResult; expiresAt: number }>()
-const inFlightReports = new Map<string, Promise<InventoryReportResult>>()
 
 export async function loadInventoryReport(period: ReportPeriod, options?: { forceFresh?: boolean }) {
   if (period.future) return calculateInventoryReport({ arrivals: [], expenses: [], acts: [] }, period)
   const forceFresh = options?.forceFresh === true
-  const cacheKey = `${period.today}|${period.from || ''}|${period.to}|${period.asOf}`
-  if (!forceFresh) {
-    const hit = cachedReports.get(cacheKey)
-    if (hit && hit.expiresAt > Date.now()) return hit.data
-    const pending = inFlightReports.get(cacheKey)
-    if (pending) return pending
-  } else {
-    cachedReports.clear()
-  }
+  const cacheKey = `invReport:${period.today}|${period.from || ''}|${period.to}|${period.asOf}`
 
-  // One repeatable database snapshot; historical rows before `from` establish opening stock.
-  const work = (async () => {
-    const raw = await loadRawInventorySource(forceFresh)
-    const cutoff = period.to
-    const arrivals = raw.arrivals.filter((a) => a.date <= cutoff)
-    const expenses = raw.expenses.filter((e) => e.date <= cutoff)
-    const acts = raw.acts.filter((a) => a.actDate <= cutoff)
-    const report = calculateInventoryReport({ arrivals, expenses, acts, products: raw.products }, period)
-    cachedReports.set(cacheKey, { data: report, expiresAt: Date.now() + RAW_SOURCE_TTL_MS })
-    return report
-  })().finally(() => {
-    inFlightReports.delete(cacheKey)
-  })
+  const res = await getCachedComputed(
+    cacheKey,
+    ['arrivals', 'expenses', 'acts', 'products'],
+    async () => {
+      const raw = await loadRawInventorySource(forceFresh)
+      const cutoff = period.to
+      const arrivals = raw.arrivals.filter((a) => a.date <= cutoff)
+      const expenses = raw.expenses.filter((e) => e.date <= cutoff)
+      const acts = raw.acts.filter((a) => a.actDate <= cutoff)
+      return calculateInventoryReport({ arrivals, expenses, acts, products: raw.products }, period)
+    },
+    { forceFresh }
+  )
 
-  inFlightReports.set(cacheKey, work)
-  return work
+  return res.data
 }
 
 export function inventoryTable(report: Awaited<ReturnType<typeof loadInventoryReport>>) {
