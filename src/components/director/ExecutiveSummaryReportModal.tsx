@@ -77,7 +77,7 @@ export default function ExecutiveSummaryReportModal({
   const totalArrivalKg = arrivals.totalKg || 0
   const acceptedKg = arrivals.acceptedKg || 0
   const rejectedArrivalKg = arrivals.rejectedKg || 0
-  const arrivalAcceptedPct = totalArrivalKg > 0 ? ((acceptedKg / totalArrivalKg) * 100).toFixed(1) : '100'
+  const arrivalAcceptedPct = totalArrivalKg > 0 ? ((acceptedKg / totalArrivalKg) * 100).toFixed(1) : '—'
 
   const totalBoxes = production.totalOutputBoxes || 0
   const yieldPct = production.avgYieldPercent != null ? production.avgYieldPercent.toFixed(1) : '-'
@@ -90,10 +90,11 @@ export default function ExecutiveSummaryReportModal({
 
   const activeStaff = employees.activeUsersWithActions || 0
   const totalStaff = employees.totalUsers || 0
-  const mealName = kitchen.latestMeal?.mealName || formatDual("Issiq tushlik ovqati", "Горячий обед", "Hot lunch meal")
+  const mealName = kitchen.latestMeal?.mealName || '—'
   const mealServings = kitchen.latestMeal?.servings || 0
-  const chefName = kitchen.latestMeal?.preparedBy || formatDual("Sex oshpazi", "Шеф-повар", "Head Chef")
-  const mealRating = kitchen.satisfactionPercent != null ? kitchen.satisfactionPercent : 100
+  const chefName = kitchen.latestMeal?.preparedBy || '—'
+  // No feedback -> unknown, never 100%
+  const mealRating = kitchen.satisfactionPercent != null ? kitchen.satisfactionPercent : null
   const surveySatisfaction = surveys.satisfactionPercent != null ? surveys.satisfactionPercent.toFixed(1) : '-'
   const surveyAvg = surveys.avgRating ? surveys.avgRating.toFixed(2) : '-'
 
@@ -297,7 +298,7 @@ export default function ExecutiveSummaryReportModal({
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("O'rtacha chiqish normasi (Yield):", "Средний выход продукции:", "Avg production yield:")}</span>
-                      <b className="text-emerald-700 font-black text-xs">{yieldPct}% (Me'yor &ge; 85%)</b>
+                      <b className="text-emerald-700 font-black text-xs">{yieldPct === '-' ? '—' : `${yieldPct}%`}</b>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("Smena texnologik chiqindisi:", "Технологический отход смены:", "Shift process scrap:")}</span>
@@ -310,7 +311,7 @@ export default function ExecutiveSummaryReportModal({
 
                 <div className="mt-2 pt-1.5 border-t border-slate-200 text-[10px] text-slate-500 flex justify-between">
                   <span>{formatDual("Liniya me'yori:", "Норма линии:", "Line performance:")}</span>
-                  <span className="font-bold text-emerald-700">{formatDual("Barqaror", "Стабильно", "Stable")} &bull; Cheklistlar tasdiqlangan</span>
+                  <span className="font-bold text-slate-600">{shiftsCount > 0 ? formatDual(`${shiftsCount} ta smena cheklisti`, `Чек-листов смен: ${shiftsCount}`, `${shiftsCount} shift checklists`) : '—'}</span>
                 </div>
               </div>
 
@@ -367,7 +368,7 @@ export default function ExecutiveSummaryReportModal({
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("Oshxona ovqatidan qoniqish:", "Удовлетворенность кухней:", "Canteen satisfaction:")}</span>
-                      <b className="text-emerald-700 font-black">★ {mealRating}% {formatDual("ijobiy", "положительно", "positive")}</b>
+                      <b className="text-emerald-700 font-black">★ {mealRating != null ? `${mealRating}%` : '—'} {formatDual("ijobiy", "положительно", "positive")}</b>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("Mijozlar so'rovnomasi bahosi:", "Оценка клиентских анкет:", "Client survey feedback:")}</span>
@@ -394,8 +395,8 @@ export default function ExecutiveSummaryReportModal({
                     "FSSC 22000 & HACCP Critical Control Points (CCP) Status"
                   )}
                 </span>
-                <span className="font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded text-[9px]">
-                  {formatDual("BARCHA ME'YORLAR MUVOFIO", "ВСЕ НОРМЫ СООТВЕТСТВУЮТ", "ALL CCP COMPLIANT")}
+                <span className="font-bold text-slate-600 bg-slate-200 px-2 py-0.5 rounded text-[9px]">
+                  {formatDual("Me'yorlar (o'lchov natijalari tizimga ulanmagan)", "Нормы (результаты измерений не подключены)", "Reference norms (measurements not connected)")}
                 </span>
               </div>
 
@@ -403,22 +404,22 @@ export default function ExecutiveSummaryReportModal({
                 <div className="bg-white p-1.5 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block text-[9px]">{formatDual("Harorat nazorati", "Температурный режим", "Temp control")}</span>
                   <b className="text-slate-900 font-bold block text-[10px] mt-0.5">+2°C ... +6°C</b>
-                  <span className="text-emerald-700 font-bold text-[9px]">&bull; {formatDual("Me'yorda", "В норме", "Compliant")}</span>
+                  <span className="text-slate-500 font-bold text-[9px]">&bull; {formatDual("O'lchov ulanmagan", "Нет данных измерений", "No measurement data")}</span>
                 </div>
                 <div className="bg-white p-1.5 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block text-[9px]">{formatDual("Xlor konsentratsiyasi", "Концентрация хлора", "Chlorine ppm")}</span>
                   <b className="text-slate-900 font-bold block text-[10px] mt-0.5">50 - 100 ppm</b>
-                  <span className="text-emerald-700 font-bold text-[9px]">&bull; {formatDual("Me'yorda", "В норме", "Compliant")}</span>
+                  <span className="text-slate-500 font-bold text-[9px]">&bull; {formatDual("O'lchov ulanmagan", "Нет данных измерений", "No measurement data")}</span>
                 </div>
                 <div className="bg-white p-1.5 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block text-[9px]">{formatDual("Yuvish suvi pH", "pH промывной воды", "Water pH")}</span>
                   <b className="text-slate-900 font-bold block text-[10px] mt-0.5">6.5 - 7.5</b>
-                  <span className="text-emerald-700 font-bold text-[9px]">&bull; {formatDual("Me'yorda", "В норме", "Compliant")}</span>
+                  <span className="text-slate-500 font-bold text-[9px]">&bull; {formatDual("O'lchov ulanmagan", "Нет данных измерений", "No measurement data")}</span>
                 </div>
                 <div className="bg-white p-1.5 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block text-[9px]">{formatDual("Metall detektor & Qadoq", "Металлодетектор и шов", "Metal detector & Seal")}</span>
-                  <b className="text-slate-900 font-bold block text-[10px] mt-0.5">100% Nazorat</b>
-                  <span className="text-emerald-700 font-bold text-[9px]">&bull; {formatDual("Xatosiz", "Без сбоев", "Pass")}</span>
+                  <b className="text-slate-900 font-bold block text-[10px] mt-0.5">{formatDual("100% nazorat talab etiladi", "Требуется 100% контроль", "100% check required")}</b>
+                  <span className="text-slate-500 font-bold text-[9px]">&bull; {formatDual("O'lchov ulanmagan", "Нет данных измерений", "No measurement data")}</span>
                 </div>
               </div>
             </div>

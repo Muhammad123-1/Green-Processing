@@ -412,7 +412,7 @@ export async function GET(req: NextRequest) {
       dataset.forEach((item, idx) => {
         const isTotalRow = item.name.toLowerCase() === 'всего' || item.name.toLowerCase().includes('всего')
         const isGrandTotal = item.name.toLowerCase().includes('итого')
-        const rawVals = isWeekly ? (item.weekly || []) : (item.monthly || []).slice(0, 10)
+        const rawVals = isWeekly ? (item.weekly || []) : (item.monthly || [])
 
         const rawUnit = item.unit || (tab === 'waste' ? '%' : mode === 'sum' ? 'сум' : 'кг')
         const localizedProductName = translateProductName(item.name, lang)

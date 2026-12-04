@@ -653,20 +653,54 @@ export async function POST(request: NextRequest) {
     const rawData = fs.readFileSync(filePath, 'utf-8')
     const config = JSON.parse(rawData)
 
-    if (!config.periods[period]) {
+    // Own-property lookups only: keys like "__proto__" / "constructor" must never reach Object.prototype
+    const own = (obj: any, key: unknown) =>
+      obj && typeof obj === 'object' && typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key)
+    const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor'])
+    if ([period, departmentCode, targetKey].some((k) => typeof k !== 'string' || FORBIDDEN_KEYS.has(k))) {
+      return NextResponse.json({ error: "Parametrlar noto'g'ri" }, { status: 400 })
+    }
+    const numericValue = Number(newValue)
+    if (newValue === null || newValue === '' || !Number.isFinite(numericValue) || numericValue < 0) {
+      return NextResponse.json({ error: "Qiymat manfiy bo'lmagan son bo'lishi kerak" }, { status: 400 })
+    }
+
+    if (!own(config.periods, period)) {
       return NextResponse.json({ error: `Davr topilmadi: ${period}` }, { status: 404 })
     }
 
-    if (config.periods[period].departments[departmentCode]) {
-      config.periods[period].departments[departmentCode][targetKey] = Number(newValue)
-    } else if (config.periods[period].products[departmentCode]) {
-      config.periods[period].products[departmentCode][targetKey] = Number(newValue)
+    const periodCfg = config.periods[period]
+    const target = own(periodCfg.departments, departmentCode)
+      ? periodCfg.departments[departmentCode]
+      : own(periodCfg.products, departmentCode)
+        ? periodCfg.products[departmentCode]
+        : null
+    if (!target) {
+      return NextResponse.json({ error: `Bo'lim/mahsulot topilmadi: ${departmentCode}` }, { status: 404 })
     }
+    // Only existing numeric targets may be edited (no arbitrary new keys)
+    if (!own(target, targetKey) || typeof target[targetKey] !== 'number') {
+      return NextResponse.json({ error: `Ko'rsatkich topilmadi: ${targetKey}` }, { status: 404 })
+    }
+    const previousValue = target[targetKey]
+    target[targetKey] = numericValue
 
     config.updatedAt = new Date().toISOString()
     config.updatedBy = `${session.name || 'Director'} (${session.role})`
 
     fs.writeFileSync(filePath, JSON.stringify(config, null, 2), 'utf-8')
+
+    await prisma.auditLog
+      .create({
+        data: {
+          tableName: 'ErpPlanningTarget',
+          operation: 'UPDATE',
+          oldValues: JSON.stringify({ period, departmentCode, targetKey, value: previousValue }),
+          newValues: JSON.stringify({ period, departmentCode, targetKey, value: numericValue, actorName: session.name }),
+          changedByUserId: session.id ?? null,
+        },
+      })
+      .catch((e: any) => console.error('Plan target audit log failed:', e))
 
     return NextResponse.json({
       success: true,

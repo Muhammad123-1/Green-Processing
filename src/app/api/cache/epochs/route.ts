@@ -36,6 +36,8 @@ export async function GET(request: NextRequest) {
         epochs,
         signature,
         lastWeeklyRefreshAt: state.lastWeeklyRefreshAt,
+        // Lets clients verify that a locally cached snapshot belongs to the current user/role
+        viewer: `${session.id ?? ''}:${String(session.role || '').toUpperCase()}`,
       },
       {
         headers: {
