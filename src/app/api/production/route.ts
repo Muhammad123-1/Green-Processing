@@ -9,6 +9,7 @@ import { acceptedArrival, inventoryMeta } from '@/lib/inventoryReport'
 import { resolveAllProductNames } from '@/lib/productI18n'
 import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
 import { computeRowDefectMetrics } from '@/lib/productionFilters'
+import { isKgUnit } from '@/lib/units'
 import {
   completeLiveProductionOrder,
   createLiveProductionOrder,
@@ -1111,18 +1112,18 @@ export async function GET(request: NextRequest) {
         expenseCoveredKeys.has(`${o.date}::${(o as any).canonicalId}`)
       if (isCoveredLive) continue
 
-      const orderUnit = String((o as any).recipe?.outputProduct?.unit || 'kg').toLowerCase()
+      const orderIsKg = isKgUnit((o as any).recipe?.outputProduct?.unit)
       // Only kg outputs are summed into kg totals (dona/korobka are a different unit)
-      if (orderUnit === 'kg') totalFinishedGoodsKg += Number(o.actualOutput) || 0
-      // Output unknown (completed but not yet entered) -> raw kg would show as 100% loss; skip it
-      if (!((o as any).isLiveOrder && o.status === 'COMPLETED' && o.actualOutput == null)) {
+      if (orderIsKg) totalFinishedGoodsKg += Number(o.actualOutput) || 0
+      // Raw kg is skipped when output is unknown (would show as 100% loss) or not in kg (not comparable)
+      if (orderIsKg && !((o as any).isLiveOrder && o.status === 'COMPLETED' && o.actualOutput == null)) {
         totalRawConsumedKg += Number(o.rawConsumedKg) || 0
       }
       totalConfirmedDefectKg += Number((o as any).explicitDefectKg) || 0
       totalPackagingDefectDona += Number((o as any).packagingDefectDona) || 0
       if (Array.isArray(o.allOutputs)) {
         for (const out of o.allOutputs) {
-          if (String((out as any).unit || 'kg').toLowerCase() !== 'kg') continue
+          if (!isKgUnit((out as any).unit)) continue
           const kg = Number(out.quantityKg) || 0
           if (kg <= 0) continue
           const cat = getProductCategory(out.name)

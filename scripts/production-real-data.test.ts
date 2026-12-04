@@ -61,3 +61,9 @@ test('completed order without real output is not counted as produced', () => {
   })
   assert.equal(entries.length, 0)
 })
+
+test('kg unit check accepts Latin and Cyrillic spellings only', async () => {
+  const { isKgUnit } = await import('../src/lib/units')
+  for (const u of ['kg', 'KG', 'кг', 'Кг', 'kilogram', 'килограмм', undefined]) assert.equal(isKgUnit(u), true, String(u))
+  for (const u of ['dona', 'korobka', 'шт', 'litr']) assert.equal(isKgUnit(u), false, u)
+})

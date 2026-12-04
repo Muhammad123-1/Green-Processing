@@ -13,6 +13,9 @@ const ARCHIVE_TRIGGER_ROLES = new Set(['ADMIN', 'DIRECTOR'])
 
 function isCronRequest(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET
+  if (!secret || secret.length < 16) {
+    console.warn('[auto-archive] CRON_SECRET (>=16 chars) is not configured: the nightly archive cron cannot run')
+  }
   // Vercel cron sends "Authorization: Bearer <CRON_SECRET>" when CRON_SECRET is configured
   return Boolean(secret && secret.length >= 16 && req.headers.get('authorization') === `Bearer ${secret}`)
 }
@@ -28,16 +31,18 @@ function shiftDate(ymd: string, days: number): string {
  * Recomputes the last 30 days + today from kirim/chiqim in date order (opening = previous closing),
  * never overwrites manually saved reports and stamps finished days as archived (closedAt).
  */
-async function runArchive(actorUserId: number | null) {
+async function runArchive(actorUserId: number | null, fromDate?: string) {
   const today = tashkentDate()
-  const archiveFrom = shiftDate(today, -30)
+  // Single-day resync recalculates that day and the following days (their opening balance depends on it)
+  const archiveFrom = fromDate && fromDate <= today && fromDate >= shiftDate(today, -366) ? fromDate : shiftDate(today, -30)
+  const archiveTo = fromDate ? (shiftDate(archiveFrom, 31) < today ? shiftDate(archiveFrom, 31) : today) : today
 
   const [arrivals, expenses] = await Promise.all([
-    prisma.shopArrival.findMany({ where: { date: { gte: archiveFrom, lte: today } }, select: { date: true } }),
-    prisma.shopExpense.findMany({ where: { date: { gte: archiveFrom, lte: today } }, select: { date: true } }),
+    prisma.shopArrival.findMany({ where: { date: { gte: archiveFrom, lte: archiveTo } }, select: { date: true } }),
+    prisma.shopExpense.findMany({ where: { date: { gte: archiveFrom, lte: archiveTo } }, select: { date: true } }),
   ])
 
-  const dateSet = new Set<string>([today])
+  const dateSet = new Set<string>([fromDate ? archiveFrom : today])
   arrivals.forEach((a) => a.date && dateSet.add(a.date))
   expenses.forEach((e) => e.date && dateSet.add(e.date))
   const sortedDates = Array.from(dateSet).sort()
@@ -60,7 +65,9 @@ export async function POST(req: NextRequest) {
       }
       actorUserId = typeof session.id === 'number' ? session.id : null
     }
-    return NextResponse.json(await runArchive(actorUserId))
+    const body = await req.json().catch(() => ({}))
+    const fromDate = typeof body?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : undefined
+    return NextResponse.json(await runArchive(actorUserId, fromDate))
   } catch (error: any) {
     console.error('Auto archive error:', error)
     return NextResponse.json({ error: 'Arxivlashda xatolik' }, { status: 500 })

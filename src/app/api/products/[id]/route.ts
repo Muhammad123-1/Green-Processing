@@ -115,7 +115,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
     const session = await getSession()
-    if (!session || session.role === 'SUPPLIER') {
+    if (!session || !['ADMIN', 'DIRECTOR'].includes(String(session.role || '').toUpperCase())) {
       return NextResponse.json({ error: 'Ruxsat yo\'q' }, { status: 403 })
     }
     const { id } = await params
@@ -123,7 +123,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     if (!Number.isInteger(productId) || productId <= 0) {
       return NextResponse.json({ error: 'Noto\'g\'ri ID' }, { status: 400 })
     }
-    await softDeleteProduct(productId, session.name || String(session.id))
+    await softDeleteProduct(productId, session.name || String(session.id), typeof session.id === 'number' ? session.id : null)
     return NextResponse.json({ success: true })
   } catch {
     return NextResponse.json({ error: 'Failed to delete' }, { status: 500 })

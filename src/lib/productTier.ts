@@ -48,10 +48,10 @@ export async function loadDeletedProductIds(): Promise<Set<number>> {
 }
 
 /** Soft-deletes a product and records the deletion atomically (advisory lock on the Setting key). */
-export async function softDeleteProduct(productId: number, actor: string | null): Promise<void> {
+export async function softDeleteProduct(productId: number, actor: string | null, actorUserId: number | null = null): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw(Prisma.sql`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${PRODUCT_DELETED_IDS_KEY}))`)
-    await tx.product.update({ where: { id: productId }, data: { isActive: false } })
+    const before = await tx.product.update({ where: { id: productId }, data: { isActive: false } })
     const row = await tx.setting.findUnique({ where: { key: PRODUCT_DELETED_IDS_KEY }, select: { value: true } })
     const map = parseDeleted(row?.value)
     map[String(productId)] = { deletedAt: new Date().toISOString(), deletedBy: actor }
@@ -60,6 +60,15 @@ export async function softDeleteProduct(productId: number, actor: string | null)
       where: { key: PRODUCT_DELETED_IDS_KEY },
       create: { key: PRODUCT_DELETED_IDS_KEY, value, category: 'catalog' },
       update: { value },
+    })
+    await tx.auditLog.create({
+      data: {
+        tableName: 'Product',
+        operation: 'DELETE',
+        oldValues: JSON.stringify({ id: productId, name: before.name }),
+        newValues: JSON.stringify({ id: productId, isActive: false, softDeleted: true, by: actor }),
+        changedByUserId: actorUserId,
+      },
     })
   })
 }

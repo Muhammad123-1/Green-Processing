@@ -33,3 +33,9 @@ export function detectItemUnit(name: string, fallbackUnit?: string): ItemUnit {
   // Standart xomashyo, sabzavot va eritmalar
   return 'kg'
 }
+
+/** True for kilogram units in any spelling used in the data (kg / кг / kilogram / килограмм). */
+export function isKgUnit(unit: unknown): boolean {
+  const u = String(unit ?? 'kg').trim().toLowerCase()
+  return u === '' || u === 'kg' || u === 'кг' || u === 'kilogram' || u === 'килограмм'
+}

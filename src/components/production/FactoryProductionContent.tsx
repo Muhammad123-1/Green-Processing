@@ -50,6 +50,7 @@ import {
 } from '@/lib/productionFilters'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
 import { tashkentDate } from '@/lib/reportPeriod'
+import { isKgUnit } from '@/lib/units'
 
 const tBase = {
   uz: {
@@ -503,13 +504,17 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       // Already counted in the daily shop report for the same day/product (server does the same)
       if (o.coveredByDailyReport) continue
       const outs = (o.allOutputs || []).filter(
-        (out: any) => doesOutputMatchSelection(out, selectedCategory) && String(out.unit || 'kg').toLowerCase() === 'kg'
+        (out: any) => doesOutputMatchSelection(out, selectedCategory) && isKgUnit(out.unit)
       )
       finKg += outs.reduce((s: number, out: any) => s + (Number(out.quantityKg) || 0), 0)
       const mats = (o.rawMaterialsDetailed || []).filter((m: any) => doesRawMaterialMatchSelection(m, selectedCategory))
       if (mats.length > 0) {
         rawKg += mats.reduce((s: number, m: any) => s + (Number(m.quantityKg) || 0), 0)
-      } else if (selectedCategory === 'all' && !(o.isLiveOrder && o.status === 'COMPLETED' && o.actualOutput == null)) {
+      } else if (
+        selectedCategory === 'all' &&
+        isKgUnit(o.recipe?.outputProduct?.unit) &&
+        !(o.isLiveOrder && o.status === 'COMPLETED' && o.actualOutput == null)
+      ) {
         rawKg += Number(o.rawConsumedKg) || 0
       }
       if (selectedCategory === 'all') {

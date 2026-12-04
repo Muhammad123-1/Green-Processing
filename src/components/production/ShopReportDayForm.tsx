@@ -163,7 +163,6 @@ export default function ShopReportDayForm({ date, onDateChange, record, prevEnd,
 
   const changeDate = (next: string) => {
     if (!next || next === date) return
-    if (dirty && !window.confirm("Saqlanmagan o'zgarishlar bor. Baribir boshqa sanaga o'tasizmi?")) return
     onDateChange(next)
   }
 
@@ -190,14 +189,16 @@ export default function ShopReportDayForm({ date, onDateChange, record, prevEnd,
     }
     setSaving(true)
     try {
-      const res = await fetch('/api/shop-report/day', {
-        method: 'PUT',
+      // Server recalculates this day (and the following days) from kirim/chiqim and archives it.
+      // The auto report is not stored as a manual one.
+      const res = await fetch('/api/shop-report/auto-archive', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date, report: cellsToReport(cells) }),
+        body: JSON.stringify({ date }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data?.error || 'Xatolik yuz berdi')
-      toast.success(`${date} sanasidagi hisobot saqlandi`)
+      toast.success(`${date}: hisobot kirim/chiqimdan qayta hisoblandi (${data?.processedCount ?? 0} kun yangilandi)`)
       await onSaved()
     } catch (e: any) {
       toast.error(e?.message || 'Saqlashda xatolik')

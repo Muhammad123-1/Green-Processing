@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/shop-report/auto-archive",
-      "schedule": "55 18 * * *"
+      "schedule": "5 19 * * *"
     },
     {
       "path": "/api/cache/refresh",
