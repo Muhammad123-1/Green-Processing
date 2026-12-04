@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auditProductTranslations, normalizeTranslationInput, resolveAllProductNames } from '@/lib/productI18n'
 import { loadProductTranslationCatalog, saveProductTranslationEntry } from '@/lib/productTranslationsStore'
+import { getProductTier, loadDeletedProductIds } from '@/lib/productTier'
 
 function inferProductDetails(name: string) {
   const s = name.toLowerCase()
@@ -198,8 +199,11 @@ function canonicalRawMaterialName(name: string): string {
 export async function GET(request: NextRequest) {
   try {
     const includeAudit = new URL(request.url).searchParams.get('includeAudit') === '1'
+    // Opt-in: also return secondary (non-main) products, which the inventory sync keeps inactive.
+    // Default response stays "active only" because many screens consume it.
+    const includeSecondary = new URL(request.url).searchParams.get('includeSecondary') === '1'
     // 1. Fetch real arrivals from Prixod & saved trilingual catalog in parallel (STRICTLY READ-ONLY)
-    const [arrivals, existingProducts, catalogMap] = await Promise.all([
+    const [arrivals, existingProducts, catalogMap, deletedIds] = await Promise.all([
       prisma.shopArrival.findMany({
         select: {
           nomenclature: true,
@@ -209,10 +213,11 @@ export async function GET(request: NextRequest) {
         },
       }),
       prisma.product.findMany({
-        where: { isActive: true },
+        where: includeSecondary ? {} : { isActive: true },
         orderBy: { name: 'asc' },
       }),
       loadProductTranslationCatalog(),
+      includeSecondary ? loadDeletedProductIds() : Promise.resolve(new Set<number>()),
     ])
 
     const prixodMap: Record<
@@ -251,6 +256,8 @@ export async function GET(request: NextRequest) {
 
     // 2. Enrich products with Prixod statistics & unified trilingual names (never mutates DB on GET)
     const enriched = existingProducts
+      // Secondary list = everything except the 14 main products, minus products a user explicitly deleted
+      .filter((p) => p.isActive || (getProductTier(p.id) === 'SECONDARY' && !deletedIds.has(p.id)))
       .map((p) => {
         const norm = canonicalRawMaterialName(p.name)
         const stat = prixodMap[norm] || prixodMap[p.name.trim().toLowerCase()]
@@ -282,6 +289,7 @@ export async function GET(request: NextRequest) {
           gost: p.gost,
           type: p.type || 'RAW_MATERIAL',
           isActive: p.isActive,
+          tier: getProductTier(p.id),
           totalArrivalKg: totalKg,
           totalArrivalTonnes: totalTonnes,
           deliveriesCount,

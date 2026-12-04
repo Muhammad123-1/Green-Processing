@@ -1,5 +1,6 @@
 import { prisma } from './prisma'
 import { matchSyrye12Key, getLatestSyryeClosingBalances, toNum } from './shopReport'
+import { MAIN_PRODUCT_IDS } from './productTier'
 
 function round2(n: number): number {
   if (!Number.isFinite(n)) return 0
@@ -504,7 +505,7 @@ export async function syncInventoryBatchesFromDailyBalances() {
     }
 
     // Zero out all other products and keep only the 14 real products active
-    const REAL_14_PRODUCT_IDS = new Set([230, 229, 234, 288, 285, 291, 292, 293, 294, 295, 233, 235, 246, 231])
+    const REAL_14_PRODUCT_IDS = new Set(MAIN_PRODUCT_IDS)
     for (const product of products) {
       if (handledProductIds.has(product.id) && REAL_14_PRODUCT_IDS.has(product.id)) continue
       await prisma.inventoryBatch.updateMany({

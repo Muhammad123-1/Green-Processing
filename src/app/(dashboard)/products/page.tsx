@@ -44,6 +44,7 @@ interface Product {
   gost: string | null
   type: string
   isActive: boolean
+  tier?: 'MAIN' | 'SECONDARY'
   totalArrivalKg?: number
   totalArrivalTonnes?: number
   deliveriesCount?: number
@@ -78,6 +79,8 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState<'ALL' | 'RAW_MATERIAL' | 'PACKAGING' | 'CHEMICALS' | 'KITCHEN' | 'FINISHED_GOOD'>('ALL')
+  // Main = the 14 core products; everything else is secondary
+  const [tierView, setTierView] = useState<'MAIN' | 'SECONDARY' | 'ALL'>('MAIN')
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editId, setEditId] = useState<number | null>(null)
@@ -90,7 +93,7 @@ export default function ProductsPage() {
   const fetchProducts = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch('/api/products', { cache: 'no-store' })
+      const res = await fetch('/api/products?includeSecondary=1', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
         setProducts(Array.isArray(data) ? data : [])
@@ -107,7 +110,18 @@ export default function ProductsPage() {
   useEffect(() => { fetchProducts() }, [fetchProducts])
 
   // Summary statistics across products
+  const mainCount = useMemo(() => products.filter((p) => p.tier !== 'SECONDARY').length, [products])
+  const secondaryCount = products.length - mainCount
+  const tierProducts = useMemo(
+    () =>
+      tierView === 'ALL'
+        ? products
+        : products.filter((p) => (tierView === 'SECONDARY' ? p.tier === 'SECONDARY' : p.tier !== 'SECONDARY')),
+    [products, tierView]
+  )
+
   const stats = useMemo(() => {
+    const products = tierProducts
     const totalCount = products.length
     const rawCount = products.filter(p => (p.category || '').toLowerCase().includes('sabzavot') || (p.category || '').toLowerCase().includes('oziq') || (p.category || '').toLowerCase().includes('meva')).length
     const packagingCount = products.filter(p => (p.category || '').toLowerCase().includes('qadoq') || (p.category || '').toLowerCase().includes('idish')).length
@@ -121,11 +135,11 @@ export default function ProductsPage() {
       chemCount,
       totalTonnes
     }
-  }, [products])
+  }, [tierProducts])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
-    return products.filter((p) => {
+    return tierProducts.filter((p) => {
       // Tab filter
       if (activeTab === 'RAW_MATERIAL') {
         const cat = (p.category || '').toLowerCase()
@@ -151,9 +165,9 @@ export default function ProductsPage() {
       const normGost = (p.gost || '').toLowerCase()
       return normCat.includes(q) || normGost.includes(q)
     })
-  }, [products, activeTab, search])
+  }, [tierProducts, activeTab, search])
 
-  const productsPagination = useInfiniteTable(filtered, 12, [search, activeTab])
+  const productsPagination = useInfiniteTable(filtered, 12, [search, activeTab, tierView])
 
   function openNew() {
     setEditId(null)
@@ -282,7 +296,11 @@ export default function ProductsPage() {
             {stats.totalCount} ta
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            {formatDual("Kirimda qayd etilgan", "Зафиксировано в приходе", "Recorded in arrivals")}
+            {formatDual(
+              `Asosiy: ${mainCount} · Ikkilamchi: ${secondaryCount}`,
+              `Основные: ${mainCount} · Второстепенные: ${secondaryCount}`,
+              `Main: ${mainCount} · Secondary: ${secondaryCount}`
+            )}
           </p>
         </div>
 
@@ -323,12 +341,33 @@ export default function ProductsPage() {
         </div>
       </div>
 
+      {/* Main / secondary switch */}
+      <div className="flex flex-wrap items-center gap-2">
+        {([
+          { id: 'MAIN', uz: `⭐ Asosiy (${mainCount})`, ru: `⭐ Основные (${mainCount})`, en: `⭐ Main (${mainCount})` },
+          { id: 'SECONDARY', uz: `Ikkilamchi (${secondaryCount})`, ru: `Второстепенные (${secondaryCount})`, en: `Secondary (${secondaryCount})` },
+          { id: 'ALL', uz: `Barchasi (${products.length})`, ru: `Все (${products.length})`, en: `All (${products.length})` },
+        ] as const).map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTierView(t.id)}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all ${
+              tierView === t.id
+                ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
+                : 'bg-white dark:bg-dark-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-dark-750 hover:border-emerald-400'
+            }`}
+          >
+            {formatDual(t.uz, t.ru, t.en)}
+          </button>
+        ))}
+      </div>
+
       {/* Filter and Tabs Section */}
       <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl shadow-sm overflow-hidden">
         {/* Category Tabs */}
         <div className="flex border-b border-slate-200 dark:border-dark-750 overflow-x-auto no-scrollbar bg-slate-50 dark:bg-dark-850/50">
           {[
-            { id: 'ALL', uz: `Barchasi (${products.length})`, ru: `Все (${products.length})`, en: `All (${products.length})` },
+            { id: 'ALL', uz: `Barchasi (${tierProducts.length})`, ru: `Все (${tierProducts.length})`, en: `All (${tierProducts.length})` },
             { id: 'RAW_MATERIAL', uz: '🥦 Xomashyo (Sabzavot)', ru: '🥦 Сырье (Овощи)', en: '🥦 Raw Materials' },
             { id: 'PACKAGING', uz: '📦 Qadoqlash & Idishlar', ru: '📦 Упаковка и тара', en: '📦 Packaging' },
             { id: 'CHEMICALS', uz: '🧪 Kimyo & Gigiyena', ru: '🧪 Химия и гигиена', en: '🧪 Chemicals' },
@@ -454,6 +493,15 @@ export default function ProductsPage() {
                       <div className="min-w-0">
                         <span className="font-bold text-white text-xs truncate block">
                           {resolveLocalizedProductName({ productId: p.id, rawName: p.name, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, lang })}
+                          {p.tier === 'SECONDARY' ? (
+                              <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-500/15 text-slate-400 border border-slate-500/30 align-middle">
+                                {formatDual('Ikkilamchi', 'Второстеп.', 'Secondary')}
+                              </span>
+                            ) : (
+                              <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 align-middle">
+                                {formatDual('Asosiy', 'Основной', 'Main')}
+                              </span>
+                            )}
                         </span>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span 
@@ -563,6 +611,15 @@ export default function ProductsPage() {
                           <div className="whitespace-nowrap">
                             <span className="font-extrabold text-white text-sm block hover:text-emerald-400 transition-colors whitespace-nowrap">
                               {resolveLocalizedProductName({ productId: p.id, rawName: p.name, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, lang })}
+                              {p.tier === 'SECONDARY' ? (
+                              <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-500/15 text-slate-400 border border-slate-500/30 align-middle">
+                                {formatDual('Ikkilamchi', 'Второстеп.', 'Secondary')}
+                              </span>
+                            ) : (
+                              <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 align-middle">
+                                {formatDual('Asosiy', 'Основной', 'Main')}
+                              </span>
+                            )}
                             </span>
                             {p.imageUrl && (
                               <span className="text-[10px] text-teal-400 font-semibold flex items-center gap-1 mt-0.5 whitespace-nowrap">
