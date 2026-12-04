@@ -199,10 +199,11 @@ export async function POST(request: NextRequest) {
       }
 
       // Step B: Calculate Yield Rate (%)
-      const yieldPercent = totalRawKg > 0 ? (actOutputQty / totalRawKg) * 100 : 100
+      // No recorded raw input -> yield unknown (null), never an assumed 100%
+      const yieldPercent = totalRawKg > 0 ? (actOutputQty / totalRawKg) * 100 : null
       const orderCount = await tx.productionOrder.count()
       const orderNumber = `ORD-${new Date().getFullYear()}-${String(orderCount + 1).padStart(4, '0')}`
-      const finishedBatchCode = `FG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(orderCount + 1).padStart(3, '0')}`
+      const finishedBatchCode = `FG-${getTodayTashkent().replace(/-/g, '')}-${String(orderCount + 1).padStart(3, '0')}`
       const rawBatchCode = Array.from(new Set(usedBatchCodes)).join(', ')
 
       // Step C: Create finished product batch into inventory (FINISHED GOODS)
@@ -222,7 +223,7 @@ export async function POST(request: NextRequest) {
           recipeId: recipe.id,
           plannedOutput: outputQty,
           actualOutput: actOutputQty,
-          yieldPercent: parseFloat(yieldPercent.toFixed(1)),
+          yieldPercent: yieldPercent == null ? null : parseFloat(yieldPercent.toFixed(1)),
           rawBatchCode,
           finishedBatchCode,
           outputBatchId: outputBatch.id, // NEW: Link to batch
@@ -755,7 +756,7 @@ export async function GET(request: NextRequest) {
         return null
       }
 
-      const yieldPercent = totalRawKg > 0 ? Math.round((totalOutputKg / totalRawKg) * 1000) / 10 : 0
+      const yieldPercent = totalRawKg > 0 ? Math.round((totalOutputKg / totalRawKg) * 1000) / 10 : null
       const status: 'COMPLETED' | 'IN_PROGRESS' | 'PLANNED' = 'COMPLETED'
       const explicitDefectInfo = explicitDefectByDate.get(exp.date)
       const defectMetrics = computeRowDefectMetrics({
@@ -815,7 +816,8 @@ export async function GET(request: NextRequest) {
         })
 
         const totalInputKg = matchedInputs.reduce((sum, i) => sum + i.quantityKg, 0)
-        const lineYield = totalInputKg > 0 ? Math.min(100, Math.round((out.quantityKg / totalInputKg) * 100)) : (yieldPercent || 78)
+        // No matched raw input -> unknown (null), never an assumed 78%
+        const lineYield = totalInputKg > 0 ? Math.min(100, Math.round((out.quantityKg / totalInputKg) * 100)) : null
 
         return {
           outputName: out.name,
@@ -872,7 +874,7 @@ export async function GET(request: NextRequest) {
         rawMaterialBatches: rawBatchesList,
         traceability,
         usedBatchesDisplay,
-        plannedOutput: round1(totalRawKg > 0 ? totalRawKg * 0.78 : totalOutputKg),
+        plannedOutput: null,
         actualOutput: round1(totalOutputKg),
         rawConsumedKg: round1(totalRawKg),
         yieldPercent,
@@ -893,22 +895,39 @@ export async function GET(request: NextRequest) {
       }
     }).filter((o): o is NonNullable<typeof o> => Boolean(o))
 
+    // Day+product pairs already present in the daily shop report (ShopExpense outputs)
+    const expenseCoveredKeys = new Set<string>()
+    for (const expOrder of mappedExpenseOrders) {
+      for (const out of expOrder.allOutputs || []) {
+        const cid = inventoryMeta((out as any).nameUz || out.name).canonicalId
+        if (cid && cid !== 'unknown') {
+          expenseCoveredKeys.add(`${expOrder.date}::${cid}`)
+        }
+      }
+    }
+
     // Formatted DB production orders (if any)
     const existingOrderNumbers = new Set(mappedExpenseOrders.map((m) => m.orderNumber))
     const formattedDbOrders = dbOrders
       .filter((o) => (!o.orderNumber || !existingOrderNumbers.has(o.orderNumber)) && (o.actualOutput || o.plannedOutput || 0) > 0)
+      .filter((o) => {
+        // Same day + product already counted from the daily shop report -> skip to avoid double counting
+        const cid = inventoryMeta(o.recipe?.outputProduct?.name || '').canonicalId
+        return !(cid && cid !== 'unknown' && expenseCoveredKeys.has(`${tashkentDate(new Date(o.createdAt))}::${cid}`))
+      })
       .map((o) => {
         // Actual output only; a missing actual is not replaced with the plan
         const outKg = o.actualOutput && o.actualOutput > 0 ? o.actualOutput : 0
-        const yp = typeof o.yieldPercent === 'number' ? o.yieldPercent : 100
+        // Unknown yield stays null; raw kg is never estimated from an assumed yield
+        const yp = typeof o.yieldPercent === 'number' && o.yieldPercent > 0 ? o.yieldPercent : null
         const pName = getCleanUzbekProductName(o.recipe?.outputProduct?.name || 'Tayyor Mahsulot')
         const resolved = resolveAllProductNames({ rawName: o.recipe?.outputProduct?.name || pName, catalogMap })
         const category = getProductCategory(pName)
-        const dateStr = new Date(o.createdAt).toISOString().slice(0, 10)
-        const rawKgEst = yp > 0 ? Math.round((outKg / (yp / 100)) * 10) / 10 : outKg
+        const dateStr = tashkentDate(new Date(o.createdAt))
+        const rawKgEst = yp != null && outKg > 0 ? Math.round((outKg / (yp / 100)) * 10) / 10 : null
         const explicitDefectInfo = explicitDefectByDate.get(dateStr)
         const defectMetrics = computeRowDefectMetrics({
-          rawKg: rawKgEst,
+          rawKg: rawKgEst ?? 0,
           finishedKg: outKg,
           explicitDefectKg: explicitDefectInfo?.totalKg || 0,
           status: o.status,
@@ -930,7 +949,7 @@ export async function GET(request: NextRequest) {
           categories: [category],
           finishedProductCount: 1,
           rawMaterialCount: 0,
-          allOutputs: [{ name: pName, nameUz: pName, nameRu: resolved.ru || pName, nameEn: resolved.en || pName, quantityKg: outKg, korobki: 0, unit: 'kg' }],
+          allOutputs: [{ name: pName, nameUz: pName, nameRu: resolved.ru || pName, nameEn: resolved.en || pName, quantityKg: outKg, korobki: 0, unit: o.recipe?.outputProduct?.unit || 'kg' }],
           allMaterials: [],
           rawMaterialsDetailed: [],
           rawMaterialBatches: [],
@@ -958,19 +977,10 @@ export async function GET(request: NextRequest) {
       })
 
     const [{ orders: liveOrders }, allPlans] = await Promise.all([
-      reconcileAndAutoCompleteLiveOrders({ shopExpenses: expenses }),
+      // GET is strictly read-only: compute auto-completion in memory, never persist here
+      reconcileAndAutoCompleteLiveOrders({ shopExpenses: expenses, persist: false }),
       loadDailyProductionPlans(),
     ])
-
-    const expenseCoveredKeys = new Set<string>()
-    for (const expOrder of mappedExpenseOrders) {
-      for (const out of expOrder.allOutputs || []) {
-        const cid = inventoryMeta((out as any).nameUz || out.name).canonicalId
-        if (cid && cid !== 'unknown') {
-          expenseCoveredKeys.add(`${expOrder.date}::${cid}`)
-        }
-      }
-    }
 
     const formattedLiveOrders = liveOrders.map((lo) => {
       const cat = getProductCategory(`${lo.nameUz} ${lo.nameRu} ${lo.nameEn}`)
@@ -978,6 +988,9 @@ export async function GET(request: NextRequest) {
       const displayQty = lo.status === 'COMPLETED' ? (lo.actualOutput ?? null) : lo.plannedOutput
       const actualOut = lo.status === 'COMPLETED' ? (lo.actualOutput ?? null) : 0
       const rawCons = lo.rawConsumedKg || 0
+      const coveredByDailyReport = Boolean(
+        lo.canonicalId && lo.canonicalId !== 'unknown' && expenseCoveredKeys.has(`${lo.date}::${lo.canonicalId}`)
+      )
       const explicitDefectInfo = explicitDefectByDate.get(lo.date)
       const loCanonDefect = lo.canonicalId && explicitDefectInfo?.byCanonical?.[lo.canonicalId]
         ? explicitDefectInfo.byCanonical[lo.canonicalId]
@@ -1026,7 +1039,10 @@ export async function GET(request: NextRequest) {
         plannedOutput: lo.plannedOutput,
         actualOutput: actualOut,
         rawConsumedKg: rawCons,
-        yieldPercent: 100,
+        // Real yield only when both raw input and real output are recorded
+        yieldPercent: rawCons > 0 && actualOut != null && actualOut > 0 ? Math.round((actualOut / rawCons) * 1000) / 10 : null,
+        // Its output is already counted in the daily shop report for this day/product
+        coveredByDailyReport,
         brakKg: defectMetrics.brakKg,
         brakPercent: defectMetrics.brakPercent,
         processLossKg: defectMetrics.processLossKg,
@@ -1095,7 +1111,9 @@ export async function GET(request: NextRequest) {
         expenseCoveredKeys.has(`${o.date}::${(o as any).canonicalId}`)
       if (isCoveredLive) continue
 
-      totalFinishedGoodsKg += Number(o.actualOutput) || 0
+      const orderUnit = String((o as any).recipe?.outputProduct?.unit || 'kg').toLowerCase()
+      // Only kg outputs are summed into kg totals (dona/korobka are a different unit)
+      if (orderUnit === 'kg') totalFinishedGoodsKg += Number(o.actualOutput) || 0
       // Output unknown (completed but not yet entered) -> raw kg would show as 100% loss; skip it
       if (!((o as any).isLiveOrder && o.status === 'COMPLETED' && o.actualOutput == null)) {
         totalRawConsumedKg += Number(o.rawConsumedKg) || 0
@@ -1104,6 +1122,7 @@ export async function GET(request: NextRequest) {
       totalPackagingDefectDona += Number((o as any).packagingDefectDona) || 0
       if (Array.isArray(o.allOutputs)) {
         for (const out of o.allOutputs) {
+          if (String((out as any).unit || 'kg').toLowerCase() !== 'kg') continue
           const kg = Number(out.quantityKg) || 0
           if (kg <= 0) continue
           const cat = getProductCategory(out.name)
@@ -1133,8 +1152,9 @@ export async function GET(request: NextRequest) {
     const completedBatchesCount = combinedOrders.filter((o) => o.status === 'COMPLETED').length
     const inProgressBatchesCount = combinedOrders.filter((o) => o.status === 'IN_PROGRESS').length
     const totalLossKg = totalRawConsumedKg > totalFinishedGoodsKg ? round1(totalRawConsumedKg - totalFinishedGoodsKg) : 0
-    const averageLossPercent = totalRawConsumedKg > 0 ? Math.round((totalLossKg / totalRawConsumedKg) * 1000) / 10 : 0
-    const confirmedDefectPercent = totalRawConsumedKg > 0 ? Math.round((totalConfirmedDefectKg / totalRawConsumedKg) * 1000) / 10 : 0
+    // No recorded raw input -> percentages are unknown (null), not 0
+    const averageLossPercent = totalRawConsumedKg > 0 ? Math.round((totalLossKg / totalRawConsumedKg) * 1000) / 10 : null
+    const confirmedDefectPercent = totalRawConsumedKg > 0 ? Math.round((totalConfirmedDefectKg / totalRawConsumedKg) * 1000) / 10 : null
 
     const summary = {
       totalFinishedGoodsKg: Math.round(totalFinishedGoodsKg * 10) / 10,
@@ -1147,7 +1167,7 @@ export async function GET(request: NextRequest) {
       totalConfirmedDefectKg: Math.round(totalConfirmedDefectKg * 10) / 10,
       confirmedDefectPercent,
       totalPackagingDefectDona: Math.round(totalPackagingDefectDona),
-      averageYieldPercent: totalRawConsumedKg > 0 ? Math.round((totalFinishedGoodsKg / totalRawConsumedKg) * 1000) / 10 : 0,
+      averageYieldPercent: totalRawConsumedKg > 0 ? Math.round((totalFinishedGoodsKg / totalRawConsumedKg) * 1000) / 10 : null,
       totalProductionDays: combinedOrders.length,
       completedBatchesCount,
       inProgressBatchesCount

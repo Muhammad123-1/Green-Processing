@@ -49,6 +49,7 @@ import {
   doesRawMaterialMatchSelection,
 } from '@/lib/productionFilters'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
+import { tashkentDate } from '@/lib/reportPeriod'
 
 const tBase = {
   uz: {
@@ -205,11 +206,11 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     totalRawConsumedTonnes: number
     totalLossKg?: number
     totalLossTonnes?: number
-    averageLossPercent?: number
+    averageLossPercent?: number | null
     totalConfirmedDefectKg?: number
-    confirmedDefectPercent?: number
+    confirmedDefectPercent?: number | null
     totalPackagingDefectDona?: number
-    averageYieldPercent: number
+    averageYieldPercent: number | null
     totalProductionDays: number
     completedBatchesCount: number
     inProgressBatchesCount: number
@@ -297,17 +298,18 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
   })
 
   const [processForm, setProcessForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
+    date: tashkentDate(),
     time: new Date().toTimeString().slice(0, 5),
-    cleanZoneTemp: '12.0',
-    dirtyZoneTemp: '18.5',
+    // Measured values must be typed in; nothing is pre-filled as if it had been measured
+    cleanZoneTemp: '',
+    dirtyZoneTemp: '',
     pfColeCarrotBatch: '',
     pfColeCabbageBatch: '',
     pfIcebergBatch: '',
-    gpColeTemp: '4.0',
-    gpIcebergTemp: '3.5',
+    gpColeTemp: '',
+    gpIcebergTemp: '',
     correctiveAction: '-',
-    responsible: 'Sex Mas\'ul Xodimi',
+    responsible: '',
     status: 'APPROVED',
     notes: ''
   })
@@ -355,6 +357,11 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
             return updated || prev
           })
         }
+      } else if (!controller.signal.aborted) {
+        ordersRef.current = []
+        setOrders([])
+        setProductionSummary(null)
+        if (!silent) toast.error(l.msgError)
       }
     } catch (err: any) {
       if (err?.name === 'AbortError') return
@@ -474,14 +481,16 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       const rawKg = productionSummary?.totalRawConsumedKg ?? rawTonnes * 1000
       const lossKg = Math.max(0, rawKg - finKg)
       const lossTonnes = productionSummary?.totalLossTonnes ?? Math.round((lossKg / 1000) * 10) / 10
-      const lossPercent = productionSummary?.averageLossPercent ?? (rawKg > 0 ? Math.round((lossKg / rawKg) * 1000) / 10 : 0)
+      const lossPercent: number | null = productionSummary
+        ? (productionSummary.averageLossPercent ?? null)
+        : rawKg > 0 ? Math.round((lossKg / rawKg) * 1000) / 10 : null
       return {
         finishedTonnes: finTonnes,
         rawTonnes,
         lossTonnes,
         lossPercent,
         confirmedDefectKg: productionSummary?.totalConfirmedDefectKg ?? 0,
-        confirmedDefectPercent: productionSummary?.confirmedDefectPercent ?? 0,
+        confirmedDefectPercent: (productionSummary?.confirmedDefectPercent ?? null) as number | null,
         packagingDefectDona: productionSummary?.totalPackagingDefectDona ?? 0,
       }
     }
@@ -491,7 +500,11 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     let packagingDefectDona = 0
     for (const o of filteredOrders) {
       if (o.status === 'IN_PROGRESS') continue
-      const outs = (o.allOutputs || []).filter((out: any) => doesOutputMatchSelection(out, selectedCategory))
+      // Already counted in the daily shop report for the same day/product (server does the same)
+      if (o.coveredByDailyReport) continue
+      const outs = (o.allOutputs || []).filter(
+        (out: any) => doesOutputMatchSelection(out, selectedCategory) && String(out.unit || 'kg').toLowerCase() === 'kg'
+      )
       finKg += outs.reduce((s: number, out: any) => s + (Number(out.quantityKg) || 0), 0)
       const mats = (o.rawMaterialsDetailed || []).filter((m: any) => doesRawMaterialMatchSelection(m, selectedCategory))
       if (mats.length > 0) {
@@ -511,8 +524,8 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       }
     }
     const lossKg = rawKg > finKg ? rawKg - finKg : 0
-    const lossPercent = rawKg > 0 ? Math.round((lossKg / rawKg) * 1000) / 10 : 0
-    const confirmedDefectPercent = rawKg > 0 ? Math.round((confirmedDefectKg / rawKg) * 1000) / 10 : 0
+    const lossPercent: number | null = rawKg > 0 ? Math.round((lossKg / rawKg) * 1000) / 10 : null
+    const confirmedDefectPercent: number | null = rawKg > 0 ? Math.round((confirmedDefectKg / rawKg) * 1000) / 10 : null
     return {
       finishedTonnes: Math.round((finKg / 1000) * 10) / 10,
       rawTonnes: Math.round((rawKg / 1000) * 10) / 10,
@@ -723,6 +736,17 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
 
   async function handleSaveProcessQC(e: React.FormEvent) {
     e.preventDefault()
+    const temps = [processForm.cleanZoneTemp, processForm.dirtyZoneTemp, processForm.gpColeTemp, processForm.gpIcebergTemp]
+    if (temps.some((v) => String(v).trim() === '' || !Number.isFinite(Number(v))) || !processForm.responsible.trim()) {
+      toast.error(
+        formatDual(
+          "Barcha haroratlarni o'lchab kiriting va mas'ul xodimni yozing",
+          'Введите все измеренные температуры и ответственного',
+          'Enter all measured temperatures and the responsible person'
+        )
+      )
+      return
+    }
     setSaving(true)
     try {
       const res = await fetch('/api/inspector/process-logs', {
@@ -898,13 +922,15 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 </div>
                 <div className="flex items-baseline gap-2.5 flex-wrap">
                   <span className={`text-2xl sm:text-3xl font-black font-mono ${
-                    scopedKpiTotals.lossPercent > 25
+                    scopedKpiTotals.lossPercent == null
+                      ? 'text-slate-400'
+                      : scopedKpiTotals.lossPercent > 25
                       ? 'text-rose-600 dark:text-rose-400'
                       : scopedKpiTotals.lossPercent > 15
                         ? 'text-amber-600 dark:text-amber-400'
                         : 'text-emerald-600 dark:text-emerald-400'
                   }`}>
-                    {`${scopedKpiTotals.lossPercent}%`}
+                    {scopedKpiTotals.lossPercent == null ? '—' : `${scopedKpiTotals.lossPercent}%`}
                   </span>
                   <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
                     ({`${scopedKpiTotals.lossTonnes} tn`})
@@ -915,7 +941,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <div className="flex flex-wrap items-center gap-1.5 mt-2">
                     {scopedKpiTotals.confirmedDefectKg > 0 && (
                       <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30">
-                        {formatDual("Brak:", "Брак:", "Defect:")} {scopedKpiTotals.confirmedDefectKg} kg ({scopedKpiTotals.confirmedDefectPercent}%)
+                        {formatDual("Brak:", "Брак:", "Defect:")} {scopedKpiTotals.confirmedDefectKg} kg ({scopedKpiTotals.confirmedDefectPercent == null ? '—' : `${scopedKpiTotals.confirmedDefectPercent}%`})
                       </span>
                     )}
                     {scopedKpiTotals.packagingDefectDona > 0 && (
@@ -1491,7 +1517,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
 
         const modalYieldPercent = modalTotalRawKg > 0 && modalTotalOutputKg != null
           ? Math.round((modalTotalOutputKg / modalTotalRawKg) * 1000) / 10
-          : (selectedOrderModal.yieldPercent || 0)
+          : (selectedOrderModal.yieldPercent ?? null)
 
         let modalExplicitDefectKg = 0
         if (selectedCategory === 'all') {
@@ -1629,7 +1655,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     {formatDual("Chiqish Normasi", "Норма выхода", "Yield Rate")}
                   </span>
                   <span className="text-lg sm:text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
-                    {modalYieldPercent}%
+                    {modalYieldPercent == null ? '—' : `${modalYieldPercent}%`}
                   </span>
                 </div>
                 <div className="bg-slate-50 dark:bg-dark-850 p-3 rounded-2xl border border-slate-200 dark:border-dark-750">

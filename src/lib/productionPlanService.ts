@@ -137,7 +137,9 @@ export function extractVerifiedActualProductionFromRecords(params: {
   const todayStr = params.todayStr || tashkentDate()
   const entries: ActualProductionEntry[] = []
 
-  // 1. Completed ProductionOrders (explicit finished product outputs only)
+  // 1. Completed ProductionOrders (explicit finished product outputs only).
+  // Collected first and added after ShopExpense so the same day+product is not counted twice.
+  const orderEntries: ActualProductionEntry[] = []
   for (const o of params.orders) {
     if (o.status !== 'COMPLETED' || o.actualOutput === null || !Number.isFinite(o.actualOutput) || o.actualOutput < 0) {
       continue
@@ -150,7 +152,7 @@ export function extractVerifiedActualProductionFromRecords(params: {
     const prod = o.recipe?.outputProduct
     if (!prod) continue
     const meta = resolveProductMeta(prod.name)
-    entries.push({
+    orderEntries.push({
       date: ymd,
       productId: prod.id,
       canonicalId: meta.canonicalId,
@@ -185,10 +187,16 @@ export function extractVerifiedActualProductionFromRecords(params: {
         canonicalId: meta.canonicalId,
         productName: name,
         quantity: qty,
-        unit: meta.unit || 'kg',
+        // Daily shop report outputs are recorded in kg
+        unit: 'kg',
         source: `ShopExpense:${e.id}:outputs`,
       })
     }
+  }
+
+  for (const oe of orderEntries) {
+    if (oe.canonicalId && oe.canonicalId !== 'unknown' && expenseCoveredKeys.has(`${oe.date}::${oe.canonicalId}`)) continue
+    entries.push(oe)
   }
 
   // 3. Completed LiveProductionOrder records (auto-completed or manually saved), deduplicated against ShopExpense

@@ -120,7 +120,7 @@ export async function GET(request: NextRequest) {
         ),
       ])
 
-      const { orders: liveOrders } = await reconcileAndAutoCompleteLiveOrders({ shopExpenses: expenses })
+      const { orders: liveOrders } = await reconcileAndAutoCompleteLiveOrders({ shopExpenses: expenses, persist: false })
 
       const actuals = extractVerifiedActualProductionFromRecords({
         orders,
