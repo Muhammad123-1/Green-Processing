@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/sessionToken'
 
 // Routes that don't require authentication
 const publicRoutes = ['/', '/login']
@@ -26,7 +27,7 @@ function getRedirectPathForRole(role?: string) {
   }
 }
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   
   // Check if it's an API route or static asset, we typically don't block static assets
@@ -34,26 +35,24 @@ export function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
-  // Get the session cookie
-  const sessionCookie = request.cookies.get('gp_session')
-  const isAuthenticated = !!sessionCookie
+  // Get the session cookie and verify its HMAC signature + expiry (a forged/legacy cookie is not a session)
+  const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)
+  const session = await verifySessionToken(sessionCookie?.value)
+  const isAuthenticated = !!session
 
   // If user is not authenticated and trying to access a protected route
   const isPublicPrefix = publicPrefixes.some(prefix => pathname.startsWith(prefix))
   if (!isAuthenticated && !publicRoutes.includes(pathname) && !isPublicPrefix) {
     const loginUrl = new URL('/login', request.url)
-    return NextResponse.redirect(loginUrl)
+    const redirectRes = NextResponse.redirect(loginUrl)
+    // Drop an invalid (forged, expired or legacy unsigned) cookie so the user can log in cleanly
+    if (sessionCookie) redirectRes.cookies.delete(SESSION_COOKIE_NAME)
+    return redirectRes
   }
 
   // If user is authenticated
   if (isAuthenticated) {
-    let userRole = ''
-    try {
-      const sessionData = JSON.parse(Buffer.from(sessionCookie.value, 'base64').toString('utf-8'))
-      userRole = sessionData.role || ''
-    } catch {
-      // invalid session cookie
-    }
+    const userRole = session.role || ''
 
     // Trying to access login or home page, redirect to their home
     if (pathname === '/login' || pathname === '/') {

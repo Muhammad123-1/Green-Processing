@@ -260,7 +260,8 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
   const openOrderModal = (o: any) => {
     setShowBatchDetails(false)
     setExpandedProductIndices({})
-    setManualCompleteQty(String(o.actualOutput || o.plannedOutput || ''))
+    // Pre-fill only a real recorded output; the plan must not be saved as fact by default
+    setManualCompleteQty(o.actualOutput ? String(o.actualOutput) : '')
     setSelectedOrderModal(o)
   }
 
@@ -495,7 +496,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       const mats = (o.rawMaterialsDetailed || []).filter((m: any) => doesRawMaterialMatchSelection(m, selectedCategory))
       if (mats.length > 0) {
         rawKg += mats.reduce((s: number, m: any) => s + (Number(m.quantityKg) || 0), 0)
-      } else if (selectedCategory === 'all') {
+      } else if (selectedCategory === 'all' && !(o.isLiveOrder && o.status === 'COMPLETED' && o.actualOutput == null)) {
         rawKg += Number(o.rawConsumedKg) || 0
       }
       if (selectedCategory === 'all') {
@@ -678,7 +679,17 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     if (!order?.id) return
     const qtyToSave = actualQtyValue && Number(actualQtyValue) > 0
       ? Number(actualQtyValue)
-      : Number(order.actualOutput || order.plannedOutput || 0)
+      : Number(order.actualOutput || 0)
+    if (!(qtyToSave > 0)) {
+      toast.error(
+        formatDual(
+          'Haqiqiy chiqim miqdorini kiriting (reja fakt sifatida saqlanmaydi)',
+          'Введите фактический выпуск (план не сохраняется как факт)',
+          'Enter the actual output (the plan is not saved as actual)'
+        )
+      )
+      return
+    }
     setSaving(true)
     try {
       const res = await fetch('/api/production', {
@@ -1105,7 +1116,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                           : relevantRawMaterials.length
 
                         const relevantQty = selectedCategory === 'all'
-                          ? (o.status === 'IN_PROGRESS' ? (o.plannedOutput || 0) : (o.actualOutput || o.plannedOutput || 0))
+                          ? (o.status === 'IN_PROGRESS' ? (o.plannedOutput || 0) : (o.actualOutput ?? null))
                           : relevantOutputs.reduce((sum: number, r: any) => sum + (Number(r.quantityKg) || 0), 0)
 
                         const rowRawKg = selectedCategory === 'all'
@@ -1124,7 +1135,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                         }
                         const rowDefect = computeRowDefectMetrics({
                           rawKg: rowRawKg,
-                          finishedKg: relevantQty,
+                          finishedKg: relevantQty ?? 0,
                           explicitDefectKg: rowExplicitDefectKg,
                           status: o.status,
                         })
@@ -1155,9 +1166,11 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                             {/* Umumiy */}
                             <td className="p-4 text-center">
                               <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs bg-emerald-50 dark:bg-dark-800/90 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-dark-700 whitespace-nowrap">
-                                {relevantQty >= 1000
-                                  ? `${(relevantQty / 1000).toFixed(2)} tn`
-                                  : `${Math.round(relevantQty * 10) / 10} kg`}
+                                {relevantQty == null
+                                  ? '—'
+                                  : relevantQty >= 1000
+                                    ? `${(relevantQty / 1000).toFixed(2)} tn`
+                                    : `${Math.round(relevantQty * 10) / 10} kg`}
                               </span>
                             </td>
 
@@ -1227,7 +1240,8 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                                   disabled={saving}
                                   onClick={(e) => {
                                     e.stopPropagation()
-                                    handleCompleteOrder(o)
+                                    // Real output must be typed in the modal; the plan is not saved as fact
+                                    openOrderModal(o)
                                   }}
                                   className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors whitespace-nowrap"
                                   title={formatDual("Chiqarildi deb saqlash", "Сохранить как выпущено", "Save as Completed")}
@@ -1468,14 +1482,14 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
         const modalTotalOutputKg = selectedCategory === 'all'
           ? (selectedOrderModal.status === 'IN_PROGRESS'
               ? (selectedOrderModal.plannedOutput || 0)
-              : (selectedOrderModal.actualOutput || selectedOrderModal.plannedOutput || 0))
+              : (selectedOrderModal.actualOutput ?? null))
           : Math.round(modalOutputs.reduce((s: number, o: any) => s + (Number(o.quantityKg) || 0), 0) * 10) / 10
 
         const modalTotalRawKg = selectedCategory === 'all'
           ? (selectedOrderModal.rawConsumedKg || 0)
           : Math.round(modalRawMaterials.reduce((s: number, m: any) => s + (Number(m.quantityKg) || 0), 0) * 10) / 10
 
-        const modalYieldPercent = modalTotalRawKg > 0
+        const modalYieldPercent = modalTotalRawKg > 0 && modalTotalOutputKg != null
           ? Math.round((modalTotalOutputKg / modalTotalRawKg) * 1000) / 10
           : (selectedOrderModal.yieldPercent || 0)
 
@@ -1491,7 +1505,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
         }
         const modalDefect = computeRowDefectMetrics({
           rawKg: modalTotalRawKg,
-          finishedKg: modalTotalOutputKg,
+          finishedKg: modalTotalOutputKg ?? 0,
           explicitDefectKg: modalExplicitDefectKg,
           status: selectedOrderModal.status,
         })
@@ -1554,7 +1568,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
             {/* Content */}
             <div className="p-6 space-y-5 overflow-y-auto custom-scrollbar">
               {/* Inline Manual Save Action for IN_PROGRESS orders (non-director) */}
-              {!isDirector && selectedOrderModal.status === 'IN_PROGRESS' && selectedOrderModal.isLiveOrder && (
+              {!isDirector && selectedOrderModal.isLiveOrder && (selectedOrderModal.status === 'IN_PROGRESS' || (selectedOrderModal.status === 'COMPLETED' && selectedOrderModal.actualOutput == null)) && (
                 <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/25 border border-blue-200 dark:border-blue-800/40 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-xs">
                     <div className="font-bold text-blue-900 dark:text-blue-200">
@@ -1599,7 +1613,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       : formatDual("Umumiy Chiqish", "Общий Выпуск", "Total Output")}
                   </span>
                   <span className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                    {modalTotalOutputKg.toLocaleString()} kg
+                    {modalTotalOutputKg != null ? `${modalTotalOutputKg.toLocaleString()} kg` : '—'}
                   </span>
                 </div>
                 <div className="bg-slate-50 dark:bg-dark-850 p-3 rounded-2xl border border-slate-200 dark:border-dark-750">
@@ -1652,7 +1666,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     </span>
                   </span>
                   <span className="text-xs font-mono font-black text-emerald-600 dark:text-emerald-400">
-                    {modalTotalOutputKg.toLocaleString()} kg
+                    {modalTotalOutputKg != null ? `${modalTotalOutputKg.toLocaleString()} kg` : '—'}
                   </span>
                 </div>
 

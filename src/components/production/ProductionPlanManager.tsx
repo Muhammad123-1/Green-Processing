@@ -296,7 +296,8 @@ export default function ProductionPlanManager({ products, lang, canEdit, onStart
                   const inProg = matchedOrders.some((lo) => lo.status === 'IN_PROGRESS')
                   const completedQty = matchedOrders
                     .filter((lo) => lo.status === 'COMPLETED')
-                    .reduce((sum, lo) => sum + (Number(lo.actualOutput ?? lo.plannedOutput) || 0), 0)
+                    // Only real recorded output counts as done; the plan is never counted as produced
+                    .reduce((sum, lo) => sum + (Number(lo.actualOutput) || 0), 0)
                   const allAutoSaved = completedQty > 0 && matchedOrders.some((lo) => lo.autoCompleted)
                   return (
                   <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-dark-800/40">

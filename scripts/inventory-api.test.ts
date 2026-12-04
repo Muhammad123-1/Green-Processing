@@ -3,6 +3,9 @@ import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import ExcelJS from 'exceljs'
 import { prisma } from '../src/lib/prisma'
+import { createSessionToken } from '../src/lib/sessionToken'
+// Session cookies are HMAC-signed now: load SESSION_SECRET / NEXTAUTH_SECRET from .env (same as the server)
+try { process.loadEnvFile() } catch {}
 import { tashkentDate } from '../src/lib/reportPeriod'
 
 const base = process.env.INVENTORY_TEST_URL || 'http://localhost:3107'
@@ -11,7 +14,7 @@ let cookie: string
 before(async () => {
   const user = await prisma.user.findFirst({ where: { role: { in: ['ADMIN', 'DIRECTOR'] }, isActive: true }, select: { id: true, role: true, name: true } })
   assert.ok(user, 'An existing authorized local user is required; this test never creates users')
-  cookie = `gp_session=${Buffer.from(JSON.stringify(user)).toString('base64')}`
+  cookie = `gp_session=${await createSessionToken(user as any)}`
 })
 after(() => prisma.$disconnect())
 async function get(path: string) { return fetch(`${base}${path}`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(120000) }) }

@@ -105,7 +105,12 @@ export async function POST(request: NextRequest) {
     }
 
     const outputQty = parseFloat(plannedOutput)
-    const actOutputQty = actualOutput ? parseFloat(actualOutput) : outputQty
+    // Finished-goods stock is created from the REAL output only; the plan is never booked as produced stock
+    const actOutputQty =
+      actualOutput !== undefined && actualOutput !== null && actualOutput !== '' ? parseFloat(actualOutput) : NaN
+    if (!Number.isFinite(actOutputQty) || actOutputQty <= 0) {
+      return NextResponse.json({ error: 'Haqiqiy chiqim miqdorini (actualOutput) kiriting' }, { status: 400 })
+    }
 
     // 1. Fetch recipe with ingredients
     const recipe = await prisma.recipe.findUnique({
@@ -893,7 +898,8 @@ export async function GET(request: NextRequest) {
     const formattedDbOrders = dbOrders
       .filter((o) => (!o.orderNumber || !existingOrderNumbers.has(o.orderNumber)) && (o.actualOutput || o.plannedOutput || 0) > 0)
       .map((o) => {
-        const outKg = o.actualOutput || o.plannedOutput || 0
+        // Actual output only; a missing actual is not replaced with the plan
+        const outKg = o.actualOutput && o.actualOutput > 0 ? o.actualOutput : 0
         const yp = typeof o.yieldPercent === 'number' ? o.yieldPercent : 100
         const pName = getCleanUzbekProductName(o.recipe?.outputProduct?.name || 'Tayyor Mahsulot')
         const resolved = resolveAllProductNames({ rawName: o.recipe?.outputProduct?.name || pName, catalogMap })
@@ -931,7 +937,7 @@ export async function GET(request: NextRequest) {
           traceability: [],
           usedBatchesDisplay: o.rawBatchCode ? `Partiya #${o.rawBatchCode.replace(/^RM-?/i, '')}` : `Partiya #${o.id}`,
           plannedOutput: o.plannedOutput,
-          actualOutput: outKg,
+          actualOutput: o.actualOutput && o.actualOutput > 0 ? o.actualOutput : null,
           rawConsumedKg: rawKgEst,
           yieldPercent: yp,
           brakKg: defectMetrics.brakKg,
@@ -968,8 +974,9 @@ export async function GET(request: NextRequest) {
 
     const formattedLiveOrders = liveOrders.map((lo) => {
       const cat = getProductCategory(`${lo.nameUz} ${lo.nameRu} ${lo.nameEn}`)
-      const displayQty = lo.status === 'COMPLETED' ? (lo.actualOutput ?? lo.plannedOutput) : lo.plannedOutput
-      const actualOut = lo.status === 'COMPLETED' ? (lo.actualOutput ?? lo.plannedOutput) : 0
+      // Completed order without a recorded quantity shows unknown (null), never the plan as fact
+      const displayQty = lo.status === 'COMPLETED' ? (lo.actualOutput ?? null) : lo.plannedOutput
+      const actualOut = lo.status === 'COMPLETED' ? (lo.actualOutput ?? null) : 0
       const rawCons = lo.rawConsumedKg || 0
       const explicitDefectInfo = explicitDefectByDate.get(lo.date)
       const loCanonDefect = lo.canonicalId && explicitDefectInfo?.byCanonical?.[lo.canonicalId]
@@ -977,7 +984,7 @@ export async function GET(request: NextRequest) {
         : 0
       const defectMetrics = computeRowDefectMetrics({
         rawKg: rawCons,
-        finishedKg: actualOut,
+        finishedKg: actualOut ?? 0,
         explicitDefectKg: loCanonDefect,
         status: lo.status,
       })
@@ -1089,7 +1096,10 @@ export async function GET(request: NextRequest) {
       if (isCoveredLive) continue
 
       totalFinishedGoodsKg += Number(o.actualOutput) || 0
-      totalRawConsumedKg += Number(o.rawConsumedKg) || 0
+      // Output unknown (completed but not yet entered) -> raw kg would show as 100% loss; skip it
+      if (!((o as any).isLiveOrder && o.status === 'COMPLETED' && o.actualOutput == null)) {
+        totalRawConsumedKg += Number(o.rawConsumedKg) || 0
+      }
       totalConfirmedDefectKg += Number((o as any).explicitDefectKg) || 0
       totalPackagingDefectDona += Number((o as any).packagingDefectDona) || 0
       if (Array.isArray(o.allOutputs)) {
