@@ -40,29 +40,60 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json()
 
-    if (body.arrivals && body.arrivals.length > 0) {
-      await prisma.shopArrival.deleteMany()
-      await prisma.shopArrival.createMany({
-        data: body.arrivals.map((a: any) => ({
-          date: a.date || '',
-          nomenclature: a.nomenclature || '',
-          quantity: Number(a.quantity) || 0,
-          supplier: a.supplier || '',
-          batch: a.batch ? String(a.batch).trim() : null
-        }))
-      })
+    // This endpoint REPLACES all arrivals/expenses (including archived day reports).
+    // It must be confirmed explicitly and runs atomically, so a failure never leaves empty tables.
+    if (body?.confirmReplaceAll !== true) {
+      return NextResponse.json(
+        { error: "Butun bazani almashtirish uchun confirmReplaceAll: true yuborilishi shart (barcha kirim/chiqim va arxiv hisobotlari o'chiriladi)" },
+        { status: 400 }
+      )
     }
 
-    if (body.expenses && body.expenses.length > 0) {
-      await prisma.shopExpense.deleteMany()
-      const dataToInsert = body.expenses.map((exp: any) => ({
-        date: exp.date,
-        materials: exp.materials || {}
-      }))
-      await prisma.shopExpense.createMany({
-        data: dataToInsert
-      })
-    }
+    await prisma.$transaction(
+      async (tx) => {
+        const before = {
+          arrivals: await tx.shopArrival.count(),
+          expenses: await tx.shopExpense.count(),
+        }
+        if (body.arrivals && body.arrivals.length > 0) {
+          await tx.shopArrival.deleteMany()
+          await tx.shopArrival.createMany({
+            data: body.arrivals.map((a: any) => ({
+              date: a.date || '',
+              nomenclature: a.nomenclature || '',
+              quantity: Number(a.quantity) || 0,
+              supplier: a.supplier || '',
+              batch: a.batch ? String(a.batch).trim() : null
+            }))
+          })
+        }
+
+        if (body.expenses && body.expenses.length > 0) {
+          await tx.shopExpense.deleteMany()
+          await tx.shopExpense.createMany({
+            data: body.expenses.map((exp: any) => ({
+              date: exp.date,
+              materials: exp.materials || {}
+            }))
+          })
+        }
+
+        await tx.auditLog.create({
+          data: {
+            tableName: 'ShopArrival+ShopExpense',
+            operation: 'DELETE',
+            oldValues: JSON.stringify(before),
+            newValues: JSON.stringify({
+              bulkReplace: true,
+              arrivals: body.arrivals?.length || 0,
+              expenses: body.expenses?.length || 0,
+            }),
+            changedByUserId: typeof session.id === 'number' ? session.id : null,
+          },
+        })
+      },
+      { maxWait: 10000, timeout: 60000 }
+    )
 
     const allDates = Array.from(
       new Set([

@@ -123,6 +123,8 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     if (!Number.isInteger(productId) || productId <= 0) {
       return NextResponse.json({ error: 'Noto\'g\'ri ID' }, { status: 400 })
     }
+    const exists = await prisma.product.findUnique({ where: { id: productId }, select: { id: true } })
+    if (!exists) return NextResponse.json({ error: 'Mahsulot topilmadi' }, { status: 404 })
     await softDeleteProduct(productId, session.name || String(session.id), typeof session.id === 'number' ? session.id : null)
     return NextResponse.json({ success: true })
   } catch {

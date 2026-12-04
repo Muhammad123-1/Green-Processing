@@ -132,28 +132,9 @@ export async function GET() {
       existingMap[s.name.trim().toLowerCase()] = s
     }
 
-    // 4. Auto-sync missing suppliers from Prixod into DB table
+    // 4. GET is strictly read-only: suppliers that appear only in arrivals are NOT auto-created
+    // (previously this wrote rows with an invented phone/address). Add them via POST instead.
     const allSuppliers = [...existingSuppliers]
-    for (const [norm, stat] of Object.entries(prixodMap)) {
-      if (!existingMap[norm]) {
-        try {
-          const created = await prisma.supplier.create({
-            data: {
-              name: stat.canonicalName,
-              shortName: stat.canonicalName.length > 30 ? stat.canonicalName.slice(0, 30) : stat.canonicalName,
-              phone: '+998 90 123 45 67',
-              address: "O'zbekiston Respublikasi",
-              category: 'PRODUCTION',
-              isActive: true
-            }
-          })
-          allSuppliers.push(created)
-          existingMap[norm] = created
-        } catch (err) {
-          console.error('Failed to auto-seed supplier from prixod:', stat.canonicalName, err)
-        }
-      }
-    }
 
     // 5. Deduplicate suppliers by normalized name so duplicates in DB are unified
     const seenNames = new Set<string>()
@@ -192,7 +173,7 @@ export async function GET() {
           name: s.name,
           shortName: s.shortName,
           address: s.address,
-          phone: s.phone || '+998 90 123 45 67',
+          phone: s.phone || null,
           email: s.email,
           certificate: s.certificate,
           category: s.category,

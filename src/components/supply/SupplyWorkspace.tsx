@@ -572,7 +572,7 @@ export default function SupplyWorkspace() {
             </div>
 
             {!drillDownItem ? (
-              pending.analytics ? (
+              pending.analytics || (analytics === undefined && !errors.analytics) ? (
                 <div className="flex items-center gap-2 text-sm text-slate-500 py-10 justify-center">
                   <Loader2 size={16} className="animate-spin" /> {tr(lang, 'Yuklanmoqda...', 'Загрузка...', 'Loading...')}
                 </div>

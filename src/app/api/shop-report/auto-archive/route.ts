@@ -6,7 +6,7 @@ import { reconcileAndAutoCompleteLiveOrders } from '@/lib/productionLiveOrderSer
 import { tashkentDate } from '@/lib/reportPeriod'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+export const maxDuration = 300
 
 /** Roles allowed to trigger the archive run from the UI (catch-up for missed days); others only view. */
 const ARCHIVE_TRIGGER_ROLES = new Set(['ADMIN', 'DIRECTOR'])
@@ -33,9 +33,10 @@ function shiftDate(ymd: string, days: number): string {
  */
 async function runArchive(actorUserId: number | null, fromDate?: string) {
   const today = tashkentDate()
-  // Single-day resync recalculates that day and the following days (their opening balance depends on it)
-  const archiveFrom = fromDate && fromDate <= today && fromDate >= shiftDate(today, -366) ? fromDate : shiftDate(today, -30)
-  const archiveTo = fromDate ? (shiftDate(archiveFrom, 31) < today ? shiftDate(archiveFrom, 31) : today) : today
+  // Single-day resync recalculates that day and ALL following days up to today
+  // (each day's opening balance depends on the previous day's closing). fromDate is validated by the caller.
+  const archiveFrom = fromDate || shiftDate(today, -30)
+  const archiveTo = today
 
   const [arrivals, expenses] = await Promise.all([
     prisma.shopArrival.findMany({ where: { date: { gte: archiveFrom, lte: archiveTo } }, select: { date: true } }),
@@ -66,7 +67,18 @@ export async function POST(req: NextRequest) {
       actorUserId = typeof session.id === 'number' ? session.id : null
     }
     const body = await req.json().catch(() => ({}))
-    const fromDate = typeof body?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : undefined
+    let fromDate: string | undefined
+    if (body?.date !== undefined) {
+      const today = tashkentDate()
+      const valid = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
+      if (!valid || body.date > today || body.date < shiftDate(today, -366)) {
+        return NextResponse.json(
+          { error: "Sana noto'g'ri: bugundan keyin yoki 1 yildan eski kunni qayta hisoblab bo'lmaydi" },
+          { status: 400 }
+        )
+      }
+      fromDate = body.date
+    }
     return NextResponse.json(await runArchive(actorUserId, fromDate))
   } catch (error: any) {
     console.error('Auto archive error:', error)
