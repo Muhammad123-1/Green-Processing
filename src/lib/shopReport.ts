@@ -822,7 +822,10 @@ export function autoBuildDayReport(
   expenseRecord: { materials?: any; matrix?: any; outputs?: any; balances?: any } | null | undefined,
   prevEnd?: Record<string, number> | null
 ): AutoDayReportResult {
-  const dayArrivals = (arrivalsList || []).filter((a) => a.date === date)
+  // Rejected (Брак) arrivals never entered the workshop stock, so they are not kirim
+  const dayArrivals = (arrivalsList || []).filter(
+    (a) => a.date === date && !String(a.finalDecision || '').toLowerCase().includes('брак')
+  )
   const materials = (expenseRecord?.materials || {}) as Record<string, any>
   const outputs = (expenseRecord?.outputs || {}) as Record<string, any>
   const existingMatrix = (expenseRecord?.matrix || {}) as Record<string, any>
@@ -998,13 +1001,16 @@ export function autoBuildDayReport(
   const existingBalances = (expenseRecord?.balances as any)?.report?.balances || (expenseRecord?.balances as any) || {}
 
   for (const col of BALANCE_COLS) {
-    const s = round2(toNum(prevEnd?.[col.key] ?? existingBalances?.start?.[col.key]))
+    // Opening = previous day's closing (a real 0 is kept). Income/expense come from today's
+    // kirim/chiqim; imported legacy balances are used only when there is no source entry.
+    const prevKnown = prevEnd != null && prevEnd[col.key] != null
+    const s = round2(toNum(prevKnown ? prevEnd![col.key] : existingBalances?.start?.[col.key]))
     const i = round2(balanceMap[col.key]?.arr || toNum(existingBalances?.income?.[col.key]))
     const e = round2(balanceMap[col.key]?.exp || toNum(existingBalances?.expense?.[col.key]))
-    if (s > 0) report.balances.start[col.key] = s
+    if (s > 0 || prevKnown) report.balances.start[col.key] = s
     if (i > 0) report.balances.income[col.key] = i
     if (e > 0) report.balances.expense[col.key] = e
-    if (s > 0 || i > 0 || e > 0) {
+    if (s > 0 || i > 0 || e > 0 || prevKnown) {
       report.balances.end[col.key] = Math.max(0, round2(s + i - e))
     }
   }

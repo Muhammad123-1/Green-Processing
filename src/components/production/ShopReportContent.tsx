@@ -263,11 +263,17 @@ export default function ShopReportContent({
     // Report data must not wait for archive maintenance.  The old flow waited
     // for a potentially large archive operation before loading the page.
     void loadData()
-    // Supply is strictly read-only; its page visit must not initiate a write.
-    if (!isReadOnly) {
-      void fetch('/api/shop-report/auto-archive', { cache: 'no-store' }).catch(() => {})
+    // Catch-up for days the end-of-day cron missed. Explicit POST (GET stays read-only);
+    // read-only roles never trigger a write.
+    if (!isReadOnly && isAdmin) {
+      void fetch('/api/shop-report/auto-archive', { method: 'POST', cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.processedCount > 0) void loadData()
+        })
+        .catch(() => {})
     }
-  }, [loadData, isReadOnly])
+  }, [loadData, isReadOnly, isAdmin])
 
   // ---------------------------------------------------------------------------
   // Tab 1: Приход (Avto-partiya hisoblash: har oy yangilanadi, har mahsulot uchun 1, 2, 3...)
@@ -1917,10 +1923,12 @@ export default function ShopReportContent({
                 onClick={async () => {
                   try {
                     const res = await fetch('/api/shop-report/auto-archive', { method: 'POST' })
-                    const data = await res.json()
-                    if (data?.success) {
+                    const data = await res.json().catch(() => ({}))
+                    if (res.ok && data?.success) {
                       toast.success(`Arxiv tekshirildi: ${data.processedCount} kun yangilandi!`)
                       await loadData()
+                    } else {
+                      toast.error(data?.error || "Arxivlashda xatolik yuz berdi")
                     }
                   } catch {
                     toast.error("Arxivlashda xatolik yuz berdi")
