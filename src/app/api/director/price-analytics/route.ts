@@ -27,10 +27,24 @@ export async function GET(request: NextRequest) {
 
     const modeParam = (searchParams.get('mode') || 'month') as PriceAnalyticsMode
     const mode: PriceAnalyticsMode = ['month', 'year', 'multiYear'].includes(modeParam) ? modeParam : 'month'
-    const year = Math.max(2020, Math.min(2035, Number(searchParams.get('year') || currentYear)))
-    const month = Math.max(1, Math.min(12, Number(searchParams.get('month') || currentMonth)))
-    const startYear = Math.max(2020, Math.min(2035, Number(searchParams.get('startYear') || currentYear - 1)))
-    const endYear = Math.max(2020, Math.min(2035, Number(searchParams.get('endYear') || currentYear)))
+    // Non-numeric params used to produce NaN buckets ("NaN-…") with HTTP 200
+    const intParam = (name: string, fallback: number) => {
+      const raw = searchParams.get(name)
+      if (raw == null || raw === '') return fallback
+      const n = Number(raw)
+      return Number.isInteger(n) ? n : null
+    }
+    const yearRaw = intParam('year', currentYear)
+    const monthRaw = intParam('month', currentMonth)
+    const startYearRaw = intParam('startYear', currentYear - 1)
+    const endYearRaw = intParam('endYear', currentYear)
+    if (yearRaw === null || monthRaw === null || startYearRaw === null || endYearRaw === null) {
+      return NextResponse.json({ error: "year/month/startYear/endYear butun son bo'lishi kerak" }, { status: 400 })
+    }
+    const year = Math.max(2020, Math.min(2035, yearRaw))
+    const month = Math.max(1, Math.min(12, monthRaw))
+    const startYear = Math.max(2020, Math.min(2035, startYearRaw))
+    const endYear = Math.max(2020, Math.min(2035, endYearRaw))
     const requestedProductId = searchParams.get('productId') ? Number(searchParams.get('productId')) : null
     const requestedCanonicalId = searchParams.get('canonicalId') || null
 

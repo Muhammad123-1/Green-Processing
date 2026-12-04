@@ -155,7 +155,12 @@ interface DirectorClientSnapshot {
   executiveBalances: any[]
   depSig: string | null
   cachedAt: number
+  /** "<userId>:<ROLE>" of the user the snapshot was loaded for (from /api/cache/epochs) */
+  viewer?: string | null
 }
+
+const isDirectorViewer = (viewer: string | null | undefined) =>
+  !!viewer && /:(DIRECTOR|ADMIN)$/.test(viewer)
 
 const directorClientSnapshotCache = new Map<string, DirectorClientSnapshot>()
 
@@ -295,7 +300,9 @@ export default function DirectorPage() {
 
   // Loading & data
   const reportKey = JSON.stringify([period, dateHierarchy, selectedWeek?.from, selectedWeek?.to, selectedMonth?.yearMonth, selectedYear?.year, customFrom, customTo, thresholds])
-  const initialSnapshot = useMemo(() => readDirectorClientSnapshot(reportKey), [reportKey])
+  // A stored snapshot is painted only after /api/cache/epochs confirms the same DIRECTOR/ADMIN viewer
+  // (see fetchData); painting it on first render could show director data to the next user on this tab.
+  const initialSnapshot = useMemo<DirectorClientSnapshot | null>(() => null, [])
   const [loading, setLoading] = useState(!initialSnapshot)
   const [rawData, setData] = useState<any>(() => initialSnapshot?.data ?? null)
   const [dataKey, setDataKey] = useState(() => (initialSnapshot ? reportKey : ''))
@@ -304,6 +311,7 @@ export default function DirectorPage() {
   const requestVersion = useRef(0)
   const requestController = useRef<AbortController | null>(null)
   const lastDomainSigRef = useRef<string | null>(initialSnapshot?.depSig ?? null)
+  const lastViewerRef = useRef<string | null>(null)
   const liveOrdersRef = useRef<any[]>(
     Array.isArray(initialSnapshot?.data?.charts?.liveProductionOrders)
       ? initialSnapshot.data.charts.liveProductionOrders
@@ -409,7 +417,23 @@ export default function DirectorPage() {
     const controller = new AbortController()
     requestController.current = controller
 
-    const cachedSnapshot = !forceFresh ? readDirectorClientSnapshot(reportKey) : null
+    let cachedSnapshot = !forceFresh ? readDirectorClientSnapshot(reportKey) : null
+    let epochSignature: string | null = null
+    if (cachedSnapshot && !silent) {
+      try {
+        const epochRes = await fetch('/api/cache/epochs', { cache: 'no-store', signal: controller.signal })
+        const epochJson = epochRes.ok ? await epochRes.json() : null
+        if (!epochJson || !isDirectorViewer(epochJson.viewer) || epochJson.viewer !== cachedSnapshot.viewer) {
+          cachedSnapshot = null // different user/role or session gone: never show the stored data
+        } else {
+          lastViewerRef.current = epochJson.viewer
+          epochSignature = epochJson.signature || null
+        }
+      } catch {
+        if (controller.signal.aborted) return
+        cachedSnapshot = null
+      }
+    }
     if (cachedSnapshot && !silent) {
       setData(cachedSnapshot.data)
       setDataKey(reportKey)
@@ -422,19 +446,11 @@ export default function DirectorPage() {
         : []
       setLoading(false)
       setReportError(null)
-      // Check lightweight epochs first; skip full network fetch if backend hasn't changed
-      try {
-        const epochRes = await fetch('/api/cache/epochs', { cache: 'no-store', signal: controller.signal })
-        if (epochRes.ok) {
-          const { signature } = await epochRes.json()
-          if (signature && cachedSnapshot.depSig && signature === cachedSnapshot.depSig) {
-            return
-          }
-          if (signature) lastDomainSigRef.current = signature
-        }
-      } catch {
-        if (controller.signal.aborted) return
+      // Skip the full network fetch if backend data hasn't changed since the snapshot
+      if (epochSignature && cachedSnapshot.depSig && epochSignature === cachedSnapshot.depSig) {
+        return
       }
+      if (epochSignature) lastDomainSigRef.current = epochSignature
       silent = true
     }
 
@@ -467,8 +483,8 @@ export default function DirectorPage() {
       const execPromise = fetch(`/api/director/executive?${execParams.toString()}`, { cache: 'no-store', signal: controller.signal })
 
       const res = await mainPromise
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || 'Hisobot yuklanmadi')
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.error || `Hisobot yuklanmadi (HTTP ${res.status})`)
       if (version !== requestVersion.current) return
 
       const depSig = res.headers.get('X-Cache-Dep-Sig')
@@ -491,6 +507,7 @@ export default function DirectorPage() {
         executiveBalances: fallbackBalances,
         depSig: depSig || lastDomainSigRef.current,
         cachedAt: Date.now(),
+        viewer: res.headers.get('X-Director-Viewer') || lastViewerRef.current,
       })
 
       execPromise
@@ -505,6 +522,7 @@ export default function DirectorPage() {
               executiveBalances: execJson.productBalances,
               depSig: depSig || lastDomainSigRef.current,
               cachedAt: Date.now(),
+              viewer: res.headers.get('X-Director-Viewer') || lastViewerRef.current,
             })
           }
         })
@@ -1084,8 +1102,8 @@ export default function DirectorPage() {
         dept: 'quality',
         type: formatDual("QC Xomashyo tekshiruvi (Akt)", "QC Акт приемки сырья", "QC Raw Material Act"),
         date: actDate,
-        dateStr: act.actDate || (act.createdAt ? new Date(act.createdAt).toISOString().split('T')[0] : ''),
-        details: `${pName} — ${act.warehouseKg ? Number(act.warehouseKg).toLocaleString() + " kg" : ""} (${act.supplierName || (directorLang === 'ru' ? 'Поставщик' : "Ta'minotchi")}) • Baho: ${act.decisionRating || 4}/5 (${act.decisionText || (directorLang === 'ru' ? 'Принято' : "Qabul qilindi")})`,
+        dateStr: act.actDate || (act.createdAt ? tashkentDate(new Date(act.createdAt)) : ''),
+        details: `${pName} — ${act.warehouseKg ? Number(act.warehouseKg).toLocaleString() + " kg" : ""} (${act.supplierName || (directorLang === 'ru' ? 'Поставщик' : "Ta'minotchi")}) • Baho: ${act.decisionRating ?? '—'}/5 (${act.decisionText || '—'})`,
         badge: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
         category: 'inspection',
         user: act.inspectorName || formatDual("Sifat Nazorati", "Контролер QC", "QC Inspector"),
@@ -1100,7 +1118,7 @@ export default function DirectorPage() {
           dept: 'accounting',
           type: formatDual("Kirim hisob-fakturasi va narx tasdig'i", "Учет прихода и расчет цены", "Inbound Invoice & Price Reconciliation"),
           date: actDate,
-          dateStr: act.actDate || (act.createdAt ? new Date(act.createdAt).toISOString().split('T')[0] : ''),
+          dateStr: act.actDate || (act.createdAt ? tashkentDate(new Date(act.createdAt)) : ''),
           details: `${pName} (${act.supplierName || (directorLang === 'ru' ? 'Поставщик' : "Ta'minotchi")}) — ${act.warehouseKg ? Number(act.warehouseKg).toLocaleString() + " kg" : ""} • Narxi: ${Number(act.pricePerKg).toLocaleString()} so'm/kg • Jami: ${totalSum ? totalSum.toLocaleString() + " so'm" : "-"}`,
           badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
           category: 'finance',
@@ -1120,7 +1138,7 @@ export default function DirectorPage() {
         dept: 'quality',
         type: formatDual("Smena QC Sifat tekshiruvi", "Сменный контроль качества QC", "Shift QC Inspection"),
         date: cDate,
-        dateStr: c.date || (c.createdAt ? new Date(c.createdAt).toISOString().split('T')[0] : ''),
+        dateStr: c.date || (c.createdAt ? tashkentDate(new Date(c.createdAt)) : ''),
         details: `${c.date} (Smena ${c.shift || 1}, ${c.lineName || "Liniya"}) — Chiqish: ${c.totalOutputBox || 0} quti, Brak: ${c.rejectedKg || 0} kg • Holat: ${c.status || "Bajarildi"}`,
         badge: "bg-cyan-100 text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300",
         category: 'checklist',
@@ -1134,7 +1152,7 @@ export default function DirectorPage() {
         dept: 'inspector',
         type: formatDual("Sex smena va liniya nazorati", "Контроль смены и линий цеха", "Workshop Shift & Line Inspection"),
         date: cDate,
-        dateStr: c.date || (c.createdAt ? new Date(c.createdAt).toISOString().split('T')[0] : ''),
+        dateStr: c.date || (c.createdAt ? tashkentDate(new Date(c.createdAt)) : ''),
         details: `${c.date} (Smena ${c.shift || 1}) — ${c.lineName || "Ishlab chiqarish liniyasi"} texnologik parametrlar va sanitariya tekshiruvi`,
         badge: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
         category: 'checklist',
@@ -1148,7 +1166,7 @@ export default function DirectorPage() {
         dept: 'production',
         type: formatDual("Tayyor mahsulot qadoqlash (Smena)", "Фасовка готовой продукции", "Finished Goods Packaging"),
         date: cDate,
-        dateStr: c.date || (c.createdAt ? new Date(c.createdAt).toISOString().split('T')[0] : ''),
+        dateStr: c.date || (c.createdAt ? tashkentDate(new Date(c.createdAt)) : ''),
         details: `${c.date} (Smena ${c.shift || 1}) — ${c.totalOutputBox || 0} quti tayyor mahsulot ishlab chiqarilib qadoqlandi`,
         badge: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
         category: 'checklist',
@@ -1168,7 +1186,7 @@ export default function DirectorPage() {
         dept: 'inspector',
         type: formatDual("Sexga xomashyo qabuli", "Прием сырья в цех", "Workshop Raw Material Arrival"),
         date: saDate,
-        dateStr: sa.date || (sa.createdAt ? new Date(sa.createdAt).toISOString().split('T')[0] : ''),
+        dateStr: sa.date || (sa.createdAt ? tashkentDate(new Date(sa.createdAt)) : ''),
         details: `${pName} — ${sa.quantity ? Number(sa.quantity).toLocaleString() + " kg" : "Qabul"} (Partiya #${sa.batch || "-"}) • Manba: ${sa.supplier || (directorLang === 'ru' ? 'Склад' : "Ombor")}`,
         badge: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300",
         category: 'transfer_received',
@@ -1182,7 +1200,7 @@ export default function DirectorPage() {
         dept: 'production',
         type: formatDual("Liniyaga xomashyo uzatilishi", "Подача сырья на линию", "Raw Material Line Feeding"),
         date: saDate,
-        dateStr: sa.date || (sa.createdAt ? new Date(sa.createdAt).toISOString().split('T')[0] : ''),
+        dateStr: sa.date || (sa.createdAt ? tashkentDate(new Date(sa.createdAt)) : ''),
         details: `${pName} — ${sa.quantity ? Number(sa.quantity).toLocaleString() + " kg" : ""} ishlab chiqarish liniyasiga topshirildi`,
         badge: "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300",
         category: 'transfer_received',
@@ -1202,7 +1220,7 @@ export default function DirectorPage() {
         dept: 'production',
         type: formatDual("Sex xomashyo sarfi va chiqimi", "Расход сырья и выход продукции", "Shop Material Consumption & Output"),
         date: expDate,
-        dateStr: exp.date || (exp.createdAt ? new Date(exp.createdAt).toISOString().split('T')[0] : ''),
+        dateStr: exp.date || (exp.createdAt ? tashkentDate(new Date(exp.createdAt)) : ''),
         details: `${exp.date} — Sarflangan: ${matKeys.length} xil xomashyo • Olingan: ${outKeys.length} xil tayyor mahsulot`,
         badge: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
         category: 'expense',
@@ -1220,7 +1238,7 @@ export default function DirectorPage() {
         dept: 'inspector',
         type: formatDual("Ombordan sexga transfer", "Перемещение со склада в цех", "Warehouse to Workshop Transfer"),
         date: trDate,
-        dateStr: trDate.toISOString().split('T')[0],
+        dateStr: tashkentDate(trDate),
         details: `${pName} — ${tr.issuedQuantity} ${tr.issuedUnit || "kg"} transfer qilindi -> ${tr.targetLocation || "Sex"}`,
         badge: "bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300",
         category: 'transfer_issued',
@@ -1237,7 +1255,7 @@ export default function DirectorPage() {
         dept: 'accounting',
         type: formatDual("Sotuv buyurtmasi va hisob-kitob", "Заказ на продажу и расчет", "Sales Order & Invoicing"),
         date: soDate,
-        dateStr: soDate.toISOString().split('T')[0],
+        dateStr: tashkentDate(soDate),
         details: `${so.customer?.name || "Mijoz"} — ${so.totalAmount ? Number(so.totalAmount).toLocaleString() + " so'm" : "Buyurtma"} (${so.status || "Tasdiqlangan"})`,
         badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
         category: 'sales',
@@ -1255,7 +1273,7 @@ export default function DirectorPage() {
         dept: 'quality',
         type: formatDual("Brak va nuqsonlar qaydi", "Акт брака и дефектов", "Defect & Scrap Log"),
         date: dfDate,
-        dateStr: dfDate.toISOString().split('T')[0],
+        dateStr: tashkentDate(dfDate),
         details: `${pName} — ${df.rejectedQuantity || df.quantity || 0} kg (${df.reason || "Sifatsiz"})`,
         badge: "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
         category: 'inspection',
@@ -1272,7 +1290,7 @@ export default function DirectorPage() {
         dept: 'quality',
         type: formatDual("Chiqindi va yo'qotish dalolatnomasi", "Акт отходов и потерь", "Wastage & Loss Audit"),
         date: wDate,
-        dateStr: w.incidentDate || (w.createdAt ? new Date(w.createdAt).toISOString().split('T')[0] : ''),
+        dateStr: w.incidentDate || (w.createdAt ? tashkentDate(new Date(w.createdAt)) : ''),
         details: `${pName} — ${w.netWasteKg || w.totalWasteKg || 0} kg (${w.stage || "Sex"}) • ${w.lossType || "Chiqindi"}`,
         badge: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
         category: 'inspection',
@@ -1289,8 +1307,8 @@ export default function DirectorPage() {
         dept: 'quality',
         type: formatDual("Yuklash oldi QC nazorati", "Контроль перед отгрузкой QC", "Pre-dispatch QC Inspection"),
         date: shpDate,
-        dateStr: shp.date || (shp.createdAt ? new Date(shp.createdAt).toISOString().split('T')[0] : ''),
-        details: `${shp.orderNumber || "Buyurtma"} — Harorat: ${shp.truckTemp || "4"}°C, QC: ${shp.qcStatus || "Muvofiq"}`,
+        dateStr: shp.date || (shp.createdAt ? tashkentDate(new Date(shp.createdAt)) : ''),
+        details: `${shp.orderNumber || "Buyurtma"} — Harorat: ${shp.truckTemp != null && shp.truckTemp !== '' ? `${shp.truckTemp}°C` : '—'}, QC: ${shp.qcStatus || '—'}`,
         badge: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
         category: 'inspection',
         user: formatDual("Sifat Nazorati", "QC", "QC"),
@@ -1331,7 +1349,7 @@ export default function DirectorPage() {
         dept: targetDept,
         type: actionType,
         date: lgDate,
-        dateStr: lgDate.toISOString().split('T')[0],
+        dateStr: tashkentDate(lgDate),
         details: `${lg.action} — ${lg.details || formatDual("Tizim amali muvaffaqiyatli bajarildi", "Операция успешно выполнена", "System operation executed successfully")}`,
         badge,
         category: 'system',
@@ -1966,7 +1984,7 @@ export default function DirectorPage() {
                     </span>
                     {!isProg && (
                       <span className="text-emerald-600 dark:text-emerald-400 font-bold font-mono">
-                        {formatDual("Chiqdi:", "Выход:", "Actual:")} {Number(lo.actualOutput || lo.plannedOutput || 0).toLocaleString()} {lo.unit || 'kg'}
+                        {formatDual("Chiqdi:", "Выход:", "Actual:")} {lo.actualOutput != null ? `${Number(lo.actualOutput).toLocaleString()} ${lo.unit || 'kg'}` : '—'}
                       </span>
                     )}
                   </div>
@@ -5016,7 +5034,7 @@ export default function DirectorPage() {
                         {formatDual("Chiqish normasi (Yield)", "Норма выхода", "Production Yield")}
                       </span>
                       <span className="text-lg font-black text-indigo-500 font-mono">
-                        {chartDrillModal.data.yieldPercent}%
+                        {chartDrillModal.data.yieldPercent != null ? `${chartDrillModal.data.yieldPercent}%` : '—'}
                       </span>
                     </div>
                   </div>
@@ -5112,7 +5130,7 @@ export default function DirectorPage() {
                                 </td>
                                 <td className="p-3 text-slate-500">{act.date}</td>
                                 <td className="p-3 text-right font-mono font-bold text-rose-600">
-                                  {act.quantityKg} kg
+                                  {act.quantityKg != null ? `${act.quantityKg} kg` : '—'}
                                 </td>
                                 <td className="p-3 text-slate-600 dark:text-slate-300 max-w-xs truncate" title={act.reason}>
                                   {act.reason}
@@ -5142,7 +5160,7 @@ export default function DirectorPage() {
                         {formatDual("Joriy ombor qoldig'i", "Текущий остаток", "Current Usable Stock")}
                       </span>
                       <span className="text-lg font-black text-slate-900 dark:text-white font-mono">
-                        {Number(chartDrillModal.data.currentStock || 0).toLocaleString()} {chartDrillModal.data.unit || 'kg'}
+                        {chartDrillModal.data.currentStock != null ? `${Number(chartDrillModal.data.currentStock).toLocaleString()} ${chartDrillModal.data.unit || 'kg'}` : '—'}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
@@ -5150,7 +5168,7 @@ export default function DirectorPage() {
                         {formatDual("Kunlik o'rtacha sarf", "Среднесуточный расход", "Avg Daily Consumption")}
                       </span>
                       <span className="text-lg font-black text-slate-700 dark:text-slate-300 font-mono">
-                        {chartDrillModal.data.avgDailyConsumptionKg || 0} kg/kun
+                        {chartDrillModal.data.avgDailyConsumptionKg != null ? `${chartDrillModal.data.avgDailyConsumptionKg} ${formatDual('kg/kun', 'кг/день', 'kg/day')}` : '—'}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
@@ -5380,7 +5398,7 @@ export default function DirectorPage() {
                         {formatDual("Sifat darajasi", "Уровень качества", "Quality Rate")}
                       </span>
                       <span className="text-lg font-black text-indigo-500 font-mono">
-                        {chartDrillModal.data.qualityRatePercent}%
+                        {chartDrillModal.data.qualityRatePercent != null ? `${chartDrillModal.data.qualityRatePercent}%` : '—'}
                       </span>
                     </div>
                   </div>

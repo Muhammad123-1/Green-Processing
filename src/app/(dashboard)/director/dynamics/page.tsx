@@ -402,9 +402,8 @@ export default function DirectorDynamicsPage() {
 
   const formatPercent = (val: number | null | undefined) => {
     if (val === null || val === undefined || isNaN(val)) return '-'
-    if (val === 0) return '0.0%'
-    const pct = val <= 1.0 && val > 0 ? val * 100 : val
-    return `${pct.toFixed(1)}%`
+    // inventoryDynamics already returns 0-100 percentages: 0.75 means 0.75%, not 75%
+    return `${val.toFixed(1)}%`
   }
 
   // Handle Save Note
@@ -422,9 +421,9 @@ export default function DirectorDynamicsPage() {
         body: JSON.stringify({
           text: newNoteText.trim(),
           product: newNoteProduct || 'Umumiy',
-          period: newNotePeriod || (isWeekly ? 'Haftalik 2026' : 'Noyabr 2026'),
+          // No hardcoded fallback period; the server takes the author from the session
+          period: newNotePeriod || null,
           category: newNoteCategory,
-          author: 'Директор'
         })
       })
 
@@ -450,10 +449,12 @@ export default function DirectorDynamicsPage() {
   const handleDeleteNote = async (noteId: string) => {
     try {
       const res = await fetch(`/api/director/notes?id=${noteId}`, { method: 'DELETE' })
-      const json = await res.json()
-      if (json.success) {
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.success) {
         setCustomNotes(prev => prev.filter(n => n.id !== noteId))
         toast.success(formatDual("Izoh o'chirildi", "Примечание удалено", "Note deleted"))
+      } else {
+        toast.error(json.error || formatDual("O'chirishda xatolik yuz berdi", 'Ошибка удаления', 'Delete failed'))
       }
     } catch (err) {
       toast.error("O'chirishda xatolik yuz berdi")
@@ -895,7 +896,7 @@ export default function DirectorDynamicsPage() {
 
                     const rawVals = isWeekly ? (item.weekly || []) : (item.monthly || [])
                     const displayVals = isWeekly ? rawVals : (rawVals || [])
-                    const unit = item.unit || (activeTab === 'waste' ? '%' : expenseSubMode === 'sum' ? 'сум' : 'кг')
+                    const unit = activeTab === 'waste' ? '%' : activeTab === 'expense' && expenseSubMode === 'sum' ? 'сум' : item.unit || 'кг'
 
                     let rowStyle = 'hover:bg-slate-50 dark:hover:bg-dark-800/60 transition-colors'
                     if (isTotalRow) {
@@ -1027,7 +1028,7 @@ export default function DirectorDynamicsPage() {
                       <div>
                         {note.product && (
                           <strong className="text-slate-900 dark:text-white mr-1.5">
-                            [{translateProductName(note.product, directorLang)} · {note.period || '2026'}]:
+                            [{translateProductName(note.product, directorLang)} · {note.period || '—'}]:
                           </strong>
                         )}
                         <span>{directorLang === 'ru' ? (note.textRu || note.text) : (note.textUz || translateNoteText(note.text || note.textRu, 'uz'))}</span>

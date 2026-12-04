@@ -5,7 +5,7 @@ import { detectItemUnit } from '@/lib/units'
 import { getDayReport, hasReportData, extractCleanDailyOutputs, PERCENT_COLS, PERCENT_ROWS } from '@/lib/shopReport'
 import { acceptedArrival, sumKnown, actualDayReport } from '@/lib/inventoryReport'
 import { loadInventoryReport, loadRawInventorySource, inventoryProductBalances } from '@/lib/inventoryReportService'
-import { resolveReportPeriod, ReportInputError } from '@/lib/reportPeriod'
+import { resolveReportPeriod, ReportInputError, tashkentDate } from '@/lib/reportPeriod'
 import { resolveProductMeta, ProductMeta } from '@/lib/productTaxonomy'
 import { resolveAllProductNames } from '@/lib/productI18n'
 import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
@@ -198,7 +198,8 @@ export async function GET(request: NextRequest) {
     const shopExpenses = rawSource.expenses.filter((e) => inStringRange(e.date)).slice().sort((a, b) => b.date.localeCompare(a.date))
 
     const [{ orders: allLiveProductionOrders }, dailyProductionPlans] = await Promise.all([
-      reconcileAndAutoCompleteLiveOrders({ shopExpenses: rawSource.expenses }),
+      // GET must stay read-only (AGENTS.md): evaluate auto-completion in memory, never persist from here
+      reconcileAndAutoCompleteLiveOrders({ shopExpenses: rawSource.expenses, persist: false }),
       loadDailyProductionPlans(),
     ])
     const planById = new Map(dailyProductionPlans.map((p) => [p.id, p]))
@@ -486,6 +487,8 @@ export async function GET(request: NextRequest) {
 
       if (exp.materials && typeof exp.materials === 'object') {
         Object.entries(exp.materials).forEach(([matName, matVal]) => {
+          // Kitchen / sanitary issues are not production consumption (same exclusion as inventoryReport.ts)
+          if (/^(кухня|ошхона|сес)$/i.test(matName.trim())) return
           const num = typeof matVal === 'number' ? matVal : parseFloat(String(matVal))
           if (!isNaN(num) && num > 0) {
             const unit = detectItemUnit(matName)
@@ -647,7 +650,7 @@ export async function GET(request: NextRequest) {
         rawBatch: tr.batch?.batchNumber || '',
         quantityKg: qty,
         unit,
-        date: tr.createdAt.toISOString().slice(0, 10),
+        date: tashkentDate(tr.createdAt),
         workshop: tr.targetLocation || 'Sex',
         status: tr.status,
         issuedByName: tr.issuedByName || null,
@@ -740,7 +743,7 @@ export async function GET(request: NextRequest) {
         defectType: def.defectType,
         reason: def.reason,
         actionTaken: def.actionTaken,
-        date: def.createdAt.toISOString().slice(0, 10),
+        date: tashkentDate(def.createdAt),
         reportedByName: def.responsible || null,
         inspectedByName: def.responsible || null,
         responsibleDepartment: def.location,
@@ -752,7 +755,17 @@ export async function GET(request: NextRequest) {
     })
 
     // C. Daily Natural Technological Waste from Production (if not already covered by ExecutiveWastageLog)
-    dailyProductionMap.forEach((prod) => {
+    const loggedTechWasteKgByDate = new Map<string, number>()
+    wastageLogs.forEach((w) => {
+      if (w.wastageType === 'NATURAL_TECH_WASTE' && (w.weightKg || 0) > 0) {
+        loggedTechWasteKgByDate.set(w.incidentDate, (loggedTechWasteKgByDate.get(w.incidentDate) || 0) + (w.weightKg || 0))
+      }
+    })
+    dailyProductionMap.forEach((rawProd) => {
+      // Kg already recorded as NATURAL_TECH_WASTE acts for that day is counted in section A;
+      // only the remainder of the derived daily scrap is added here (no double counting, no undercounting)
+      const loggedKg = loggedTechWasteKgByDate.get(rawProd.date) || 0
+      const prod = { ...rawProd, scrapKg: Math.max(0, Math.round((rawProd.scrapKg - loggedKg) * 10) / 10) }
       if (prod.scrapKg > 0) {
         totalNaturalTechWasteKg += prod.scrapKg
         const scrapPct = prod.consumedKg > 0 ? ((prod.scrapKg / prod.consumedKg) * 100).toFixed(1) : '0'
@@ -843,12 +856,13 @@ export async function GET(request: NextRequest) {
 
     const totalBrakKg = totalBrakItemsKg || (totalActualBrakKg + totalNaturalTechWasteKg)
     const totalBrakDona = totalBrakItemsDona || totalActualBrakDona
+    // Real defects only (natural tech waste is reported separately); unknown base -> null, never 0
     const defectRatePercent =
       totalRasxodKg > 0
-        ? ((totalActualBrakKg || totalBrakKg) / totalRasxodKg) * 100
+        ? (totalActualBrakKg / totalRasxodKg) * 100
         : acceptedPrixodKg > 0
-          ? ((totalActualBrakKg || totalBrakKg) / acceptedPrixodKg) * 100
-          : 0
+          ? (totalActualBrakKg / acceptedPrixodKg) * 100
+          : null
 
     // -------------------------------------------------------------------------
     // 4. WAREHOUSE STOCK BALANCES & INVENTORY NORMALIZATION (REQUIREMENTS 3 & 4)
@@ -1086,7 +1100,7 @@ export async function GET(request: NextRequest) {
         totalDona: Math.round(totalBrakDona),
         totalCount: brakItems.length,
         actualDefectCount: brakItems.filter((b) => b.wastageCategory === 'ACTUAL_DEFECT').length,
-        defectRate: Math.round(defectRatePercent * 10) / 10,
+        defectRate: defectRatePercent === null ? null : Math.round(defectRatePercent * 10) / 10,
         items: brakItems,
       },
       ombor: {
@@ -1146,7 +1160,7 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(-30)
       .map((item) => {
-        const yieldPercent = item.consumedKg > 0 ? Math.round((item.outputKg / item.consumedKg) * 1000) / 10 : 0
+        const yieldPercent = item.consumedKg > 0 ? Math.round((item.outputKg / item.consumedKg) * 1000) / 10 : null
         return {
           date: item.date,
           consumedKg: Math.round(item.consumedKg * 10) / 10,
@@ -1217,11 +1231,15 @@ export async function GET(request: NextRequest) {
 
       if (isRejected || isConditional) {
         const pName = (act.productName || "Noma'lum xomashyo").trim()
-        const totalKg = act.warehouseKg || 100
-        const qty = isRejected ? totalKg : Math.round(totalKg * 0.03 * 10) / 10
+        // Only a rejected act with a recorded weight has a known defect quantity.
+        // Conditional acceptance has no measured defect kg, and a missing weight stays unknown (null).
+        const qty: number | null =
+          isRejected && act.warehouseKg != null && act.warehouseKg > 0 ? act.warehouseKg : null
         const curr = getOrInitDefect(pName)
-        curr.incomingKg += qty
-        curr.totalDefectKg += qty
+        if (qty !== null) {
+          curr.incomingKg += qty
+          curr.totalDefectKg += qty
+        }
         curr.incidentsCount += 1
         curr.acts.push({
           id: `inc-act-${act.id}`,
@@ -1263,7 +1281,7 @@ export async function GET(request: NextRequest) {
         id: `def-${def.id}`,
         actNumber: def.defectNumber || `BRAK-${def.id}`,
         stage,
-        date: def.createdAt.toISOString().slice(0, 10),
+        date: tashkentDate(def.createdAt),
         quantityKg: qty,
         reason: def.reason || def.defectType || 'Sifat talabiga javob bermadi',
         responsible: def.responsible || 'Javobgar aniqlanmagan',
@@ -1404,6 +1422,8 @@ export async function GET(request: NextRequest) {
 
     const todayDateStr = toYMD(now)
     incomingActs.forEach((act) => {
+      // A rejected delivery (decisionRating 2) is never payable supplier debt
+      if (act.decisionRating === 2) return
       if (act.pricePerKg && act.pricePerKg > 0 && act.warehouseKg && act.warehouseKg > 0) {
         const sName = (act.supplierName || "Boshqa ta'minotchi").trim()
         const amount = Math.round(act.warehouseKg * act.pricePerKg)
@@ -1517,11 +1537,11 @@ export async function GET(request: NextRequest) {
         message: "Tasdiqlangan ishlab chiqarish rejasi (ProductionPlan) kiritilmagan",
         items: topCategories.map(([catName, val]) => ({
           product: catName,
-          plannedKg: 0,
+          plannedKg: null,
           actualKg: Math.round(val.kg),
           actualBoxes: Math.round(val.boxes),
-          deviationKg: Math.round(val.kg),
-          completionPercent: 0,
+          deviationKg: null,
+          completionPercent: null,
           status: 'NO_PLAN',
         })),
       }
@@ -1536,7 +1556,7 @@ export async function GET(request: NextRequest) {
         acceptedKg: number
         rejectedKg: number
         rejectionCount: number
-        qualityRatePercent: number
+        qualityRatePercent: number | null
         rejections: any[]
       }
     >()
@@ -1551,7 +1571,7 @@ export async function GET(request: NextRequest) {
         acceptedKg: 0,
         rejectedKg: 0,
         rejectionCount: 0,
-        qualityRatePercent: 100,
+        qualityRatePercent: null,
         rejections: [],
       }
       curr.totalDeliveries += 1
@@ -1576,7 +1596,7 @@ export async function GET(request: NextRequest) {
       .filter((s) => s.totalDeliveries >= 2)
       .map((s) => {
         const totalKg = s.acceptedKg + s.rejectedKg
-        const rate = totalKg > 0 ? Math.round((s.acceptedKg / totalKg) * 1000) / 10 : 100
+        const rate = totalKg > 0 ? Math.round((s.acceptedKg / totalKg) * 1000) / 10 : null
         return {
           supplierName: s.supplierName,
           totalDeliveries: s.totalDeliveries,
@@ -2061,7 +2081,7 @@ export async function GET(request: NextRequest) {
           totalKg: Math.round(totalPrixodKg),
           acceptedKg: inventoryReport.totals.inflow,
           rejectedKg: Math.round(rejectedPrixodKg),
-          rejectionRate: totalPrixodKg > 0 ? Math.round((rejectedPrixodKg / totalPrixodKg) * 1000) / 10 : 0,
+          rejectionRate: totalPrixodKg > 0 ? Math.round((rejectedPrixodKg / totalPrixodKg) * 1000) / 10 : null,
           totalCount: totalPrixodCount,
           rejectedCount: incomingActs.filter((a) => a.decisionRating === 2).length,
         },
@@ -2127,7 +2147,7 @@ export async function GET(request: NextRequest) {
           actualDefectKg: Math.round(totalActualBrakKg),
           totalBrakDona: Math.round(totalBrakDona),
           naturalTechWasteKg: Math.round(totalNaturalTechWasteKg),
-          defectRatePercent: Math.round(defectRatePercent * 10) / 10,
+          defectRatePercent: defectRatePercent === null ? null : Math.round(defectRatePercent * 10) / 10,
         },
         debts: {
           totalSupplierDebtUzs,
@@ -2213,6 +2233,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(cachedResult.data, {
       headers: {
         'X-Director-Cache': cachedResult.hit ? 'HIT' : 'MISS',
+        // Not part of the shared cached payload: identifies who this response was served to
+        'X-Director-Viewer': `${session.id ?? ''}:${String(session.role || '').toUpperCase()}`,
         'X-Cache-Dep-Sig': cachedResult.depSig,
       },
     })

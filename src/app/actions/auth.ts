@@ -3,8 +3,14 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_MAX_AGE_SECONDS,
+  createSessionToken,
+  verifySessionToken,
+} from '@/lib/sessionToken'
 
-const COOKIE_NAME = 'gp_session'
+const COOKIE_NAME = SESSION_COOKIE_NAME
 
 export async function login(prevState: any, formData: FormData) {
   let username = formData.get('username') as string
@@ -65,19 +71,25 @@ export async function login(prevState: any, formData: FormData) {
     return { error: "Ushbu akkaunt faol emas" }
   }
 
-  // Set session cookie
-  const sessionData = JSON.stringify({ 
-    id: user.id, 
-    role: user.role, 
-    name: user.name,
-    supplierId: user.supplierId 
-  })
-  // Using next/headers cookies
+  // Signed (HMAC-SHA256) session cookie: the role can no longer be forged on the client
+  let token: string
+  try {
+    token = await createSessionToken({
+      id: user.id,
+      role: user.role,
+      name: user.name,
+      supplierId: user.supplierId,
+    })
+  } catch (err) {
+    console.error('Session token could not be created (is SESSION_SECRET / NEXTAUTH_SECRET set?):', err)
+    return { error: 'Server sozlamasi xato: sessiya kaliti topilmadi' }
+  }
   const cookieStore = await cookies()
-  cookieStore.set(COOKIE_NAME, Buffer.from(sessionData).toString('base64'), {
+  cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    maxAge: 60 * 60 * 24 * 7, // 1 week
+    sameSite: 'lax',
+    maxAge: SESSION_MAX_AGE_SECONDS,
     path: '/',
   })
 
@@ -115,10 +127,6 @@ export async function getSession() {
   const sessionCookie = cookieStore.get(COOKIE_NAME)
   if (!sessionCookie?.value) return null
 
-  try {
-    const data = JSON.parse(Buffer.from(sessionCookie.value, 'base64').toString('utf-8'))
-    return data as { id: number; role: string; name: string; supplierId?: number | null }
-  } catch {
-    return null
-  }
+  // Unsigned/tampered/expired cookies (including legacy plain-base64 ones) are rejected
+  return verifySessionToken(sessionCookie.value)
 }

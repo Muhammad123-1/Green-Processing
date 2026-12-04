@@ -1,6 +1,9 @@
 /** Real Chrome against the running ERP. Only GET requests; the browser never writes to the database. */
 import { chromium } from 'playwright-core'
 import { prisma } from '../src/lib/prisma'
+import { createSessionToken } from '../src/lib/sessionToken'
+// Session cookies are HMAC-signed now: load SESSION_SECRET / NEXTAUTH_SECRET from .env (same as the server)
+try { process.loadEnvFile() } catch {}
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -25,7 +28,7 @@ async function main(){
   const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox']})
   try{
     const context=await browser.newContext({acceptDownloads:true,viewport:{width:1440,height:960},locale:'uz-UZ',timezoneId:'Asia/Tashkent'})
-    await context.addCookies([{name:'gp_session',value:Buffer.from(JSON.stringify(user)).toString('base64'),url:base}])
+    await context.addCookies([{name:'gp_session',value:await createSessionToken(user as any),url:base}])
     await context.route('**/*',async route=>route.request().method()==='GET'?route.continue():route.abort())
     const page=await context.newPage()
     const errors:string[]=[]

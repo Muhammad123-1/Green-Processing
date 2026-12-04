@@ -84,7 +84,8 @@ export async function GET(request: NextRequest) {
       if (match) consumedActIds.add(match.id)
 
       const issues = match ? qualityIssues(match) : []
-      const rating = match ? match.decisionRating : 4
+      // No matching QC act -> QC verdict is unknown (never an invented "4/5 accepted")
+      const rating = match ? match.decisionRating : null
       const sName = (sa.supplier || match?.supplierName || "Yetkazib beruvchi").trim()
       const inspector = match?.inspectorName || 'Sifat nazorati / Omborchi'
 
@@ -96,9 +97,10 @@ export async function GET(request: NextRequest) {
         supplierName: sName,
         batchNumber: sa.batch || match?.batchNumber || '',
         warehouseKg: sa.quantity || 0,
+        weightKnown: sa.quantity != null,
         unit,
         decisionRating: rating,
-        decisionText: match?.decisionText || 'Qabul qilingan (Ombor)',
+        decisionText: match ? match.decisionText || null : 'QC akti topilmadi',
         temperature: match?.temperature || null,
         inspectorName: inspector,
         rejectionActNumber: match?.rejectionActNumber || null,
@@ -122,6 +124,7 @@ export async function GET(request: NextRequest) {
         supplierName: act.supplierName,
         batchNumber: act.batchNumber || '',
         warehouseKg: act.warehouseKg || 0,
+        weightKnown: act.warehouseKg != null,
         unit,
         decisionRating: act.decisionRating,
         decisionText: act.decisionText || (act.decisionRating === 2 ? 'Rad etilgan' : 'Qabul qilingan'),
@@ -135,6 +138,7 @@ export async function GET(request: NextRequest) {
 
     // Calculate global stats across all items (before filters)
     let totalActs = 0
+    let weightKnownActs = 0
     let totalWeightKg = 0
     let totalCountDona = 0
     let rejectedActs = 0
@@ -169,6 +173,7 @@ export async function GET(request: NextRequest) {
       const hasIss = item.qualityIssues.length > 0
 
       totalActs++
+      if ((item as any).weightKnown !== false) weightKnownActs++
       if (item.unit === 'kg') {
         totalWeightKg += item.warehouseKg
       } else {
@@ -289,8 +294,8 @@ export async function GET(request: NextRequest) {
         totalActs,
         totalWeightKg: Math.round(totalWeightKg * 10) / 10,
         totalCountDona: Math.round(totalCountDona),
-        weightKnownActs: totalActs,
-        unknownWeightActs: 0,
+        weightKnownActs,
+        unknownWeightActs: totalActs - weightKnownActs,
         rejectedActs,
         conditionalActs,
         issueActs,

@@ -1,133 +1,157 @@
 import { NextRequest, NextResponse } from 'next/server'
 import fs from 'fs'
 import path from 'path'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { getSession } from '@/app/actions/auth'
 
-const NOTES_FILE_PATH = path.join(process.cwd(), 'src/data/customDirectorNotes.json')
+const NOTES_SETTING_KEY = 'director_custom_notes'
+// Read-only seed: used only while the DB has no notes row yet. All writes go to the DB (single source of truth).
+const NOTES_SEED_FILE_PATH = path.join(process.cwd(), 'src/data/customDirectorNotes.json')
 
-function readNotesFromFile(): any[] {
+function readSeedNotes(): any[] {
   try {
-    if (fs.existsSync(NOTES_FILE_PATH)) {
-      const content = fs.readFileSync(NOTES_FILE_PATH, 'utf-8')
-      const parsed = JSON.parse(content)
+    if (fs.existsSync(NOTES_SEED_FILE_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(NOTES_SEED_FILE_PATH, 'utf-8'))
       return Array.isArray(parsed.notes) ? parsed.notes : []
     }
   } catch (err) {
-    console.error('Error reading notes file:', err)
+    console.error('Error reading director notes seed file:', err)
   }
   return []
 }
 
-function writeNotesToFile(notes: any[]) {
+async function requireDirector() {
+  const session = await getSession()
+  if (!session) return { session: null, error: NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 }) }
+  if (!['DIRECTOR', 'ADMIN'].includes(String(session.role || '').toUpperCase())) {
+    return { session: null, error: NextResponse.json({ success: false, error: 'Ruxsat etilmagan' }, { status: 403 }) }
+  }
+  return { session, error: null }
+}
+
+/** Locked read inside a transaction so concurrent POST/DELETE cannot overwrite each other. */
+async function readNotesLocked(tx: Prisma.TransactionClient): Promise<any[]> {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${NOTES_SETTING_KEY}))`
+  const row = await tx.setting.findUnique({ where: { key: NOTES_SETTING_KEY }, select: { value: true } })
+  if (!row?.value) return readSeedNotes()
   try {
-    fs.writeFileSync(NOTES_FILE_PATH, JSON.stringify({ notes }, null, 2), 'utf-8')
-  } catch (err) {
-    console.error('Error writing notes file:', err)
+    const parsed = JSON.parse(row.value)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    // Never overwrite an unreadable value with a partial list
+    throw new Error('NOTES_SETTING_CORRUPTED')
   }
 }
 
-export async function GET() {
-  try {
-    // Try to get from database first
-    try {
-      const setting = await prisma.setting.findUnique({
-        where: { key: 'director_custom_notes' }
-      })
-      if (setting && setting.value) {
-        const dbNotes = JSON.parse(setting.value)
-        return NextResponse.json({ success: true, notes: dbNotes })
-      }
-    } catch (dbErr) {
-      // Database read fallback to file
-    }
+async function writeNotes(tx: Prisma.TransactionClient, notes: any[]) {
+  await tx.setting.upsert({
+    where: { key: NOTES_SETTING_KEY },
+    update: { value: JSON.stringify(notes) },
+    create: { key: NOTES_SETTING_KEY, value: JSON.stringify(notes), category: 'director' },
+  })
+}
 
-    const fileNotes = readNotesFromFile()
-    return NextResponse.json({ success: true, notes: fileNotes })
-  } catch (error) {
-    console.error('Error fetching director notes:', error)
+export async function GET() {
+  const { error } = await requireDirector()
+  if (error) return error
+  try {
+    const setting = await prisma.setting.findUnique({ where: { key: NOTES_SETTING_KEY } })
+    if (setting?.value) {
+      const dbNotes = JSON.parse(setting.value)
+      return NextResponse.json({ success: true, notes: Array.isArray(dbNotes) ? dbNotes : [] })
+    }
+    return NextResponse.json({ success: true, notes: readSeedNotes() })
+  } catch (err) {
+    console.error('Error fetching director notes:', err)
     return NextResponse.json({ success: false, notes: [] }, { status: 500 })
   }
 }
 
 export async function POST(request: NextRequest) {
+  const { session, error } = await requireDirector()
+  if (error) return error
   try {
     const body = await request.json()
-    const { text, product, period, category, author } = body
+    const { text, product, period, category } = body
 
-    if (!text || !text.trim()) {
+    if (typeof text !== 'string' || !text.trim()) {
       return NextResponse.json({ success: false, error: 'Izoh matni bo‘sh bo‘lishi mumkin emas' }, { status: 400 })
+    }
+    if (text.length > 5000) {
+      return NextResponse.json({ success: false, error: 'Izoh juda uzun (max 5000 belgi)' }, { status: 400 })
     }
 
     const newNote = {
       id: `note-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       text: text.trim(),
-      product: product || 'Umumiy',
-      period: period || 'Noyabr 2026',
-      category: category || 'general',
-      author: author || 'Direktor',
-      createdAt: new Date().toISOString()
+      product: typeof product === 'string' && product.trim() ? product.trim() : 'Umumiy',
+      // No invented default period: unknown stays null
+      period: typeof period === 'string' && period.trim() ? period.trim() : null,
+      category: typeof category === 'string' && category.trim() ? category.trim() : 'general',
+      // Author comes from the authenticated session, never from the request body
+      author: session!.name,
+      authorId: session!.id ?? null,
+      createdAt: new Date().toISOString(),
     }
 
-    // Read current
-    let currentNotes = readNotesFromFile()
-    currentNotes.unshift(newNote)
-
-    // Save to file
-    writeNotesToFile(currentNotes)
-
-    // Sync to database
-    try {
-      await prisma.setting.upsert({
-        where: { key: 'director_custom_notes' },
-        update: { value: JSON.stringify(currentNotes) },
-        create: {
-          key: 'director_custom_notes',
-          value: JSON.stringify(currentNotes),
-          category: 'director'
-        }
+    const notes = await prisma.$transaction(async (tx) => {
+      const current = await readNotesLocked(tx)
+      const next = [newNote, ...current]
+      await writeNotes(tx, next)
+      await tx.auditLog.create({
+        data: {
+          tableName: 'DirectorNote',
+          operation: 'CREATE',
+          oldValues: null,
+          newValues: JSON.stringify(newNote),
+          changedByUserId: session!.id ?? null,
+        },
       })
-    } catch (dbErr) {
-      console.warn('Could not sync director note to database Setting:', dbErr)
-    }
+      return next
+    })
 
-    return NextResponse.json({ success: true, note: newNote, notes: currentNotes })
-  } catch (error) {
-    console.error('Error saving director note:', error)
+    return NextResponse.json({ success: true, note: newNote, notes })
+  } catch (err) {
+    console.error('Error saving director note:', err)
     return NextResponse.json({ success: false, error: 'Izohni saqlashda xatolik yuz berdi' }, { status: 500 })
   }
 }
 
 export async function DELETE(request: NextRequest) {
+  const { session, error } = await requireDirector()
+  if (error) return error
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-
+    const id = new URL(request.url).searchParams.get('id')
     if (!id) {
       return NextResponse.json({ success: false, error: 'ID talab qilinadi' }, { status: 400 })
     }
 
-    let currentNotes = readNotesFromFile()
-    currentNotes = currentNotes.filter((n: any) => n.id !== id)
-
-    writeNotesToFile(currentNotes)
-
-    try {
-      await prisma.setting.upsert({
-        where: { key: 'director_custom_notes' },
-        update: { value: JSON.stringify(currentNotes) },
-        create: {
-          key: 'director_custom_notes',
-          value: JSON.stringify(currentNotes),
-          category: 'director'
-        }
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await readNotesLocked(tx)
+      const removed = current.find((n: any) => n.id === id)
+      if (!removed) return { found: false as const, notes: current }
+      const next = current.filter((n: any) => n.id !== id)
+      await writeNotes(tx, next)
+      // Keep the deleted note in the audit trail so it is never silently lost
+      await tx.auditLog.create({
+        data: {
+          tableName: 'DirectorNote',
+          operation: 'DELETE',
+          oldValues: JSON.stringify(removed),
+          newValues: null,
+          changedByUserId: session!.id ?? null,
+        },
       })
-    } catch (dbErr) {
-      console.warn('Could not sync note deletion to database Setting:', dbErr)
-    }
+      return { found: true as const, notes: next }
+    })
 
-    return NextResponse.json({ success: true, notes: currentNotes })
-  } catch (error) {
-    console.error('Error deleting director note:', error)
+    if (!result.found) {
+      return NextResponse.json({ success: false, error: 'Izoh topilmadi', notes: result.notes }, { status: 404 })
+    }
+    return NextResponse.json({ success: true, notes: result.notes })
+  } catch (err) {
+    console.error('Error deleting director note:', err)
     return NextResponse.json({ success: false, error: 'Izohni o‘chirishda xatolik yuz berdi' }, { status: 500 })
   }
 }

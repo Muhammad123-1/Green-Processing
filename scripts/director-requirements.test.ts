@@ -517,7 +517,8 @@ test('Live Production Orders: IN_PROGRESS stays active in shift, auto-completes 
   assert.equal(afterEst.orders[0].status, 'COMPLETED')
   assert.equal(afterEst.orders[0].autoCompleted, true)
   assert.equal(afterEst.orders[0].completionReason, 'PRODUCTION_FINISHED')
-  assert.equal(afterEst.orders[0].actualOutput, 500)
+  // No GP output recorded: the plan (500) must NOT be written as actual output
+  assert.equal(afterEst.orders[0].actualOutput, null)
 
   // 3. Without estimatedFinishAt -> at 18:05 Tashkent -> END_OF_WORKDAY_AUTOSAVE
   const noEstOrder: LiveProductionOrderRecord = { ...baseOrder, estimatedFinishAt: null }
@@ -528,7 +529,17 @@ test('Live Production Orders: IN_PROGRESS stays active in shift, auto-completes 
   assert.equal(afterEod.changed, true)
   assert.equal(afterEod.orders[0].status, 'COMPLETED')
   assert.equal(afterEod.orders[0].completionReason, 'END_OF_WORKDAY_AUTOSAVE')
-  assert.equal(afterEod.orders[0].actualOutput, 500)
+  assert.equal(afterEod.orders[0].actualOutput, null)
+
+  // End of workday with partial real GP output -> actual is the real recorded kg, not the plan
+  const afterEodPartial = evaluateLiveOrderAutoCompletion([noEstOrder], {
+    now: new Date('2026-12-03T13:05:00Z'),
+    todayYmd: '2026-12-03',
+    shopExpenseOutputs: [
+      { date: '2026-12-03', canonicalId: 'prod_tomato', kg: 320, updatedAtMs: Date.parse('2026-12-03T10:00:00Z') },
+    ],
+  })
+  assert.equal(afterEodPartial.orders[0].actualOutput, 320)
 
   // 4. GP output in ShopExpense recorded after startedAt >= plannedOutput -> auto-completes with real GP kg
   const gpDone = evaluateLiveOrderAutoCompletion([noEstOrder], {

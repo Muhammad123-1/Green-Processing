@@ -171,11 +171,13 @@ export function evaluateLiveOrderAutoCompletion(
     let endIso = nowIso
     let finalActual = order.actualOutput
 
+    // The plan only shows what should be produced per day; it is NEVER written as actual output.
+    // Without recorded GP output the actual stays null until someone enters the real quantity.
     if (Number.isFinite(estMs) && nowMs >= estMs) {
       reason = 'PRODUCTION_FINISHED'
       endIso = new Date(estMs).toISOString()
       if (finalActual == null || finalActual <= 0) {
-        finalActual = gpTotalKg > 0 ? Math.round(gpTotalKg * 10) / 10 : order.plannedOutput
+        finalActual = gpTotalKg > 0 ? Math.round(gpTotalKg * 10) / 10 : null
       }
     } else if (gpRecordedAfterStart && gpTotalKg >= order.plannedOutput) {
       reason = 'PRODUCTION_FINISHED'
@@ -187,7 +189,7 @@ export function evaluateLiveOrderAutoCompletion(
       reason = 'END_OF_WORKDAY_AUTOSAVE'
       endIso = Number.isFinite(cutoffMs) && nowMs >= cutoffMs ? new Date(cutoffMs).toISOString() : nowIso
       if (finalActual == null || finalActual <= 0) {
-        finalActual = gpTotalKg > 0 ? Math.round(gpTotalKg * 10) / 10 : order.plannedOutput
+        finalActual = gpTotalKg > 0 ? Math.round(gpTotalKg * 10) / 10 : null
       }
     }
 
@@ -197,7 +199,7 @@ export function evaluateLiveOrderAutoCompletion(
     const updated: LiveProductionOrderRecord = {
       ...order,
       status: 'COMPLETED',
-      actualOutput: finalActual ?? order.plannedOutput,
+      actualOutput: finalActual != null && finalActual > 0 ? finalActual : null,
       endedAt: endIso,
       autoCompleted: true,
       completionReason: reason,
@@ -222,6 +224,8 @@ export function evaluateLiveOrderAutoCompletion(
 export async function reconcileAndAutoCompleteLiveOrders(params?: {
   shopExpenses?: Array<Record<string, any>>
   now?: Date
+  /** false = evaluate in memory only (for read-only GET endpoints); nothing is written to the DB */
+  persist?: boolean
 }): Promise<{
   orders: LiveProductionOrderRecord[]
   autoCompletedCount: number
@@ -249,7 +253,7 @@ export async function reconcileAndAutoCompleteLiveOrders(params?: {
     shopExpenseOutputs: expOutputs,
   })
 
-  if (result.changed) {
+  if (result.changed && params?.persist !== false) {
     await saveLiveProductionOrders(result.orders)
     try {
       await prisma.auditLog.create({
@@ -366,6 +370,9 @@ export async function createLiveProductionOrder(params: {
   const estimatedFinishAt = durMin ? new Date(now.getTime() + durMin * 60_000).toISOString() : null
 
   const completeNow = Boolean(params.markCompletedNow)
+  if (completeNow && !(params.actualOutput && params.actualOutput > 0)) {
+    throw new Error('Haqiqiy chiqim miqdorini kiriting (reja miqdori fakt sifatida saqlanmaydi)')
+  }
   const record: LiveProductionOrderRecord = {
     id: randomUUID(),
     orderNumber,
@@ -378,9 +385,7 @@ export async function createLiveProductionOrder(params: {
     canonicalId: meta.canonicalId,
     unit: product.unit || meta.unit || 'kg',
     plannedOutput: Math.round(params.plannedOutput * 10) / 10,
-    actualOutput: completeNow
-      ? Math.round((params.actualOutput && params.actualOutput > 0 ? params.actualOutput : params.plannedOutput) * 10) / 10
-      : (params.actualOutput && params.actualOutput > 0 ? Math.round(params.actualOutput * 10) / 10 : null),
+    actualOutput: params.actualOutput && params.actualOutput > 0 ? Math.round(params.actualOutput * 10) / 10 : null,
     lineName: (params.lineName || '1-Sex / Asosiy Liniya').trim(),
     supervisorName: (params.supervisorName || params.user.name || 'Ishlab Chiqarish').trim(),
     workerPinCode: (params.workerPinCode || '').trim(),
@@ -425,7 +430,13 @@ export async function completeLiveProductionOrder(params: {
   const finalActual =
     params.actualOutput !== undefined && params.actualOutput !== null && Number(params.actualOutput) > 0
       ? Math.round(Number(params.actualOutput) * 10) / 10
-      : (prev.actualOutput && prev.actualOutput > 0 ? prev.actualOutput : prev.plannedOutput)
+      : prev.actualOutput && prev.actualOutput > 0
+        ? prev.actualOutput
+        : null
+  if (finalActual === null) {
+    // Saving as "completed" requires the real produced quantity; the plan is not a substitute
+    throw new Error('Haqiqiy chiqim miqdorini kiriting (reja miqdori fakt sifatida saqlanmaydi)')
+  }
 
   const updated: LiveProductionOrderRecord = {
     ...prev,

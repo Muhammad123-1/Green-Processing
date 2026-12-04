@@ -1,5 +1,8 @@
 import { chromium } from 'playwright-core';
 import { prisma } from '../src/lib/prisma';
+import { createSessionToken } from '../src/lib/sessionToken'
+// Session cookies are HMAC-signed now: load SESSION_SECRET / NEXTAUTH_SECRET from .env (same as the server)
+try { process.loadEnvFile() } catch {}
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -34,7 +37,7 @@ async function main() {
     await context.addCookies([
       {
         name: 'gp_session',
-        value: Buffer.from(JSON.stringify(user)).toString('base64'),
+        value: await createSessionToken(user as any),
         url: BASE_URL,
       },
     ]);
