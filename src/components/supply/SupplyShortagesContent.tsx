@@ -41,7 +41,7 @@ interface RequisitionItem {
   notes: string | null
   warehouseNotes?: string | null
   price?: number | null
-  currentStock: number
+  currentStock: number | null
   stage: 'PENDING_SUPPLIER' | 'DISPATCHED_TO_SUPPLIER' | 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED'
   createdAt: string
   product: {
@@ -94,9 +94,9 @@ export default function SupplyShortagesContent() {
 
   // Helper to round floating point numbers (e.g. 11.700000000045 -> 11.7)
   const formatQty = (val: number | string | null | undefined): string => {
-    if (val === null || val === undefined || val === '') return '0'
+    if (val === null || val === undefined || val === '') return '—' // unknown, never a fake 0
     const num = typeof val === 'number' ? val : parseFloat(String(val))
-    if (isNaN(num)) return '0'
+    if (isNaN(num)) return '—'
     const rounded = Math.round(num * 10) / 10
     return rounded.toLocaleString('en-US', { maximumFractionDigits: 1 })
   }

@@ -86,6 +86,7 @@ export interface PoExtendedMeta {
   orderedAt: string | null
   promisedDateHistory: Array<{ date: string; changedAt: string; changedBy: string; reason?: string }>
   version: number
+  idempotencyKey?: string | null
   lineMeta: Record<
     number, // PurchaseOrderItem.id
     {
@@ -196,6 +197,10 @@ export function computePoStatusAndOverdue(params: {
     status = 'PARTIALLY_RECEIVED'
   } else if (params.storedStatus === 'APPROVED' || params.storedStatus === 'ORDERED') {
     status = params.storedStatus
+  } else if (params.storedStatus === 'PARTIALLY_RECEIVED' || params.storedStatus === 'RECEIVED') {
+    // A PO that already reached receiving (e.g. all receipts were reversed) was sent to the supplier;
+    // it must never fall back to DRAFT and re-enter the approval flow.
+    status = 'ORDERED'
   } else {
     status = 'DRAFT'
   }
@@ -214,10 +219,44 @@ async function readSettingJson<T>(key: string, fallback: T): Promise<T> {
     const row = await prisma.setting.findUnique({ where: { key }, select: { value: true } })
     if (!row?.value) return fallback
     return JSON.parse(row.value) as T
-  } catch {
+  } catch (error) {
+    console.error(`Supply setting read failed (${key}):`, error)
     return fallback
   }
 }
+
+// Waiting on an advisory lock counts toward the interactive-transaction timeout (Prisma default 5s)
+const SUPPLY_TX_OPTIONS = { maxWait: 10000, timeout: 20000 }
+
+// Fixed lock order prevents deadlocks when one transaction touches several supply documents.
+const SUPPLY_LOCK_ORDER = [SUPPLY_PR_KEY, SUPPLY_PO_META_KEY, SUPPLY_SUPPLIER_CATALOG_KEY]
+
+/**
+ * Read-modify-write helper for JSON documents stored in `Setting`.
+ * Takes a transaction-scoped advisory lock (released automatically on commit/rollback) and reads through `tx`,
+ * so concurrent writers are serialized instead of silently overwriting each other's changes.
+ * Unlike readSettingJson it NEVER falls back on a corrupt/unreadable value: writing the fallback back
+ * would wipe every stored document.
+ */
+async function lockAndReadSettingJson<T>(tx: Prisma.TransactionClient, key: string, fallback: T): Promise<T> {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${key}))`
+  const row = await tx.setting.findUnique({ where: { key }, select: { value: true } })
+  if (!row?.value) return fallback
+  try {
+    return JSON.parse(row.value) as T
+  } catch {
+    throw new Error(`SETTING_CORRUPTED:${key}`)
+  }
+}
+
+async function lockSupplyKeys(tx: Prisma.TransactionClient, keys: string[]) {
+  const ordered = SUPPLY_LOCK_ORDER.filter((k) => keys.includes(k))
+  for (const key of ordered) {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${key}))`
+  }
+}
+
+const isIsoDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
 
 async function writeSettingWithAudit(
   tx: Prisma.TransactionClient,
@@ -279,9 +318,12 @@ export async function createPurchaseRequest(params: {
   }
 
   return prisma.$transaction(async (tx) => {
-    const existing = await loadPurchaseRequests()
+    const stored = await lockAndReadSettingJson<PurchaseRequestRecord[]>(tx, SUPPLY_PR_KEY, [])
+    const existing = Array.isArray(stored) ? stored : []
     if (params.idempotencyKey) {
-      const dup = existing.find((r) => r.idempotencyKey === params.idempotencyKey)
+      const dup = existing.find(
+        (r) => r.idempotencyKey === params.idempotencyKey && !['REJECTED', 'CANCELLED'].includes(r.status)
+      )
       if (dup) return { pr: dup, duplicate: true }
     }
 
@@ -366,7 +408,7 @@ export async function createPurchaseRequest(params: {
     })
 
     return { pr, duplicate: false }
-  })
+  }, SUPPLY_TX_OPTIONS)
 }
 
 export async function transitionPurchaseRequest(params: {
@@ -377,7 +419,8 @@ export async function transitionPurchaseRequest(params: {
   actor: { id?: number | null; name: string }
 }): Promise<PurchaseRequestRecord> {
   return prisma.$transaction(async (tx) => {
-    const list = await loadPurchaseRequests()
+    const stored = await lockAndReadSettingJson<PurchaseRequestRecord[]>(tx, SUPPLY_PR_KEY, [])
+    const list = Array.isArray(stored) ? stored : []
     const idx = list.findIndex((r) => r.id === params.id || r.prNumber === params.id)
     if (idx === -1) throw new Error('PR_NOT_FOUND')
     const cur = list[idx]
@@ -421,7 +464,7 @@ export async function transitionPurchaseRequest(params: {
       details: { previousStatus: cur.status, newStatus: next.status, version: next.version },
     })
     return next
-  })
+  }, SUPPLY_TX_OPTIONS)
 }
 
 export async function loadPoMetaMap(): Promise<Record<number, PoExtendedMeta>> {
@@ -573,8 +616,29 @@ export async function createPurchaseOrder(params: {
   if (!Array.isArray(params.lines) || params.lines.length === 0) {
     throw new Error('AT_LEAST_ONE_LINE_REQUIRED')
   }
+  if (!Number.isInteger(Number(params.supplierId)) || Number(params.supplierId) <= 0) {
+    throw new Error('INVALID_SUPPLIER_ID')
+  }
+  if (params.expectedDate && !isIsoDate(params.expectedDate)) {
+    throw new Error('INVALID_EXPECTED_DATE')
+  }
 
   return prisma.$transaction(async (tx) => {
+    // Lock both documents up-front (fixed order) so PR allocations and PO meta cannot be lost by concurrent writers
+    await lockSupplyKeys(tx, [SUPPLY_PR_KEY, SUPPLY_PO_META_KEY])
+    const metaMap = await lockAndReadSettingJson<Record<number, PoExtendedMeta>>(tx, SUPPLY_PO_META_KEY, {})
+
+    if (params.idempotencyKey) {
+      const dupMeta = Object.values(metaMap).find((m) => m?.idempotencyKey === params.idempotencyKey)
+      if (dupMeta) {
+        const dupPo = await tx.purchaseOrder.findUnique({
+          where: { id: dupMeta.purchaseOrderId },
+          include: { items: true },
+        })
+        if (dupPo) return { ...dupPo, duplicate: true as const }
+      }
+    }
+
     const supplier = await tx.supplier.findUnique({ where: { id: Number(params.supplierId) } })
     if (!supplier) throw new Error('SUPPLIER_NOT_FOUND')
 
@@ -586,7 +650,8 @@ export async function createPurchaseOrder(params: {
     const prodMap = new Map(prods.map((p) => [p.id, p]))
 
     // Validate PR allocations cleanly so one PR line cannot be over-ordered across multiple POs
-    const prList = await loadPurchaseRequests()
+    const storedPrs = await lockAndReadSettingJson<PurchaseRequestRecord[]>(tx, SUPPLY_PR_KEY, [])
+    const prList = Array.isArray(storedPrs) ? storedPrs : []
     let linkedPrIdx = -1
     if (params.purchaseRequestId) {
       linkedPrIdx = prList.findIndex(
@@ -614,6 +679,7 @@ export async function createPurchaseOrder(params: {
       if (linkedPrIdx >= 0 && l.prLineId) {
         const prLine = prList[linkedPrIdx].lines.find((pl) => pl.lineId === l.prLineId)
         if (!prLine) throw new Error(`PR_LINE_NOT_FOUND:${l.prLineId}`)
+        if (prLine.productId !== prod.id) throw new Error(`PR_LINE_PRODUCT_MISMATCH:${prLine.lineNo}`)
         const remainingPrQty = dec(prLine.requestedQuantity)
           .minus(dec(prLine.orderedQuantity))
           .minus(dec(prLine.cancelledQuantity))
@@ -635,9 +701,19 @@ export async function createPurchaseOrder(params: {
       }
     })
 
-    const count = await tx.purchaseOrder.count()
+    // Sequence = max existing number for today's prefix + 1 (a global count() collides with the unique
+    // poNumber after any deletion or when earlier days used a different numbering).
     const todayStr = tashkentDate()
-    const poNumber = `PO-${todayStr.replace(/-/g, '')}-${String(count + 1).padStart(4, '0')}`
+    const poPrefix = `PO-${todayStr.replace(/-/g, '')}-`
+    const todaysPos = await tx.purchaseOrder.findMany({
+      where: { poNumber: { startsWith: poPrefix } },
+      select: { poNumber: true },
+    })
+    const maxSeq = todaysPos.reduce((m, p) => {
+      const n = Number(p.poNumber.slice(poPrefix.length))
+      return Number.isInteger(n) && n > m ? n : m
+    }, 0)
+    const poNumber = `${poPrefix}${String(maxSeq + 1).padStart(4, '0')}`
     const parsedExpected = params.expectedDate ? new Date(`${params.expectedDate}T12:00:00Z`) : null
 
     const createdPo = await tx.purchaseOrder.create({
@@ -661,7 +737,6 @@ export async function createPurchaseOrder(params: {
       include: { items: true },
     })
 
-    const metaMap = await loadPoMetaMap()
     const lineMeta: PoExtendedMeta['lineMeta'] = {}
     createdPo.items.forEach((createdItem, i) => {
       lineMeta[createdItem.id] = {
@@ -685,6 +760,7 @@ export async function createPurchaseOrder(params: {
         ? [{ date: params.expectedDate, changedAt: new Date().toISOString(), changedBy: params.actor.name, reason: 'Initial' }]
         : [],
       version: 1,
+      idempotencyKey: params.idempotencyKey || null,
       lineMeta,
       receiptLinks: [],
     }
@@ -716,8 +792,25 @@ export async function createPurchaseOrder(params: {
       })
     }
 
-    return createdPo
-  })
+    return { ...createdPo, duplicate: false as const }
+  }, SUPPLY_TX_OPTIONS)
+}
+
+function emptyPoMeta(poId: number): PoExtendedMeta {
+  return {
+    purchaseOrderId: poId,
+    purchaseRequestId: null,
+    warehouseId: null,
+    paymentTerms: null,
+    isEmergency: false,
+    approvedBy: null,
+    approvedAt: null,
+    orderedAt: null,
+    promisedDateHistory: [],
+    version: 1,
+    lineMeta: {},
+    receiptLinks: [],
+  }
 }
 
 export async function transitionOrEditPurchaseOrder(params: {
@@ -727,38 +820,41 @@ export async function transitionOrEditPurchaseOrder(params: {
   expectedDate?: string | null
   reason?: string | null
   lineUpdates?: Array<{ itemId: number; quantity?: number; unitPrice?: number; cancelledQuantity?: number }>
+  /** Server-side RBAC flag: only approvers may send a PO that skipped the APPROVED step. */
+  actorCanApprove?: boolean
   actor: { id?: number | null; name: string }
 }) {
+  if (!Number.isInteger(params.poId) || params.poId <= 0) throw new Error('INVALID_PO_ID')
+  if (params.expectedDate && !isIsoDate(params.expectedDate)) throw new Error('INVALID_EXPECTED_DATE')
+
   return prisma.$transaction(async (tx) => {
+    // Lock first, then read the PO: a PO read before the lock may be stale once the lock is granted
+    await lockSupplyKeys(
+      tx,
+      params.action === 'CANCEL' ? [SUPPLY_PR_KEY, SUPPLY_PO_META_KEY] : [SUPPLY_PO_META_KEY]
+    )
     const po = await tx.purchaseOrder.findUnique({
       where: { id: params.poId },
       include: { items: true },
     })
     if (!po) throw new Error('PO_NOT_FOUND')
 
-    const metaMap = await loadPoMetaMap()
-    const meta: PoExtendedMeta = metaMap[po.id] || {
-      purchaseOrderId: po.id,
-      purchaseRequestId: null,
-      warehouseId: null,
-      paymentTerms: null,
-      isEmergency: false,
-      approvedBy: null,
-      approvedAt: null,
-      orderedAt: null,
-      promisedDateHistory: [],
-      version: 1,
-      lineMeta: {},
-      receiptLinks: [],
-    }
+    const metaMap = await lockAndReadSettingJson<Record<number, PoExtendedMeta>>(tx, SUPPLY_PO_META_KEY, {})
+    const meta: PoExtendedMeta = metaMap[po.id] || emptyPoMeta(po.id)
 
     if (params.expectedVersion !== undefined && meta.version !== params.expectedVersion) {
       throw new Error('VERSION_CONFLICT')
     }
 
     const activeLinks = meta.receiptLinks.filter((l) => !l.isReversed)
+    const acceptedByItem = (itemId: number) =>
+      activeLinks
+        .filter((l) => l.purchaseOrderItemId === itemId)
+        .reduce((s, l) => dec(s).plus(dec(l.acceptedQuantity)).toNumber(), 0)
+
     let nextStatus = po.status
     const nowIso = new Date().toISOString()
+    const releasedPrQuantities: Array<{ prLineId: string; quantity: number }> = []
 
     if (params.action === 'APPROVE') {
       if (po.status !== 'DRAFT') throw new Error(`INVALID_TRANSITION:${po.status}->APPROVED`)
@@ -766,17 +862,31 @@ export async function transitionOrEditPurchaseOrder(params: {
       meta.approvedBy = params.actor.name
       meta.approvedAt = nowIso
     } else if (params.action === 'SEND') {
-      if (!['DRAFT', 'APPROVED'].includes(po.status)) throw new Error(`INVALID_TRANSITION:${po.status}->ORDERED`)
-      nextStatus = 'ORDERED'
-      if (!meta.approvedBy) {
+      if (po.status === 'DRAFT') {
+        // Sending a DRAFT would silently skip Director/Admin approval.
+        if (!params.actorCanApprove) throw new Error('PO_NOT_APPROVED')
         meta.approvedBy = params.actor.name
         meta.approvedAt = nowIso
+      } else if (po.status !== 'APPROVED') {
+        throw new Error(`INVALID_TRANSITION:${po.status}->ORDERED`)
       }
+      nextStatus = 'ORDERED'
       meta.orderedAt = nowIso
     } else if (params.action === 'CANCEL') {
       if (po.status === 'CANCELLED') throw new Error('ALREADY_CANCELLED')
-      // Important: Cancelling a PO never deletes prior receipts; it cancels only remaining open quantities
+      if (po.status === 'RECEIVED') throw new Error('INVALID_TRANSITION:RECEIVED->CANCELLED')
+      // Cancelling a PO never deletes prior receipts; it cancels only the remaining open quantities
+      // and returns them to the source purchase request so the demand is not lost.
       nextStatus = 'CANCELLED'
+      for (const item of po.items) {
+        const lMeta = meta.lineMeta[item.id]
+        const open = roundTo(
+          Math.max(0, dec(item.quantity).minus(dec(acceptedByItem(item.id))).minus(dec(lMeta?.cancelledQuantity || 0)).toNumber()),
+          4
+        )
+        if (lMeta) lMeta.cancelledQuantity = roundTo(dec(lMeta.cancelledQuantity || 0).plus(dec(open)).toNumber(), 4)
+        if (lMeta?.prLineId && open > 0) releasedPrQuantities.push({ prLineId: lMeta.prLineId, quantity: open })
+      }
     } else if (params.action === 'UPDATE_TERMS') {
       if (po.status === 'CANCELLED') throw new Error('CANNOT_EDIT_CANCELLED_PO')
       if (params.expectedDate) {
@@ -794,22 +904,31 @@ export async function transitionOrEditPurchaseOrder(params: {
       if (Array.isArray(params.lineUpdates) && params.lineUpdates.length > 0) {
         let newTotal = dec(0)
         for (const item of po.items) {
-          const upd = params.lineUpdates.find((u) => u.itemId === item.id)
-          const q = upd?.quantity !== undefined ? roundTo(Number(upd.quantity), 4) : item.quantity
-          const p = upd?.unitPrice !== undefined ? roundTo(Number(upd.unitPrice), 4) : item.unitPrice
-          if (q <= 0 || p < 0) throw new Error('INVALID_LINE_VALUES')
-          const acceptedOnItem = activeLinks
-            .filter((l) => l.purchaseOrderItemId === item.id)
-            .reduce((s, l) => dec(s).plus(dec(l.acceptedQuantity)).toNumber(), 0)
-          if (q < acceptedOnItem) throw new Error(`QTY_BELOW_ACCEPTED:${item.id}`)
-          const lt = dec(q).times(dec(p)).toDecimalPlaces(2)
+          const upd = params.lineUpdates.find((u) => Number(u.itemId) === item.id)
+          const q = upd?.quantity !== undefined ? Number(upd.quantity) : item.quantity
+          const p = upd?.unitPrice !== undefined ? Number(upd.unitPrice) : item.unitPrice
+          if (!Number.isFinite(q) || !Number.isFinite(p) || q <= 0 || p < 0) throw new Error('INVALID_LINE_VALUES')
+          const qty = roundTo(q, 4)
+          const price = roundTo(p, 4)
+          const acceptedOnItem = acceptedByItem(item.id)
+          if (qty < acceptedOnItem) throw new Error(`QTY_BELOW_ACCEPTED:${item.id}`)
+          const lt = dec(qty).times(dec(price)).toDecimalPlaces(2)
           newTotal = newTotal.plus(lt)
           await tx.purchaseOrderItem.update({
             where: { id: item.id },
-            data: { quantity: q, unitPrice: p, totalPrice: lt.toNumber() },
+            data: { quantity: qty, unitPrice: price, totalPrice: lt.toNumber() },
           })
-          if (upd?.cancelledQuantity !== undefined && meta.lineMeta[item.id]) {
-            meta.lineMeta[item.id].cancelledQuantity = Math.max(0, roundTo(upd.cancelledQuantity, 4))
+          if (upd?.cancelledQuantity !== undefined) {
+            const cq = Number(upd.cancelledQuantity)
+            if (!Number.isFinite(cq) || cq < 0) throw new Error('INVALID_LINE_VALUES')
+            const maxCancellable = dec(qty).minus(dec(acceptedOnItem)).toNumber()
+            if (cq > maxCancellable + 0.0001) throw new Error(`CANCELLED_EXCEEDS_OPEN:${item.id}`)
+            meta.lineMeta[item.id] = {
+              prLineId: meta.lineMeta[item.id]?.prLineId ?? null,
+              unit: meta.lineMeta[item.id]?.unit ?? 'kg',
+              notes: meta.lineMeta[item.id]?.notes ?? null,
+              cancelledQuantity: roundTo(cq, 4),
+            }
           }
         }
         await tx.purchaseOrder.update({
@@ -837,13 +956,42 @@ export async function transitionOrEditPurchaseOrder(params: {
         previousStatus: po.status,
         newStatus: nextStatus,
         priorReceiptsPreserved: activeLinks.length,
+        releasedPrQuantities,
         reason: params.reason || null,
         version: meta.version,
       },
     })
 
+    if (releasedPrQuantities.length > 0 && meta.purchaseRequestId) {
+      const storedPrs = await lockAndReadSettingJson<PurchaseRequestRecord[]>(tx, SUPPLY_PR_KEY, [])
+      const prList = Array.isArray(storedPrs) ? storedPrs : []
+      const pr = prList.find((r) => r.id === meta.purchaseRequestId || r.prNumber === meta.purchaseRequestId)
+      if (pr) {
+        for (const rel of releasedPrQuantities) {
+          const prLine = pr.lines.find((l) => l.lineId === rel.prLineId)
+          if (prLine) {
+            prLine.orderedQuantity = roundTo(
+              Math.max(0, dec(prLine.orderedQuantity).minus(dec(rel.quantity)).toNumber()),
+              4
+            )
+          }
+        }
+        if (pr.status === 'ORDERED') pr.status = 'APPROVED'
+        pr.version += 1
+        pr.updatedAt = nowIso
+        await writeSettingWithAudit(tx, SUPPLY_PR_KEY, prList, {
+          userId: params.actor.id,
+          userName: params.actor.name,
+          action: 'PR_RELEASE_FROM_CANCELLED_PO',
+          entity: 'PurchaseRequest',
+          entityId: pr.prNumber,
+          details: { poNumber: po.poNumber, releasedPrQuantities },
+        })
+      }
+    }
+
     return { poId: po.id, poNumber: po.poNumber, status: nextStatus, version: meta.version }
-  })
+  }, SUPPLY_TX_OPTIONS)
 }
 
 /**
@@ -875,8 +1023,17 @@ export async function linkReceiptToPoLine(params: {
   if (accepted + rejected > delivered + 0.0001 && delivered > 0) {
     throw new Error('ACCEPTED_PLUS_REJECTED_EXCEEDS_DELIVERED')
   }
+  if (!isIsoDate(params.receiptDate)) {
+    throw new Error('INVALID_RECEIPT_DATE')
+  }
+  if ((params.sourceTable === 'INCOMING_ACT' || params.sourceTable === 'SHOP_ARRIVAL') && !(Number(params.sourceId) > 0)) {
+    // Linking "an existing act/arrival" without naming it used to fall through to creating a new ShopArrival
+    throw new Error('INVALID_SOURCE_ID')
+  }
 
   return prisma.$transaction(async (tx) => {
+    // Lock first, then read the PO status: otherwise a concurrent CANCEL could be overwritten with RECEIVED
+    await lockSupplyKeys(tx, [SUPPLY_PO_META_KEY])
     const po = await tx.purchaseOrder.findUnique({
       where: { id: params.purchaseOrderId },
       include: {
@@ -886,24 +1043,13 @@ export async function linkReceiptToPoLine(params: {
     })
     if (!po) throw new Error('PO_NOT_FOUND')
     if (po.status === 'CANCELLED') throw new Error('PO_IS_CANCELLED')
+    // Goods can only be received against an approved/sent PO; a DRAFT has not passed Director approval.
+    if (po.status === 'DRAFT') throw new Error('PO_NOT_APPROVED')
     const item = po.items.find((i) => i.id === params.purchaseOrderItemId)
     if (!item) throw new Error('PO_ITEM_NOT_FOUND')
 
-    const metaMap = await loadPoMetaMap()
-    const meta: PoExtendedMeta = metaMap[po.id] || {
-      purchaseOrderId: po.id,
-      purchaseRequestId: null,
-      warehouseId: null,
-      paymentTerms: null,
-      isEmergency: false,
-      approvedBy: null,
-      approvedAt: null,
-      orderedAt: null,
-      promisedDateHistory: [],
-      version: 1,
-      lineMeta: {},
-      receiptLinks: [],
-    }
+    const metaMap = await lockAndReadSettingJson<Record<number, PoExtendedMeta>>(tx, SUPPLY_PO_META_KEY, {})
+    const meta: PoExtendedMeta = metaMap[po.id] || emptyPoMeta(po.id)
 
     if (params.idempotencyKey) {
       const dup = meta.receiptLinks.find((l) => !l.isReversed && l.idempotencyKey === params.idempotencyKey)
@@ -951,7 +1097,36 @@ export async function linkReceiptToPoLine(params: {
         createdArrivalId = createdArr.id
       }
     } else {
-      resolvedSourceId = Date.now()
+      // No physical source document: record as a manual PO receipt instead of inventing a fake row id
+      // that would point at an unrelated ShopArrival / act.
+      resolvedSourceTable = 'PO_RECEIPT'
+      resolvedSourceId = 0
+    }
+
+    // The same warehouse arrival / incoming act must not be allocated (and later invoiced) more than once
+    // across PO lines or across different POs.
+    if (resolvedSourceId > 0 && createdArrivalId === null) {
+      let sourceQty: number | null = null
+      if (resolvedSourceTable === 'SHOP_ARRIVAL') {
+        const arr = await tx.shopArrival.findUnique({ where: { id: resolvedSourceId }, select: { quantity: true } })
+        if (!arr) throw new Error(`SOURCE_NOT_FOUND:SHOP_ARRIVAL#${resolvedSourceId}`)
+        sourceQty = arr.quantity
+      } else if (resolvedSourceTable === 'INCOMING_ACT') {
+        const act = await tx.incomingRawMaterialAct.findUnique({ where: { id: resolvedSourceId }, select: { warehouseKg: true } })
+        if (!act) throw new Error(`SOURCE_NOT_FOUND:INCOMING_ACT#${resolvedSourceId}`)
+        sourceQty = act.warehouseKg ?? null
+      }
+      if (sourceQty !== null) {
+        const alreadyAllocated = Object.values(metaMap)
+          .filter((m) => m && m.purchaseOrderId !== po.id)
+          .flatMap((m) => m.receiptLinks || [])
+          .concat(meta.receiptLinks)
+          .filter((l) => !l.isReversed && l.sourceTable === resolvedSourceTable && l.sourceId === resolvedSourceId)
+          .reduce((s, l) => dec(s).plus(dec(l.acceptedQuantity)).toNumber(), 0)
+        if (dec(alreadyAllocated).plus(dec(accepted)).toNumber() > sourceQty + 0.0001) {
+          throw new Error(`SOURCE_QTY_EXCEEDS:${resolvedSourceTable}#${resolvedSourceId}`)
+        }
+      }
     }
 
     const link: PoReceiptLinkRecord = {
@@ -1012,7 +1187,7 @@ export async function linkReceiptToPoLine(params: {
     })
 
     return { link, duplicate: false, createdArrivalId }
-  })
+  }, SUPPLY_TX_OPTIONS)
 }
 
 export async function reversePoReceiptLink(params: {
@@ -1023,9 +1198,10 @@ export async function reversePoReceiptLink(params: {
 }) {
   if (!params.reason?.trim()) throw new Error('REVERSAL_REASON_REQUIRED')
   return prisma.$transaction(async (tx) => {
+    await lockSupplyKeys(tx, [SUPPLY_PO_META_KEY])
     const po = await tx.purchaseOrder.findUnique({ where: { id: params.purchaseOrderId }, include: { items: true } })
     if (!po) throw new Error('PO_NOT_FOUND')
-    const metaMap = await loadPoMetaMap()
+    const metaMap = await lockAndReadSettingJson<Record<number, PoExtendedMeta>>(tx, SUPPLY_PO_META_KEY, {})
     const meta = metaMap[po.id]
     if (!meta) throw new Error('PO_META_NOT_FOUND')
     const link = meta.receiptLinks.find((l) => l.linkId === params.linkId)
@@ -1064,7 +1240,7 @@ export async function reversePoReceiptLink(params: {
     })
 
     return { ok: true, status: statusCheck.status }
-  })
+  }, SUPPLY_TX_OPTIONS)
 }
 
 export async function loadSupplierProductCatalog(): Promise<Record<string, SupplierProductEntry>> {
@@ -1092,7 +1268,7 @@ export async function upsertSupplierProductEntry(params: {
     if (!sup) throw new Error('SUPPLIER_NOT_FOUND')
     if (!prod) throw new Error('PRODUCT_NOT_FOUND')
 
-    const catalog = await loadSupplierProductCatalog()
+    const catalog = await lockAndReadSettingJson<Record<string, SupplierProductEntry>>(tx, SUPPLY_SUPPLIER_CATALOG_KEY, {})
     const key = `${sup.id}::${prod.id}`
     const prev = catalog[key]
     const nowIso = new Date().toISOString()
@@ -1146,5 +1322,5 @@ export async function upsertSupplierProductEntry(params: {
     })
 
     return next
-  })
+  }, SUPPLY_TX_OPTIONS)
 }

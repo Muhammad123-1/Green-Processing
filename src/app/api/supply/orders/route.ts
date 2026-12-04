@@ -72,7 +72,8 @@ export async function POST(req: NextRequest) {
       actor: { id: session.id, name: session.name },
     })
 
-    return NextResponse.json({ purchaseOrder: created }, { status: 201 })
+    const { duplicate, ...purchaseOrder } = created
+    return NextResponse.json({ purchaseOrder, duplicate }, { status: duplicate ? 200 : 201 })
   } catch (error: any) {
     const msg = error?.message || 'PO yaratishda xatolik'
     const code =
@@ -81,7 +82,8 @@ export async function POST(req: NextRequest) {
       msg.includes('NOT_FOUND') ||
       msg.includes('UNSUPPORTED_CURRENCY') ||
       msg.includes('PR_MUST_BE_APPROVED') ||
-      msg.includes('PR_LINE_OVER_ORDERED')
+      msg.includes('PR_LINE_OVER_ORDERED') ||
+      msg.includes('PR_LINE_PRODUCT_MISMATCH')
         ? 400
         : 500
     return NextResponse.json({ error: msg }, { status: code })
@@ -114,6 +116,7 @@ export async function PATCH(req: NextRequest) {
       expectedDate: body.expectedDate || null,
       reason: body.reason || null,
       lineUpdates: body.lineUpdates,
+      actorCanApprove: canApproveSupplyDocuments(session.role),
       actor: { id: session.id, name: session.name },
     })
 
@@ -121,11 +124,19 @@ export async function PATCH(req: NextRequest) {
   } catch (error: any) {
     const msg = error?.message || 'PO yangilashda xatolik'
     const code =
-      msg === 'VERSION_CONFLICT' || msg.startsWith('INVALID_TRANSITION') || msg.startsWith('QTY_BELOW_ACCEPTED')
+      msg === 'VERSION_CONFLICT' ||
+      msg.startsWith('INVALID_TRANSITION') ||
+      msg.startsWith('QTY_BELOW_ACCEPTED') ||
+      msg.startsWith('CANCELLED_EXCEEDS_OPEN') ||
+      msg === 'PO_NOT_APPROVED' ||
+      msg === 'ALREADY_CANCELLED' ||
+      msg === 'CANNOT_EDIT_CANCELLED_PO'
         ? 409
         : msg === 'PO_NOT_FOUND'
           ? 404
-          : 500
+          : msg.startsWith('INVALID_')
+            ? 400
+            : 500
     return NextResponse.json({ error: msg }, { status: code })
   }
 }

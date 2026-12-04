@@ -194,7 +194,10 @@ export function SupplyDeliveriesTab({
   onToast: (t: 'ok' | 'err', msg: string) => void
 }) {
   const [linkRow, setLinkRow] = useState<any>(null)
-  const [linkForm, setLinkForm] = useState({
+  const [linkSubmitting, setLinkSubmitting] = useState(false)
+  // One idempotency key per opened form: a double click / retry cannot create a second receipt or ShopArrival
+  const [linkIdempotencyKey, setLinkIdempotencyKey] = useState('')
+  const emptyLinkForm = () => ({
     sourceTable: 'INCOMING_ACT' as 'INCOMING_ACT' | 'SHOP_ARRIVAL' | 'PO_RECEIPT',
     sourceId: '',
     actNumber: '',
@@ -203,9 +206,9 @@ export function SupplyDeliveriesTab({
     acceptedQuantity: '',
     rejectedQuantity: '0',
     actualUnitPrice: '',
-    receiptDate: new Date().toISOString().slice(0, 10),
-    createShopArrivalIfMissing: true,
+    receiptDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date()),
   })
+  const [linkForm, setLinkForm] = useState(emptyLinkForm)
 
   const rows: any[] = deliveriesData?.rows || []
   const acts: any[] = deliveriesData?.candidateActs || []
@@ -213,7 +216,12 @@ export function SupplyDeliveriesTab({
 
   const submitReceiptLink = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!linkRow) return
+    if (!linkRow || linkSubmitting) return
+    if (linkForm.sourceTable !== 'PO_RECEIPT' && !linkForm.sourceId) {
+      onToast('err', tr(lang, 'Manba hujjatni tanlang', 'Выберите исходный документ', 'Choose the source document'))
+      return
+    }
+    setLinkSubmitting(true)
     try {
       const res = await fetch('/api/supply/deliveries', {
         method: 'POST',
@@ -223,6 +231,10 @@ export function SupplyDeliveriesTab({
           purchaseOrderItemId: linkRow.poLineId,
           ...linkForm,
           sourceId: linkForm.sourceId ? Number(linkForm.sourceId) : null,
+          // Only a brand-new PO receipt may create a ShopArrival; linking an existing act/arrival must not
+          // register the same goods in stock a second time.
+          createShopArrivalIfMissing: linkForm.sourceTable === 'PO_RECEIPT',
+          idempotencyKey: linkIdempotencyKey,
         }),
       })
       const json = await res.json()
@@ -237,6 +249,8 @@ export function SupplyDeliveriesTab({
       onRefreshAll()
     } catch (err: any) {
       onToast('err', err.message)
+    } finally {
+      setLinkSubmitting(false)
     }
   }
 
@@ -291,12 +305,13 @@ export function SupplyDeliveriesTab({
                         type="button"
                         onClick={() => {
                           setLinkRow(r)
-                          setLinkForm((p) => ({
-                            ...p,
+                          setLinkIdempotencyKey(`UI-REC:${r.poLineId}:${Date.now()}:${Math.random().toString(36).slice(2)}`)
+                          // Full reset: source/act/batch/price from a previously opened row must not leak into this one
+                          setLinkForm({
+                            ...emptyLinkForm(),
                             deliveredQuantity: String(r.openQuantity || ''),
                             acceptedQuantity: String(r.openQuantity || ''),
-                            rejectedQuantity: '0',
-                          }))
+                          })
                         }}
                         className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] flex items-center gap-1"
                       >
@@ -322,7 +337,16 @@ export function SupplyDeliveriesTab({
               <label className="block text-slate-500 mb-1">{tr(lang, 'Manba turi', 'Тип источника', 'Source')}</label>
               <select
                 value={linkForm.sourceTable}
-                onChange={(e) => setLinkForm((p) => ({ ...p, sourceTable: e.target.value as any, sourceId: '' }))}
+                onChange={(e) =>
+                  setLinkForm((p) => ({
+                    ...p,
+                    sourceTable: e.target.value as any,
+                    sourceId: '',
+                    actNumber: '',
+                    batchNumber: '',
+                    actualUnitPrice: '',
+                  }))
+                }
                 className="w-full rounded-lg border px-2.5 py-1.5 dark:bg-dark-900"
               >
                 <option value="INCOMING_ACT">{tr(lang, 'Mavjud Kiruvchi Aktga bog‘lash', 'Существующий Акт приёмки', 'Link existing Incoming Act')}</option>
@@ -332,6 +356,7 @@ export function SupplyDeliveriesTab({
             </div>
             {linkForm.sourceTable === 'INCOMING_ACT' && (
               <select
+                required
                 value={linkForm.sourceId}
                 onChange={(e) => {
                   const act = acts.find((a) => String(a.id) === e.target.value)
@@ -340,8 +365,10 @@ export function SupplyDeliveriesTab({
                     sourceId: e.target.value,
                     actNumber: act?.actNumber || '',
                     batchNumber: act?.batchNumber || '',
-                    acceptedQuantity: act ? String(act.acceptedQty ?? act.warehouseKg ?? p.acceptedQuantity) : p.acceptedQuantity,
-                    rejectedQuantity: act?.rejectedQty != null ? String(act.rejectedQty) : p.rejectedQuantity,
+                    // The act's warehouseKg is the quantity actually received; the API returns no accepted/rejected split
+                    deliveredQuantity: act?.warehouseKg != null ? String(act.warehouseKg) : p.deliveredQuantity,
+                    acceptedQuantity: act?.warehouseKg != null ? String(act.warehouseKg) : p.acceptedQuantity,
+                    rejectedQuantity: act ? '0' : p.rejectedQuantity,
                     actualUnitPrice: act?.pricePerKg != null ? String(act.pricePerKg) : p.actualUnitPrice,
                     receiptDate: act?.actDate || p.receiptDate,
                   }))
@@ -358,6 +385,7 @@ export function SupplyDeliveriesTab({
             )}
             {linkForm.sourceTable === 'SHOP_ARRIVAL' && (
               <select
+                required
                 value={linkForm.sourceId}
                 onChange={(e) => {
                   const arr = arrivals.find((a) => String(a.id) === e.target.value)
@@ -365,6 +393,7 @@ export function SupplyDeliveriesTab({
                     ...p,
                     sourceId: e.target.value,
                     batchNumber: arr?.batch || '',
+                    deliveredQuantity: arr ? String(arr.quantity) : p.deliveredQuantity,
                     acceptedQuantity: arr ? String(arr.quantity) : p.acceptedQuantity,
                     receiptDate: arr?.date || p.receiptDate,
                   }))
@@ -401,7 +430,7 @@ export function SupplyDeliveriesTab({
               <button type="button" onClick={() => setLinkRow(null)} className="px-3 py-1.5 rounded-lg border">
                 {tr(lang, 'Bekor', 'Отмена', 'Cancel')}
               </button>
-              <button type="submit" className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-medium">
+              <button type="submit" disabled={linkSubmitting} className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-medium disabled:opacity-50">
                 {tr(lang, 'Saqlash', 'Сохранить', 'Link Receipt')}
               </button>
             </div>

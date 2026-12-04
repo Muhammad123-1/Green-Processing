@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { canManagePurchaseOrders, canViewSupply } from '@/lib/supplyAuth'
 import { invalidateSupplyDashboardCache } from '@/lib/supplyDashboardCache'
 import { matchSyrye12Key, getLatestSyryeClosingBalances, toNum } from '@/lib/shopReport'
 import { matchNonSyryeGroupKey } from '@/lib/fifoSync'
@@ -16,6 +17,9 @@ export async function GET(request: NextRequest) {
     const session = await getSession()
     if (!session) {
       return NextResponse.json({ error: 'Avtorizatsiyadan o\'ting / Unauthorized' }, { status: 401 })
+    }
+    if (!canViewSupply(session.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     // 1. Fetch products with active batches
@@ -195,16 +199,7 @@ export async function GET(request: NextRequest) {
       }
 
       const pLower = prodName.trim().toLowerCase()
-      const gKey = matchNonSyryeGroupKey(prodName)
-      if (gKey === 'group:box') {
-        const bSum = batches.reduce((sum, b) => sum + b.quantity, 0)
-        return bSum > 0 ? round2(bSum) : 7461
-      }
-      if (gKey === 'group:chlorine') {
-        const bSum = batches.reduce((sum, b) => sum + b.quantity, 0)
-        return bSum > 0 ? round2(bSum) : 513.87
-      }
-
+      // Stock comes only from real batches; no hardcoded fallback balances.
       const bSum = batches.reduce((sum, b) => sum + b.quantity, 0)
       return round2(bSum)
     }
@@ -263,9 +258,13 @@ export async function GET(request: NextRequest) {
       .filter(p => p.status === 'red' || p.status === 'yellow')
 
     // Attach real stock to each order
+    const batchesByProductId = new Map(products.map((p) => [p.id, p.batches]))
     const enrichedOrders = orders.map(ord => {
       const pLower = (ord.product?.name || '').trim().toLowerCase()
-      const currentStock = ord.product ? getProductStock(ord.product.name, []) : 0
+      // Use the product's real batches (previously an empty array was passed, so every non-raw item showed 0)
+      const currentStock = ord.product
+        ? getProductStock(ord.product.name, batchesByProductId.get(ord.productId) || [])
+        : null
 
       // Determine requisition stage
       let stage: 'PENDING_SUPPLIER' | 'DISPATCHED_TO_SUPPLIER' | 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED' = 'PENDING_SUPPLIER'
@@ -315,6 +314,9 @@ export async function PATCH(request: NextRequest) {
     const session = await getSession()
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (!canManagePurchaseOrders(session.role)) {
+      return NextResponse.json({ error: 'Ta\'minotchiga buyurtma berishga ruxsat yo\'q (RBAC)' }, { status: 403 })
     }
 
     const body = await request.json()
@@ -435,6 +437,9 @@ export async function POST(request: NextRequest) {
     const session = await getSession()
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (!canManagePurchaseOrders(session.role)) {
+      return NextResponse.json({ error: 'Ta\'minotchiga buyurtma berishga ruxsat yo\'q (RBAC)' }, { status: 403 })
     }
 
     const body = await request.json()

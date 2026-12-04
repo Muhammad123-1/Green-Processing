@@ -122,9 +122,11 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     const msg = error?.message || 'Qabul bog‘lashda xatolik'
     const code =
-      msg.includes('INVALID_') || msg.includes('EXCEEDS') || msg.includes('NOT_FOUND') || msg.includes('CANCELLED')
-        ? 400
-        : 500
+      msg === 'PO_NOT_APPROVED'
+        ? 409
+        : msg.includes('INVALID_') || msg.includes('EXCEEDS') || msg.includes('NOT_FOUND') || msg.includes('CANCELLED')
+          ? 400
+          : 500
     return NextResponse.json({ error: msg }, { status: code })
   }
 }
@@ -148,6 +150,11 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json(res)
   } catch (error: any) {
     const msg = error?.message || 'Storno bajarishda xatolik'
-    return NextResponse.json({ error: msg }, { status: msg.includes('REQUIRED') ? 400 : 500 })
+    const status = msg.includes('REQUIRED')
+      ? 400
+      : msg === 'RECEIPT_LINK_NOT_FOUND_OR_REVERSED' || msg === 'PO_NOT_FOUND' || msg === 'PO_META_NOT_FOUND'
+        ? 404
+        : 500
+    return NextResponse.json({ error: msg }, { status })
   }
 }

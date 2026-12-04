@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -633,6 +633,9 @@ export function SupplyRequestsTab({
 }) {
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [showCreate, setShowCreate] = useState(false)
+  const [prSubmitting, setPrSubmitting] = useState(false)
+  // Kept across retries of the same form, cleared after success: a double click cannot create two PRs
+  const prIdempotencyKey = useRef<string | null>(null)
   const [form, setForm] = useState({
     needDate: new Date().toISOString().slice(0, 10),
     reason: '',
@@ -653,6 +656,9 @@ export function SupplyRequestsTab({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (prSubmitting) return
+    if (!prIdempotencyKey.current) prIdempotencyKey.current = `UI-PR:${Date.now()}:${Math.random().toString(36).slice(2)}`
+    setPrSubmitting(true)
     try {
       const res = await fetch('/api/supply/requests', {
         method: 'POST',
@@ -662,17 +668,21 @@ export function SupplyRequestsTab({
           reason: form.reason,
           isEmergency: form.isEmergency,
           submitImmediately: true,
+          idempotencyKey: prIdempotencyKey.current,
           lines: [{ productId: Number(form.productId), requestedQuantity: Number(form.quantity) }],
         }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Error')
-      onToast('ok', `${json.pr.prNumber} yaratildi`)
+      onToast('ok', `${json.pr.prNumber} ${tr(lang, 'yaratildi', 'создан', 'created')}`)
+      prIdempotencyKey.current = null
       setShowCreate(false)
       setForm({ needDate: new Date().toISOString().slice(0, 10), reason: '', isEmergency: false, productId: '', quantity: '' })
       onRefreshAll()
     } catch (err: any) {
       onToast('err', err.message)
+    } finally {
+      setPrSubmitting(false)
     }
   }
 
@@ -885,7 +895,7 @@ export function SupplyRequestsTab({
               <button type="button" onClick={() => setShowCreate(false)} className="px-3 py-1.5 rounded-lg border text-xs">
                 {tr(lang, 'Bekor', 'Отмена', 'Cancel')}
               </button>
-              <button type="submit" className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium">
+              <button type="submit" disabled={prSubmitting} className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium disabled:opacity-50">
                 {tr(lang, 'Yaratish', 'Создать', 'Submit PR')}
               </button>
             </div>
@@ -913,6 +923,20 @@ export function SupplyOrdersTab({
 }) {
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [showCreate, setShowCreate] = useState(Boolean(preselectedPr))
+  const [poSubmitting, setPoSubmitting] = useState(false)
+  const poIdempotencyKey = useRef<string | null>(null)
+  const emptyPoForm = () => ({
+    supplierId: '',
+    expectedDate: new Date().toISOString().slice(0, 10),
+    currency: 'UZS',
+    paymentTerms: '',
+    isEmergency: false,
+    productId: '',
+    prLineId: '',
+    quantity: '',
+    unitPrice: '',
+    notes: '',
+  })
   const [form, setForm] = useState(() => ({
     supplierId: '',
     expectedDate: preselectedPr?.needDate || new Date().toISOString().slice(0, 10),
@@ -938,7 +962,14 @@ export function SupplyOrdersTab({
         productId: preselectedPr.lines?.[0]?.productId ? String(preselectedPr.lines[0].productId) : '',
         prLineId: preselectedPr.lines?.[0]?.lineId || '',
         quantity: preselectedPr.lines?.[0]
-          ? String(Math.max(0, preselectedPr.lines[0].requestedQuantity - preselectedPr.lines[0].orderedQuantity))
+          ? String(
+              Math.max(
+                0,
+                preselectedPr.lines[0].requestedQuantity -
+                  preselectedPr.lines[0].orderedQuantity -
+                  (preselectedPr.lines[0].cancelledQuantity || 0)
+              )
+            )
           : '',
         unitPrice: '',
         notes: `PR: ${preselectedPr.prNumber}`,
@@ -961,6 +992,9 @@ export function SupplyOrdersTab({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (poSubmitting) return
+    if (!poIdempotencyKey.current) poIdempotencyKey.current = `UI-PO:${Date.now()}:${Math.random().toString(36).slice(2)}`
+    setPoSubmitting(true)
     try {
       const res = await fetch('/api/supply/orders', {
         method: 'POST',
@@ -973,24 +1007,30 @@ export function SupplyOrdersTab({
           paymentTerms: form.paymentTerms || null,
           isEmergency: form.isEmergency,
           notes: form.notes || null,
+          idempotencyKey: poIdempotencyKey.current,
           lines: [
             {
               productId: Number(form.productId),
               quantity: Number(form.quantity),
               unitPrice: Number(form.unitPrice),
-              prLineId: form.prLineId || null,
+              // A PR line reference is only meaningful together with its PR
+              prLineId: preselectedPr ? form.prLineId || null : null,
             },
           ],
         }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Error')
-      onToast('ok', `${json.purchaseOrder.poNumber} yaratildi`)
+      onToast('ok', `${json.purchaseOrder.poNumber} ${tr(lang, 'yaratildi', 'создан', 'created')}`)
+      poIdempotencyKey.current = null
       setShowCreate(false)
+      setForm(emptyPoForm())
       clearPreselectedPr()
       onRefreshAll()
     } catch (err: any) {
       onToast('err', err.message)
+    } finally {
+      setPoSubmitting(false)
     }
   }
 
@@ -1031,6 +1071,9 @@ export function SupplyOrdersTab({
           type="button"
           onClick={() => {
             clearPreselectedPr()
+            // Fresh form: values from a previous PR-based PO (product, qty, prLineId) must not carry over
+            setForm(emptyPoForm())
+            poIdempotencyKey.current = null
             setShowCreate(true)
           }}
           className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-indigo-700"
@@ -1264,7 +1307,7 @@ export function SupplyOrdersTab({
               >
                 {tr(lang, 'Bekor', 'Отмена', 'Cancel')}
               </button>
-              <button type="submit" className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium">
+              <button type="submit" disabled={poSubmitting} className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium disabled:opacity-50">
                 {tr(lang, 'Yaratish', 'Создать PO', 'Create PO')}
               </button>
             </div>

@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { canViewSupply } from '@/lib/supplyAuth'
 import { getCachedSupplyDashboard } from '@/lib/supplyDashboardCache'
 import { matchSyrye12Key, getLatestSyryeClosingBalances, toNum } from '@/lib/shopReport'
 import { matchNonSyryeGroupKey } from '@/lib/fifoSync'
 import { getProductName } from '@/lib/productTranslation'
+import { tashkentDate } from '@/lib/reportPeriod'
 
 function getProductPriority(name: string = '', category: string = ''): number {
   const n = name.toLowerCase()
@@ -38,6 +40,9 @@ export async function GET(request: NextRequest) {
     const session = await getSession()
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (!canViewSupply(session.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     const freshParam = request.nextUrl.searchParams.get('fresh')
@@ -317,17 +322,9 @@ export async function GET(request: NextRequest) {
         matchedSuppliers = exactStat?.suppliersMap || {}
         expenseKg = expenseByNom.get(prodLower) || 0
 
-        const gKey = matchNonSyryeGroupKey(prodName)
-        if (gKey === 'group:box') {
-          const bSum = product.batches.reduce((sum, b) => sum + b.quantity, 0)
-          totalQuantity = bSum > 0 ? round2(bSum) : 7461
-        } else if (gKey === 'group:chlorine') {
-          const bSum = product.batches.reduce((sum, b) => sum + b.quantity, 0)
-          totalQuantity = bSum > 0 ? round2(bSum) : 513.87
-        } else {
-          const legacyBatchTotal = product.batches.reduce((sum, b) => sum + b.quantity, 0)
-          totalQuantity = round2(legacyBatchTotal)
-        }
+        // Stock comes only from real batches; no hardcoded fallback balances.
+        const legacyBatchTotal = product.batches.reduce((sum, b) => sum + b.quantity, 0)
+        totalQuantity = round2(legacyBatchTotal)
       }
 
       // Min stock & needed
@@ -444,8 +441,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 7. Process Orders & Delivery Reconciliation
-    const now = new Date()
-    const todayStr = now.toISOString().split('T')[0]
+    const todayStr = tashkentDate()
 
     let pendingOrdersCount = 0
     let todayDeliveriesCount = 0
@@ -453,7 +449,7 @@ export async function GET(request: NextRequest) {
 
     const processedOrders = rawOrders.map((order: any) => {
       const expDate = new Date(order.expectedDate)
-      const expDateStr = !isNaN(expDate.getTime()) ? expDate.toISOString().split('T')[0] : ''
+      const expDateStr = !isNaN(expDate.getTime()) ? tashkentDate(expDate) : ''
       const isPast = !isNaN(expDate.getTime()) && expDateStr < todayStr
       const isToday = expDateStr === todayStr
 
@@ -475,7 +471,7 @@ export async function GET(request: NextRequest) {
       const acceptedQty =
         order.acceptedQuantity ?? (latestInspection?.status === 'ACCEPTED' ? latestInspection.quantity : null)
       const rejectedQty =
-        order.rejectedQuantity ?? (latestInspection?.status === 'REJECTED' ? latestInspection.quantity : 0)
+        order.rejectedQuantity ?? (latestInspection?.status === 'REJECTED' ? latestInspection.quantity : null)
       const shortageQty = deliveredQty !== null ? order.quantity - deliveredQty : null
 
       const matchedArrivals = getOrderMatchedArrivals(order.product?.name || '')

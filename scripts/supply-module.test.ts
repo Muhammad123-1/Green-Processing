@@ -236,3 +236,57 @@ test('ABC Analysis, UZ/RU/EN localization invariants & strict RBAC', () => {
   assert.equal(canManageSupplyBudget('SUPPLY'), false)
   assert.equal(canManageSupplyBudget('ACCOUNTING'), true)
 })
+
+// ---------------------------------------------------------------------------
+// 5. REGRESSIONS (supply audit fixes)
+// ---------------------------------------------------------------------------
+test('PO status: reversing all receipts never drops a sent PO back to DRAFT', () => {
+  // Stored PARTIALLY_RECEIVED, every receipt reversed -> must stay ORDERED (was DRAFT -> re-approvable)
+  const afterReversal = computePoStatusAndOverdue({
+    storedStatus: 'PARTIALLY_RECEIVED',
+    expectedDate: '2026-11-20',
+    todayStr: '2026-12-01',
+    lines: [{ orderedQuantity: 100, acceptedQuantity: 0, cancelledQuantity: 0 }],
+  })
+  assert.equal(afterReversal.status, 'ORDERED')
+  assert.equal(afterReversal.isOverdue, true)
+
+  const fromReceived = computePoStatusAndOverdue({
+    storedStatus: 'RECEIVED',
+    expectedDate: null,
+    todayStr: '2026-12-01',
+    lines: [{ orderedQuantity: 50, acceptedQuantity: 0, cancelledQuantity: 0 }],
+  })
+  assert.equal(fromReceived.status, 'ORDERED')
+
+  // Genuine DRAFT stays DRAFT and is never overdue
+  const draft = computePoStatusAndOverdue({
+    storedStatus: 'DRAFT',
+    expectedDate: '2026-11-20',
+    todayStr: '2026-12-01',
+    lines: [{ orderedQuantity: 50, acceptedQuantity: 0, cancelledQuantity: 0 }],
+  })
+  assert.equal(draft.status, 'DRAFT')
+  assert.equal(draft.isOverdue, false)
+
+  // Cancelled remainder + accepted part closes the PO as RECEIVED, not open forever
+  const closedByCancel = computePoStatusAndOverdue({
+    storedStatus: 'ORDERED',
+    expectedDate: '2026-11-20',
+    todayStr: '2026-12-01',
+    lines: [{ orderedQuantity: 100, acceptedQuantity: 60, cancelledQuantity: 40 }],
+  })
+  assert.equal(closedByCancel.status, 'RECEIVED')
+  assert.equal(closedByCancel.isOverdue, false)
+})
+
+test('Supply RBAC: shortages dispatch (PO management) is limited to ADMIN/DIRECTOR/SUPPLY', () => {
+  for (const role of ['ADMIN', 'DIRECTOR', 'SUPPLY']) assert.equal(canManagePurchaseOrders(role), true)
+  for (const role of ['SUPPLIER', 'WAREHOUSE', 'PRODUCTION', 'ACCOUNTING', 'KITCHEN', 'SALES', '', null]) {
+    assert.equal(canManagePurchaseOrders(role), false)
+  }
+  // External supplier accounts must not read internal supply data (dashboard/shortages/match-arrivals GET)
+  assert.equal(canViewSupply('SUPPLIER'), false)
+  assert.equal(canViewSupply('SALES'), false)
+  assert.equal(canViewSupply('supply'), true)
+})

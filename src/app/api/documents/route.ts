@@ -141,7 +141,10 @@ export async function PATCH(req: NextRequest) {
               msg.includes('MUST_BE_APPROVED') ||
               msg.includes('ALREADY_REVERSED') ||
               msg.includes('ONLY_POSTED') ||
-              msg.includes('CANNOT_CANCEL')
+              msg.includes('CANNOT_CANCEL') ||
+              msg === 'PO_NOT_APPROVED' ||
+              msg === 'PO_IS_CANCELLED' ||
+              msg.startsWith('SOURCE_QTY_EXCEEDS')
             ? 409
             : 500
     return NextResponse.json({ error: msg }, { status: code })
