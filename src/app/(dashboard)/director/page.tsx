@@ -687,6 +687,15 @@ export default function DirectorPage() {
   const supplierPerformance: any[] = charts.supplierPerformance || []
   const operationsSummary = data?.operationsSummary
 
+  // Same period as the dashboard request: the consumption rows are loaded in pages by the Rasxod tab
+  const consumptionQuery = useMemo(() => {
+    const { from, to } = getEffectiveRange()
+    const params = new URLSearchParams({ period: period === 'hierarchy' ? (dateHierarchy.mode === 'all' ? 'all' : 'custom') : period })
+    if (from) params.append('from', from)
+    if (to) params.append('to', to)
+    return params.toString()
+  }, [getEffectiveRange, period, dateHierarchy.mode])
+
   // Distinct products for operations product filter dropdown
   const operationsProductList = useMemo(() => {
     if (!operationsSummary) return []
@@ -4311,7 +4320,8 @@ export default function DirectorPage() {
                           operationsTab === 'brak' ? 'text-rose-600 dark:text-rose-400' : 'text-indigo-600 dark:text-indigo-400'
                         }`}>
                           {operationsTab === 'prixod' && `${(operationsSummary?.prixod?.totalKg || 0).toLocaleString()} kg`}
-                          {operationsTab === 'rasxod' && `${(operationsSummary?.rasxod?.totalKg || 0).toLocaleString()} kg`}
+                          {/* null = outflow not fully known for the period: show '—', not a fake 0 */}
+                          {operationsTab === 'rasxod' && (operationsSummary?.rasxod?.totalKg == null ? '— kg' : `${operationsSummary.rasxod.totalKg.toLocaleString()} kg`)}
                           {operationsTab === 'brak' && `${(
                             (operationsSummary?.brak?.totalKg && operationsSummary.brak.totalKg > 0)
                               ? operationsSummary.brak.totalKg
@@ -4367,7 +4377,7 @@ export default function DirectorPage() {
                   {/* 2. CHIQIM: Dedicated Consumption Analysis */}
                   {operationsTab === 'rasxod' && (
                     <ConsumptionMaterialsAnalysis
-                      items={operationsSummary?.rasxod?.items || []}
+                      query={consumptionQuery}
                       lang={directorLang}
                     />
                   )}

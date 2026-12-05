@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
@@ -41,8 +41,24 @@ export interface ConsumptionItem {
 }
 
 interface Props {
-  items?: ConsumptionItem[]
+  /** period query of the dashboard: period, from, to */
+  query: string
   lang?: string
+}
+
+interface ConsumptionSummaryResponse {
+  totalKg: number
+  totalDona: number
+  count: number
+  workshopsCount: number
+  products: Array<{ canonicalId: string; rawNames: string[]; count: number; totalQty: number; unit: string; category: ProductCategory; workshops: string[] }>
+}
+
+interface ConsumptionPageResponse {
+  records: ConsumptionItem[]
+  total: number
+  page: number
+  totalPages: number
 }
 
 export interface ConsumptionProductSummary {
@@ -58,7 +74,7 @@ export interface ConsumptionProductSummary {
 }
 
 export default function ConsumptionMaterialsAnalysis({
-  items = [],
+  query,
   lang = 'uz',
 }: Props) {
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'PRIMARY' | 'SECONDARY' | 'kg' | 'dona'>('ALL')
@@ -70,100 +86,85 @@ export default function ConsumptionMaterialsAnalysis({
   const [page, setPage] = useState<number>(1)
   const pageSize = 20
 
-  // 1. Separate totals for KG and DONA
-  const totalKg = useMemo(() => {
-    return items
-      .filter((i) => {
-        const meta = resolveProductMeta(i.productName)
-        return meta.unit === 'kg'
+  // Totals + product list, then one page of the selected product's rows, from the server
+  // (/api/director/consumption). The full row list is not sent to the browser.
+  const [summary, setSummary] = useState<ConsumptionSummaryResponse | null>(null)
+  const [summaryError, setSummaryError] = useState<string | null>(null)
+  const [pageData, setPageData] = useState<ConsumptionPageResponse | null>(null)
+  const [pageLoading, setPageLoading] = useState(false)
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setSummary(null)
+    setSummaryError(null)
+    fetch(`/api/director/consumption?${query}`, { signal: controller.signal })
+      .then(async (res) => {
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(json.error || 'Xatolik')
+        setSummary(json)
       })
-      .reduce((sum, i) => sum + (i.quantityKg || 0), 0)
-  }, [items])
-
-  const totalDona = useMemo(() => {
-    return items
-      .filter((i) => {
-        const meta = resolveProductMeta(i.productName)
-        return meta.unit === 'dona'
+      .catch((e) => {
+        if (e?.name !== 'AbortError') setSummaryError(e?.message || 'Xatolik')
       })
-      .reduce((sum, i) => sum + (i.quantityKg || 0), 0)
-  }, [items])
+    return () => controller.abort()
+  }, [query])
 
-  const distinctWorkshopsCount = useMemo(() => {
-    const s = new Set<string>()
-    items.forEach((i) => {
-      if (i.workshop) s.add(i.workshop.trim())
-    })
-    return s.size
-  }, [items])
-
-  // 2. Group items by canonical product
-  const allProductsSummary = useMemo<ConsumptionProductSummary[]>(() => {
-    const map = new Map<
-      string,
-      {
-        canonicalId: string
-        meta: ProductMeta
-        rawNames: Set<string>
-        count: number
-        totalQty: number
-        unit: string
-        category: ProductCategory
-        workshops: Set<string>
-      }
-    >()
-
-    items.forEach((item) => {
-      const rawName = (item.productName || '').trim()
-      if (!rawName) return
-
-      const meta = resolveProductMeta(rawName)
-      const canonicalId = meta.canonicalId
-      const unit = meta.unit
-
-      let existing = map.get(canonicalId)
-      if (!existing) {
-        existing = {
-          canonicalId,
-          meta,
-          rawNames: new Set<string>(),
-          count: 0,
-          totalQty: 0,
-          unit,
-          category: meta.category,
-          workshops: new Set<string>(),
+  useEffect(() => {
+    if (!selectedCanonicalId) {
+      setPageData(null)
+      return
+    }
+    const controller = new AbortController()
+    const params = new URLSearchParams(query)
+    params.set('product', selectedCanonicalId)
+    params.set('page', String(page))
+    params.set('pageSize', String(pageSize))
+    params.set('sort', sortOrder)
+    if (debouncedSearch.trim()) params.set('q', debouncedSearch.trim())
+    setPageLoading(true)
+    fetch(`/api/director/consumption?${params.toString()}`, { signal: controller.signal })
+      .then(async (res) => {
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(json.error || 'Xatolik')
+        setPageData(json.page || null)
+        setPageLoading(false)
+      })
+      .catch((e) => {
+        if (e?.name !== 'AbortError') {
+          setPageData(null)
+          setPageLoading(false)
         }
-        map.set(canonicalId, existing)
-      }
+      })
+    return () => controller.abort()
+  }, [query, selectedCanonicalId, page, sortOrder, debouncedSearch])
 
-      existing.rawNames.add(rawName)
-      existing.count += 1
-      existing.totalQty += item.quantityKg || 0
-      if (item.workshop) existing.workshops.add(item.workshop)
-    })
+  const totalKg = summary?.totalKg ?? 0
+  const totalDona = summary?.totalDona ?? 0
+  const recordsCount = summary?.count ?? 0
+  const distinctWorkshopsCount = summary?.workshopsCount ?? 0
 
-    const groups: ConsumptionProductSummary[] = Array.from(map.values()).map((g) => {
-      const localizedName = lang === 'ru' ? g.meta.ru : lang === 'en' ? g.meta.en : g.meta.uz
+  const allProductsSummary = useMemo<ConsumptionProductSummary[]>(() => {
+    return (summary?.products || []).map((g) => {
+      const meta = resolveProductMeta(g.rawNames[0] || g.canonicalId)
       return {
         canonicalId: g.canonicalId,
-        name: localizedName,
-        rawNames: g.rawNames,
-        meta: g.meta,
+        name: lang === 'ru' ? meta.ru : lang === 'en' ? meta.en : meta.uz,
+        rawNames: new Set(g.rawNames),
+        meta,
         count: g.count,
         totalQty: g.totalQty,
         unit: g.unit,
         category: g.category,
-        workshops: g.workshops,
+        workshops: new Set(g.workshops),
       }
     })
-
-    // Strict Requirement 6: PRIMARY products first, SECONDARY products below!
-    return groups.sort((a, b) => {
-      if (a.category === 'PRIMARY' && b.category !== 'PRIMARY') return -1
-      if (a.category !== 'PRIMARY' && b.category === 'PRIMARY') return 1
-      return b.totalQty - a.totalQty
-    })
-  }, [items, lang])
+  }, [summary, lang])
 
   // Filter products by selected unit tab & search
   const visibleProductsSummary = useMemo(() => {
@@ -200,55 +201,9 @@ export default function ConsumptionMaterialsAnalysis({
     return allProductsSummary.find((p) => p.canonicalId === selectedCanonicalId) || null
   }, [allProductsSummary, selectedCanonicalId])
 
-  // Filtered records when a product is selected (Chronological Ascending Sort)
-  const filteredRecords = useMemo(() => {
-    if (!selectedCanonicalId || !selectedProductSummary) return []
-    const rawSet = selectedProductSummary.rawNames
-
-    const matches = items.filter((item) => {
-      const rawName = (item.productName || '').trim()
-      if (!rawSet.has(rawName)) return false
-      if (!search) return true
-      const q = search.toLowerCase()
-      return (
-        item.batchNumber?.toLowerCase().includes(q) ||
-        item.workshop?.toLowerCase().includes(q) ||
-        item.targetProducts?.toLowerCase().includes(q) ||
-        item.date?.includes(q)
-      )
-    })
-
-    const extractBatchNum = (str?: string, raw?: string) => {
-      const s = `${raw || ''} ${str || ''}`
-      const m = s.match(/\b(\d+)\b/)
-      return m ? parseInt(m[1], 10) : 0
-    }
-
-    return matches.sort((a, b) => {
-      const dateA = a.date || ''
-      const dateB = b.date || ''
-      const dateCmp = dateA.localeCompare(dateB)
-
-      const batchA = extractBatchNum(a.batchNumber, a.rawBatch)
-      const batchB = extractBatchNum(b.batchNumber, b.rawBatch)
-      const batchCmp = batchA - batchB
-
-      let result = 0
-      if (dateCmp !== 0) {
-        result = dateCmp
-      } else {
-        result = batchCmp !== 0 ? batchCmp : (a.id || '').localeCompare(b.id || '')
-      }
-
-      return sortOrder === 'asc' ? result : -result
-    })
-  }, [items, selectedCanonicalId, selectedProductSummary, search, sortOrder])
-
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize))
-  const paginatedRecords = useMemo(() => {
-    const start = (page - 1) * pageSize
-    return filteredRecords.slice(start, start + pageSize)
-  }, [filteredRecords, page])
+  const paginatedRecords: ConsumptionItem[] = pageData?.records || []
+  const filteredTotal = pageData?.total ?? 0
+  const totalPages = pageData?.totalPages ?? 1
 
   const formatQty = (val: number, unit = 'kg') => {
     if (unit === 'dona') {
@@ -262,6 +217,14 @@ export default function ConsumptionMaterialsAnalysis({
 
   return (
     <div className="space-y-4">
+      {summaryError && (
+        <div role="alert" className="rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/20 px-4 py-2 text-xs font-semibold text-red-700 dark:text-red-300">
+          {summaryError}
+        </div>
+      )}
+      {!summary && !summaryError && (
+        <div className="text-xs text-slate-400 animate-pulse">{lang === 'ru' ? 'Загрузка расхода…' : lang === 'en' ? 'Loading consumption…' : 'Chiqim yuklanmoqda…'}</div>
+      )}
       {/* 1. Top Stats Cards - Separating KG and DONA */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Xomashyo sarfi (KG) */}
@@ -299,7 +262,7 @@ export default function ConsumptionMaterialsAnalysis({
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-slate-900 dark:text-white font-mono">
-            {items.length.toLocaleString('uz-UZ')} {lang === 'ru' ? 'операций' : 'ta'}
+            {recordsCount.toLocaleString('uz-UZ')} {lang === 'ru' ? 'операций' : 'ta'}
           </div>
         </div>
 
@@ -312,7 +275,7 @@ export default function ConsumptionMaterialsAnalysis({
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-slate-900 dark:text-white font-mono">
-            {distinctWorkshopsCount || 2} {lang === 'ru' ? 'цехов' : 'ta sex'}
+            {distinctWorkshopsCount} {lang === 'ru' ? 'цехов' : 'ta sex'}
           </div>
         </div>
       </div>
@@ -534,7 +497,7 @@ export default function ConsumptionMaterialsAnalysis({
                   {lang === 'ru' ? 'Цеха' : 'Qabul qilgan sexlar'}
                 </span>
                 <div className="mt-1 text-lg sm:text-xl font-black font-mono text-slate-900 dark:text-white">
-                  {selectedProductSummary?.workshops.size || 0} ta
+                  {selectedProductSummary?.workshops.size ?? 0} ta
                 </div>
               </div>
             </div>
@@ -612,14 +575,14 @@ export default function ConsumptionMaterialsAnalysis({
 
             {!paginatedRecords.length && (
               <div className="p-12 text-center text-sm text-slate-400">
-                {lang === 'ru' ? 'Записи расхода не найдены.' : 'Chiqim yozuvlari topilmadi.'}
+                {pageLoading ? (lang === 'ru' ? 'Загрузка…' : 'Yuklanmoqda…') : lang === 'ru' ? 'Записи расхода не найдены.' : 'Chiqim yozuvlari topilmadi.'}
               </div>
             )}
 
             <div className="p-3.5 border-t border-slate-100 dark:border-dark-800 flex items-center justify-between text-xs text-slate-500">
               <span>
                 {lang === 'ru' ? 'Всего:' : 'Jami:'}{' '}
-                <b className="text-slate-900 dark:text-white font-mono">{filteredRecords.length}</b>{' '}
+                <b className="text-slate-900 dark:text-white font-mono">{filteredTotal}</b>{' '}
                 {lang === 'ru' ? 'записей' : 'ta yozuv'}
               </span>
               <div className="flex items-center gap-1">

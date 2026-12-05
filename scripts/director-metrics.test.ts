@@ -98,3 +98,47 @@ test('a raw summary output row mirrored by the finished row is counted once', as
   // a raw row with its own packaging is a real line
   assert.equal(mirroredRawOutputKeys({ 'ТОМАТЫ': { kg: 2578, korobki: 5 }, 'Томаты целые': { kg: 2578, korobki: 430 } }).size, 0)
 })
+
+// ---------------- consumption (rasxod) served in pages
+import { consumptionItemsFromReport, consumptionRecordsPage, summarizeConsumption } from '../src/lib/consumptionQuery'
+import { resolveProductMeta } from '../src/lib/productTaxonomy'
+
+const consumptionReport = {
+  items: [{ canonicalId: 'prod_tomato', name: 'Томат' }],
+  movements: [
+    { id: 'in1', type: 'IN', productId: 'prod_tomato', quantity: 999, unit: 'kg', date: '2026-11-01' },
+    ...Array.from({ length: 45 }, (_, i) => ({
+      id: `out${i}`, type: i % 5 === 0 ? 'KITCHEN' : 'PRODUCTION', productId: 'prod_tomato',
+      batch: String(i % 3 + 1), quantity: 10, unit: 'kg', date: `2026-11-${String(1 + (i % 28)).padStart(2, '0')}`,
+    })),
+  ],
+}
+
+test('consumption: arrivals are not consumption; totals match the rows', () => {
+  const items = consumptionItemsFromReport(consumptionReport)
+  assert.equal(items.length, 45)
+  const s = summarizeConsumption(items)
+  assert.equal(s.count, 45)
+  assert.equal(s.totalKg, 450)
+  assert.equal(s.workshopsCount, 2)
+  assert.equal(s.products.length, 1)
+  assert.equal(s.products[0].count, 45)
+})
+
+test('consumption: one product page at a time, every row exactly once', () => {
+  const items = consumptionItemsFromReport(consumptionReport)
+  const id = resolveProductMeta('Томат').canonicalId
+  const seen = new Set<string>()
+  const first = consumptionRecordsPage(items, { canonicalId: id, page: 1, pageSize: 20 })
+  assert.equal(first.total, 45)
+  assert.equal(first.totalPages, 3)
+  for (let p = 1; p <= first.totalPages; p++) {
+    for (const r of consumptionRecordsPage(items, { canonicalId: id, page: p, pageSize: 20 }).records) seen.add(r.id)
+  }
+  assert.equal(seen.size, 45)
+  const desc = first.records.map((r) => r.date)
+  assert.deepEqual(desc, [...desc].sort().reverse())
+  assert.equal(consumptionRecordsPage(items, { canonicalId: id, q: 'oshxona' }).total, 9)
+  assert.equal(consumptionRecordsPage(items, { canonicalId: id, page: 99 }).page, 3) // clamped
+  assert.equal(consumptionRecordsPage(items, { canonicalId: id, pageSize: 10_000 }).pageSize, 100)
+})

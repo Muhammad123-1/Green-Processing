@@ -1088,12 +1088,6 @@ export async function GET(request: NextRequest) {
     const sufficiencyRate = balances.length ? Math.round((sufficientCount / balances.length) * 100) : null
 
     const inventoryOutflows = inventoryReport.movements.filter(m => m.type !== 'IN')
-    const stockIssueItems = inventoryOutflows.map(m => ({
-      id: m.id, type: 'RASXOD', productName: inventoryReport.items.find(i => i.canonicalId === m.productId)?.name || m.productId,
-      actNumber: m.actNumber, batchNumber: m.batch, rawBatch: m.batch, quantityKg: m.quantity, unit: m.unit,
-      date: m.date, workshop: m.type === 'KITCHEN' ? 'Oshxona' : 'Ishlab chiqarish', status: m.status,
-      source: m.source,
-    }))
     const operationsSummary = {
       prixod: {
         totalKg: inventoryReport.totals.inflow,
@@ -1105,8 +1099,9 @@ export async function GET(request: NextRequest) {
       rasxod: {
         totalKg: inventoryReport.totals.outflow === null || inventoryReport.totals.kitchenTransfer === null ? null : inventoryReport.totals.outflow + inventoryReport.totals.kitchenTransfer,
         totalDona: inventoryOutflows.filter(m => m.unit === 'dona').reduce((n, m) => n + m.quantity, 0),
-        totalCount: stockIssueItems.length,
-        items: stockIssueItems,
+        totalCount: inventoryOutflows.length,
+        // rows are served in pages by /api/director/consumption (they were ~2 MB of every load)
+        items: [],
       },
       brak: {
         totalKg: Math.round(totalBrakKg * 10) / 10,
