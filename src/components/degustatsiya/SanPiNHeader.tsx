@@ -26,7 +26,7 @@ export function SanPiNHeader({ activeTab }: SanPiNHeaderProps) {
             key={tab.key}
             href={tab.href}
             aria-current={active ? 'page' : undefined}
-            className={`inline-flex items-center min-h-12 px-5 rounded-lg text-lg font-semibold ${
+            className={`inline-flex items-center min-h-9 px-3.5 rounded-lg text-sm font-semibold ${
               active
                 ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                 : 'text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'

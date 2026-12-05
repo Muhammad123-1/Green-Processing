@@ -5,7 +5,7 @@
  * Type straight into a cell; leaving the cell (or Enter) saves that cell to the database.
  * The last row is empty: fill it and press "Add" to create a record.
  *
- * Kept readable for older users: 16px text, 48px rows, black on white, no colours except
+ * Normal app density (the header "Aa" control zooms the whole app); black on white, no colours except
  * green (approved / saved) and red (rejected / error).
  */
 import React, { useEffect, useRef, useState } from 'react'
@@ -42,7 +42,7 @@ export interface SheetTexts {
 }
 
 const cellInput =
-  'w-full min-h-12 px-2.5 py-2 bg-transparent text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-emerald-600 dark:focus:bg-slate-950'
+  'w-full min-h-9 px-2.5 py-2 bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-emerald-600 dark:focus:bg-slate-950'
 
 const toText = (v: unknown) => (v == null ? '' : typeof v === 'boolean' ? (v ? 'true' : '') : String(v))
 
@@ -87,11 +87,11 @@ function CellEditor({
   }
   if (col.type === 'checkbox') {
     return (
-      <div className="flex justify-center items-center min-h-12">
+      <div className="flex justify-center items-center min-h-9">
         <input
           {...common}
           type="checkbox"
-          className="w-6 h-6 cursor-pointer"
+          className="w-4 h-4 cursor-pointer"
           checked={value === 'true'}
           onChange={(e) => {
             const v = e.target.checked ? 'true' : ''
@@ -231,8 +231,8 @@ export default function SheetTable({
             ))}
           </datalist>
         ))}
-      <div className="overflow-x-auto border-2 border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900">
-        <table className="border-collapse w-full text-base">
+      <div className="overflow-x-auto border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900">
+        <table className="border-collapse w-full text-sm">
           <thead className="sticky top-0 z-10">
             <tr className="bg-slate-200 dark:bg-slate-800">
               <th className="border border-slate-400 dark:border-slate-600 px-2 py-2.5 w-12 text-center font-bold">№</th>
@@ -267,7 +267,7 @@ export default function SheetTable({
                   <button
                     type="button"
                     onClick={() => onRemove(row)}
-                    className="min-h-10 px-3 rounded-md border-2 border-red-300 text-red-700 font-semibold hover:bg-red-50 cursor-pointer"
+                    className="min-h-8 px-3 rounded-md border border-red-300 text-red-700 font-semibold hover:bg-red-50 cursor-pointer"
                   >
                     {texts.remove}
                   </button>
@@ -304,7 +304,7 @@ export default function SheetTable({
                     type="button"
                     onClick={add}
                     disabled={adding}
-                    className="min-h-10 px-3 rounded-md bg-emerald-700 text-white font-semibold hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+                    className="min-h-8 px-3 rounded-md bg-emerald-700 text-white font-semibold hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
                   >
                     {adding ? texts.adding : texts.add}
                   </button>
@@ -315,11 +315,11 @@ export default function SheetTable({
         </table>
       </div>
       {addError ? (
-        <p role="alert" className="rounded-md border-2 border-red-300 bg-red-50 p-3 text-base font-semibold text-red-800">
+        <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800">
           {addError}
         </p>
       ) : (
-        <p className="text-base text-slate-600 dark:text-slate-400">{texts.newRowHint}</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{texts.newRowHint}</p>
       )}
     </div>
   )

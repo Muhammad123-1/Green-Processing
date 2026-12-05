@@ -20,7 +20,7 @@ export default function DegustatsiyaContent(_props: Props) {
   return (
     <div className="pb-12">
       <SanPiNHeader activeTab="degustatsiya" />
-      <div role="tablist" className="no-print max-w-5xl mx-auto mb-6 inline-flex rounded-lg border-2 border-slate-300 dark:border-slate-600 overflow-hidden">
+      <div role="tablist" className="no-print max-w-5xl mx-auto mb-6 inline-flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden">
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -28,7 +28,7 @@ export default function DegustatsiyaContent(_props: Props) {
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
-            className={`min-h-12 px-6 text-lg font-semibold cursor-pointer ${
+            className={`min-h-9 px-4 text-sm font-semibold cursor-pointer ${
               tab === t.key ? 'bg-emerald-700 text-white' : 'bg-white text-slate-900 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-100'
             }`}
           >

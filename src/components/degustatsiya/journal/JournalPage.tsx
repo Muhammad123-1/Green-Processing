@@ -11,6 +11,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import SheetTable, { type SheetColumn, type SheetTexts } from './SheetTable'
+import PrintSheet from './PrintSheet'
 
 export interface Option {
   value: string
@@ -55,8 +56,11 @@ export interface JournalConfig {
   /** headline and details of one saved record in the list */
   summary: (item: any) => { title: string; badge?: { text: string; tone: 'good' | 'bad' }; lines: SummaryLine[] }
   printTitle: string
-  printColumns: Array<{ label: string; value: (item: any) => string }>
-  printFooter?: (items: any[]) => React.ReactNode
+  printColumns: Array<{ label: string; value: (item: any) => string; width?: number; align?: 'left' | 'center' }>
+  /** signature lines under the printed sheet */
+  printSignatures?: string[]
+  /** highlight of a printed row (rejected dish, driver not cleared) */
+  printTone?: (item: any) => 'normal' | 'warn' | 'bad'
   excelUrl?: (date: string) => string
   /** names offered as one-tap starts (e.g. drivers not yet checked today) */
   quickPicks?: { field: string; label: string; load: () => Promise<string[]> }
@@ -98,6 +102,10 @@ export interface JournalTexts {
   legacyDone: (ok: number, failed: number) => string
   quickPicksEmpty: string
   sheet: SheetTexts
+  excelPeriod: string
+  excelDay: string
+  excelMonth: string
+  excelAll: string
 }
 
 const tashkentToday = () =>
@@ -117,15 +125,15 @@ export function nowTime() {
 
 // ------------------------------------------------------------------ small building blocks
 
-const btnBase = 'inline-flex items-center justify-center gap-2 min-h-12 px-5 rounded-lg text-base font-semibold transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer'
+const btnBase = 'inline-flex items-center justify-center gap-2 min-h-9 px-3.5 rounded-lg text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer'
 export const btn = {
   primary: `${btnBase} bg-emerald-700 text-white hover:bg-emerald-800`,
-  secondary: `${btnBase} bg-white text-slate-900 border-2 border-slate-300 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-600 dark:hover:bg-slate-800`,
-  danger: `${btnBase} bg-white text-red-700 border-2 border-red-300 hover:bg-red-50 dark:bg-slate-900 dark:text-red-400 dark:border-red-800`,
+  secondary: `${btnBase} bg-white text-slate-900 border border-slate-300 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-600 dark:hover:bg-slate-800`,
+  danger: `${btnBase} bg-white text-red-700 border border-red-300 hover:bg-red-50 dark:bg-slate-900 dark:text-red-400 dark:border-red-800`,
 }
 
 const inputCls =
-  'w-full min-h-12 px-4 py-2.5 rounded-lg border-2 border-slate-400 bg-white text-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100 dark:bg-slate-950 dark:text-slate-100 dark:border-slate-600'
+  'w-full min-h-9 px-4 py-2.5 rounded-lg border border-slate-400 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 dark:bg-slate-950 dark:text-slate-100 dark:border-slate-600'
 
 // ------------------------------------------------------------------ the page
 
@@ -137,6 +145,7 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
   const [newRow, setNewRow] = useState<Record<string, string> | null>(null)
   const newRowRef = useRef<HTMLTableRowElement | null>(null)
   const [showDays, setShowDays] = useState(false)
+  const [excelPeriod, setExcelPeriod] = useState<'day' | 'month' | 'all'>('day')
   const [days, setDays] = useState<Array<{ date: string; count: number }>>([])
   const [defaults, setDefaults] = useState<Record<string, string>>({})
   const [picks, setPicks] = useState<string[] | null>(null)
@@ -319,17 +328,17 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
   )
 
   return (
-    <div className="max-w-[110rem] mx-auto space-y-5 pb-16 text-slate-900 dark:text-slate-100 text-lg">
+    <div className="max-w-[110rem] mx-auto space-y-4 pb-16 text-slate-900 dark:text-slate-100 text-sm">
       {/* ---------------- screen ---------------- */}
-      <div className="no-print space-y-5">
+      <div className="no-print space-y-4">
         <div>
-          <h1 className="text-3xl font-bold leading-tight">{config.title}</h1>
-          <p className="mt-1 text-lg text-slate-600 dark:text-slate-400">{config.subtitle}</p>
+          <h1 className="text-xl font-bold leading-tight">{config.title}</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{config.subtitle}</p>
         </div>
 
         {legacyRows.length > 0 && (
-          <div className="rounded-lg border-2 border-amber-400 bg-amber-50 dark:bg-amber-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-lg">{t.legacyFound(legacyRows.length)}</p>
+          <div className="rounded-lg border border-amber-400 bg-amber-50 dark:bg-amber-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm">{t.legacyFound(legacyRows.length)}</p>
             <button type="button" className={btn.primary} onClick={uploadLegacy}>
               {t.legacyUpload}
             </button>
@@ -362,14 +371,14 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
         </div>
 
         {showDays ? (
-          <section className="rounded-lg border-2 border-slate-200 dark:border-slate-700 divide-y-2 divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-            {days.length === 0 && <p className="p-5 text-slate-600">{t.noDays}</p>}
+          <section className="rounded-lg border border-slate-200 dark:border-slate-700 divide-y-2 divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+            {days.length === 0 && <p className="p-4 text-slate-600">{t.noDays}</p>}
             {days.map((d) => (
               <button
                 key={d.date}
                 type="button"
                 onClick={() => { setDate(d.date); setShowDays(false) }}
-                className="w-full flex items-center justify-between p-4 text-left text-lg hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="w-full flex items-center justify-between p-4 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <span className="font-semibold">{d.date}</span>
                 <span className="text-slate-600 dark:text-slate-400">
@@ -392,16 +401,28 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
                 {t.exportCsv}
               </button>
               {config.excelUrl && (
-                <a className={btn.secondary} href={config.excelUrl(date)} target="_blank" rel="noreferrer">
-                  {t.exportExcel}
-                </a>
+                <span className="inline-flex items-stretch rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden">
+                  <select
+                    aria-label={t.excelPeriod}
+                    value={excelPeriod}
+                    onChange={(e) => setExcelPeriod(e.target.value as 'day' | 'month' | 'all')}
+                    className="px-2 text-sm bg-white dark:bg-slate-900 border-r border-slate-300 dark:border-slate-600 cursor-pointer"
+                  >
+                    <option value="day">{t.excelDay}</option>
+                    <option value="month">{t.excelMonth}</option>
+                    <option value="all">{t.excelAll}</option>
+                  </select>
+                  <a className="inline-flex items-center px-3.5 min-h-9 text-sm font-semibold bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800" href={`${config.excelUrl(date)}&period=${excelPeriod}`}>
+                    {t.exportExcel}
+                  </a>
+                </span>
               )}
             </div>
 
             {loading && <p className="text-slate-600">{t.loading}</p>}
             {loadError ? (
-              <div role="alert" className="rounded-lg border-2 border-red-300 bg-red-50 dark:bg-red-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
-                <span className="text-lg text-red-800 dark:text-red-300">{loadError}</span>
+              <div role="alert" className="rounded-lg border border-red-300 bg-red-50 dark:bg-red-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm text-red-800 dark:text-red-300">{loadError}</span>
                 <button type="button" className={btn.secondary} onClick={load}>
                   {t.retry}
                 </button>
@@ -423,8 +444,8 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
             )}
             {/* Quick picks under the sheet: e.g. drivers not checked yet today */}
             {config.quickPicks && (
-              <details className="rounded-lg border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900" open={pending.length > 0 && pending.length <= 6}>
-                <summary className="cursor-pointer select-none p-4 text-xl font-bold">
+              <details className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900" open={pending.length > 0 && pending.length <= 6}>
+                <summary className="cursor-pointer select-none p-4 text-base font-bold">
                   {config.quickPicks.label}: {pending.length}
                 </summary>
                 <div className="px-4 pb-4">
@@ -446,36 +467,15 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
         )}
       </div>
 
-      {/* ---------------- print ---------------- */}
-      <div className="hidden print:block text-black text-[11pt]">
-        <h1 className="text-center text-[14pt] font-bold">{config.printTitle}</h1>
-        <p className="text-center mb-3">{date}</p>
-        <table className="w-full border-collapse">
-          <thead>
-            <tr>
-              <th className="border border-black p-1">№</th>
-              {config.printColumns.map((c) => (
-                <th key={c.label} className="border border-black p-1 text-left">
-                  {c.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((it) => (
-              <tr key={it.id}>
-                <td className="border border-black p-1 text-center">{it.orderNumber}</td>
-                {config.printColumns.map((c) => (
-                  <td key={c.label} className="border border-black p-1 align-top">
-                    {c.value(it)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {config.printFooter?.(items)}
-      </div>
+      {/* ---------------- print (A4 landscape) ---------------- */}
+      <PrintSheet
+        title={config.printTitle}
+        subtitle={`Сана: ${date.split('-').reverse().join('.')}`}
+        columns={config.printColumns.map((c) => ({ label: c.label, width: c.width, align: c.align }))}
+        rows={items.map((it) => config.printColumns.map((c) => c.value(it) || ''))}
+        rowTone={(i) => config.printTone?.(items[i]) || 'normal'}
+        signatures={config.printSignatures}
+      />
     </div>
   )
 }

@@ -117,7 +117,12 @@ export async function mutateLiveProductionOrders<T>(
 ): Promise<T> {
   return prisma.$transaction(
     async (tx) => {
-      await tx.$executeRaw`INSERT INTO "Setting" ("key", "value", "category", "updatedAt") VALUES (${PRODUCTION_LIVE_ORDERS_SETTING_KEY}, '[]', 'production', NOW()) ON CONFLICT ("key") DO NOTHING`
+      // through Prisma (not raw SQL) so the write bumps the client cache epoch like every other write
+      await tx.setting.upsert({
+        where: { key: PRODUCTION_LIVE_ORDERS_SETTING_KEY },
+        create: { key: PRODUCTION_LIVE_ORDERS_SETTING_KEY, value: '[]', category: 'production' },
+        update: {},
+      })
       const rows = await tx.$queryRaw<Array<{ value: string }>>`SELECT "value" FROM "Setting" WHERE "key" = ${PRODUCTION_LIVE_ORDERS_SETTING_KEY} FOR UPDATE`
       let current: LiveProductionOrderRecord[] = []
       try {

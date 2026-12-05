@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import JournalPage, { nowTime, type JournalConfig, type JournalTexts } from './JournalPage'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import { SANPIN_SHEETS, dayColumns } from '@/lib/sanpinSheets'
 
 type T = (uz: string, ru: string, en: string) => string
 
@@ -24,7 +25,11 @@ export function useJournalTexts(): { t: T; texts: JournalTexts } {
       confirmRemove: t("Bu yozuvni o'chirasizmi?", 'Удалить эту запись?', 'Delete this record?'),
       print: t('Chop etish', 'Печать', 'Print'),
       exportCsv: t('Faylga yuklash (CSV)', 'Скачать (CSV)', 'Download (CSV)'),
-      exportExcel: t('Excel', 'Excel', 'Excel'),
+      exportExcel: t('Excel (barcha jurnallar)', 'Excel (все журналы)', 'Excel (all journals)'),
+      excelPeriod: t('Excel davri', 'Период Excel', 'Excel period'),
+      excelDay: t('Shu kun', 'Этот день', 'This day'),
+      excelMonth: t('Shu oy', 'Этот месяц', 'This month'),
+      excelAll: t('Hammasi', 'Все', 'All'),
       required: t("to'ldirilishi shart", 'обязательно', 'required'),
       loading: t('Yuklanmoqda…', 'Загрузка…', 'Loading…'),
       loadError: t("Ma'lumotni yuklab bo'lmadi", 'Не удалось загрузить', 'Could not load'),
@@ -102,7 +107,6 @@ export function BrakerageJournal() {
       api: '/api/kitchen/brakerage',
       addLabel: t("Taom qo'shish", 'Добавить блюдо', 'Add dish'),
       emptyText: t("Bu kunga hali taom yozilmagan", 'На этот день блюд нет', 'No dishes for this day'),
-      excelUrl: (date) => `/api/kitchen/brakerage/export?date=${date}`,
       rowClassName: (i) => (i.status === 'REJECTED' ? 'bg-red-50 dark:bg-red-950/20' : ''),
       loadDefaults: loadChairman,
       fields: [
@@ -129,15 +133,11 @@ export function BrakerageJournal() {
           { label: t('Komissiya', 'Комиссия', 'Commission'), value: [i.chairmanSign, i.qcInspectorSign, i.member1Sign, i.member2Sign, i.medicalStaffSign].filter(Boolean).join(', ') },
         ],
       }),
-      printTitle: 'Тайёр таомлар бракераж журнали',
-      printColumns: [
-        { label: 'Вақт', value: (i) => i.prepTime },
-        { label: 'Таом номи', value: (i) => i.mealName },
-        { label: 'Органолептик баҳо', value: (i) => i.organoleptic },
-        { label: 'Ҳарорат', value: (i) => i.temperature },
-        { label: 'Хулоса', value: (i) => (i.status === 'REJECTED' ? 'Рад этилди' : 'Истеъмолга рухсат') + (i.notes ? `. ${i.notes}` : '') },
-        { label: 'Комиссия имзолари', value: (i) => [i.chairmanSign, i.qcInspectorSign, i.member1Sign, i.member2Sign, i.medicalStaffSign].filter(Boolean).join(', ') },
-      ],
+      printTitle: SANPIN_SHEETS['brakerage'].title,
+      printColumns: dayColumns('brakerage'),
+      printSignatures: SANPIN_SHEETS['brakerage'].signatures,
+      printTone: SANPIN_SHEETS['brakerage'].tone,
+      excelUrl: (date) => `/api/sanpin/export?date=${date}&focus=brakerage`,
     }),
     [t]
   )
@@ -181,16 +181,11 @@ export function FoodSampleJournal() {
           { label: t('Izoh', 'Примечание', 'Notes'), value: i.notes },
         ],
       }),
-      printTitle: 'Суткалик синамалар журнали',
-      printColumns: [
-        { label: 'Таом', value: (i) => i.dishName },
-        { label: 'Синама вақти', value: (i) => i.sampleTime },
-        { label: 'Миқдори', value: (i) => i.sampleWeight },
-        { label: 'Идиш ҳолати', value: (i) => i.containerCondition },
-        { label: 'Совутгич (вақт / ҳарорат)', value: (i) => `${i.fridgeTime} / ${i.fridgeTemp}` },
-        { label: 'Сақлаш муддати', value: (i) => i.expiryTime },
-        { label: 'Масъул / имзо', value: (i) => [i.responsiblePerson, i.signature].filter(Boolean).join(' / ') },
-      ],
+      printTitle: SANPIN_SHEETS['food-sample'].title,
+      printColumns: dayColumns('food-sample'),
+      printSignatures: SANPIN_SHEETS['food-sample'].signatures,
+      printTone: SANPIN_SHEETS['food-sample'].tone,
+      excelUrl: (date) => `/api/sanpin/export?date=${date}&focus=food-sample`,
     }),
     [t]
   )
@@ -248,17 +243,11 @@ export function FirstAidJournal() {
           { label: t('Natija', 'Итог', 'Outcome'), value: i.referralOrRelease },
         ],
       }),
-      printTitle: 'Биринчи тиббий ёрдам кўрсатиш журнали',
-      printColumns: [
-        { label: 'Вақт', value: (i) => i.time },
-        { label: 'Ходимнинг Ф.И.Ш.', value: (i) => i.employeeName },
-        { label: 'Лавозими / бўлинма', value: (i) => [i.position, i.department].filter(Boolean).join(' / ') },
-        { label: 'Шикоят', value: (i) => i.complaint },
-        { label: 'Ҳамшира кўриги', value: (i) => i.nurseInspection },
-        { label: 'Кўрсатилган ёрдам', value: (i) => i.aidProvided },
-        { label: 'Натижа', value: (i) => i.referralOrRelease },
-        { label: 'Имзолар', value: (i) => [i.nurseSignature, i.employeeSignature].filter(Boolean).join(' / ') },
-      ],
+      printTitle: SANPIN_SHEETS['first-aid'].title,
+      printColumns: dayColumns('first-aid'),
+      printSignatures: SANPIN_SHEETS['first-aid'].signatures,
+      printTone: SANPIN_SHEETS['first-aid'].tone,
+      excelUrl: (date) => `/api/sanpin/export?date=${date}&focus=first-aid`,
       legacy: {
         key: 'gp_first_aid_official_logs_2026',
         map: (o) =>
@@ -365,18 +354,11 @@ export function DriverExamJournal() {
           { label: t('Izoh', 'Примечание', 'Note'), value: i.resultNote },
         ],
       }),
-      printTitle: 'Ҳайдовчиларни рейс олди тиббий кўрикдан ўтказиш журнали',
-      printColumns: [
-        { label: 'Ҳайдовчи Ф.И.Ш.', value: (i) => i.driverName },
-        { label: 'Шикоятлари', value: (i) => i.complaints },
-        { label: 'Томир уриши', value: (i) => i.pulse },
-        { label: 'Тана ҳарорати', value: (i) => i.bodyTemp },
-        { label: 'Артериал босим', value: (i) => i.bloodPressure },
-        { label: 'Алкоголь', value: (i) => (i.breathAlcohol === 'DETECTED' ? 'аниқланди' : 'аниқланмади') },
-        { label: 'Натижа', value: (i) => (i.result === 'ALLOWED' ? 'соғлом, рейсга рухсат' : 'рейсга рухсат йўқ') + (i.resultNote ? `. ${i.resultNote}` : '') },
-        { label: 'Ҳайдовчи имзоси', value: (i) => i.driverSignature || '' },
-        { label: 'Ҳамшира имзоси', value: (i) => i.nurseSignature || '' },
-      ],
+      printTitle: SANPIN_SHEETS['drivers-medical'].title,
+      printColumns: dayColumns('drivers-medical'),
+      printSignatures: SANPIN_SHEETS['drivers-medical'].signatures,
+      printTone: SANPIN_SHEETS['drivers-medical'].tone,
+      excelUrl: (date) => `/api/sanpin/export?date=${date}&focus=drivers-medical`,
       legacy: {
         key: 'gp_drivers_medical_logs_2026',
         map: (o) =>

@@ -25,12 +25,12 @@ export function BrakerageJournalModal({ isOpen = true, onClose, isFullPage = fal
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/50 overflow-y-auto">
       <div className="min-h-full p-4 sm:p-8">
-        <div className="max-w-5xl mx-auto bg-slate-50 dark:bg-slate-950 rounded-xl p-5 sm:p-8">
+        <div className="max-w-5xl mx-auto bg-slate-50 dark:bg-slate-950 rounded-xl p-4 sm:p-8">
           <div className="flex justify-end mb-2 no-print">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-12 px-5 rounded-lg border-2 border-slate-300 bg-white text-lg font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer dark:bg-slate-900 dark:text-slate-100 dark:border-slate-600"
+              className="min-h-9 px-3.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer dark:bg-slate-900 dark:text-slate-100 dark:border-slate-600"
             >
               {formatDual('Yopish', 'Закрыть', 'Close')}
             </button>

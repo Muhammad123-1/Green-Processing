@@ -11,6 +11,8 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import { btn } from '@/components/degustatsiya/journal/JournalPage'
 import SheetTable, { type SheetColumn } from '@/components/degustatsiya/journal/SheetTable'
 import { elapsedMonthsDays, type MedicalExamStatus } from '@/lib/medicalExamStatus'
+import PrintSheet from '@/components/degustatsiya/journal/PrintSheet'
+import { SANPIN_SHEETS } from '@/lib/sanpinSheets'
 
 export interface MedicalExamRow {
   id: number
@@ -39,7 +41,7 @@ const day = (iso?: string | null) => (iso ? iso.slice(0, 10) : '')
 const human = (ymd: string) => (ymd ? ymd.split('-').reverse().join('.') : '—')
 
 const inputCls =
-  'min-h-12 px-4 py-2.5 rounded-lg border-2 border-slate-400 bg-white text-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100 dark:bg-slate-950 dark:text-slate-100 dark:border-slate-600'
+  'min-h-9 px-4 py-2.5 rounded-lg border border-slate-400 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 dark:bg-slate-950 dark:text-slate-100 dark:border-slate-600'
 
 const ROW: Record<MedicalExamStatus, string> = {
   GREEN: '',
@@ -197,7 +199,7 @@ export default function MedicalExamContent() {
         header: 'Ҳолати',
         type: 'readonly',
         width: '12rem',
-        render: (r: MedicalExamRow) => <span className={`inline-block px-2 py-1 rounded border-2 font-semibold ${BADGE[r.status] || ''}`}>{label[r.status] || r.status}</span>,
+        render: (r: MedicalExamRow) => <span className={`inline-block px-2 py-1 rounded border font-semibold ${BADGE[r.status] || ''}`}>{label[r.status] || r.status}</span>,
       },
       { key: 'bloodPressure', header: 'А/Д', type: 'text', width: '7rem' },
       { key: 'conclusion', header: 'Хулоса', type: 'text', width: '13rem', suggestions: CONCLUSIONS },
@@ -221,10 +223,10 @@ export default function MedicalExamContent() {
   ]
 
   return (
-    <div className="max-w-[110rem] mx-auto space-y-5 pb-16 text-lg text-slate-900 dark:text-slate-100">
-      <div className="no-print space-y-5">
+    <div className="max-w-[110rem] mx-auto space-y-4 pb-16 text-sm text-slate-900 dark:text-slate-100">
+      <div className="no-print space-y-4">
         <div>
-          <h1 className="text-3xl font-bold">{t("Xodimlarning tibbiy ko'rigi", 'Медосмотр сотрудников', 'Staff medical exams')}</h1>
+          <h1 className="text-xl font-bold">{t("Xodimlarning tibbiy ko'rigi", 'Медосмотр сотрудников', 'Staff medical exams')}</h1>
           <p className="mt-1 text-slate-600 dark:text-slate-400">
             {t(
               "Har 6 oyda bir marta. 4.5 oy o'tganda sariq, 5 oy o'tganda qizil bo'ladi.",
@@ -241,10 +243,10 @@ export default function MedicalExamContent() {
               type="button"
               aria-pressed={filter === c.key}
               onClick={() => setFilter(c.key)}
-              className={`text-left rounded-lg border-2 border-l-8 p-3 cursor-pointer text-slate-900 dark:bg-slate-900 dark:text-slate-100 ${c.cls} ${filter === c.key ? 'ring-4 ring-slate-400' : ''}`}
+              className={`text-left rounded-lg border border-l-4 p-3 cursor-pointer text-slate-900 dark:bg-slate-900 dark:text-slate-100 ${c.cls} ${filter === c.key ? 'ring-2 ring-slate-400' : ''}`}
             >
-              <div className="text-3xl font-bold">{c.n}</div>
-              <div className="text-base">{c.text}</div>
+              <div className="text-xl font-bold">{c.n}</div>
+              <div className="text-sm">{c.text}</div>
             </button>
           ))}
         </div>
@@ -263,11 +265,14 @@ export default function MedicalExamContent() {
           <button type="button" className={btn.secondary} onClick={() => window.print()} disabled={!items.length}>
             {t('Chop etish', 'Печать', 'Print')}
           </button>
+          <a className={btn.secondary} href={`/api/sanpin/export?date=${today}&period=month&focus=medosmotr`}>
+            {t('Excel (barcha jurnallar)', 'Excel (все журналы)', 'Excel (all journals)')}
+          </a>
         </div>
 
         {loading && <p className="text-slate-600">{t('Yuklanmoqda…', 'Загрузка…', 'Loading…')}</p>}
         {loadError ? (
-          <div role="alert" className="rounded-lg border-2 border-red-300 bg-red-50 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 flex flex-wrap items-center justify-between gap-3">
             <span className="text-red-800">{loadError}</span>
             <button type="button" className={btn.secondary} onClick={load}>
               {t('Qayta urinish', 'Повторить', 'Retry')}
@@ -289,7 +294,7 @@ export default function MedicalExamContent() {
               <button
                 type="button"
                 onClick={() => examinedToday(r)}
-                className="block w-full min-h-10 px-2 rounded-md bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 cursor-pointer"
+                className="block w-full min-h-8 px-2 rounded-md bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 cursor-pointer"
               >
                 {t("Bugun o'tdi", 'Прошёл сегодня', 'Examined today')}
               </button>
@@ -311,36 +316,14 @@ export default function MedicalExamContent() {
         )}
       </div>
 
-      <div className="hidden print:block text-black text-[10pt]">
-        <h1 className="text-center text-[14pt] font-bold">Ходимларни даврий тиббий кўрикдан ўтказиш рўйхати</h1>
-        <p className="text-center mb-3">{human(today)}</p>
-        <table className="w-full border-collapse">
-          <thead>
-            <tr>
-              {['№', 'Ф.И.Ш.', 'Бўлинма', 'Лавозим', 'Охирги кўрик', 'Кейинги кўрик', 'А/Д', 'Хулоса', 'Ҳолат'].map((h) => (
-                <th key={h} className="border border-black p-1 text-left">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((r, i) => (
-              <tr key={r.id}>
-                <td className="border border-black p-1">{i + 1}</td>
-                <td className="border border-black p-1">{r.fullName}</td>
-                <td className="border border-black p-1">{r.department}</td>
-                <td className="border border-black p-1">{r.position}</td>
-                <td className="border border-black p-1">{human(day(r.lastExamDate))}</td>
-                <td className="border border-black p-1">{human(day(r.nextExamDate))}</td>
-                <td className="border border-black p-1">{r.bloodPressure || ''}</td>
-                <td className="border border-black p-1">{r.conclusion || ''}</td>
-                <td className="border border-black p-1">{label[r.status]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <PrintSheet
+        title={SANPIN_SHEETS.medosmotr.title}
+        subtitle={`${human(today)} ҳолатига${filter !== 'ALL' ? ' · ' + (filter === 'ATTENTION' ? 'эътибор талаб қиладиганлар' : SANPIN_SHEETS.medosmotr.columns[6].value({ status: filter })) : ''}`}
+        columns={SANPIN_SHEETS.medosmotr.columns.map((c) => ({ label: c.label, width: c.width, align: c.align }))}
+        rows={items.map((r) => SANPIN_SHEETS.medosmotr.columns.map((c) => c.value(r)))}
+        rowTone={(i) => SANPIN_SHEETS.medosmotr.tone?.(items[i]) || 'normal'}
+        signatures={SANPIN_SHEETS.medosmotr.signatures}
+      />
     </div>
   )
 }
