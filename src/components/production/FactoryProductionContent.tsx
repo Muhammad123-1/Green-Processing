@@ -272,6 +272,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
 
   const [dailyPlans, setDailyPlans] = useState<any[]>([])
   const [manualCompleteQty, setManualCompleteQty] = useState('')
+  const [manualCompleteRaw, setManualCompleteRaw] = useState('')
   const [showBomModal, setShowBomModal] = useState(false)
   const [showProdModal, setShowProdModal] = useState(false)
   const [showProcessModal, setShowProcessModal] = useState(false)
@@ -288,6 +289,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     recipeId: '',
     plannedOutput: '',
     actualOutput: '',
+    rawIssuedKg: '',
     durationMinutes: '',
     linkToDailyPlan: true,
     lineName: '1-Liniya: Salat Yuvish & Kesish',
@@ -654,6 +656,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
           recipeId: prodForm.recipeId ? Number(prodForm.recipeId) : undefined,
           planId: prodForm.planId || undefined,
           durationMinutes: prodForm.durationMinutes ? Number(prodForm.durationMinutes) : null,
+          rawIssuedKg: prodForm.rawIssuedKg ? Number(prodForm.rawIssuedKg) : null,
           deductInventory: false
         })
       })
@@ -672,6 +675,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
           recipeId: '',
           plannedOutput: '',
           actualOutput: '',
+          rawIssuedKg: '',
           durationMinutes: '',
           linkToDailyPlan: true,
           lineName: '1-Liniya: Salat Yuvish & Kesish',
@@ -715,18 +719,29 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderId: order.id,
-          actualOutput: qtyToSave > 0 ? qtyToSave : undefined
+          actualOutput: qtyToSave > 0 ? qtyToSave : undefined,
+          rawConsumedKg: manualCompleteRaw ? Number(manualCompleteRaw) : undefined
         })
       })
       const json = await res.json()
       if (res.ok) {
+        const saved = json.order || {}
         toast.success(
-          formatDual(
-            "Buyurtma 'Chiqarilgan' deb saqlandi!",
-            "Заказ сохранен со статусом 'Выпущено'!",
-            "Order saved as 'Completed'!"
-          )
+          saved.brakKg != null
+            ? formatDual(
+                `Saqlandi. Brak: ${saved.brakKg} kg (${saved.brakPercent}%)${saved.normKnown ? `, tabiiy chiqindi: ${saved.naturalLossKg} kg` : ''}`,
+                `Сохранено. Брак: ${saved.brakKg} кг (${saved.brakPercent}%)${saved.normKnown ? `, естественные отходы: ${saved.naturalLossKg} кг` : ''}`,
+                `Saved. Defect: ${saved.brakKg} kg (${saved.brakPercent}%)${saved.normKnown ? `, natural loss: ${saved.naturalLossKg} kg` : ''}`
+              )
+            : formatDual(
+                "Saqlandi. Brakni hisoblash uchun sarflangan xomashyoni kiriting.",
+                'Сохранено. Для расчёта брака введите расход сырья.',
+                'Saved. Enter the raw material used to calculate the defect.'
+              ),
+          { duration: 8000 }
         )
+        setManualCompleteQty('')
+        setManualCompleteRaw('')
         setSelectedOrderModal(null)
         fetchOrdersForRange(effectiveRange.from, effectiveRange.to, false)
       } else {
@@ -1164,12 +1179,15 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                             }
                           }
                         }
-                        const rowDefect = computeRowDefectMetrics({
+                        const computedRowDefect = computeRowDefectMetrics({
                           rawKg: rowRawKg,
                           finishedKg: relevantQty ?? 0,
                           explicitDefectKg: rowExplicitDefectKg,
                           status: o.status,
                         })
+                        const rowDefect = o.isLiveOrder && o.status === 'COMPLETED' && o.brakKg != null && selectedCategory === 'all'
+                          ? { ...computedRowDefect, brakKg: o.brakKg, brakPercent: o.brakPercent ?? 0 }
+                          : computedRowDefect
 
                         return (
                           <tr
@@ -1534,12 +1552,16 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
             }
           }
         }
-        const modalDefect = computeRowDefectMetrics({
+        const computedModalDefect = computeRowDefectMetrics({
           rawKg: modalTotalRawKg,
           finishedKg: modalTotalOutputKg ?? 0,
           explicitDefectKg: modalExplicitDefectKg,
           status: selectedOrderModal.status,
         })
+        // live orders carry the brak calculated when the real output was saved (recipe norm applied)
+        const modalDefect = selectedOrderModal.isLiveOrder && selectedOrderModal.status === 'COMPLETED' && selectedOrderModal.brakKg != null
+          ? { ...computedModalDefect, brakKg: selectedOrderModal.brakKg, brakPercent: selectedOrderModal.brakPercent ?? 0 }
+          : computedModalDefect
 
         return (
         <div
@@ -1607,22 +1629,42 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     </div>
                     <div className="text-[11px] text-blue-700 dark:text-blue-300/80 mt-0.5">
                       {formatDual(
-                        "Tugallangach 'Chiqarildi' deb saqlang; aks holda ish kuni oxirida tizim avtomatik saqlaydi.",
-                        "По завершении сохраните как 'Выпущено'; иначе система автосохранит в конце рабочего дня.",
-                        "Save as 'Completed' when finished; otherwise the system auto-saves at end of workday."
+                        "Smena tugashidan oldin haqiqiy chiqqan miqdorni kiriting. Brak avtomatik hisoblanadi: xomashyo − retsept normasi bo'yicha kutilgan chiqim − haqiqiy chiqim.",
+                        'До конца смены введите фактический выпуск. Брак считается автоматически по сырью и норме рецепта.',
+                        'Before the shift ends enter the real output. The defect is calculated from the raw material and the recipe norm.'
+                      )}
+                      {selectedOrderModal.rawIssuedKg != null && (
+                        <div className="mt-1 font-semibold">
+                          {formatDual('Berilgan xomashyo', 'Выдано сырья', 'Raw issued')}: {selectedOrderModal.rawIssuedKg} kg
+                        </div>
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min="0.1"
-                      step="0.1"
-                      value={manualCompleteQty}
-                      onChange={(e) => setManualCompleteQty(e.target.value)}
-                      placeholder="kg"
-                      className="w-24 rounded-xl border border-blue-200 dark:border-blue-700 bg-white dark:bg-dark-900 px-3 py-1.5 font-mono font-bold text-xs text-slate-900 dark:text-white"
-                    />
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="text-[11px] font-bold text-blue-900 dark:text-blue-200">
+                      {formatDual('Haqiqiy chiqim, kg', 'Факт выпуск, кг', 'Real output, kg')}
+                      <input
+                        type="number"
+                        min="0.1"
+                        step="0.1"
+                        value={manualCompleteQty}
+                        onChange={(e) => setManualCompleteQty(e.target.value)}
+                        placeholder="kg"
+                        className="mt-1 block w-28 rounded-xl border border-blue-200 dark:border-blue-700 bg-white dark:bg-dark-900 px-3 py-2 font-mono font-bold text-sm text-slate-900 dark:text-white"
+                      />
+                    </label>
+                    <label className="text-[11px] font-bold text-blue-900 dark:text-blue-200">
+                      {formatDual('Sarflangan xomashyo, kg', 'Расход сырья, кг', 'Raw used, kg')}
+                      <input
+                        type="number"
+                        min="0.1"
+                        step="0.1"
+                        value={manualCompleteRaw}
+                        onChange={(e) => setManualCompleteRaw(e.target.value)}
+                        placeholder={selectedOrderModal.rawIssuedKg != null ? String(selectedOrderModal.rawIssuedKg) : 'kg'}
+                        className="mt-1 block w-28 rounded-xl border border-blue-200 dark:border-blue-700 bg-white dark:bg-dark-900 px-3 py-2 font-mono font-bold text-sm text-slate-900 dark:text-white"
+                      />
+                    </label>
                     <button
                       type="button"
                       disabled={saving}
@@ -1968,14 +2010,14 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
-                    {formatDual("Avto-tugash vaqti (daq)", "Автозавершение (мин)", "Auto-complete (min)")}
+                    {formatDual("Taxminiy davomiylik", "Ориентировочная длительность", "Expected duration")}
                   </label>
                   <select
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-white"
                     value={prodForm.durationMinutes}
                     onChange={(e) => setProdForm((prev) => ({ ...prev, durationMinutes: e.target.value }))}
                   >
-                    <option value="">{formatDual("Ish kuni yakunida avto-save", "Автосохранение в конце дня", "Auto-save at end of workday")}</option>
+                    <option value="">{formatDual("Smena oxirigacha", "До конца смены", "Until the end of the shift")}</option>
                     <option value="30">{formatDual("30 daqiqadan keyin", "Через 30 минут", "In 30 minutes")}</option>
                     <option value="60">{formatDual("1 soatdan keyin", "Через 1 час", "In 1 hour")}</option>
                     <option value="120">{formatDual("2 soatdan keyin", "Через 2 часа", "In 2 hours")}</option>
@@ -1983,6 +2025,53 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   </select>
                 </div>
               </div>
+
+              {(() => {
+                const activeRecipe = recipes.find((rc: any) => String(rc.outputProductId) === String(prodForm.productId) && rc.isApproved)
+                const ratio = activeRecipe?.yieldPercent ? activeRecipe.yieldPercent / 100 : null
+                const plan = Number(prodForm.plannedOutput)
+                const suggested = ratio && plan > 0 ? Math.round((plan / ratio) * 10) / 10 : null
+                return (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
+                      {formatDual('Liniyaga berilgan xomashyo (kg)', 'Выдано сырья на линию (кг)', 'Raw material issued (kg)')}
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min="0.1"
+                        step="0.1"
+                        className="flex-1 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-base font-bold text-slate-900 dark:text-white font-mono"
+                        placeholder={suggested != null ? String(suggested) : 'kg'}
+                        value={prodForm.rawIssuedKg}
+                        onChange={(e) => setProdForm((prev) => ({ ...prev, rawIssuedKg: e.target.value }))}
+                      />
+                      {suggested != null && prodForm.rawIssuedKg !== String(suggested) && (
+                        <button
+                          type="button"
+                          onClick={() => setProdForm((prev) => ({ ...prev, rawIssuedKg: String(suggested) }))}
+                          className="px-3 rounded-xl border border-slate-300 dark:border-dark-700 text-xs font-bold text-slate-700 dark:text-slate-200"
+                        >
+                          {formatDual('Retsept bo‘yicha', 'По рецепту', 'From recipe')}: {suggested}
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      {activeRecipe
+                        ? formatDual(
+                            `Retsept v${activeRecipe.version}: chiqish normasi ${activeRecipe.yieldPercent ?? '—'}%. Brak shu normaga nisbatan hisoblanadi.`,
+                            `Рецепт v${activeRecipe.version}: норма выхода ${activeRecipe.yieldPercent ?? '—'}%. Брак считается от этой нормы.`,
+                            `Recipe v${activeRecipe.version}: yield norm ${activeRecipe.yieldPercent ?? '—'}%. Defect is measured against it.`
+                          )
+                        : formatDual(
+                            "Bu mahsulotga retsept yo'q: brak umumiy yo'qotish sifatida hisoblanadi (tabiiy chiqindini ajratib bo'lmaydi).",
+                            'Рецепта нет: брак считается как все потери (естественные отходы не отделяются).',
+                            'No recipe: the defect is the total loss (natural waste cannot be separated).'
+                          )}
+                    </p>
+                  </div>
+                )
+              })()}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -2220,6 +2309,19 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   />
                 </div>
               </div>
+
+              {(() => {
+                const totalRaw = bomForm.ingredients.reduce((sum, i) => sum + (Number(i.requiredQty) || 0), 0)
+                const out = Number(bomForm.baseYieldQty)
+                if (!(totalRaw > 0 && out > 0)) return null
+                const pct = Math.round((out / totalRaw) * 1000) / 10
+                return (
+                  <p className={`text-sm font-semibold ${pct > 100 ? 'text-rose-600' : 'text-slate-700 dark:text-slate-300'}`}>
+                    {formatDual('Chiqish normasi', 'Норма выхода', 'Yield norm')}: {out} kg / {Math.round(totalRaw * 100) / 100} kg = {pct}%
+                    {pct > 100 && ' — ' + formatDual("chiqim xomashyodan ko'p bo'lishi mumkin emas", 'выход больше сырья', 'output exceeds raw')}
+                  </p>
+                )
+              })()}
 
               <div className="h-px w-full bg-slate-200 dark:bg-dark-800" />
               

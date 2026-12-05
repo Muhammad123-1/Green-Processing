@@ -22,6 +22,36 @@ export const dynamic = 'force-dynamic'
 
 const PRODUCTION_WRITE_ROLES = new Set(['ADMIN', 'PRODUCTION_MANAGER', 'PRODUCTION', 'OPERATOR', 'TECHNOLOGY'])
 
+/** optional positive kg value: undefined/'' -> null, anything else must be a number > 0 */
+function optionalPositive(v: unknown, label: string): number | null {
+  if (v === undefined || v === null || v === '') return null
+  const n = Number(v)
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`${label} 0 dan katta son bo'lishi kerak`)
+  return n
+}
+
+function cleanReagents(list: unknown) {
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((r: any) => String(r?.reagentName || '').trim())
+    .map((r: any, i: number) => {
+      const q = Number(r.quantityUsed)
+      if (!Number.isFinite(q) || q <= 0) throw new Error(`Reagent ${i + 1}: miqdorni kiriting`)
+      return { reagentName: String(r.reagentName).trim().slice(0, 100), quantityUsed: q, unit: String(r.unit || 'g').slice(0, 10) }
+    })
+}
+
+function cleanTemps(list: unknown) {
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((t: any) => String(t?.processStep || '').trim())
+    .map((t: any, i: number) => {
+      const c = Number(t.temperatureC)
+      if (t.temperatureC === '' || !Number.isFinite(c) || c < -40 || c > 120) throw new Error(`Harorat ${i + 1}: o'lchangan qiymatni kiriting`)
+      return { processStep: String(t.processStep).trim().slice(0, 100), temperatureC: c }
+    })
+}
+
 export async function POST(request: NextRequest) {
   try {
     const session = await getSession()
@@ -84,6 +114,9 @@ export async function POST(request: NextRequest) {
         workerPinCode: String(workerPinCode || ''),
         notes: notes ? String(notes) : null,
         markCompletedNow: Boolean(markCompletedNow),
+        rawIssuedKg: optionalPositive(body.rawIssuedKg, 'Berilgan xomashyo'),
+        reagentUsages: cleanReagents(reagentUsages),
+        processTemps: cleanTemps(processTemps),
         user: { id: session.id, name: session.name },
         catalogMap,
       })
@@ -313,6 +346,7 @@ export async function PATCH(request: NextRequest) {
     const updated = await completeLiveProductionOrder({
       orderId,
       actualOutput,
+      rawConsumedKg: optionalPositive(body?.rawConsumedKg, 'Sarflangan xomashyo'),
       notes: body?.notes !== undefined ? String(body.notes) : undefined,
       user: { id: session.id, name: session.name },
     })
@@ -323,7 +357,7 @@ export async function PATCH(request: NextRequest) {
         action: 'COMPLETE_PRODUCTION',
         entity: 'LiveProductionOrder',
         entityId: 0,
-        details: `Ishlab chiqarish chiqarildi deb saqlandi (${updated.orderNumber}): ${updated.nameUz}, Chiqish: ${updated.actualOutput} ${updated.unit}`,
+        details: `Ishlab chiqarish chiqarildi deb saqlandi (${updated.orderNumber}): ${updated.nameUz}, Chiqish: ${updated.actualOutput} ${updated.unit}, Xomashyo: ${updated.rawConsumedKg ?? '—'} kg, Brak: ${updated.brakKg ?? '—'} kg${updated.brakPercent != null ? ` (${updated.brakPercent}%)` : ''}${updated.normKnown ? `, tabiiy chiqindi: ${updated.naturalLossKg} kg` : ', retsept normasi yo‘q'}`,
       },
     })
 
@@ -988,7 +1022,7 @@ export async function GET(request: NextRequest) {
       // Completed order without a recorded quantity shows unknown (null), never the plan as fact
       const displayQty = lo.status === 'COMPLETED' ? (lo.actualOutput ?? null) : lo.plannedOutput
       const actualOut = lo.status === 'COMPLETED' ? (lo.actualOutput ?? null) : 0
-      const rawCons = lo.rawConsumedKg || 0
+      const rawCons = lo.status === 'COMPLETED' ? (lo.rawConsumedKg ?? lo.rawIssuedKg ?? 0) : (lo.rawIssuedKg ?? 0)
       const coveredByDailyReport = Boolean(
         lo.canonicalId && lo.canonicalId !== 'unknown' && expenseCoveredKeys.has(`${lo.date}::${lo.canonicalId}`)
       )
@@ -1044,10 +1078,18 @@ export async function GET(request: NextRequest) {
         yieldPercent: rawCons > 0 && actualOut != null && actualOut > 0 ? Math.round((actualOut / rawCons) * 1000) / 10 : null,
         // Its output is already counted in the daily shop report for this day/product
         coveredByDailyReport,
-        brakKg: defectMetrics.brakKg,
-        brakPercent: defectMetrics.brakPercent,
-        processLossKg: defectMetrics.processLossKg,
+        // brak stored when the real output was saved (recipe norm separates natural loss from defect)
+        brakKg: lo.brakKg ?? defectMetrics.brakKg,
+        brakPercent: lo.brakPercent ?? defectMetrics.brakPercent,
+        processLossKg: lo.totalLossKg ?? defectMetrics.processLossKg,
         processLossPercent: defectMetrics.processLossPercent,
+        naturalLossKg: lo.naturalLossKg ?? null,
+        normOutputKg: lo.normOutputKg ?? null,
+        planGapKg: lo.planGapKg ?? null,
+        normKnown: Boolean(lo.normKnown),
+        rawIssuedKg: lo.rawIssuedKg ?? null,
+        recipeId: lo.recipeId ?? null,
+        awaitingActual: lo.status === 'IN_PROGRESS' && hasOverdueInProgressLiveOrder([lo]),
         explicitDefectKg: defectMetrics.explicitDefectKg,
         explicitDefectByCanonical: lo.canonicalId && loCanonDefect > 0 ? { [lo.canonicalId]: loCanonDefect } : {},
         hasExplicitDefect: defectMetrics.hasExplicitDefect,

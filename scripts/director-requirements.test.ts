@@ -508,16 +508,14 @@ test('Live Production Orders: IN_PROGRESS stays active in shift, auto-completes 
   assert.equal(midShift.changed, false)
   assert.equal(midShift.orders[0].status, 'IN_PROGRESS')
 
-  // 2. At 12:05 Tashkent -> estimatedFinishAt passed -> PRODUCTION_FINISHED
+  // 2. At 12:05 Tashkent the expected finish passed, but no real output is known:
+  //    the order is NOT closed (the plan is never the output); it waits for the operator
   const afterEst = evaluateLiveOrderAutoCompletion([baseOrder], {
     now: new Date('2026-12-03T07:05:00Z'),
     todayYmd: '2026-12-03',
   })
-  assert.equal(afterEst.changed, true)
-  assert.equal(afterEst.orders[0].status, 'COMPLETED')
-  assert.equal(afterEst.orders[0].autoCompleted, true)
-  assert.equal(afterEst.orders[0].completionReason, 'PRODUCTION_FINISHED')
-  // No GP output recorded: the plan (500) must NOT be written as actual output
+  assert.equal(afterEst.changed, false)
+  assert.equal(afterEst.orders[0].status, 'IN_PROGRESS')
   assert.equal(afterEst.orders[0].actualOutput, null)
 
   // 3. Without estimatedFinishAt -> at 18:05 Tashkent -> END_OF_WORKDAY_AUTOSAVE
@@ -526,10 +524,8 @@ test('Live Production Orders: IN_PROGRESS stays active in shift, auto-completes 
     now: new Date('2026-12-03T13:05:00Z'), // 18:05 Tashkent
     todayYmd: '2026-12-03',
   })
-  assert.equal(afterEod.changed, true)
-  assert.equal(afterEod.orders[0].status, 'COMPLETED')
-  assert.equal(afterEod.orders[0].completionReason, 'END_OF_WORKDAY_AUTOSAVE')
-  assert.equal(afterEod.orders[0].actualOutput, null)
+  assert.equal(afterEod.changed, false)
+  assert.equal(afterEod.orders[0].status, 'IN_PROGRESS')
 
   // End of workday with partial real GP output -> actual is the real recorded kg, not the plan
   const afterEodPartial = evaluateLiveOrderAutoCompletion([noEstOrder], {
@@ -540,6 +536,8 @@ test('Live Production Orders: IN_PROGRESS stays active in shift, auto-completes 
     ],
   })
   assert.equal(afterEodPartial.orders[0].actualOutput, 320)
+  assert.equal(afterEodPartial.orders[0].status, 'COMPLETED')
+  assert.equal(afterEodPartial.orders[0].completionReason, 'END_OF_WORKDAY_AUTOSAVE')
 
   // 4. GP output in ShopExpense recorded after startedAt >= plannedOutput -> auto-completes with real GP kg
   const gpDone = evaluateLiveOrderAutoCompletion([noEstOrder], {

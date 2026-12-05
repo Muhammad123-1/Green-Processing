@@ -4,6 +4,7 @@ import { getTashkentDate, getTodayTashkent } from './auditRules'
 import { resolveProductMeta } from './productTaxonomy'
 import { resolveAllProductNames, ProductTranslationCatalogMap } from './productI18n'
 import { extractCleanDailyOutputs } from './shopReport'
+import { computeOrderBrak, nextDailyOrderNumber, recipeRawForOutput, recipeYieldRatio } from './productionBrak'
 import {
   DailyProductionPlanRecord,
   loadDailyProductionPlans,
@@ -31,7 +32,23 @@ export interface LiveProductionOrderRecord {
   unit: string
   plannedOutput: number
   actualOutput: number | null
-  rawConsumedKg?: number
+  /** raw material actually used (kg), entered at finish (or the amount issued at start) */
+  rawConsumedKg?: number | null
+  /** raw material issued to the line at start (kg) */
+  rawIssuedKg?: number | null
+  /** recipe used for the norm, and its kg-output per kg-raw at the time of the order */
+  recipeId?: number | null
+  recipeYield?: number | null
+  /** calculated when the real output is saved (see productionBrak.ts) */
+  brakKg?: number | null
+  brakPercent?: number | null
+  totalLossKg?: number | null
+  naturalLossKg?: number | null
+  normOutputKg?: number | null
+  planGapKg?: number | null
+  normKnown?: boolean
+  reagentUsages?: Array<{ reagentName: string; quantityUsed: number; unit: string }>
+  processTemps?: Array<{ processStep: string; temperatureC: number }>
   lineName: string
   supervisorName: string
   workerPinCode: string
@@ -91,6 +108,57 @@ export async function saveLiveProductionOrders(orders: LiveProductionOrderRecord
   })
 }
 
+/**
+ * Read-modify-write of the orders list under a row lock, so two people saving at the same moment
+ * cannot overwrite each other's order (the list is one JSON value).
+ */
+export async function mutateLiveProductionOrders<T>(
+  fn: (orders: LiveProductionOrderRecord[]) => Promise<{ orders: LiveProductionOrderRecord[] | null; result: T }> | { orders: LiveProductionOrderRecord[] | null; result: T }
+): Promise<T> {
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`INSERT INTO "Setting" ("key", "value", "category", "updatedAt") VALUES (${PRODUCTION_LIVE_ORDERS_SETTING_KEY}, '[]', 'production', NOW()) ON CONFLICT ("key") DO NOTHING`
+      const rows = await tx.$queryRaw<Array<{ value: string }>>`SELECT "value" FROM "Setting" WHERE "key" = ${PRODUCTION_LIVE_ORDERS_SETTING_KEY} FOR UPDATE`
+      let current: LiveProductionOrderRecord[] = []
+      try {
+        const parsed = JSON.parse(rows[0]?.value || '[]')
+        if (Array.isArray(parsed)) current = parsed
+      } catch {
+        throw new Error("Ishlab chiqarish buyurtmalari ro'yxatini o'qib bo'lmadi")
+      }
+      const out = await fn(current)
+      if (out.orders) {
+        await tx.setting.update({ where: { key: PRODUCTION_LIVE_ORDERS_SETTING_KEY }, data: { value: JSON.stringify(out.orders), category: 'production' } })
+      }
+      return out.result
+    },
+    { timeout: 20_000 }
+  )
+}
+
+/** Stores the brak calculation of an order that has its real output. */
+export function withBrak(order: LiveProductionOrderRecord): LiveProductionOrderRecord {
+  const raw = order.rawConsumedKg ?? order.rawIssuedKg ?? null
+  const b = computeOrderBrak({
+    unit: order.unit,
+    rawUsedKg: raw,
+    actualOutputKg: order.actualOutput,
+    plannedOutputKg: order.plannedOutput,
+    recipeYield: order.recipeYield ?? null,
+  })
+  return {
+    ...order,
+    rawConsumedKg: raw,
+    brakKg: b.brakKg,
+    brakPercent: b.brakPercent,
+    totalLossKg: b.totalLossKg,
+    naturalLossKg: b.naturalLossKg,
+    normOutputKg: b.normOutputKg,
+    planGapKg: b.planGapKg,
+    normKnown: b.normKnown,
+  }
+}
+
 export interface ShopExpenseOutputIndexEntry {
   date: string
   canonicalId: string
@@ -121,10 +189,13 @@ export function buildShopExpenseOutputIndex(shopExpenses: Array<Record<string, a
 }
 
 /**
- * Pure reconciliation engine: marks overdue IN_PROGRESS orders COMPLETED when either:
- * 1. Their scheduled finish time (`estimatedFinishAt`) has elapsed;
- * 2. Matching finished GP output was recorded in ShopExpense after the order started;
- * 3. The workday has ended (`order.date < todayYmd` or `now >= order.workdayCutoffAt`).
+ * Pure reconciliation engine. An IN_PROGRESS order is closed automatically only when its REAL output
+ * is known (entered on the order, or recorded as finished output in the daily shop report) and either
+ * 1. its scheduled finish time (`estimatedFinishAt`) has passed;
+ * 2. the recorded output reached the plan;
+ * 3. the workday has ended.
+ * Without a real output the order stays IN_PROGRESS (shown as "enter the real quantity"): an order is
+ * never completed with an empty output, because brak could not be calculated for it.
  */
 export function evaluateLiveOrderAutoCompletion(
   orders: LiveProductionOrderRecord[],
@@ -194,9 +265,11 @@ export function evaluateLiveOrderAutoCompletion(
     }
 
     if (!reason) return order
+    // no real output yet: wait for the operator to enter it
+    if (!(finalActual != null && finalActual > 0)) return order
 
     changed = true
-    const updated: LiveProductionOrderRecord = {
+    const updated: LiveProductionOrderRecord = withBrak({
       ...order,
       status: 'COMPLETED',
       actualOutput: finalActual != null && finalActual > 0 ? finalActual : null,
@@ -209,7 +282,7 @@ export function evaluateLiveOrderAutoCompletion(
           : 'Avtomatik (Ishlab chiqarish yakunlandi)',
       updatedById: 0,
       updatedAt: nowIso,
-    }
+    })
     autoCompletedOrders.push(updated)
     return updated
   })
@@ -254,7 +327,11 @@ export async function reconcileAndAutoCompleteLiveOrders(params?: {
   })
 
   if (result.changed && params?.persist !== false) {
-    await saveLiveProductionOrders(result.orders)
+    // re-evaluate on the locked, current list so a parallel save is not lost
+    await mutateLiveProductionOrders((current) => {
+      const again = evaluateLiveOrderAutoCompletion(current, { now, todayYmd: getTodayTashkent(now), shopExpenseOutputs: expOutputs })
+      return { orders: again.changed ? again.orders : null, result: null }
+    })
     try {
       await prisma.auditLog.create({
         data: {
@@ -296,6 +373,10 @@ export async function createLiveProductionOrder(params: {
   workerPinCode?: string
   notes?: string | null
   markCompletedNow?: boolean
+  /** raw material issued to the line (kg); when omitted the recipe amount for the plan is used */
+  rawIssuedKg?: number | null
+  reagentUsages?: LiveProductionOrderRecord['reagentUsages']
+  processTemps?: LiveProductionOrderRecord['processTemps']
   user: { id: number; name: string }
   catalogMap?: ProductTranslationCatalogMap
 }): Promise<{ order: LiveProductionOrderRecord; createdPlan: DailyProductionPlanRecord | null }> {
@@ -318,10 +399,19 @@ export async function createLiveProductionOrder(params: {
     catalogMap: params.catalogMap,
   })
 
-  const [existingOrders, existingPlans] = await Promise.all([
-    loadLiveProductionOrders(),
-    loadDailyProductionPlans(),
-  ])
+  // the newest approved recipe of the product is the norm for raw material and brak
+  const recipe = await prisma.recipe.findFirst({
+    where: { outputProductId: product.id, isApproved: true },
+    orderBy: [{ version: 'desc' }, { id: 'desc' }],
+    include: { outputProduct: { select: { unit: true } }, ingredients: { include: { inputProduct: { select: { unit: true } } } } },
+  })
+  const recipeYield = recipeYieldRatio(recipe)
+  const rawIssuedKg =
+    params.rawIssuedKg != null && params.rawIssuedKg > 0
+      ? Math.round(params.rawIssuedKg * 10) / 10
+      : recipeRawForOutput(recipe, params.plannedOutput)
+
+  const existingPlans = await loadDailyProductionPlans()
 
   let linkedPlanId = params.planId || null
   let createdPlan: DailyProductionPlanRecord | null = null
@@ -364,8 +454,6 @@ export async function createLiveProductionOrder(params: {
     }
   }
 
-  const seq = existingOrders.length + 1
-  const orderNumber = `PRD-${todayYmd.replace(/-/g, '')}-${String(seq).padStart(3, '0')}`
   const durMin = params.durationMinutes && params.durationMinutes > 0 ? Number(params.durationMinutes) : null
   const estimatedFinishAt = durMin ? new Date(now.getTime() + durMin * 60_000).toISOString() : null
 
@@ -373,9 +461,8 @@ export async function createLiveProductionOrder(params: {
   if (completeNow && !(params.actualOutput && params.actualOutput > 0)) {
     throw new Error('Haqiqiy chiqim miqdorini kiriting (reja miqdori fakt sifatida saqlanmaydi)')
   }
-  const record: LiveProductionOrderRecord = {
+  const base: Omit<LiveProductionOrderRecord, 'orderNumber'> = {
     id: randomUUID(),
-    orderNumber,
     date: todayYmd,
     productId: product.id,
     productName: names.uz || product.name,
@@ -384,6 +471,12 @@ export async function createLiveProductionOrder(params: {
     nameEn: names.en || product.name,
     canonicalId: meta.canonicalId,
     unit: product.unit || meta.unit || 'kg',
+    recipeId: recipe?.id ?? null,
+    recipeYield: recipeYield != null ? Math.round(recipeYield * 10000) / 10000 : null,
+    rawIssuedKg,
+    rawConsumedKg: null,
+    reagentUsages: params.reagentUsages || [],
+    processTemps: params.processTemps || [],
     plannedOutput: Math.round(params.plannedOutput * 10) / 10,
     actualOutput: params.actualOutput && params.actualOutput > 0 ? Math.round(params.actualOutput * 10) / 10 : null,
     lineName: (params.lineName || '1-Sex / Asosiy Liniya').trim(),
@@ -405,8 +498,11 @@ export async function createLiveProductionOrder(params: {
     updatedAt: nowIso,
   }
 
-  existingOrders.unshift(record)
-  await saveLiveProductionOrders(existingOrders)
+  const record = await mutateLiveProductionOrders((orders) => {
+    let rec: LiveProductionOrderRecord = { ...base, orderNumber: nextDailyOrderNumber(orders, todayYmd) }
+    if (completeNow) rec = withBrak(rec)
+    return { orders: [rec, ...orders], result: rec }
+  })
 
   return { order: record, createdPlan }
 }
@@ -414,10 +510,12 @@ export async function createLiveProductionOrder(params: {
 export async function completeLiveProductionOrder(params: {
   orderId: string
   actualOutput?: number | null
+  /** raw material actually used (kg); when omitted the amount issued at start is used */
+  rawConsumedKg?: number | null
   notes?: string | null
   user: { id: number; name: string }
 }): Promise<LiveProductionOrderRecord> {
-  const existingOrders = await loadLiveProductionOrders()
+  return mutateLiveProductionOrders((existingOrders) => {
   const idx = existingOrders.findIndex(
     (o) => o.id === params.orderId || o.orderNumber === params.orderId
   )
@@ -438,10 +536,19 @@ export async function completeLiveProductionOrder(params: {
     throw new Error('Haqiqiy chiqim miqdorini kiriting (reja miqdori fakt sifatida saqlanmaydi)')
   }
 
-  const updated: LiveProductionOrderRecord = {
+  const raw =
+    params.rawConsumedKg != null && Number(params.rawConsumedKg) > 0
+      ? Math.round(Number(params.rawConsumedKg) * 10) / 10
+      : prev.rawConsumedKg ?? prev.rawIssuedKg ?? null
+  if (raw != null && raw < finalActual && (prev.unit || 'kg').toLowerCase() === 'kg') {
+    throw new Error(`Chiqim (${finalActual} kg) sarflangan xomashyodan (${raw} kg) ko'p bo'lishi mumkin emas — raqamlarni tekshiring`)
+  }
+
+  const updated: LiveProductionOrderRecord = withBrak({
     ...prev,
     status: 'COMPLETED',
     actualOutput: finalActual,
+    rawConsumedKg: raw,
     notes: params.notes !== undefined ? (params.notes ? String(params.notes).trim() : null) : prev.notes,
     endedAt: prev.endedAt || nowIso,
     autoCompleted: false,
@@ -449,10 +556,10 @@ export async function completeLiveProductionOrder(params: {
     updatedBy: params.user.name,
     updatedById: params.user.id,
     updatedAt: nowIso,
-  }
+  })
 
-  existingOrders[idx] = updated
-  await saveLiveProductionOrders(existingOrders)
-
-  return updated
+  const next = [...existingOrders]
+  next[idx] = updated
+  return { orders: next, result: updated }
+  })
 }
