@@ -1606,10 +1606,16 @@ model EmployeeMedicalExam {
   parsedDate     DateTime? // Tartiblash va muddatini avtomatik tekshirish uchun
   bloodPressure  String?   // A/D (100/70, 120/80, 140/100, 210/120...)
   conclusion     String?   // Xulosa (GODEN V OCHKOX, yaqinni yaxshi kormaslik, A/D nazorat...)
-  status         String    @default("ACTIVE") // EXPIRED (Qizil) | URGENT (Qizil) | VALID (Yashil)
+  /// last examination done (exams are every 6 months)
+  lastExamDate   DateTime? @db.Date
+  /// lastExamDate + 6 months, set by the database (see src/lib/medicalExamStatus.ts)
+  nextExamDate   DateTime? @db.Date
+  /// set by the database from lastExamDate and today (Tashkent):
+  /// GREEN < 4.5 months, YELLOW from 4.5, RED from 5, EXPIRED from 6, NO_DATE without a valid date
+  status         String    @default("NO_DATE")
   isDriver       Boolean   @default(false)
   signature      String?   // Xodim / Haydovchi imzosi
-  nurseSignature String?   @default("Jumanova Ch.E.") // Hamshira imzosi
+  nurseSignature String?   // Hamshira imzosi
   notes          String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

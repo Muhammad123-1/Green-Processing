@@ -1,690 +1,422 @@
 'use client'
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react'
-import {
-  HeartPulse,
-  Truck,
-  Plus,
-  Printer,
-  Download,
-  Calendar,
-  Search,
-  CheckCircle2,
-  AlertTriangle,
-  Clock,
-  User,
-  Activity,
-  Trash2,
-  RefreshCw,
-  ChevronLeft,
-  ChevronRight,
-  ShieldCheck,
-  Save,
-  Building2,
-  Briefcase,
-  Archive,
-  Eye,
-  Filter,
-  Check,
-  X,
-  FileSpreadsheet,
-  AlertOctagon,
-  Utensils,
-  UserCheck
-} from 'lucide-react'
+/**
+ * Medosmotr: every employee is examined every 6 months. The colour of each person is calculated by the
+ * database (GREEN < 4.5 months, YELLOW from 4.5, RED from 5, EXPIRED from 6). Large print, plain layout.
+ */
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import { btn } from '@/components/degustatsiya/journal/JournalPage'
+import { elapsedMonthsDays, medicalExamStatus, addMonthsYmd, type MedicalExamStatus } from '@/lib/medicalExamStatus'
 
 export interface MedicalExamRow {
   id: number
-  orderNumber?: number
+  orderNumber?: number | null
   fullName: string
   department: string
   position: string
   examDate: string
-  parsedDate?: string
-  bloodPressure?: string
-  conclusion?: string
-  status: 'EXPIRED' | 'URGENT' | 'VALID'
+  lastExamDate: string | null
+  nextExamDate: string | null
+  bloodPressure?: string | null
+  conclusion?: string | null
+  status: MedicalExamStatus
   isDriver: boolean
-  signature?: string
-  nurseSignature?: string
-  notes?: string
+  signature?: string | null
+  nurseSignature?: string | null
+  notes?: string | null
+}
+
+const DEPARTMENTS = ['Цех', 'Кухня', 'Логистика', 'АУП и ИТР']
+const CONCLUSIONS = ['Соғлом, рухсат', 'Назоратда', 'Шифокор маслаҳати керак']
+const NURSE_KEY = 'gp_medosmotr_nurse_signature'
+
+const tashkentToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date())
+const day = (iso?: string | null) => (iso ? iso.slice(0, 10) : '')
+const human = (ymd: string) => (ymd ? ymd.split('-').reverse().join('.') : '—')
+
+const inputCls =
+  'w-full min-h-12 px-4 py-2.5 rounded-lg border-2 border-slate-400 bg-white text-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100 dark:bg-slate-950 dark:text-slate-100 dark:border-slate-600'
+
+const TONE: Record<MedicalExamStatus, { bar: string; badge: string }> = {
+  GREEN: { bar: 'border-l-emerald-600', badge: 'bg-emerald-50 text-emerald-900 border-emerald-400' },
+  YELLOW: { bar: 'border-l-amber-400', badge: 'bg-amber-100 text-amber-900 border-amber-400' },
+  RED: { bar: 'border-l-red-600', badge: 'bg-red-50 text-red-800 border-red-400' },
+  EXPIRED: { bar: 'border-l-red-800', badge: 'bg-red-700 text-white border-red-700' },
+  NO_DATE: { bar: 'border-l-slate-400', badge: 'bg-slate-100 text-slate-800 border-slate-400' },
+}
+
+type Form = {
+  id?: number
+  fullName: string
+  department: string
+  position: string
+  isDriver: boolean
+  lastExamDate: string
+  bloodPressure: string
+  conclusion: string
+  signature: string
+  nurseSignature: string
+  notes: string
 }
 
 export default function MedicalExamContent() {
-  const { formatDual, lang } = useLanguage()
+  const { formatDual: t } = useLanguage()
   const [items, setItems] = useState<MedicalExamRow[]>([])
+  const [summary, setSummary] = useState<Record<string, number>>({})
+  const [today, setToday] = useState(tashkentToday)
+  const [filter, setFilter] = useState<'ALL' | 'ATTENTION' | MedicalExamStatus>('ATTENTION')
+  const [department, setDepartment] = useState('ALL')
+  const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<'ALL' | 'RED' | 'Цех' | 'Кухня' | 'Логистика' | 'АУП и ИТР'>('ALL')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [summary, setSummary] = useState({
-    total: 0,
-    expired: 0,
-    urgent: 0,
-    valid: 0,
-    redTotal: 0,
-    driversTotal: 0,
-    driversRed: 0
-  })
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [form, setForm] = useState<Form | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const formRef = useRef<HTMLDivElement>(null)
 
-  // Modal State
-  const [showModal, setShowModal] = useState(false)
-  const [editingItem, setEditingItem] = useState<MedicalExamRow | null>(null)
-  const [formData, setFormData] = useState({
-    fullName: '',
-    department: 'Цех',
-    position: 'Оператор цеха',
-    examDate: new Date().toISOString().slice(0, 10),
-    bloodPressure: '120/80',
-    conclusion: 'Соғлом, рухсат',
-    isDriver: false,
-    signature: '',
-    nurseSignature: 'Жуманова Ч.Э.',
-    notes: ''
-  })
-  const [submitting, setSubmitting] = useState(false)
+  const label: Record<MedicalExamStatus, string> = {
+    GREEN: t('Muddati bor', 'В норме', 'Valid'),
+    YELLOW: t('4.5 oy o‘tdi — tayyorlaning', '4.5 мес — подготовить', '4.5 months — prepare'),
+    RED: t('5 oy o‘tdi — ko‘rikka yuboring', '5 мес — направить', '5 months — send to exam'),
+    EXPIRED: t('Muddati o‘tgan (6 oydan ko‘p)', 'Просрочен (более 6 мес)', 'Overdue (over 6 months)'),
+    NO_DATE: t('Sana yo‘q yoki xato', 'Нет даты', 'No valid date'),
+  }
 
-  const fetchExams = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true)
+    setLoadError(null)
     try {
-      let url = '/api/medosmotr'
-      const params = new URLSearchParams()
-      if (activeTab === 'RED') {
-        params.set('status', 'RED')
-      } else if (activeTab !== 'ALL') {
-        params.set('department', activeTab)
-      }
-      if (searchQuery.trim()) {
-        params.set('search', searchQuery.trim())
-      }
-      if (params.toString()) {
-        url += `?${params.toString()}`
-      }
-
-      const res = await fetch(url)
-      const json = await res.json()
-      if (json.success && Array.isArray(json.items)) {
-        setItems(json.items)
-        if (json.summary) {
-          setSummary(json.summary)
-        }
-      }
-    } catch {
-      toast.error(formatDual("Medosmotr ma'lumotlarini yuklashda xatolik", "Ошибка при загрузке данных медосмотра", "Error loading medical exam data"))
+      const qs = new URLSearchParams({ status: filter, department })
+      if (search.trim()) qs.set('search', search.trim())
+      const res = await fetch(`/api/medosmotr?${qs}`, { cache: 'no-store' })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.success) throw new Error(json.error || 'error')
+      setItems(json.items || [])
+      setSummary(json.summary || {})
+      if (json.today) setToday(json.today)
+    } catch (e: any) {
+      setLoadError(t("Ro'yxatni yuklab bo'lmadi", 'Не удалось загрузить', 'Could not load') + (e?.message && e.message !== 'error' ? `: ${e.message}` : ''))
     } finally {
       setLoading(false)
     }
-  }, [activeTab, searchQuery, formatDual])
+  }, [filter, department, search, t])
 
   useEffect(() => {
-    fetchExams()
-  }, [fetchExams])
+    const h = setTimeout(load, search ? 300 : 0)
+    return () => clearTimeout(h)
+  }, [load, search])
 
-  const handleOpenAdd = () => {
-    setEditingItem(null)
-    setFormData({
-      fullName: '',
-      department: activeTab === 'ALL' || activeTab === 'RED' ? 'Цех' : activeTab,
-      position: 'Оператор цеха',
-      examDate: new Date().toISOString().slice(0, 10),
-      bloodPressure: '120/80',
-      conclusion: 'Соғлом, рухсат',
-      isDriver: activeTab === 'Логистика',
-      signature: '',
-      nurseSignature: 'Жуманова Ч.Э.',
-      notes: ''
-    })
-    setShowModal(true)
-  }
-
-  const handleOpenEdit = (item: MedicalExamRow) => {
-    setEditingItem(item)
-    setFormData({
-      fullName: item.fullName,
-      department: item.department,
-      position: item.position,
-      examDate: item.examDate,
-      bloodPressure: item.bloodPressure || '120/80',
-      conclusion: item.conclusion || 'Соғлом, рухсат',
-      isDriver: item.isDriver,
-      signature: item.signature || '',
-      nurseSignature: item.nurseSignature || 'Жуманова Ч.Э.',
-      notes: item.notes || ''
-    })
-    setShowModal(true)
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!formData.fullName.trim()) {
-      toast.error(formatDual("F.I.O. kiritilishi shart", "Введите Ф.И.О.", "Full name is required"))
-      return
-    }
-
-    setSubmitting(true)
+  const nurse = () => {
     try {
-      const url = '/api/medosmotr'
-      const method = editingItem ? 'PUT' : 'POST'
-      const body = editingItem ? { id: editingItem.id, ...formData } : formData
-
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      })
-      const json = await res.json()
-
-      if (json.success) {
-        toast.success(
-          editingItem
-            ? formatDual("Medosmotr ma'lumoti yangilandi", "Данные медосмотра обновлены", "Medical record updated")
-            : formatDual("Yangi xodim medosmotrga kiritildi", "Сотрудник добавлен на медосмотр", "Employee added to medical registry")
-        )
-        setShowModal(false)
-        fetchExams()
-      } else {
-        toast.error(json.error || "Xatolik yuz berdi")
-      }
+      return localStorage.getItem(NURSE_KEY) || ''
     } catch {
-      toast.error(formatDual("Saqlashda xatolik", "Ошибка при сохранении", "Save error"))
+      return ''
+    }
+  }
+
+  const openNew = () => {
+    setForm({ fullName: '', department: department !== 'ALL' ? department : '', position: '', isDriver: false, lastExamDate: today, bloodPressure: '', conclusion: '', signature: '', nurseSignature: nurse(), notes: '' })
+    setFormError(null)
+    setTimeout(() => formRef.current?.scrollIntoView({ block: 'start' }), 0)
+  }
+
+  /** edit; `examinedToday` starts a new exam: date = today, measurements entered again */
+  const openEdit = (r: MedicalExamRow, examinedToday = false) => {
+    setForm({
+      id: r.id,
+      fullName: r.fullName,
+      department: r.department,
+      position: r.position,
+      isDriver: r.isDriver,
+      lastExamDate: examinedToday ? today : day(r.lastExamDate),
+      bloodPressure: examinedToday ? '' : r.bloodPressure || '',
+      conclusion: examinedToday ? '' : r.conclusion || '',
+      signature: examinedToday ? '' : r.signature || '',
+      nurseSignature: examinedToday ? nurse() || r.nurseSignature || '' : r.nurseSignature || '',
+      notes: r.notes || '',
+    })
+    setFormError(null)
+    setTimeout(() => formRef.current?.scrollIntoView({ block: 'start' }), 0)
+  }
+
+  const save = async () => {
+    if (!form || saving) return
+    for (const [k, name] of [
+      ['fullName', t('F.I.Sh.', 'Ф.И.О.', 'Full name')],
+      ['department', t("Bo'lim", 'Подразделение', 'Department')],
+      ['position', t('Lavozim', 'Должность', 'Position')],
+      ['lastExamDate', t("Ko'rik sanasi", 'Дата осмотра', 'Exam date')],
+    ] as const) {
+      if (!String(form[k] || '').trim()) return setFormError(`${name}: ${t("to'ldirilishi shart", 'обязательно', 'required')}`)
+    }
+    setSaving(true)
+    setFormError(null)
+    try {
+      const { id, ...values } = form
+      const res = await fetch('/api/medosmotr', { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(id ? { id, ...values } : values) })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.success) throw new Error(json.error || t('Saqlashda xatolik', 'Ошибка сохранения', 'Save error'))
+      try {
+        if (form.nurseSignature) localStorage.setItem(NURSE_KEY, form.nurseSignature)
+      } catch {}
+      toast.success(t('Saqlandi', 'Сохранено', 'Saved'))
+      setForm(null)
+      await load()
+    } catch (e: any) {
+      setFormError(e.message)
     } finally {
-      setSubmitting(false)
+      setSaving(false)
     }
   }
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm(formatDual("Haqiqatan ham bu xodimni ro'yxatdan o'chirmoqchimisiz?", "Удалить сотрудника из списка медосмотра?", "Delete this employee from registry?"))) {
-      return
-    }
-    try {
-      const res = await fetch(`/api/medosmotr?id=${id}`, { method: 'DELETE' })
-      if (res.ok) {
-        toast.success(formatDual("O'chirildi", "Удалено", "Deleted"))
-        fetchExams()
-      }
-    } catch {
-      toast.error(formatDual("Xatolik", "Ошибка", "Error"))
-    }
+  const remove = async (r: MedicalExamRow) => {
+    if (!window.confirm(t(`${r.fullName} ro'yxatdan o'chirilsinmi?`, `Удалить ${r.fullName}?`, `Delete ${r.fullName}?`))) return
+    const res = await fetch(`/api/medosmotr?id=${r.id}`, { method: 'DELETE' })
+    if (!res.ok) return toast.error(t("O'chirib bo'lmadi", 'Не удалось удалить', 'Could not delete'))
+    toast.success(t("O'chirildi", 'Удалено', 'Deleted'))
+    await load()
   }
+
+  const attention = (summary.YELLOW || 0) + (summary.RED || 0) + (summary.EXPIRED || 0) + (summary.NO_DATE || 0)
+  const cards: Array<{ key: typeof filter; text: string; n: number; cls: string }> = [
+    { key: 'ATTENTION', text: t("E'tibor kerak", 'Требуют внимания', 'Need attention'), n: attention, cls: 'border-slate-900 dark:border-white' },
+    { key: 'EXPIRED', text: t('Muddati o‘tgan (6 oy)', 'Просрочены', 'Overdue'), n: summary.EXPIRED || 0, cls: 'border-red-800' },
+    { key: 'RED', text: t('Qizil (5 oy)', 'Красные (5 мес)', 'Red (5 mo)'), n: summary.RED || 0, cls: 'border-red-600' },
+    { key: 'YELLOW', text: t('Sariq (4.5 oy)', 'Жёлтые (4.5 мес)', 'Yellow (4.5 mo)'), n: summary.YELLOW || 0, cls: 'border-amber-400' },
+    { key: 'GREEN', text: t('Yashil', 'Зелёные', 'Green'), n: summary.GREEN || 0, cls: 'border-emerald-600' },
+    { key: 'ALL', text: t('Hammasi', 'Все', 'All'), n: summary.total || 0, cls: 'border-slate-300' },
+  ]
+
+  // preview of the colour in the form, same rule as the database
+  const preview = form?.lastExamDate ? medicalExamStatus(form.lastExamDate, today) : null
 
   return (
-    <div className="space-y-6 animate-enter">
-      {/* 1. Header with Title & Stats */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-300 dark:border-dark-750 rounded-3xl p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+    <div className="max-w-5xl mx-auto space-y-5 pb-16 text-lg text-slate-900 dark:text-slate-100">
+      <div className="no-print space-y-5">
         <div>
-          <div className="flex flex-wrap items-center gap-2 mb-2">
-            <span className="px-2.5 py-1 text-xs font-black uppercase tracking-wider rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 flex items-center gap-1.5">
-              <HeartPulse size={14} className="text-rose-600 animate-pulse" />
-              Tibbiy Ko'rik & SanPiN Nazorati
-            </span>
-            <span className="px-2.5 py-1 text-xs font-bold rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20">
-              ООО "GREEN PROCESSING"
-            </span>
-          </div>
-
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-            СПИСОК РАБОТНИКОВ НА МЕДИЦИНСКИЙ ОСМОТР
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            {formatDual(
-              "Sex, Oshxona, Haydovchilar (Logistika) hamda AUP va ITR xodimlarining majburiy tibbiy ko'rik muddatlari va salomatlik monitoringi",
-              "График обязательного периодического медицинского осмотра персонала производства, кухни, водителей и АУП",
-              "Mandatory periodic medical examination and arterial blood pressure registry for factory staff and drivers"
+          <h1 className="text-3xl font-bold">{t("Xodimlarning tibbiy ko'rigi", 'Медосмотр сотрудников', 'Staff medical exams')}</h1>
+          <p className="mt-1 text-slate-600 dark:text-slate-400">
+            {t(
+              "Har 6 oyda bir marta. 4.5 oy o'tganda sariq, 5 oy o'tganda qizil bo'ladi.",
+              'Раз в 6 месяцев. Через 4.5 месяца — жёлтый, через 5 — красный.',
+              'Every 6 months. Yellow after 4.5 months, red after 5.'
             )}
           </p>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5 no-print">
-          <button
-            type="button"
-            onClick={handleOpenAdd}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-black text-xs sm:text-sm shadow-md shadow-blue-600/25 transition cursor-pointer"
-          >
-            <Plus size={16} />
-            <span>{formatDual("Xodim qo'shish", "Добавить работника", "Add Employee")}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-slate-300 dark:border-dark-700 bg-white dark:bg-dark-850 hover:bg-slate-50 dark:hover:bg-dark-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold transition cursor-pointer shadow-2xs"
-          >
-            <Printer size={16} />
-            <span>{formatDual("Chop etish", "Печать", "Print")}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. Top KPI Cards including Urgent Red Count */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        {/* Total */}
-        <div className="bg-white dark:bg-dark-900 border border-slate-300 dark:border-dark-750 p-4 rounded-2xl shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Jami xodimlar</span>
-            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-dark-800 text-slate-700 dark:text-slate-300 flex items-center justify-center font-bold">
-              <User size={16} />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white font-mono">{summary.total}</div>
-          <span className="text-[11px] text-slate-400">Barcha bo'limlar bo'yicha</span>
-        </div>
-
-        {/* RED ALERT: Expired or Approaching */}
-        <div
-          onClick={() => setActiveTab('RED')}
-          className="bg-rose-50 dark:bg-rose-950/25 border-2 border-rose-500/50 hover:border-rose-500 p-4 rounded-2xl shadow-xs cursor-pointer transition"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-black text-rose-700 dark:text-rose-400 uppercase tracking-tight flex items-center gap-1">
-              <AlertOctagon size={14} className="text-rose-600 animate-bounce" /> Qizil Ro'yxat (Muddati kelgan)
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-bold shadow-xs">
-              {summary.redTotal}
-            </div>
-          </div>
-          <div className="text-2xl font-black text-rose-700 dark:text-rose-400 font-mono">
-            {summary.redTotal} <span className="text-xs font-normal">nafar</span>
-          </div>
-          <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
-            {summary.expired} ta o'tgan / {summary.urgent} ta yaqinlashgan yoki yuqori A/D
-          </span>
-        </div>
-
-        {/* Valid Green */}
-        <div className="bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-300 dark:border-emerald-800 p-4 rounded-2xl shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-emerald-800 dark:text-emerald-400">Amalda (Ruxsat)</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold">
-              <CheckCircle2 size={16} />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-emerald-800 dark:text-emerald-300 font-mono">{summary.valid}</div>
-          <span className="text-[11px] text-emerald-600 dark:text-emerald-400">Ko'rik muddati standartda</span>
-        </div>
-
-        {/* Drivers Fleet */}
-        <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-300 dark:border-blue-800 p-4 rounded-2xl shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-blue-800 dark:text-blue-400">Haydovchilar (Logistika)</span>
-            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold">
-              <Truck size={16} />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-blue-800 dark:text-blue-300 font-mono">
-            {summary.driversTotal} <span className="text-xs font-normal">({summary.driversRed} qizil)</span>
-          </div>
-          <span className="text-[11px] text-blue-600 dark:text-blue-400">Kunlik reys oldi nazoratida</span>
-        </div>
-      </div>
-
-      {/* 3. Category Tabs & Search Bar */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-300 dark:border-dark-750 rounded-2xl p-3 shadow-xs flex flex-wrap items-center justify-between gap-3 no-print">
-        {/* Department Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: 'ALL' as const, label: 'Barchasi (82)', icon: User },
-            { id: 'RED' as const, label: `⚠️ Qizil Ro'yxat (${summary.redTotal})`, icon: AlertOctagon, isRed: true },
-            { id: 'Цех' as const, label: 'Цех (35)', icon: Building2 },
-            { id: 'Кухня' as const, label: 'Кухня (10)', icon: Utensils },
-            { id: 'Логистика' as const, label: 'Водители (30)', icon: Truck },
-            { id: 'АУП и ИТР' as const, label: 'АУП и ИТР (7)', icon: Briefcase }
-          ].map(tab => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          {cards.map((c) => (
             <button
-              key={tab.id}
+              key={c.key}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                activeTab === tab.id
-                  ? tab.isRed
-                    ? 'bg-rose-600 text-white shadow-sm'
-                    : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm'
-                  : tab.isRed
-                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 hover:bg-rose-200'
-                  : 'bg-slate-100 dark:bg-dark-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
-              }`}
+              aria-pressed={filter === c.key}
+              onClick={() => setFilter(c.key)}
+              className={`text-left rounded-lg border-2 border-l-8 p-3 bg-white dark:bg-slate-900 cursor-pointer ${c.cls} ${filter === c.key ? 'ring-4 ring-slate-300 dark:ring-slate-600' : ''}`}
             >
-              <tab.icon size={13} />
-              <span>{tab.label}</span>
+              <div className="text-3xl font-bold">{c.n}</div>
+              <div className="text-base">{c.text}</div>
             </button>
           ))}
         </div>
 
-        {/* Search */}
-        <div className="flex items-center gap-2 bg-slate-100 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 px-3 py-1.5 rounded-xl text-xs w-full sm:w-72">
-          <Search size={14} className="text-slate-400" />
-          <input
-            type="text"
-            placeholder={formatDual("F.I.O. yoki lavozim qidirish...", "Поиск по Ф.И.О. или должности...", "Search by name or position...")}
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="!bg-transparent bg-transparent outline-none text-slate-900 dark:text-white w-full placeholder:text-slate-400"
-          />
+        <div className="flex flex-wrap gap-2">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Ism bo‘yicha qidirish', 'Поиск по имени', 'Search by name')} className={`${inputCls.replace('w-full ', '')} flex-1 min-w-[14rem]`} />
+          <select value={department} onChange={(e) => setDepartment(e.target.value)} className={inputCls.replace('w-full ', 'w-auto ')} aria-label="Bo'lim">
+            <option value="ALL">{t("Barcha bo'limlar", 'Все подразделения', 'All departments')}</option>
+            {DEPARTMENTS.map((d) => (
+              <option key={d}>{d}</option>
+            ))}
+          </select>
+          <button type="button" className={btn.primary} onClick={openNew}>
+            + {t("Xodim qo'shish", 'Добавить сотрудника', 'Add employee')}
+          </button>
+          <button type="button" className={btn.secondary} onClick={() => window.print()} disabled={!items.length}>
+            {t('Chop etish', 'Печать', 'Print')}
+          </button>
         </div>
-      </div>
 
-      {/* 4. Official Medical Examination Table */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-300 dark:border-dark-750 rounded-3xl overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-slate-100 dark:bg-dark-800 text-slate-800 dark:text-slate-200 font-bold border-b border-slate-300 dark:border-dark-700 uppercase tracking-tight text-[11px]">
-              <tr>
-                <th className="p-3 text-center border-r border-slate-300 dark:border-dark-700 w-12">№ п/п</th>
-                <th className="p-3 border-r border-slate-300 dark:border-dark-700 min-w-[220px]">Ф.И.О. Работника</th>
-                <th className="p-3 border-r border-slate-300 dark:border-dark-700 min-w-[120px]">Бўлинма (Цех/Отдел)</th>
-                <th className="p-3 border-r border-slate-300 dark:border-dark-700 min-w-[140px]">Должность</th>
-                <th className="p-3 border-r border-slate-300 dark:border-dark-700 min-w-[130px] text-center">
-                  Медосмотр муддати
-                </th>
-                <th className="p-3 border-r border-slate-300 dark:border-dark-700 min-w-[90px] text-center">А/Д</th>
-                <th className="p-3 border-r border-slate-300 dark:border-dark-700 min-w-[180px]">Хулоса / Ҳолати</th>
-                <th className="p-3 border-r border-slate-300 dark:border-dark-700 min-w-[120px] text-center">Ҳолати</th>
-                <th className="p-3 border-r border-slate-300 dark:border-dark-700 min-w-[130px]">Ҳамшира имзоси</th>
-                <th className="p-3 text-center w-20 no-print">Amallar</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-dark-800">
-              {loading ? (
-                <tr>
-                  <td colSpan={10} className="p-10 text-center text-slate-500">
-                    <RefreshCw size={20} className="animate-spin inline mr-2 text-rose-500" />
-                    {formatDual("Medosmotr ma'lumotlari yuklanmoqda...", "Загрузка журнала...", "Loading registry...")}
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="p-10 text-center text-slate-500">
-                    {formatDual("Xodimlar topilmadi", "Работники не найдены", "No employees found")}
-                  </td>
-                </tr>
-              ) : (
-                items.map((row, idx) => {
-                  const isRed = row.status === 'EXPIRED' || row.status === 'URGENT'
-                  return (
-                    <tr
-                      key={row.id}
-                      className={`transition ${
-                        isRed
-                          ? 'bg-rose-50/70 hover:bg-rose-100/70 dark:bg-rose-950/20 dark:hover:bg-rose-950/30 border-l-4 border-l-rose-600'
-                          : 'hover:bg-slate-50 dark:hover:bg-dark-800/40'
-                      }`}
-                    >
-                      {/* № */}
-                      <td className="p-3 text-center font-mono font-bold text-slate-500 border-r border-slate-200 dark:border-dark-800">
-                        {idx + 1}
-                      </td>
-
-                      {/* Full Name */}
-                      <td className="p-3 border-r border-slate-200 dark:border-dark-800">
-                        <div className="flex items-center gap-2">
-                          {isRed && (
-                            <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping inline-block shrink-0" title="Muddati yaqinlashgan/o'tgan!" />
-                          )}
-                          <span className={`font-bold ${isRed ? 'text-rose-900 dark:text-rose-200' : 'text-slate-900 dark:text-white'}`}>
-                            {row.fullName}
-                          </span>
-                        </div>
-                        {row.isDriver && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 dark:text-blue-400 mt-0.5">
-                            <Truck size={10} /> Ҳайдовчи (Рейс олди кўрик)
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Department */}
-                      <td className="p-3 border-r border-slate-200 dark:border-dark-800">
-                        <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 dark:bg-dark-800 text-slate-700 dark:text-slate-300">
-                          {row.department}
-                        </span>
-                      </td>
-
-                      {/* Position */}
-                      <td className="p-3 border-r border-slate-200 dark:border-dark-800 font-medium text-slate-700 dark:text-slate-300">
-                        {row.position}
-                      </td>
-
-                      {/* Exam Date */}
-                      <td className="p-3 border-r border-slate-200 dark:border-dark-800 text-center font-mono font-bold">
-                        <span
-                          className={`px-2 py-1 rounded-md text-[11px] inline-block ${
-                            isRed
-                              ? 'bg-rose-600 text-white shadow-xs'
-                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                          }`}
-                        >
-                          {row.examDate}
-                        </span>
-                      </td>
-
-                      {/* Blood Pressure */}
-                      <td className="p-3 border-r border-slate-200 dark:border-dark-800 text-center font-mono font-bold">
-                        <span
-                          className={`px-1.5 py-0.5 rounded ${
-                            row.bloodPressure && (parseInt(row.bloodPressure) >= 140 || parseInt(row.bloodPressure.split('/')[1] || '0') >= 95)
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 font-black'
-                              : 'text-slate-800 dark:text-slate-200'
-                          }`}
-                        >
-                          {row.bloodPressure || '—'}
-                        </span>
-                      </td>
-
-                      {/* Conclusion */}
-                      <td className="p-3 border-r border-slate-200 dark:border-dark-800">
-                        {row.conclusion ? (
-                          <span className={`font-semibold ${row.conclusion.includes('ГОДЕН В ОЧКАХ') ? 'text-amber-700 dark:text-amber-400 font-bold' : isRed ? 'text-rose-700 dark:text-rose-300' : 'text-slate-700 dark:text-slate-300'}`}>
-                            {row.conclusion}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">Соғлом, рухсат</span>
-                        )}
-                      </td>
-
-                      {/* Status Badge */}
-                      <td className="p-3 border-r border-slate-200 dark:border-dark-800 text-center">
-                        {row.status === 'EXPIRED' ? (
-                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-rose-600 text-white shadow-2xs">
-                            Муддати ўтган
-                          </span>
-                        ) : row.status === 'URGENT' ? (
-                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-500 text-white shadow-2xs">
-                            Яқинлашган
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                            Амалда
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Nurse Signature */}
-                      <td className="p-3 border-r border-slate-200 dark:border-dark-800 font-serif italic text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span>{row.nurseSignature || 'Жуманова Ч.Э.'}</span>
-                          <span className="text-[9px] bg-slate-200 dark:bg-dark-750 px-1 py-0.5 rounded text-slate-500 font-sans not-italic font-bold">
-                            ✓ Имзо
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="p-3 text-center no-print">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(row)}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-dark-750 rounded-lg transition cursor-pointer"
-                            title={formatDual("Tahrirlash / Ko'rik kiritish", "Редактировать / Внести осмотр", "Edit")}
-                          >
-                            <UserCheck size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(row.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-dark-750 rounded-lg transition cursor-pointer"
-                            title={formatDual("O'chirish", "Удалить", "Delete")}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* 5. Add / Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-enter no-print">
-          <div className="bg-white dark:bg-dark-900 border border-slate-300 dark:border-dark-750 rounded-3xl shadow-2xl p-6 max-w-lg w-full">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-dark-750 mb-4">
-              <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <HeartPulse size={18} className="text-rose-600" />
-                {editingItem ? formatDual("Medosmotrni tahrirlash", "Редактирование медосмотра", "Edit Medical Exam") : formatDual("Yangi xodim qo'shish", "Новый работник на медосмотр", "Add Employee to Medical Exam")}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg cursor-pointer"
-              >
-                <X size={18} />
+        {form && (
+          <div ref={formRef} className="rounded-lg border-2 border-emerald-700 bg-white dark:bg-slate-900 p-5 space-y-5 scroll-mt-4">
+            <h2 className="text-2xl font-bold">{form.id ? t("Ko'rik ma'lumoti", 'Данные осмотра', 'Exam record') : t('Yangi xodim', 'Новый сотрудник', 'New employee')}</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <Field label={t('F.I.Sh.', 'Ф.И.О.', 'Full name')} required wide>
+                <input className={inputCls} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+              </Field>
+              <Field label={t("Bo'lim", 'Подразделение', 'Department')} required>
+                <select className={inputCls} value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })}>
+                  <option value="">—</option>
+                  {[...new Set([...DEPARTMENTS, form.department].filter(Boolean))].map((d) => (
+                    <option key={d}>{d}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t('Lavozim', 'Должность', 'Position')} required>
+                <input className={inputCls} value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} />
+              </Field>
+              <Field label={t("Oxirgi ko'rik sanasi", 'Дата последнего осмотра', 'Last exam date')} required>
+                <input type="date" max={today} className={inputCls} value={form.lastExamDate} onChange={(e) => setForm({ ...form, lastExamDate: e.target.value })} />
+                {preview && preview !== 'NO_DATE' && (
+                  <p className="mt-1.5 text-base">
+                    {t('Keyingi ko‘rik', 'Следующий осмотр', 'Next exam')}: <b>{human(addMonthsYmd(form.lastExamDate, 6))}</b> · <StatusBadge status={preview} text={label[preview]} />
+                  </p>
+                )}
+              </Field>
+              <Field label={t('Arterial bosim', 'Давление', 'Blood pressure')}>
+                <input className={inputCls} placeholder="120/80" value={form.bloodPressure} onChange={(e) => setForm({ ...form, bloodPressure: e.target.value })} />
+              </Field>
+              <Field label={t('Xulosa', 'Заключение', 'Conclusion')} wide>
+                <input className={inputCls} value={form.conclusion} onChange={(e) => setForm({ ...form, conclusion: e.target.value })} />
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {CONCLUSIONS.map((c) => (
+                    <button key={c} type="button" onClick={() => setForm({ ...form, conclusion: c })} className="px-3 py-2 rounded-md border border-slate-300 bg-slate-50 text-base hover:bg-slate-100 cursor-pointer dark:bg-slate-800 dark:border-slate-600">
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              <Field label={t('Haydovchi', 'Водитель', 'Driver')}>
+                <label className="flex items-center gap-3 min-h-12 text-lg cursor-pointer">
+                  <input type="checkbox" className="w-6 h-6" checked={form.isDriver} onChange={(e) => setForm({ ...form, isDriver: e.target.checked })} />
+                  {t('Ha, haydovchi', 'Да, водитель', 'Yes, a driver')}
+                </label>
+              </Field>
+              <Field label={t('Hamshira imzosi', 'Подпись медсестры', 'Nurse signature')}>
+                <input className={inputCls} value={form.nurseSignature} onChange={(e) => setForm({ ...form, nurseSignature: e.target.value })} />
+              </Field>
+              <Field label={t('Xodim imzosi', 'Подпись сотрудника', 'Employee signature')}>
+                <input className={inputCls} value={form.signature} onChange={(e) => setForm({ ...form, signature: e.target.value })} />
+              </Field>
+              <Field label={t('Izoh', 'Примечание', 'Notes')} wide>
+                <textarea rows={2} className={inputCls} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              </Field>
+            </div>
+            {formError && <p role="alert" className="rounded-lg border-2 border-red-300 bg-red-50 p-4 text-lg font-semibold text-red-800">{formError}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={btn.primary} onClick={save} disabled={saving}>
+                {saving ? t('Saqlanmoqda…', 'Сохранение…', 'Saving…') : t('Saqlash', 'Сохранить', 'Save')}
+              </button>
+              <button type="button" className={btn.secondary} onClick={() => setForm(null)} disabled={saving}>
+                {t('Bekor qilish', 'Отмена', 'Cancel')}
               </button>
             </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Ф.И.О. Работника *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.fullName}
-                  onChange={e => setFormData(p => ({ ...p, fullName: e.target.value }))}
-                  placeholder="Аралбаев Жавохир Шухрат ули"
-                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white font-bold outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Бўлинма (Цех/Отдел)
-                  </label>
-                  <select
-                    value={formData.department}
-                    onChange={e => {
-                      const dept = e.target.value
-                      setFormData(p => ({
-                        ...p,
-                        department: dept,
-                        isDriver: dept === 'Логистика'
-                      }))
-                    }}
-                    className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white font-bold outline-none"
-                  >
-                    <option value="Цех">Цех (Производство)</option>
-                    <option value="Кухня">Кухня (Ошхона)</option>
-                    <option value="Логистика">Логистика (Водители)</option>
-                    <option value="АУП и ИТР">АУП и ИТР (Администрация)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Должность
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.position}
-                    onChange={e => setFormData(p => ({ ...p, position: e.target.value }))}
-                    placeholder="грузчик, оператор цеха, водитель..."
-                    className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white font-bold outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Медосмотр муддати (Сана) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.examDate}
-                    onChange={e => setFormData(p => ({ ...p, examDate: e.target.value }))}
-                    placeholder="13.11.2026г yoki YYYY-MM-DD"
-                    className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white font-mono font-bold outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    А/Д (Артериал босим)
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.bloodPressure}
-                    onChange={e => setFormData(p => ({ ...p, bloodPressure: e.target.value }))}
-                    placeholder="120/80"
-                    className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white font-mono font-bold outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Хулоса / Кўрик ҳолати
-                </label>
-                <input
-                  type="text"
-                  value={formData.conclusion}
-                  onChange={e => setFormData(p => ({ ...p, conclusion: e.target.value }))}
-                  placeholder="ГОДЕН В ОЧКАХ, Соғлом рухсат..."
-                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white font-bold outline-none"
-                />
-              </div>
-
-              <div className="flex items-center gap-2 pt-2">
-                <input
-                  type="checkbox"
-                  id="isDriverCb"
-                  checked={formData.isDriver}
-                  onChange={e => setFormData(p => ({ ...p, isDriver: e.target.checked }))}
-                  className="w-4 h-4 rounded text-blue-600 cursor-pointer"
-                />
-                <label htmlFor="isDriverCb" className="font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
-                  Ҳайдовчилар паркига тегишли (Кунлик рейс олди назорати учун)
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-dark-750">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 font-bold transition cursor-pointer"
-                >
-                  Bekor qilish
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black shadow-md shadow-blue-600/25 transition cursor-pointer"
-                >
-                  {submitting ? "Saqlanmoqda..." : "Saqlash"}
-                </button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
+        )}
+
+        <section aria-live="polite" className="space-y-3">
+          {loading && <p className="text-slate-600">{t('Yuklanmoqda…', 'Загрузка…', 'Loading…')}</p>}
+          {loadError && (
+            <div role="alert" className="rounded-lg border-2 border-red-300 bg-red-50 p-4 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-red-800">{loadError}</span>
+              <button type="button" className={btn.secondary} onClick={load}>{t('Qayta urinish', 'Повторить', 'Retry')}</button>
+            </div>
+          )}
+          {!loading && !loadError && items.length === 0 && (
+            <p className="rounded-lg border-2 border-dashed border-slate-300 p-6 text-center text-slate-600">{t("Bu ro'yxatda hech kim yo'q", 'Список пуст', 'Nobody in this list')}</p>
+          )}
+          {items.map((r) => {
+            const last = day(r.lastExamDate)
+            const el = last ? elapsedMonthsDays(last, today) : null
+            return (
+              <article key={r.id} className={`rounded-lg border-2 border-l-8 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 ${TONE[r.status]?.bar || ''}`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-xl font-bold">{r.fullName}</h3>
+                    <p className="text-slate-600 dark:text-slate-400">
+                      {r.department} · {r.position}
+                      {r.isDriver ? ` · ${t('haydovchi', 'водитель', 'driver')}` : ''}
+                    </p>
+                  </div>
+                  <StatusBadge status={r.status} text={label[r.status] || r.status} />
+                </div>
+                <dl className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-2">
+                  <div>
+                    <dt className="text-base text-slate-600 dark:text-slate-400">{t("Oxirgi ko'rik", 'Последний осмотр', 'Last exam')}</dt>
+                    <dd>{last ? human(last) : `— (${r.examDate})`}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-base text-slate-600 dark:text-slate-400">{t("O'tgan vaqt", 'Прошло', 'Elapsed')}</dt>
+                    <dd>{el ? `${el.months} ${t('oy', 'мес', 'mo')} ${el.days} ${t('kun', 'дн', 'd')}` : '—'}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-base text-slate-600 dark:text-slate-400">{t("Keyingi ko'rik", 'Следующий осмотр', 'Next exam')}</dt>
+                    <dd className="font-semibold">{r.nextExamDate ? human(day(r.nextExamDate)) : '—'}</dd>
+                  </div>
+                  {r.bloodPressure && (
+                    <div>
+                      <dt className="text-base text-slate-600 dark:text-slate-400">{t('Bosim', 'Давление', 'Pressure')}</dt>
+                      <dd>{r.bloodPressure}</dd>
+                    </div>
+                  )}
+                  {r.conclusion && (
+                    <div className="sm:col-span-2">
+                      <dt className="text-base text-slate-600 dark:text-slate-400">{t('Xulosa', 'Заключение', 'Conclusion')}</dt>
+                      <dd>{r.conclusion}</dd>
+                    </div>
+                  )}
+                </dl>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" className={btn.primary} onClick={() => openEdit(r, true)}>
+                    {t("Bugun ko'rikdan o'tdi", 'Прошёл осмотр сегодня', 'Examined today')}
+                  </button>
+                  <button type="button" className={btn.secondary} onClick={() => openEdit(r)}>
+                    {t('Tahrirlash', 'Изменить', 'Edit')}
+                  </button>
+                  <button type="button" className={btn.danger} onClick={() => remove(r)}>
+                    {t("O'chirish", 'Удалить', 'Delete')}
+                  </button>
+                </div>
+              </article>
+            )
+          })}
+        </section>
+      </div>
+
+      <div className="hidden print:block text-black text-[10pt]">
+        <h1 className="text-center text-[14pt] font-bold">Ходимларни даврий тиббий кўрикдан ўтказиш рўйхати</h1>
+        <p className="text-center mb-3">{human(today)}</p>
+        <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              {['№', 'Ф.И.Ш.', 'Бўлинма', 'Лавозим', 'Охирги кўрик', 'Кейинги кўрик', 'А/Б', 'Хулоса', 'Ҳолат'].map((h) => (
+                <th key={h} className="border border-black p-1 text-left">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((r, i) => (
+              <tr key={r.id}>
+                <td className="border border-black p-1">{i + 1}</td>
+                <td className="border border-black p-1">{r.fullName}</td>
+                <td className="border border-black p-1">{r.department}</td>
+                <td className="border border-black p-1">{r.position}</td>
+                <td className="border border-black p-1">{human(day(r.lastExamDate))}</td>
+                <td className="border border-black p-1">{human(day(r.nextExamDate))}</td>
+                <td className="border border-black p-1">{r.bloodPressure || ''}</td>
+                <td className="border border-black p-1">{r.conclusion || ''}</td>
+                <td className="border border-black p-1">{label[r.status]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
+}
+
+function Field({ label, required, wide, children }: { label: string; required?: boolean; wide?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={wide ? 'sm:col-span-2' : ''}>
+      <div className="text-base font-semibold mb-1.5">
+        {label}
+        {required && <span className="text-red-700"> *</span>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function StatusBadge({ status, text }: { status: MedicalExamStatus; text: string }) {
+  return <span className={`inline-block px-3 py-1 rounded-md border text-base font-semibold ${TONE[status]?.badge || ''}`}>{text}</span>
 }
