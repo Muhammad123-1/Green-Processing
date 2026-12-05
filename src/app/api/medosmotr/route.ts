@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getSession } from '@/app/actions/auth'
+import { canUseMedicalExams } from '@/lib/sanpinJournals'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 
 function parseDateStr(str?: string | null): Date | null {
   if (!str) return null
@@ -39,6 +42,10 @@ function calculateStatus(dateStr?: string | null, bloodPressure?: string | null)
 
 export async function GET(req: NextRequest) {
   try {
+    // the API is outside the page middleware: check the session here
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canUseMedicalExams(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     const { searchParams } = new URL(req.url)
     const department = searchParams.get('department')?.trim()
     const isDriverParam = searchParams.get('isDriver')
@@ -108,12 +115,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, items: filtered, summary })
   } catch (error: any) {
     console.error('Error fetching medical exams:', error)
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    return serverErrorResponse(error, 'SanPiN journal error', 'Xatolik yuz berdi')
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    // the API is outside the page middleware: check the session here
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canUseMedicalExams(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     const body = await req.json()
     const {
       fullName,
@@ -160,12 +171,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, record })
   } catch (error: any) {
     console.error('Error creating medical exam:', error)
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    return serverErrorResponse(error, 'SanPiN journal error', 'Xatolik yuz berdi')
   }
 }
 
 export async function PUT(req: NextRequest) {
   try {
+    // the API is outside the page middleware: check the session here
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canUseMedicalExams(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     const body = await req.json()
     const { id, ...data } = body
 
@@ -189,12 +204,16 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ success: true, record })
   } catch (error: any) {
     console.error('Error updating medical exam:', error)
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    return serverErrorResponse(error, 'SanPiN journal error', 'Xatolik yuz berdi')
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
+    // the API is outside the page middleware: check the session here
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canUseMedicalExams(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     const { searchParams } = new URL(req.url)
     const id = searchParams.get('id')
 
@@ -209,6 +228,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('Error deleting medical exam:', error)
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    return serverErrorResponse(error, 'SanPiN journal error', 'Xatolik yuz berdi')
   }
 }

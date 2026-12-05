@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test:all": "tsx --test scripts/integrity-and-documents.test.ts scripts/supply-module.test.ts scripts/director-requirements.test.ts scripts/inventory-report.test.ts scripts/inventory-phase3.test.ts scripts/inventory-phase4.test.ts scripts/session-token.test.ts scripts/product-tier.test.ts scripts/production-real-data.test.ts scripts/shop-report-auto.test.ts scripts/product-dedup.test.ts scripts/product-stock.test.ts scripts/client-cache.test.ts scripts/director-metrics.test.ts scripts/supply-audit.test.ts",
+    "test:all": "tsx --test scripts/integrity-and-documents.test.ts scripts/supply-module.test.ts scripts/director-requirements.test.ts scripts/inventory-report.test.ts scripts/inventory-phase3.test.ts scripts/inventory-phase4.test.ts scripts/session-token.test.ts scripts/product-tier.test.ts scripts/production-real-data.test.ts scripts/shop-report-auto.test.ts scripts/product-dedup.test.ts scripts/product-stock.test.ts scripts/client-cache.test.ts scripts/director-metrics.test.ts scripts/supply-audit.test.ts scripts/sanpin-journals.test.ts",
     "cache:routes": "tsx scripts/generate-client-cache-routes.ts",
     "quality-gate": "npm run typecheck && npm run test:all && npm run build",
     "audit:integrity": "tsx scripts/audit-duplicates-and-integrity.ts",

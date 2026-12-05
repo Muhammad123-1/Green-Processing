@@ -1665,3 +1665,54 @@ model DegustationChecklist {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @default(now())
 }
+
+// -----------------------------------------------------------------------------
+// BIRINCHI TIBBIY YORDAM JURNALI (Degustatsiya / SanPiN bo'limi)
+// Was kept only in the browser's localStorage; now stored here.
+// -----------------------------------------------------------------------------
+model FirstAidLog {
+  id                Int      @id @default(autoincrement())
+  date              String   // YYYY-MM-DD (Tashkent)
+  orderNumber       Int      // № within the day
+  time              String   // HH:MM
+  employeeName      String   // Xodimning F.I.Sh.
+  position          String?
+  department        String?
+  complaint         String   @db.Text // Murojaat sababi / shikoyat
+  nurseInspection   String   @db.Text // Hamshira ko'rigi (A/B, puls, harorat) — as measured
+  aidProvided       String   @db.Text // Ko'rsatilgan yordam
+  referralOrRelease String   @db.Text // Ishga ruxsat / ishdan ozod / shifoxonaga yuborildi
+  nurseSignature    String?
+  employeeSignature String?
+  createdById       Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([date])
+}
+
+// -----------------------------------------------------------------------------
+// HAYDOVCHILARNING REYS OLDI TIBBIY KO'RIGI (kunlik)
+// Was kept only in the browser's localStorage; now stored here.
+// -----------------------------------------------------------------------------
+model DriverTripExam {
+  id              Int      @id @default(autoincrement())
+  date            String   // YYYY-MM-DD (Tashkent)
+  orderNumber     Int
+  driverName      String
+  complaints      String   // Shikoyatlari ("yo'q" must be written by the nurse)
+  pulse           String   // Tomir urishi
+  bodyTemp        String   // Tana harorati
+  bloodPressure   String   // Arterial bosim
+  breathAlcohol   String   // NOT_DETECTED | DETECTED
+  result          String   // ALLOWED | NOT_ALLOWED
+  resultNote      String?
+  driverSignature String?
+  nurseSignature  String?
+  createdById     Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([date])
+  @@index([driverName])
+}

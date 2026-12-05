@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getSession } from '@/app/actions/auth'
+import { canUseKitchenJournals } from '@/lib/sanpinJournals'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import ExcelJS from 'exceljs'
 
 export async function GET(req: NextRequest) {
   try {
+    // the API is outside the page middleware: check the session here
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canUseKitchenJournals(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     const { searchParams } = new URL(req.url)
     const date = searchParams.get('date')?.trim()
 
@@ -145,6 +152,6 @@ export async function GET(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error exporting brakerage excel:', error)
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    return serverErrorResponse(error, 'SanPiN journal error', 'Xatolik yuz berdi')
   }
 }

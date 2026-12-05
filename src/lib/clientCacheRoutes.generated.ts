@@ -43,8 +43,6 @@ export const CLIENT_CACHE_ROUTES: ClientCacheRoute[] = [
   { url: "/api/inspector/process-logs", pattern: /^\/api\/inspector\/process-logs\/?$/, domains: ["director","inspections","operations","production","products","settings"] },
   { url: "/api/inspector/receiving-logs", pattern: /^\/api\/inspector\/receiving-logs\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/inspector/temperature-logs", pattern: /^\/api\/inspector\/temperature-logs\/?$/, domains: ["director","operations","production","products","settings","warehouse"] },
-  { url: "/api/kitchen/brakerage", pattern: /^\/api\/kitchen\/brakerage\/?$/, domains: ["director","operations","production","products","settings"] },
-  { url: "/api/kitchen/daily-sample", pattern: /^\/api\/kitchen\/daily-sample\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/kitchen/dashboard", pattern: /^\/api\/kitchen\/dashboard\/?$/, domains: ["director","operations","production","products","settings","warehouse"] },
   { url: "/api/kitchen/feedback", pattern: /^\/api\/kitchen\/feedback\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/kitchen/meal-logs", pattern: /^\/api\/kitchen\/meal-logs\/?$/, domains: ["director","operations","production","products","settings"] },
@@ -137,8 +135,16 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
     "reason": "file system in src\\app\\api\\director\\notes\\route.ts"
   },
   {
+    "url": "/api/drivers-medical",
+    "reason": "dynamic model access in src\\lib\\sanpinJournalRoute.ts"
+  },
+  {
     "url": "/api/finance",
     "reason": "GET handler writes to the database"
+  },
+  {
+    "url": "/api/first-aid",
+    "reason": "dynamic model access in src\\lib\\sanpinJournalRoute.ts"
   },
   {
     "url": "/api/hr",
@@ -161,8 +167,16 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
     "reason": "always excluded (live/file/auth)"
   },
   {
+    "url": "/api/kitchen/brakerage",
+    "reason": "dynamic model access in src\\lib\\sanpinJournalRoute.ts"
+  },
+  {
     "url": "/api/kitchen/brakerage/export",
     "reason": "always excluded (live/file/auth)"
+  },
+  {
+    "url": "/api/kitchen/daily-sample",
+    "reason": "dynamic model access in src\\lib\\sanpinJournalRoute.ts"
   },
   {
     "url": "/api/kitchen/tasks/export",
