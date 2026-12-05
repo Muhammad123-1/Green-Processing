@@ -36,7 +36,6 @@ import { Archive,
   ArrowUpRight,
   ArrowDownLeft,
   Boxes,
-  AlertTriangle,
   HelpCircle,
   Target
  } from 'lucide-react'
@@ -109,7 +108,6 @@ const navSections = [
       { key: 'sales', href: '/sales', icon: ShoppingCart, roles: ['ADMIN', 'SALES'] },
       { key: 'supply', href: '/supply', icon: Package, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE', 'QUALITY_CONTROL', 'ACCOUNTING'] },
       { key: 'orders', href: '/orders', icon: ShoppingCart, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE'] },
-      { key: 'supplyShortages', href: '/supply/shortages', icon: AlertTriangle, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY'] },
       { key: 'supplierDebts', href: '/supplier-debts', icon: DollarSign, roles: ['ADMIN', 'SUPPLY', 'ACCOUNTING'] },
       { key: 'suppliers', href: '/suppliers', icon: Truck, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'SUPPLY'] },
     ]
@@ -582,7 +580,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
               } else if (['/inspector', '/shop-report', '/production/journals', '/production/daily-checklist'].some((p) => pathname.startsWith(p))) {
                 directorAllowedKeys.push('inspector', 'shopReport', 'productionJournals', 'dailyChecklist')
               } else if (['/supply', '/orders', '/suppliers', '/supplier-debts', '/sales', '/monitoring'].some((p) => pathname.startsWith(p))) {
-                directorAllowedKeys.push('supply', 'orders', 'supplyShortages', 'supplierDebts', 'suppliers', 'sales', 'monitoring')
+                directorAllowedKeys.push('supply', 'orders', 'supplierDebts', 'suppliers', 'sales', 'monitoring')
               } else if (['/hr', '/medosmotr', '/first-aid', '/drivers-medical', '/kitchen', '/degustatsiya'].some((p) => pathname.startsWith(p))) {
                 directorAllowedKeys.push('hr', 'medosmotr', 'firstAid', 'driversMedical', 'kitchen', 'degustatsiya')
               } else if (['/security', '/documents', '/custom-tables', '/surveys', '/users', '/supervisors', '/admin/reconciliation', '/backup'].some((p) => pathname.startsWith(p))) {
@@ -623,10 +621,8 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                   isActive = pathname === '/inspector'
                 } else if (item.href === '/warehouse') {
                   isActive = pathname === '/warehouse' && (!currentTab || currentTab === 'inventory')
-                } else if (item.href === '/supply/shortages') {
-                  isActive = pathname === '/supply/shortages'
                 } else if (item.href === '/supply') {
-                  isActive = pathname === '/supply'
+                  isActive = pathname === '/supply' || pathname.startsWith('/supply/')
                 } else if (item.href === '/orders') {
                   isActive = pathname === '/orders' && currentTab !== 'debts'
                 } else if (item.href === '/dashboard' || item.href === '/director') {

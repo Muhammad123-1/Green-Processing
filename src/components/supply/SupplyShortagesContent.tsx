@@ -42,6 +42,9 @@ interface RequisitionItem {
   warehouseNotes?: string | null
   price?: number | null
   currentStock: number | null
+  /** computed figure when currentStock is not reliable (shown with ⚠) */
+  currentStockEstimate?: number | null
+  stockSource?: string
   stage: 'PENDING_SUPPLIER' | 'DISPATCHED_TO_SUPPLIER' | 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED'
   createdAt: string
   product: {
@@ -67,18 +70,35 @@ interface RequisitionItem {
   }>
 }
 
-interface OutOfStockProduct {
+export type StockSignal = 'RED' | 'YELLOW' | 'GREEN' | 'ESTIMATE' | 'UNKNOWN'
+
+interface StockSignalProduct {
   id: number
   name: string
   code: string | null
   category: string | null
   unit: string
-  stock: number
-  minStockLevel: number
-  status: 'red' | 'yellow'
+  minStockLevel: number | null
+  /** trusted remaining stock; null when unknown */
+  stock: number | null
+  /** receipts − daily-report consumption; unreliable when stock is null */
+  stockEstimate: number | null
+  stockSource: string
+  signal: StockSignal
   topSupplierName: string | null
   topSupplierId: number | null
 }
+
+const STOCK_SOURCE_LABEL: Record<string, [string, string, string]> = {
+  DAILY_REPORT: ['Kunlik hisobot', 'Дневной отчёт', 'Daily report'],
+  IN_OUT: ['Kirim − chiqim', 'Приход − расход', 'In − out'],
+  NO_OUTFLOW: ['Chiqim yuritilmaydi', 'Расход не ведётся', 'Consumption not recorded'],
+  INCOMPLETE_OUTFLOW: ["Chiqim to'liq yozilmagan", 'Расход записан не полностью', 'Consumption incomplete'],
+  INCONSISTENT: ["Chiqim kirimdan ko'p", 'Расход больше прихода', 'Consumption exceeds receipts'],
+  NO_DATA: ["Ma'lumot yo'q", 'Нет данных', 'No data'],
+}
+
+export type SupplyShortagesView = 'requisitions' | 'stock'
 
 interface SupplierOption {
   id: number
@@ -89,7 +109,11 @@ interface SupplierOption {
   address: string | null
 }
 
-export default function SupplyShortagesContent() {
+/**
+ * Warehouse requisitions (Order) → supplier assignment → delivery, and stock signals.
+ * The surrounding Supply page owns the tab ("view").
+ */
+export default function SupplyShortagesContent({ view, onViewChange }: { view: SupplyShortagesView; onViewChange: (v: SupplyShortagesView) => void }) {
   const { lang, formatDual } = useLanguage()
 
   // Helper to round floating point numbers (e.g. 11.700000000045 -> 11.7)
@@ -101,13 +125,15 @@ export default function SupplyShortagesContent() {
     return rounded.toLocaleString('en-US', { maximumFractionDigits: 1 })
   }
 
-  const [activeTab, setActiveTab] = useState<'requisitions' | 'outOfStock'>('requisitions')
+  const activeTab = view
+  const setActiveTab = onViewChange
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
 
   // Data states
   const [requisitions, setRequisitions] = useState<RequisitionItem[]>([])
-  const [outOfStockProducts, setOutOfStockProducts] = useState<OutOfStockProduct[]>([])
+  const [stockSignals, setStockSignals] = useState<StockSignalProduct[]>([])
+  const [signalFilter, setSignalFilter] = useState<'ATTENTION' | 'ESTIMATE' | 'ALL'>('ATTENTION')
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([])
 
   const uniqueSuppliers = useMemo(() => {
@@ -123,7 +149,8 @@ export default function SupplyShortagesContent() {
     pendingRequisitions: 0,
     dispatchedToSupplier: 0,
     deliveredOrders: 0,
-    outOfStockCount: 0
+    depletedCount: 0,
+    lowCount: 0
   })
 
   // Filters
@@ -141,7 +168,7 @@ export default function SupplyShortagesContent() {
   const [submittingDispatch, setSubmittingDispatch] = useState(false)
 
   // Quick Order for zero-stock catalog item modal
-  const [directOrderItem, setDirectOrderItem] = useState<OutOfStockProduct | null>(null)
+  const [directOrderItem, setDirectOrderItem] = useState<StockSignalProduct | null>(null)
   const [directSubmitting, setDirectSubmitting] = useState(false)
 
   useEffect(() => {
@@ -160,20 +187,20 @@ export default function SupplyShortagesContent() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  const applyData = (data: any) => {
+    setRequisitions(data.requisitions || [])
+    setStockSignals(data.stockSignals || [])
+    setSuppliers(data.suppliers || [])
+    if (data.metrics) setMetrics(data.metrics)
+  }
+
   const fetchShortagesData = async () => {
     setLoading(true)
     try {
       const res = await fetch('/api/supply/shortages')
-      if (!res.ok) {
-        throw new Error('Failed to load shortages data')
-      }
-      const data = await res.json()
-      setRequisitions(data.requisitions || [])
-      setOutOfStockProducts(data.outOfStockProducts || [])
-      setSuppliers(data.suppliers || [])
-      if (data.metrics) {
-        setMetrics(data.metrics)
-      }
+      const data = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(data?.error || formatDual("Ma'lumotlarni yuklashda xatolik", 'Ошибка при загрузке данных', 'Failed to load data'))
+      applyData(data)
     } catch (err: any) {
       console.error(err)
       toast.error(err.message || formatDual("Ma'lumotlarni yuklashda xatolik", "Ошибка при загрузке данных", "Failed to load data"))
@@ -185,22 +212,27 @@ export default function SupplyShortagesContent() {
   const handleRefresh = async () => {
     setRefreshing(true)
     try {
-      const res = await fetch('/api/supply/shortages')
-      if (res.ok) {
-        const data = await res.json()
-        setRequisitions(data.requisitions || [])
-        setOutOfStockProducts(data.outOfStockProducts || [])
-        setSuppliers(data.suppliers || [])
-        if (data.metrics) {
-          setMetrics(data.metrics)
-        }
-        toast.success(formatDual("Ma'lumotlar yangilandi", "Данные обновлены", "Data updated"))
-      }
+      const res = await fetch('/api/supply/shortages', { cache: 'reload' })
+      if (!res.ok) throw new Error()
+      applyData(await res.json())
+      toast.success(formatDual("Ma'lumotlar yangilandi", "Данные обновлены", "Data updated"))
     } catch {
       toast.error(formatDual("Yangilashda xatolik", "Ошибка обновления", "Update error"))
     } finally {
       setRefreshing(false)
     }
+  }
+
+  /** Stock text: trusted number, or ⚠ computed figure, or — */
+  const stockText = (stock: number | null | undefined, estimate: number | null | undefined, unit: string | null | undefined) => {
+    const u = unit || 'kg'
+    if (stock !== null && stock !== undefined) return { text: `${formatQty(stock)} ${u}`, flagged: false }
+    if (estimate !== null && estimate !== undefined) return { text: `⚠ ${formatQty(estimate)} ${u}`, flagged: true }
+    return { text: '—', flagged: false }
+  }
+  const sourceLabel = (source: string | undefined) => {
+    const l = STOCK_SOURCE_LABEL[source || 'NO_DATA'] || STOCK_SOURCE_LABEL.NO_DATA
+    return formatDual(l[0], l[1], l[2])
   }
 
   // Open modal to assign supplier to requisition
@@ -270,17 +302,18 @@ export default function SupplyShortagesContent() {
   }
 
   // Open direct order modal from out of stock list
-  const handleOpenDirectOrder = (prod: OutOfStockProduct) => {
+  const handleOpenDirectOrder = (prod: StockSignalProduct) => {
     setDirectOrderItem(prod)
     setSelectedSupplierId(prod.topSupplierId ? prod.topSupplierId.toString() : '')
-    setOrderQuantity((prod.minStockLevel > 0 ? prod.minStockLevel * 2 : 1000).toString())
+    // Suggest the product's own minimum level; otherwise the user enters the quantity
+    setOrderQuantity(prod.minStockLevel && prod.minStockLevel > 0 ? prod.minStockLevel.toString() : '')
 
     const tomorrow = new Date()
     tomorrow.setDate(tomorrow.getDate() + 1)
     setDeliveryDate(tomorrow.toISOString().split('T')[0])
     setDeliveryTimeRange('09:00 - 12:00')
     setAgreedPrice('')
-    setSupplyNotes(`Omborda ${prod.name} tugagan (Qoldiq: ${formatQty(prod.stock)} ${prod.unit}). Zudlik bilan yetkazib berish buyurtmasi.`)
+    setSupplyNotes('')
   }
 
   // Submit direct purchase order
@@ -354,17 +387,23 @@ export default function SupplyShortagesContent() {
     })
   }, [requisitions, stageFilter, search])
 
-  // Filtered Out of Stock Products
-  const filteredOutOfStock = useMemo(() => {
-    if (!search.trim()) return outOfStockProducts
-    const q = search.toLowerCase()
-    return outOfStockProducts.filter(p =>
-      p.name.toLowerCase().includes(q) ||
-      (p.code || '').toLowerCase().includes(q) ||
-      (p.category || '').toLowerCase().includes(q) ||
-      (p.topSupplierName || '').toLowerCase().includes(q)
-    )
-  }, [outOfStockProducts, search])
+  // Stock signals: attention = nothing left or at/below minimum (trusted stock only)
+  const filteredSignals = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const order: Record<StockSignal, number> = { RED: 0, YELLOW: 1, ESTIMATE: 2, UNKNOWN: 3, GREEN: 4 }
+    return stockSignals
+      .filter((p) =>
+        signalFilter === 'ALL' ? true : signalFilter === 'ESTIMATE' ? p.signal === 'ESTIMATE' || p.signal === 'UNKNOWN' : p.signal === 'RED' || p.signal === 'YELLOW'
+      )
+      .filter((p) =>
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.category || '').toLowerCase().includes(q) ||
+        (p.topSupplierName || '').toLowerCase().includes(q)
+      )
+      .sort((a, b) => order[a.signal] - order[b.signal] || a.name.localeCompare(b.name))
+  }, [stockSignals, signalFilter, search])
+  const signalCount = (pred: (p: StockSignalProduct) => boolean) => stockSignals.filter(pred).length
 
   const renderStageBadge = (stage: string, supName: string | null) => {
     switch (stage) {
@@ -407,45 +446,6 @@ export default function SupplyShortagesContent() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* 1. Header Banner - Executive Clean */}
-      <div className="bg-white dark:bg-dark-900 p-5 sm:p-6 rounded-3xl border border-slate-200 dark:border-dark-750 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-slate-700 dark:text-slate-300 text-xs font-bold uppercase tracking-wider">
-            <Layers size={13} className="text-slate-500 dark:text-slate-400" />
-            <span>{formatDual("Ta'minot Zanjiri / Ombordan Qolmaganlar", "Цепочка Снабжения / Дефицит", "Procurement Supply Chain")}</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
-            <span>{formatDual("Ombordan Qolmagan Mahsulotlar", "Заявки со склада и дефицит", "Warehouse Shortages & Orders")}</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
-            {formatDual(
-              "Ombor xodimlaridan tushgan talabnomalar, qolmagan mahsulotlar va ta'minotchilarga buyurtma taqsimlash zanjiri.",
-              "Заявки сотрудников склада при нехватке сырья и распределение заказов по поставщикам.",
-              "Requisitions from warehouse staff and procurement assignment to suppliers."
-            )}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 self-start md:self-center">
-          <Link
-            href="/orders"
-            className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-dark-700 transition-all flex items-center gap-2 shadow-xs"
-          >
-            <ShoppingCart size={14} className="text-slate-500 dark:text-slate-400" />
-            <span>{formatDual("Barcha Buyurtmalar", "Все заказы", "All Orders")}</span>
-          </Link>
-
-          <button
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-dark-700 transition-all shadow-xs cursor-pointer"
-            title={formatDual("Yangilash", "Обновить", "Refresh")}
-          >
-            <RefreshCw size={16} className={refreshing ? 'animate-spin text-slate-600' : 'text-slate-500 dark:text-slate-400'} />
-          </button>
-        </div>
-      </div>
-
       {/* 2. KPI / Metrics Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Pending Supplier Assignment */}
@@ -471,22 +471,22 @@ export default function SupplyShortagesContent() {
 
         {/* Card 2: Depleted Warehouse Stock (0 kg) */}
         <div
-          onClick={() => setActiveTab('outOfStock')}
+          onClick={() => { setActiveTab('stock'); setSignalFilter('ATTENTION') }}
           className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 hover:border-slate-400 dark:hover:border-dark-600 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-sm transition-all cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              {formatDual("Omborda Tugagan (0 kg)", "Закончилось (0 кг)", "Out of Stock (0 kg)")}
+              {formatDual("Tugagan / kam qolgan", "Нет / мало на складе", "Out / low stock")}
             </span>
             <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 flex items-center justify-center text-slate-600 dark:text-slate-400">
               <Package size={17} />
             </div>
           </div>
           <div className="text-3xl font-black text-slate-900 dark:text-white">
-            {metrics.outOfStockCount}
+            {metrics.depletedCount + metrics.lowCount}
           </div>
           <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-            {formatDual("Qoldiq tugagan xomashyolar", "Товаров с нулевым остатком", "Zero stock products")}
+            {formatDual(`Tugagan: ${metrics.depletedCount} · Me'yordan kam: ${metrics.lowCount}`, `Нет: ${metrics.depletedCount} · Ниже нормы: ${metrics.lowCount}`, `Out: ${metrics.depletedCount} · Below min: ${metrics.lowCount}`)}
           </p>
         </div>
 
@@ -533,40 +533,8 @@ export default function SupplyShortagesContent() {
         </div>
       </div>
 
-      {/* 3. Navigation Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-dark-750 pb-3">
-        <div className="flex bg-slate-100 dark:bg-dark-800 p-1.5 rounded-2xl border border-slate-200 dark:border-dark-700">
-          <button
-            onClick={() => setActiveTab('requisitions')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeTab === 'requisitions'
-                ? 'bg-white dark:bg-dark-700 text-slate-900 dark:text-white shadow-xs font-bold'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <AlertTriangle size={14} className="text-slate-500 dark:text-slate-400" />
-            <span>{formatDual("1. Ombor Talabnomalari & Buyurtmalar", "1. Заявки со склада", "1. Warehouse Requisitions")}</span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-dark-900 text-slate-700 dark:text-slate-300">
-              {requisitions.length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('outOfStock')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeTab === 'outOfStock'
-                ? 'bg-white dark:bg-dark-700 text-slate-900 dark:text-white shadow-xs font-bold'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Package size={14} className="text-slate-500 dark:text-slate-400" />
-            <span>{formatDual("2. Omborda Tugagan Xomashyolar (0 kg)", "2. Закончилось на складе", "2. Out of Stock Catalog")}</span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-dark-900 text-slate-700 dark:text-slate-300">
-              {outOfStockProducts.length}
-            </span>
-          </button>
-        </div>
-
+      {/* 3. Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 border-b border-slate-200 dark:border-dark-750 pb-3">
         {/* Search */}
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
@@ -578,6 +546,14 @@ export default function SupplyShortagesContent() {
             className="w-full pl-10 pr-4 py-2 bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-slate-400 dark:focus:border-slate-500 shadow-xs"
           />
         </div>
+        <button
+          onClick={handleRefresh}
+          disabled={refreshing}
+          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-dark-700 transition-all shadow-xs cursor-pointer self-end sm:self-auto"
+          title={formatDual("Yangilash", "Обновить", "Refresh")}
+        >
+          <RefreshCw size={16} className={refreshing ? 'animate-spin text-slate-600' : 'text-slate-500 dark:text-slate-400'} />
+        </button>
       </div>
 
       {/* 4. Sub-filters for Requisitions */}
@@ -694,10 +670,15 @@ export default function SupplyShortagesContent() {
                         {/* Inventory Context Pill */}
                         <div className="flex flex-wrap items-center gap-2.5 text-xs">
                           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
-                            <span className="text-slate-500 dark:text-slate-400">Ombordagi real qoldiq:</span>
-                            <span className="font-bold text-slate-900 dark:text-white">
-                              {formatQty(item.currentStock)} {item.unit || 'kg'}
-                            </span>
+                            <span className="text-slate-500 dark:text-slate-400">{formatDual('Ombordagi qoldiq:', 'Остаток на складе:', 'Stock:')}</span>
+                            {(() => {
+                              const st = stockText(item.currentStock, item.currentStockEstimate, item.unit)
+                              return (
+                                <span className={`font-bold ${st.flagged ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white'}`} title={sourceLabel(item.stockSource)}>
+                                  {st.text}
+                                </span>
+                              )
+                            })()}
                           </div>
 
                           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
@@ -774,7 +755,7 @@ export default function SupplyShortagesContent() {
                               <Send size={13} />
                               <span>{formatDual("Ta'minotchiga Buyurtma Berish", "Отправить заказ поставщику", "Dispatch to Supplier")}</span>
                             </button>
-                          ) : (
+                          ) : item.stage === 'DELIVERED' || item.stage === 'CANCELLED' ? null : (
                             <button
                               onClick={() => handleOpenDispatchModal(item)}
                               className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 font-bold text-xs border border-slate-200 dark:border-dark-700 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
@@ -793,32 +774,67 @@ export default function SupplyShortagesContent() {
         </div>
       )}
 
-      {/* 6. TAB 2: OUT OF STOCK PRODUCTS CATALOG */}
-      {activeTab === 'outOfStock' && (
+      {/* 6. TAB 2: STOCK SIGNALS (same stock as the Products page) */}
+      {activeTab === 'stock' && (
         <div className="space-y-4">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+            {([
+              ['ATTENTION', formatDual("Tugagan / me'yordan kam", 'Нет / ниже нормы', 'Out / below min'), signalCount((p) => p.signal === 'RED' || p.signal === 'YELLOW')],
+              ['ESTIMATE', formatDual('⚠ Qoldiq aniq emas', '⚠ Остаток не точен', '⚠ Stock not reliable'), signalCount((p) => p.signal === 'ESTIMATE' || p.signal === 'UNKNOWN')],
+              ['ALL', formatDual('Barchasi', 'Все', 'All'), stockSignals.length],
+            ] as const).map(([key, label, n]) => (
+              <button
+                key={key}
+                onClick={() => setSignalFilter(key)}
+                className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  signalFilter === key
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
+                    : 'bg-white dark:bg-dark-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-dark-750 hover:bg-slate-50 dark:hover:bg-dark-800'
+                }`}
+              >
+                {label} ({n})
+              </button>
+            ))}
+          </div>
+
           <div className="p-4 bg-slate-50 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 rounded-2xl text-xs text-slate-700 dark:text-slate-300 flex items-center gap-3 shadow-xs">
             <Info size={16} className="flex-shrink-0 text-slate-400" />
             <span>
               {formatDual(
-                "Ushbu ro'yxatda ombordagi qoldig'i 0 ga tushgan yoki me'yordan kamaygan barcha xomashyolar jamlangan. Har bir xomashyoni to'g'ridan-to'g'ri ta'minotchiga buyurtma qilish mumkin.",
-                "Здесь отображаются все позиции с нулевым или критическим остатком. Вы можете сразу отправить заказ поставщику.",
-                "Here are all depleted or critically low stock materials. You can dispatch orders to suppliers directly."
+                "Qoldiq Mahsulotlar sahifasidagi bilan bir xil: kunlik hisobot (boshlang'ich + kirim − chiqim). ⚠ belgili raqamlar taxminiy — chiqim to'liq yozilmagani uchun haqiqiy qoldiq emas.",
+                'Остаток тот же, что на странице «Продукты»: дневной отчёт (начало + приход − расход). Цифры с ⚠ — расчётные, не фактический остаток.',
+                'Same stock as the Products page: daily report (opening + receipts − consumption). Figures marked ⚠ are estimates, not actual stock.'
               )}
             </span>
           </div>
 
+          {loading ? (
+            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-16 text-center">
+              <RefreshCw size={36} className="animate-spin text-slate-400 mx-auto mb-3" />
+            </div>
+          ) : filteredSignals.length === 0 ? (
+            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-12 text-center text-sm text-slate-500">
+              {formatDual("Bu filtr bo'yicha mahsulot yo'q", 'Нет товаров по фильтру', 'No products for this filter')}
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredOutOfStock.map((prod) => (
+            {filteredSignals.map((prod) => {
+              const st = stockText(prod.stock, prod.stockEstimate, prod.unit)
+              const badge =
+                prod.signal === 'RED' ? ['bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900', formatDual('Tugagan', 'Нет на складе', 'Out of stock')]
+                : prod.signal === 'YELLOW' ? ['bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900', formatDual("Me'yordan kam", 'Ниже нормы', 'Below minimum')]
+                : prod.signal === 'GREEN' ? ['bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900', formatDual('Yetarli', 'Достаточно', 'Sufficient')]
+                : ['bg-slate-100 text-slate-600 border-slate-200 dark:bg-dark-800 dark:text-slate-300 dark:border-dark-700', formatDual('⚠ Aniq emas', '⚠ Не точно', '⚠ Not reliable')]
+              return (
               <div
                 key={prod.id}
                 className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 hover:border-slate-300 dark:hover:border-dark-700 rounded-2xl p-5 shadow-xs transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-dark-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-dark-700">
-                      {prod.stock <= 0 ? "Qoldiq: 0" : "Kam qoldiq"}
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${badge[0]}`}>
+                      {badge[1]}
                     </span>
-                    <span className="font-mono text-xs text-slate-400 font-semibold">{prod.code || '-'}</span>
                   </div>
 
                   <h4 className="text-base font-bold text-slate-900 dark:text-white mb-1">
@@ -829,17 +845,20 @@ export default function SupplyShortagesContent() {
                   </p>
 
                   <div className="space-y-1.5 p-3 bg-slate-50 dark:bg-dark-800/60 rounded-xl border border-slate-200 dark:border-dark-700 text-xs mb-4">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Joriy qoldiq:</span>
-                      <span className="font-bold text-slate-900 dark:text-white">{formatQty(prod.stock)} {prod.unit}</span>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{formatDual('Joriy qoldiq:', 'Остаток:', 'Stock:')}</span>
+                      <span className={`font-bold text-right ${st.flagged ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white'}`}>
+                        {st.text}
+                        <span className="block text-[10px] font-medium text-slate-400">{sourceLabel(prod.stockSource)}</span>
+                      </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Minimal me'yor:</span>
-                      <span className="font-medium text-slate-700 dark:text-slate-300">{formatQty(prod.minStockLevel)} {prod.unit}</span>
+                      <span className="text-slate-500">{formatDual("Minimal me'yor:", 'Мин. норма:', 'Minimum:')}</span>
+                      <span className="font-medium text-slate-700 dark:text-slate-300">{prod.minStockLevel && prod.minStockLevel > 0 ? `${formatQty(prod.minStockLevel)} ${prod.unit}` : formatDual('Kiritilmagan', 'Не задан', 'Not set')}</span>
                     </div>
                     {prod.topSupplierName && (
                       <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-dark-700">
-                        <span className="text-slate-500">Doimiy ta'minotchi:</span>
+                        <span className="text-slate-500">{formatDual("Doimiy ta'minotchi:", 'Основной поставщик:', 'Main supplier:')}</span>
                         <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[150px]">{prod.topSupplierName}</span>
                       </div>
                     )}
@@ -854,8 +873,10 @@ export default function SupplyShortagesContent() {
                   <span>{formatDual("Ta'minotchiga Buyurtma Berish", "Заказать у поставщика", "Order From Supplier")}</span>
                 </button>
               </div>
-            ))}
+              )
+            })}
           </div>
+          )}
         </div>
       )}
 
@@ -903,7 +924,7 @@ export default function SupplyShortagesContent() {
                   {dispatchModalItem.product?.name}
                 </div>
                 <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  <span>Ombordagi qoldiq: <b className="text-slate-900 dark:text-white">{formatQty(dispatchModalItem.currentStock)} {dispatchModalItem.unit}</b></span>
+                  <span>Ombordagi qoldiq: <b className="text-slate-900 dark:text-white">{stockText(dispatchModalItem.currentStock, dispatchModalItem.currentStockEstimate, dispatchModalItem.unit).text}</b></span>
                   <span>•</span>
                   <span>Talab qilingan: <b className="text-slate-900 dark:text-white">{formatQty(dispatchModalItem.quantity)} {dispatchModalItem.unit}</b></span>
                 </div>
@@ -1101,7 +1122,7 @@ export default function SupplyShortagesContent() {
                   {directOrderItem.name}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Joriy ombor qoldig'i: <b className="text-slate-900 dark:text-white">{formatQty(directOrderItem.stock)} {directOrderItem.unit}</b>
+                  Joriy ombor qoldig'i: <b className="text-slate-900 dark:text-white">{stockText(directOrderItem.stock, directOrderItem.stockEstimate, directOrderItem.unit).text}</b>
                 </div>
               </div>
 

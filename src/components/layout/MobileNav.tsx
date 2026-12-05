@@ -19,7 +19,7 @@ import {
   ChefHat,
   DollarSign,
   BarChart3,
-  AlertTriangle,
+  Building2,
   ShoppingCart,
   Boxes,
   ClipboardCheck,
@@ -317,13 +317,13 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             label: formatDual("Ta'minot", 'Снабжение', 'Supply'),
             href: '/supply',
             icon: Truck,
-            active: pathname === '/supply'
+            active: pathname === '/supply' || pathname.startsWith('/supply/')
           },
           {
-            label: formatDual('Kamomad', 'Дефицит', 'Shortages'),
-            href: '/supply/shortages',
-            icon: AlertTriangle,
-            active: pathname.startsWith('/supply/shortages')
+            label: formatDual("Ta'minotchilar", 'Поставщики', 'Suppliers'),
+            href: '/suppliers',
+            icon: Building2,
+            active: pathname.startsWith('/suppliers')
           },
           {
             label: formatDual('Buyurtmalar', 'Заказы', 'Orders'),

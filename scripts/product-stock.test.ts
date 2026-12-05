@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { consumptionFromDailyReports, productStockFromInventoryItem } from '../src/lib/productStock'
+import { consumptionFromDailyReports, productStockFromInventoryItem, stockSignal } from '../src/lib/productStock'
 
 const today = '2026-12-05'
 
@@ -53,4 +53,15 @@ test('daily-report consumption: totals by product and coverage from first record
   assert.equal(c.get('хлор')!.coverage, 3 / 4) // 11-04 written but not a number
   assert.equal(c.get('коробки')!.quantity, 12)
   assert.equal(c.get('коробки')!.coverage, 2 / 3) // production days 02, 03, 04
+})
+
+test('stock signal: trusted stock gives colours, unreliable stock never does', () => {
+
+  assert.equal(stockSignal({ quantity: 0, estimate: 0 }, 100), 'RED')
+  assert.equal(stockSignal({ quantity: 100, estimate: 100 }, 100), 'YELLOW') // at the minimum
+  assert.equal(stockSignal({ quantity: 101, estimate: 101 }, 100), 'GREEN')
+  assert.equal(stockSignal({ quantity: 5, estimate: 5 }, null), 'GREEN') // no minimum set: never a guessed YELLOW
+  assert.equal(stockSignal({ quantity: null, estimate: 7160 }, 100), 'ESTIMATE')
+  assert.equal(stockSignal({ quantity: null, estimate: -3.4 }, 100), 'ESTIMATE')
+  assert.equal(stockSignal({ quantity: null, estimate: null }, 100), 'UNKNOWN')
 })

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/app/actions/auth'
+import { canViewSupply } from '@/lib/supplyAuth'
 import { prisma } from '@/lib/prisma'
 import { inventoryMeta } from '@/lib/inventoryReport'
 import { resolveAllProductNames } from '@/lib/productI18n'
@@ -16,7 +17,8 @@ export const dynamic = 'force-dynamic'
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession()
-    if (!session || !['DIRECTOR', 'ADMIN'].includes(session.role)) {
+    // Purchase prices from real receipts: shown on the Director and the Supply pages
+    if (!session || !canViewSupply(session.role)) {
       return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     }
 

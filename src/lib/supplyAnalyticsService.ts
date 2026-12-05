@@ -5,7 +5,7 @@ import {
   calculateProductPriceAnalytics,
   NormalizedPurchaseReceipt,
 } from './priceAnalyticsService'
-import { loadSupplyDemandPlan, loadSupplyPlanningNorms, SupplyPlanningNorm } from './supplyDemandService'
+import { loadSupplyPlanningNorms, SupplyPlanningNorm } from './supplyDemandService'
 import {
   loadPurchaseOrdersEnriched,
   loadPurchaseRequests,
@@ -170,47 +170,6 @@ export async function loadSupplyBudgets(): Promise<Record<string, SupplyBudgetEn
   } catch {
     return {}
   }
-}
-
-export async function saveSupplyBudget(
-  entry: Omit<SupplyBudgetEntry, 'key' | 'updatedAt' | 'approvedBy'>,
-  actor: { id?: number | null; name: string }
-): Promise<SupplyBudgetEntry> {
-  if (!Number.isFinite(entry.approvedAmount) || entry.approvedAmount < 0) {
-    throw new Error('INVALID_BUDGET_AMOUNT')
-  }
-  const key = `${entry.periodKey}::${entry.currency.toUpperCase()}::${entry.scope || 'ALL'}`
-  const existing = await loadSupplyBudgets()
-  const prev = existing[key]
-  const next: SupplyBudgetEntry = {
-    ...entry,
-    key,
-    currency: entry.currency.toUpperCase(),
-    scope: entry.scope || 'ALL',
-    approvedAmount: roundTo(entry.approvedAmount, 2),
-    approvedBy: actor.name,
-    updatedAt: new Date().toISOString(),
-  }
-  existing[key] = next
-
-  await prisma.$transaction(async (tx) => {
-    await tx.setting.upsert({
-      where: { key: SUPPLY_BUDGET_KEY },
-      create: { key: SUPPLY_BUDGET_KEY, value: JSON.stringify(existing), category: 'supply' },
-      update: { value: JSON.stringify(existing), category: 'supply' },
-    })
-    await tx.auditLog.create({
-      data: {
-        tableName: 'SupplyBudget',
-        operation: prev ? 'UPDATE' : 'INSERT',
-        oldValues: prev ? JSON.stringify(prev) : null,
-        newValues: JSON.stringify({ key, actorName: actor.name, updated: next }),
-        changedByUserId: actor.id ?? null,
-      },
-    })
-  })
-
-  return next
 }
 
 /**
@@ -644,112 +603,5 @@ export async function loadSupplyAnalyticsData(params: {
       invoices: periodInvoices.slice(0, 50),
     },
     drillDownByProduct,
-  }
-}
-
-export async function buildSupplyOverviewWithAlerts(todayStr = tashkentDate()) {
-  const demandPlan = await loadSupplyDemandPlan({ needDate: todayStr })
-  const monthStart = `${todayStr.slice(0, 7)}-01`
-  const analytics = await loadSupplyAnalyticsData({ from: monthStart, to: todayStr })
-  const pos = await loadPurchaseOrdersEnriched(todayStr)
-  const prs = await loadPurchaseRequests()
-  const catalog = await loadSupplierProductCatalog()
-
-  const alerts: Array<{
-    code: string
-    severity: 'HIGH' | 'MEDIUM' | 'INFO'
-    titleUz: string
-    titleRu: string
-    titleEn: string
-    detail: string
-    ref?: string
-  }> = []
-
-  // 1. Overdue PO alerts
-  for (const po of (pos as any[]).filter((p: any) => p.isOverdue)) {
-    alerts.push({
-      code: 'OVERDUE_PO',
-      severity: 'HIGH',
-      titleUz: `Kechikkan buyurtma: ${po.poNumber}`,
-      titleRu: `Просроченный заказ: ${po.poNumber}`,
-      titleEn: `Overdue PO: ${po.poNumber}`,
-      detail: `${po.supplierName} • Reja sana: ${po.expectedDate}`,
-      ref: po.poNumber,
-    })
-  }
-
-  // 2. Approved demand purchase need & ROP breaches
-  for (const row of demandPlan.rows) {
-    if (row.hasReliableRecommendation && (row.netPurchaseNeed || 0) > 0) {
-      alerts.push({
-        code: 'PURCHASE_NEED',
-        severity: row.stockStatus === 'OUT_OF_STOCK' || row.stockStatus === 'BLOCKED_ONLY' ? 'HIGH' : 'MEDIUM',
-        titleUz: `Xarid zarurati: ${row.nameUz}`,
-        titleRu: `Потребность в закупке: ${row.nameRu}`,
-        titleEn: `Purchase need: ${row.nameEn}`,
-        detail: `${row.netPurchaseNeed} ${row.unit} (${row.needDate})`,
-        ref: row.demandKey,
-      })
-    }
-    if (row.blockedOrExpiredQty > 0) {
-      alerts.push({
-        code: 'BLOCKED_OR_EXPIRING_STOCK',
-        severity: 'MEDIUM',
-        titleUz: `Bloklangan / muddati tugayotgan partiya: ${row.nameUz}`,
-        titleRu: `Заблокировано / истекает срок: ${row.nameRu}`,
-        titleEn: `Blocked / Expiring batch: ${row.nameEn}`,
-        detail: `${row.blockedOrExpiredQty} ${row.unit} (${row.blockedReason || ''})`,
-      })
-    }
-  }
-
-  // 3. Over-delivery discrepancies
-  for (const po of pos) {
-    for (const line of po.lines) {
-      if (line.discrepancyStatus === 'OVER_DELIVERED') {
-        alerts.push({
-          code: 'OVER_DELIVERY_DISCREPANCY',
-          severity: 'MEDIUM',
-          titleUz: `Ortiqcha qabul tafovuti: ${po.poNumber}`,
-          titleRu: `Излишек приёмки: ${po.poNumber}`,
-          titleEn: `Over-delivery discrepancy: ${po.poNumber}`,
-          detail: `${line.nameUz}: +${line.overDeliveredQuantity} ${line.unit}`,
-          ref: po.poNumber,
-        })
-      }
-    }
-  }
-
-  // 4. Expiring supplier contracts (within 14 days)
-  const plus14 = new Date(`${todayStr}T00:00:00Z`)
-  plus14.setUTCDate(plus14.getUTCDate() + 14)
-  const cutoff14 = plus14.toISOString().slice(0, 10)
-  for (const c of Object.values(catalog)) {
-    if (c.contractValidTo && c.contractValidTo <= cutoff14) {
-      alerts.push({
-        code: 'CONTRACT_EXPIRING',
-        severity: c.contractValidTo < todayStr ? 'HIGH' : 'INFO',
-        titleUz: `Shartnoma muddati: ${c.contractNumber || c.key}`,
-        titleRu: `Срок договора: ${c.contractNumber || c.key}`,
-        titleEn: `Contract expiry: ${c.contractNumber || c.key}`,
-        detail: `${c.contractValidTo}`,
-      })
-    }
-  }
-
-  return {
-    todayStr,
-    demandSummary: {
-      totalRows: demandPlan.rows.length,
-      buyNeededCount: demandPlan.rows.filter((r) => (r.netPurchaseNeed || 0) > 0).length,
-      outOfStockCount: demandPlan.rows.filter((r) => r.stockStatus === 'OUT_OF_STOCK').length,
-      blockedOnlyCount: demandPlan.rows.filter((r) => r.stockStatus === 'BLOCKED_ONLY').length,
-      unknownCount: demandPlan.rows.filter((r) => r.stockStatus === 'UNKNOWN').length,
-      dependencyStatus: demandPlan.dependencyStatus,
-    },
-    analytics,
-    openPos: (pos as any[]).filter((p: any) => ['DRAFT', 'APPROVED', 'ORDERED', 'PARTIALLY_RECEIVED'].includes(p.status)),
-    openPrs: prs.filter((r) => ['DRAFT', 'SUBMITTED', 'APPROVED'].includes(r.status)),
-    alerts: alerts.slice(0, 40),
   }
 }

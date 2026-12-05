@@ -1,16 +1,6 @@
-import SupplyShortagesContent from '@/components/supply/SupplyShortagesContent'
+import { redirect } from 'next/navigation'
 
-export const metadata = {
-  title: 'Ombordan Qolmagan Mahsulotlar | Supply Shortages',
-  description: "Ombor talabnomalari va ta'minotchilarga buyurtma jo'natish tizimi",
-}
-
+// Requisitions and stock signals now live on the Supply page.
 export default function SupplyShortagesPage() {
-  return (
-    <div className="p-0 sm:p-2">
-      <div className="max-w-7xl mx-auto">
-        <SupplyShortagesContent />
-      </div>
-    </div>
-  )
+  redirect('/supply?tab=requisitions')
 }

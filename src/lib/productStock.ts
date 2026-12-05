@@ -109,3 +109,20 @@ export function productStockFromInventoryItem(
   if (remainder.lt(0)) return unknown('INCONSISTENT')
   return { quantity: estimate, source: 'IN_OUT', asOf: today, estimate }
 }
+
+/**
+ * Stock signal of one product. Trusted stock (daily report / complete in−out) gives
+ * RED (nothing left) / YELLOW (at or below the product's minimum) / GREEN.
+ * When the stock is not trusted the signal is ESTIMATE (a computed figure exists, shown with ⚠)
+ * or UNKNOWN — never a guessed colour.
+ */
+export type StockSignal = 'RED' | 'YELLOW' | 'GREEN' | 'ESTIMATE' | 'UNKNOWN'
+
+export function stockSignal(stock: { quantity: number | null; estimate: number | null }, minStockLevel: number | null): StockSignal {
+  if (stock.quantity !== null) {
+    if (stock.quantity <= 0) return 'RED'
+    if (minStockLevel !== null && minStockLevel > 0 && stock.quantity <= minStockLevel) return 'YELLOW'
+    return 'GREEN'
+  }
+  return stock.estimate !== null ? 'ESTIMATE' : 'UNKNOWN'
+}
