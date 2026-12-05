@@ -130,6 +130,11 @@ export function matchNonSyryeGroupKey(rawName: any): string {
   return `item:${s}`
 }
 
+/** Case/whitespace-insensitive key used to decide whether a nomenclature already exists as a Product. */
+export function normalizeProductNameKey(name: string): string {
+  return (name || '').trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ')
+}
+
 export async function syncInventoryBatchesFromDailyBalances() {
   try {
     // Guard: under UNIFIED LEDGER MODE, legacy batch overwriting is strictly disabled
@@ -153,6 +158,9 @@ export async function syncInventoryBatchesFromDailyBalances() {
       prisma.product.findMany({ where: { isActive: true }, orderBy: { id: 'asc' } }),
       prisma.supplier.findMany({ select: { id: true, name: true, shortName: true } }),
     ])
+    // Auto-created nomenclature products are stored with isActive=false, so the
+    // existence check must see inactive rows too — otherwise every sync re-creates them.
+    const allProductNames = await prisma.product.findMany({ select: { name: true } })
 
     const { latestDate, endBalances } = getLatestSyryeClosingBalances(allExpenses)
 
@@ -164,18 +172,15 @@ export async function syncInventoryBatchesFromDailyBalances() {
 
     // Ensure every non-empty nomenclature from ShopArrival exists in Product table
     const products = [...existingProducts]
-    const productByNormName = new Map<string, (typeof products)[0]>()
-    for (const p of products) {
-      productByNormName.set(p.name.trim().toLowerCase().replace(/\s+/g, ' '), p)
-    }
+    const knownProductNames = new Set(allProductNames.map((p) => normalizeProductNameKey(p.name)))
 
     for (const arr of allArrivals) {
       const nom = (arr.nomenclature || '').trim()
       if (!nom || nom.length < 2) continue
       if (matchSyrye12Key(nom)) continue // handled by SYRYE_12_DEFS
       if (matchNonSyryeGroupKey(nom).startsWith('group:')) continue // handled by groupedDefs
-      const normNom = nom.toLowerCase().replace(/\s+/g, ' ')
-      if (!productByNormName.has(normNom)) {
+      const normNom = normalizeProductNameKey(nom)
+      if (!knownProductNames.has(normNom)) {
         const meta = inferNonSyryeProductMeta(nom)
         const slug = nom.replace(/[^a-zA-Z0-9а-яА-ЯёЁ]/g, '').slice(0, 4).toUpperCase() || 'MAT'
         const code = `PRD-${slug}-${Math.floor(100 + Math.random() * 900)}`
@@ -193,7 +198,7 @@ export async function syncInventoryBatchesFromDailyBalances() {
             },
           })
           products.push(created)
-          productByNormName.set(normNom, created)
+          knownProductNames.add(normNom)
         } catch {
           // ignore race/duplicate
         }
