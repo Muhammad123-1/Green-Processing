@@ -2,13 +2,15 @@
 
 /**
  * One calm, large-print page for every SanPiN journal (brakerage, food samples, first aid, drivers).
- * Built for older users: 18px text, 48px buttons, black on white, two colours only (green = save /
- * allowed, red = rejected / delete), one record edited at a time in a plain form, no animations.
+ * Records are shown as the official Excel-like sheet (the way the journals were kept on paper / in Excel):
+ * type in a cell and it is saved to the database when the cell is left. Built for older users: 16-18px
+ * text, 48px rows, black on white, green = approved / save, red = rejected / error.
  *
  * Nothing measured is pre-filled: quick-pick buttons only fill a field when the user taps them.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import SheetTable, { type SheetColumn, type SheetTexts } from './SheetTable'
 
 export interface Option {
   value: string
@@ -31,6 +33,10 @@ export interface FieldDef {
   /** value for a new record (e.g. the current time) */
   initial?: () => string
   wide?: boolean
+  /** official column title of the paper / Excel journal */
+  header?: string
+  /** minimum column width, e.g. '16rem' */
+  width?: string
 }
 
 export interface SummaryLine {
@@ -58,6 +64,8 @@ export interface JournalConfig {
   loadDefaults?: () => Promise<Record<string, string>>
   /** records kept only in this browser by the old version of the page */
   legacy?: { key: string; map: (old: any) => Record<string, unknown> | null }
+  /** background of a saved row, e.g. rejected dishes */
+  rowClassName?: (item: any) => string
 }
 
 export interface JournalTexts {
@@ -89,6 +97,7 @@ export interface JournalTexts {
   legacyUpload: string
   legacyDone: (ok: number, failed: number) => string
   quickPicksEmpty: string
+  sheet: SheetTexts
 }
 
 const tashkentToday = () =>
@@ -118,93 +127,6 @@ export const btn = {
 const inputCls =
   'w-full min-h-12 px-4 py-2.5 rounded-lg border-2 border-slate-400 bg-white text-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100 dark:bg-slate-950 dark:text-slate-100 dark:border-slate-600'
 
-function Badge({ text, tone }: { text: string; tone: 'good' | 'bad' }) {
-  return (
-    <span
-      className={`inline-block px-3 py-1 rounded-md text-base font-semibold ${
-        tone === 'good' ? 'bg-emerald-50 text-emerald-800 border border-emerald-300' : 'bg-red-50 text-red-800 border border-red-300'
-      }`}
-    >
-      {text}
-    </span>
-  )
-}
-
-function Field({ def, value, onChange, requiredText }: { def: FieldDef; value: string; onChange: (v: string) => void; requiredText: string }) {
-  const id = `f-${def.key}`
-  return (
-    <div className={def.wide || def.type === 'textarea' ? 'sm:col-span-2' : ''}>
-      <label htmlFor={id} className="block text-base font-semibold text-slate-900 dark:text-slate-100 mb-1.5">
-        {def.label}
-        {def.required && <span className="text-red-700 dark:text-red-400" aria-label={requiredText}> *</span>}
-      </label>
-
-      {def.type === 'choice' ? (
-        <div role="radiogroup" aria-labelledby={id} className="flex flex-wrap gap-2" id={id}>
-          {(def.options || []).map((o) => {
-            const active = value === o.value
-            const activeCls =
-              o.tone === 'bad'
-                ? 'bg-red-700 border-red-700 text-white'
-                : 'bg-emerald-700 border-emerald-700 text-white'
-            return (
-              <button
-                key={o.value}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => onChange(o.value)}
-                className={`min-h-12 px-5 rounded-lg border-2 text-base font-semibold cursor-pointer ${
-                  active ? activeCls : 'bg-white border-slate-300 text-slate-900 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-600'
-                }`}
-              >
-                {o.label}
-              </button>
-            )
-          })}
-        </div>
-      ) : def.type === 'select' ? (
-        <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
-          <option value="">—</option>
-          {(def.options || []).map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-          {value && !(def.options || []).some((o) => o.value === value) && <option value={value}>{value}</option>}
-        </select>
-      ) : def.type === 'textarea' ? (
-        <textarea id={id} rows={3} value={value} placeholder={def.placeholder} onChange={(e) => onChange(e.target.value)} className={`${inputCls} leading-relaxed`} />
-      ) : (
-        <input
-          id={id}
-          type={def.type === 'time' ? 'time' : 'text'}
-          value={value}
-          placeholder={def.placeholder}
-          onChange={(e) => onChange(e.target.value)}
-          className={inputCls}
-        />
-      )}
-
-      {def.suggestions && def.suggestions.length > 0 && (
-        <div className="flex flex-wrap gap-2 mt-2">
-          {def.suggestions.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => onChange(s)}
-              className="px-3 py-2 rounded-md border border-slate-300 bg-slate-50 text-base text-slate-800 hover:bg-slate-100 text-left cursor-pointer dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-      {def.hint && <p className="mt-1.5 text-base text-slate-600 dark:text-slate-400">{def.hint}</p>}
-    </div>
-  )
-}
-
 // ------------------------------------------------------------------ the page
 
 export default function JournalPage({ config, t }: { config: JournalConfig; t: JournalTexts }) {
@@ -212,16 +134,13 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
   const [items, setItems] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [form, setForm] = useState<{ id?: number; values: Record<string, string> } | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-  const savingRef = useRef(false)
+  const [newRow, setNewRow] = useState<Record<string, string> | null>(null)
+  const newRowRef = useRef<HTMLTableRowElement | null>(null)
   const [showDays, setShowDays] = useState(false)
   const [days, setDays] = useState<Array<{ date: string; count: number }>>([])
   const [defaults, setDefaults] = useState<Record<string, string>>({})
   const [picks, setPicks] = useState<string[] | null>(null)
   const [legacyRows, setLegacyRows] = useState<any[]>([])
-  const formRef = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -261,62 +180,61 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.legacy?.key])
 
-  const openNew = (preset: Record<string, string> = {}) => {
-    const values: Record<string, string> = {}
-    for (const f of config.fields) {
-      let v = f.initial ? f.initial() : ''
-      if (defaults[f.key]) v = defaults[f.key]
-      if (f.remember) {
-        try {
-          v = localStorage.getItem(rememberKey(config.id, f.key)) || v
-        } catch {}
-      }
-      values[f.key] = v
-    }
-    setForm({ values: { ...values, ...preset } })
-    setFormError(null)
-    setTimeout(() => formRef.current?.scrollIntoView({ block: 'start' }), 0)
-  }
-
-  const openEdit = (item: any) => {
-    const values: Record<string, string> = {}
-    for (const f of config.fields) values[f.key] = item[f.key] == null ? '' : String(item[f.key])
-    setForm({ id: item.id, values })
-    setFormError(null)
-    setTimeout(() => formRef.current?.scrollIntoView({ block: 'start' }), 0)
-  }
-
-  const save = async () => {
-    if (!form || savingRef.current) return
-    const missing = config.fields.find((f) => f.required && !String(form.values[f.key] || '').trim())
-    if (missing) {
-      setFormError(`${missing.label}: ${t.required}`)
-      return
-    }
-    savingRef.current = true
-    setSaving(true)
-    setFormError(null)
-    try {
-      const body = form.id ? { id: form.id, ...form.values } : { date, ...form.values }
-      const res = await fetch(config.api, { method: form.id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      const json = await res.json().catch(() => ({}))
-      if (!res.ok || !json.success) throw new Error(json.error || t.loadError)
+  const blankRow = useCallback(
+    (preset: Record<string, string> = {}) => {
+      const values: Record<string, string> = {}
       for (const f of config.fields) {
-        if (f.remember && form.values[f.key]) {
+        let v = f.initial ? f.initial() : ''
+        if (defaults[f.key]) v = defaults[f.key]
+        if (f.remember) {
           try {
-            localStorage.setItem(rememberKey(config.id, f.key), form.values[f.key])
+            v = localStorage.getItem(rememberKey(config.id, f.key)) || v
           } catch {}
         }
+        values[f.key] = v
       }
-      toast.success(t.saved)
-      setForm(null)
-      await load()
-    } catch (e: any) {
-      setFormError(e?.message || t.loadError)
-    } finally {
-      savingRef.current = false
-      setSaving(false)
+      return { ...values, ...preset }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [config.id, defaults]
+  )
+
+  // the empty last row of the sheet, ready for the next record
+  useEffect(() => {
+    setNewRow(blankRow())
+  }, [blankRow, date])
+
+  const startRow = (preset: Record<string, string>) => {
+    setNewRow(blankRow(preset))
+    setTimeout(() => newRowRef.current?.scrollIntoView({ block: 'center' }), 0)
+  }
+
+  /** one edited cell of a saved record */
+  const saveCell = async (row: any, key: string, value: string) => {
+    const res = await fetch(config.api, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: row.id, [key]: value }) })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.success) {
+      const msg = json.error || t.loadError
+      toast.error(msg)
+      throw new Error(msg)
     }
+    setItems((list) => list.map((it) => (it.id === row.id ? json.item : it)))
+  }
+
+  const create = async (values: Record<string, string>) => {
+    const res = await fetch(config.api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, ...values }) })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.success) throw new Error(json.error || t.loadError)
+    for (const f of config.fields) {
+      if (f.remember && values[f.key]) {
+        try {
+          localStorage.setItem(rememberKey(config.id, f.key), values[f.key])
+        } catch {}
+      }
+    }
+    toast.success(t.saved)
+    setItems((list) => [...list, json.item])
+    setNewRow(blankRow())
   }
 
   const remove = async (item: any) => {
@@ -328,8 +246,7 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
       return
     }
     toast.success(t.removed)
-    if (form?.id === item.id) setForm(null)
-    await load()
+    setItems((list) => list.filter((it) => it.id !== item.id))
   }
 
   const openDays = async () => {
@@ -386,8 +303,23 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
 
   const isToday = date === tashkentToday()
 
+  const columns = useMemo<SheetColumn[]>(
+    () =>
+      config.fields.map((f) => ({
+        key: f.key,
+        header: f.header || f.label,
+        type: f.type,
+        required: f.required,
+        options: f.options,
+        suggestions: f.suggestions,
+        width: f.width || (f.type === 'textarea' ? '16rem' : f.type === 'time' ? '8rem' : undefined),
+        align: f.type === 'time' ? 'center' : undefined,
+      })),
+    [config.fields]
+  )
+
   return (
-    <div className="max-w-5xl mx-auto space-y-5 pb-16 text-slate-900 dark:text-slate-100 text-lg">
+    <div className="max-w-[110rem] mx-auto space-y-5 pb-16 text-slate-900 dark:text-slate-100 text-lg">
       {/* ---------------- screen ---------------- */}
       <div className="no-print space-y-5">
         <div>
@@ -450,7 +382,7 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
           <>
             {/* Actions */}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={btn.primary} onClick={() => openNew()}>
+              <button type="button" className={btn.primary} onClick={() => startRow({})}>
                 + {config.addLabel}
               </button>
               <button type="button" className={btn.secondary} onClick={() => window.print()} disabled={!items.length}>
@@ -466,105 +398,50 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
               )}
             </div>
 
-            {/* Form */}
-            {form && (
-              <div ref={formRef} className="rounded-lg border-2 border-emerald-700 bg-white dark:bg-slate-900 p-5 space-y-5 scroll-mt-4">
-                <h2 className="text-2xl font-bold">{form.id ? t.editTitle : t.newTitle}</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  {config.fields.map((f) => (
-                    <Field
-                      key={f.key}
-                      def={f}
-                      value={form.values[f.key] ?? ''}
-                      requiredText={t.required}
-                      onChange={(v) => {
-                        setFormError(null)
-                        setForm((cur) => (cur ? { ...cur, values: { ...cur.values, [f.key]: v } } : cur))
-                      }}
-                    />
-                  ))}
-                </div>
-                {formError && (
-                  <p role="alert" className="rounded-lg border-2 border-red-300 bg-red-50 dark:bg-red-950/30 p-4 text-lg font-semibold text-red-800 dark:text-red-300">
-                    {formError}
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className={btn.primary} onClick={save} disabled={saving}>
-                    {saving ? t.saving : t.save}
-                  </button>
-                  <button type="button" className={btn.secondary} onClick={() => setForm(null)} disabled={saving}>
-                    {t.cancel}
-                  </button>
-                </div>
+            {loading && <p className="text-slate-600">{t.loading}</p>}
+            {loadError ? (
+              <div role="alert" className="rounded-lg border-2 border-red-300 bg-red-50 dark:bg-red-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-lg text-red-800 dark:text-red-300">{loadError}</span>
+                <button type="button" className={btn.secondary} onClick={load}>
+                  {t.retry}
+                </button>
               </div>
+            ) : (
+              <SheetTable
+                columns={columns}
+                rows={items}
+                numberOf={(row) => row.orderNumber}
+                newRow={newRow}
+                setNewRow={setNewRow}
+                newRowRef={newRowRef}
+                onSaveCell={saveCell}
+                onCreate={create}
+                onRemove={remove}
+                rowClassName={config.rowClassName}
+                texts={t.sheet}
+              />
             )}
-
-            {/* Quick picks: e.g. drivers not checked yet today */}
-            {config.quickPicks && !form && (
-              <section className="space-y-2">
-                <h2 className="text-xl font-bold">{config.quickPicks.label}</h2>
-                {pending.length === 0 ? (
-                  <p className="text-slate-600 dark:text-slate-400">{t.quickPicksEmpty}</p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {pending.map((name) => (
-                      <button key={name} type="button" className={btn.secondary} onClick={() => openNew({ [config.quickPicks!.field]: name })}>
-                        {name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* List */}
-            <section aria-live="polite" className="space-y-3">
-              {loading && <p className="text-slate-600">{t.loading}</p>}
-              {loadError && (
-                <div role="alert" className="rounded-lg border-2 border-red-300 bg-red-50 dark:bg-red-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-lg text-red-800 dark:text-red-300">{loadError}</span>
-                  <button type="button" className={btn.secondary} onClick={load}>
-                    {t.retry}
-                  </button>
+            {/* Quick picks under the sheet: e.g. drivers not checked yet today */}
+            {config.quickPicks && (
+              <details className="rounded-lg border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900" open={pending.length > 0 && pending.length <= 6}>
+                <summary className="cursor-pointer select-none p-4 text-xl font-bold">
+                  {config.quickPicks.label}: {pending.length}
+                </summary>
+                <div className="px-4 pb-4">
+                  {pending.length === 0 ? (
+                    <p className="text-slate-600 dark:text-slate-400">{t.quickPicksEmpty}</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {pending.map((name) => (
+                        <button key={name} type="button" className={btn.secondary} onClick={() => startRow({ [config.quickPicks!.field]: name })}>
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-              {!loading && !loadError && items.length === 0 && (
-                <p className="rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-slate-600 dark:text-slate-400">{config.emptyText}</p>
-              )}
-              {items.map((item) => {
-                const s = config.summary(item)
-                return (
-                  <article key={item.id} className="rounded-lg border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <h3 className="text-xl font-bold">
-                        <span className="text-slate-500 font-semibold mr-2">№{item.orderNumber}</span>
-                        {s.title}
-                      </h3>
-                      {s.badge && <Badge {...s.badge} />}
-                    </div>
-                    <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
-                      {s.lines
-                        .filter((l) => l.value)
-                        .map((l) => (
-                          <div key={l.label}>
-                            <dt className="text-base text-slate-600 dark:text-slate-400">{l.label}</dt>
-                            <dd className="text-lg">{l.value}</dd>
-                          </div>
-                        ))}
-                    </dl>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <button type="button" className={btn.secondary} onClick={() => openEdit(item)}>
-                        {t.edit}
-                      </button>
-                      <button type="button" className={btn.danger} onClick={() => remove(item)}>
-                        {t.remove}
-                      </button>
-                    </div>
-                  </article>
-                )
-              })}
-            </section>
+              </details>
+            )}
           </>
         )}
       </div>
