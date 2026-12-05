@@ -1,33 +1,31 @@
-# AGENTS.md — Green Processing ERP Engineering Rules
+# AGENTS.md — Green Processing ERP (Qurilish bosqichi)
 
-Har bir AI agent va dasturchi ushbu loyihada quyidagi majburiy qoidalarga rioya qilishi shart:
+> **Holat: DEVELOPMENT.** Loyiha hali production'ga chiqmagan, faol qurilish ishlari olib borilmoqda.
+> Production cheklovlari hozircha **amal qilmaydi**. Loyiha egasi "production'ga chiqdi" deganda
+> ushbu fayl [docs/AGENTS.production.md](docs/AGENTS.production.md) dagi qat'iy qoidalar bilan almashtiriladi.
 
-## 1. Qat’iy texnik cheklovlar
-- Stack: Next.js + React + TypeScript + Prisma + PostgreSQL Neon. Tashqi integratsiyalar (1C va h.k.) qo‘shilmaydi.
-- Production Neon PostgreSQL bazasiga ruxsatsiz DDL migratsiya, `db push`, `seed`, `reset` yoki test ma’lumot yozish taqiqlanadi.
-- Barcha `GET` API endpointlar **qat’iy READ-ONLY** bo‘lishi shart (mutatsiya taqiqlanadi).
-- Tarixiy yozuvlar avtomatik o‘chirilmaydi; mahsulot/ta’minotchi nomlari biznes tasdig‘isiz avtomatik birlashtirilmaydi.
-- Noma’lum qiymatlar (`null`) hech qachon soxta `0`, `100%`, `85% yield` yoki `30 kun saqlash` bilan almashtirilmaydi.
-- FIFO ombor baholash (`fifoSync` / FIFO batches) saqlanadi; vaznli o‘rtacha xarid narxi FIFO o‘rnini bosmaydi.
-- Yangi Ledger prototipi ruxsatsiz faollashtirilmaydi.
+## 1. Stack
+- Next.js + React + TypeScript + Prisma + PostgreSQL (Neon).
+- Kod va izohlar: o'zgaruvchi/funksiya nomlari inglizcha, UI matnlari o'zbek/rus tilida (mavjud uslubga mos).
 
-## 2. Majburiy Developer Workflow (10 bosqich)
-1. Mavjud kod va DB schemasini o‘rganish (`Existing code analysis`).
-2. Aniq implementatsiya rejasi (`Implementation plan`).
-3. Qabul mezonlari (`Acceptance criteria`).
-4. Feature branch (`Feature branch`).
-5. Minimal zarur o‘zgarishlar (`Minimal scoped diff`).
-6. Avtomatlashtirilgan testlar (`npx tsx --test ...`).
-7. Git diff ko‘rib chiqish (`Git diff review`).
-8. **Mustaqil Reviewer tasdig‘i** (bitta AI agentning o‘z ishiga bergan `PASS` bahosi yetarli emas).
-9. Izolyatsiyalangan staging / test PostgreSQL verifikatsiyasi.
-10. Production deploy va DDL migratsiya uchun alohida inson tasdig‘i.
+## 2. Agent nimalarni erkin qila oladi
+- Prisma schema'ni o'zgartirish, `prisma migrate dev`, `prisma db push`, `seed` ishlatish.
+- Bazadagi ma'lumotlarni yozish, tuzatish, o'chirish (dublikatlar, test/xato yozuvlar, noto'g'ri importlar).
+- Mahsulot, ta'minotchi va boshqa dublikat yozuvlarni birlashtirish yoki o'chirish.
+- Yangi kutubxona, modul, sahifa, API qo'shish; mavjud kodni refaktor qilish yoki qayta yozish.
+- Ledger prototipi va boshqa eksperimental funksiyalarni yoqish/sinash.
+- Bevosita joriy branchda ishlash, commit va push qilish (foydalanuvchi so'raganda).
+- Kichik qarorlarni o'zi qabul qilib, ishni to'xtatmasdan davom ettirish; faqat haqiqatan biznes qarori kerak bo'lganda so'rash.
 
-## 3. Mustaqil Reviewer nazorat ro‘yxati
-Reviewer bevosita quyidagilarni tekshirishi shart (developer hisobotidagi raqamlarga ko‘r-ko‘rona ishonmasdan, mustaqil hisob bilan solishtirib):
-- `git diff` hajmi va vazifa doirasiga mosligi
-- Schema va migration xavfsizligi (destructive DDL yo‘qligi)
-- API shartnomasi, Zod/input validatsiya va server RBAC
-- Idempotency, poyga holatlari (`version` / atomik `$transaction`) va dublikat himoyasi
-- Hisoblash funksiyalari (`Prisma.Decimal`, nol maxrajda `null`, birliklar alohidaligi)
-- Test assertions haqiqiy biznes qiymatlarini tekshirayotgani (faqat HTTP 200 emas)
+## 3. Tavsiya etiladigan amaliyot (majburiy emas, sifat uchun)
+- O'zgartirishdan oldin tegishli kod va schema'ni o'qib chiqish.
+- Bazadan katta hajmda o'chirishdan oldin `data/backups/` ga JSON zaxira olish (ma'lumotlar real Excel importlaridan kelgan).
+- Xatoni tuzatganda asl sababni (root cause) topish, faqat oqibatini emas.
+- Hisob-kitoblarda noma'lum qiymatni (`null`) soxta `0`/`100%` bilan almashtirmaslik — bu keyinchalik noto'g'ri hisobotlarga olib keladi.
+- O'zgarishdan keyin `npm run test:all` va `npx tsc --noEmit` ishlatib tekshirish.
+- Bajarilgan ish haqida qisqa va aniq hisobot berish: nima o'zgardi, nima tekshirildi, nima qoldi.
+
+## 4. Production'ga o'tish
+Foydalanuvchi "production'ga chiqdi" deganda:
+1. `docs/AGENTS.production.md` mazmuni `AGENTS.md` ga ko'chiriladi (kerak bo'lsa yangilanadi).
+2. Shundan keyin barcha production cheklovlari (DB'ga ruxsatsiz yozish taqiqi, mustaqil reviewer, staging verifikatsiya va h.k.) majburiy bo'ladi.
