@@ -81,8 +81,9 @@ export async function GET(req: NextRequest) {
       })
     ])
 
-    const warehouseName = settings.find((s) => s.key === 'warehouse_signature_name')?.value || 'Isakov M.'
-    const warehouseTitle = settings.find((s) => s.key === 'warehouse_signature_title')?.value || "Ombor xodimi / Mas'ul xodim"
+    // a field cleared in Settings stays empty; the default applies only while it was never set
+    const warehouseName = settings.find((s) => s.key === 'warehouse_signature_name')?.value ?? 'Isakov M.'
+    const warehouseTitle = settings.find((s) => s.key === 'warehouse_signature_title')?.value ?? "Ombor xodimi / Mas'ul xodim"
 
     const workbook = new ExcelJS.Workbook()
     workbook.creator = 'Green Processing ERP'
@@ -188,7 +189,7 @@ export async function GET(req: NextRequest) {
     const prihodSigRow = prihodSheet.addRow([
       "Mas'ul omborchi:",
       warehouseName,
-      `(${warehouseTitle})`,
+      warehouseTitle ? `(${warehouseTitle})` : '',
       'Imzo: [FSSC 22000 Elektron Tasdiqlangan]',
       '',
       'Sana:',
@@ -323,7 +324,7 @@ export async function GET(req: NextRequest) {
     const rashodSigRow = rashodSheet.addRow([
       "Sexga chiqim mas'ul xodimi:",
       warehouseName,
-      `(${warehouseTitle})`,
+      warehouseTitle ? `(${warehouseTitle})` : '',
       'Imzo: [FSSC 22000 Elektron Tasdiqlangan]',
       '',
       'Sana:',

@@ -25,8 +25,9 @@ export function useWarehouseSignature() {
           data.forEach((s: any) => { map[s.key] = s.value })
           setSignature({
             url: map['warehouse_signature_url'] || map['qc_signature_url'] || '',
-            name: map['warehouse_signature_name'] || map['qc_signature_name'] || 'Isakov M.',
-            title: map['warehouse_signature_title'] || map['qc_signature_title'] || "Ombor mudiri / Mas'ul xodim"
+            // a field cleared in Settings stays empty; the default applies only while it was never set
+            name: map['warehouse_signature_name'] ?? map['qc_signature_name'] ?? 'Isakov M.',
+            title: map['warehouse_signature_title'] ?? map['qc_signature_title'] ?? "Ombor mudiri / Mas'ul xodim"
           })
         }
       })

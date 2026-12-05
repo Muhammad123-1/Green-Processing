@@ -160,7 +160,8 @@ export default function SettingsContent({
   }
 
   function getSetting(key: string, defaultValue = '') {
-    return settings.find((s) => s.key === key)?.value || defaultValue
+    // A stored empty value is a real value (the user cleared the field): fall back only when unset
+    return settings.find((s) => s.key === key)?.value ?? defaultValue
   }
 
   // Parse audit history from Settings table
@@ -803,7 +804,7 @@ export default function SettingsContent({
                   <User size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
-                    value={getSetting('supply_signature_name', 'Toirov A.')}
+                    value={getSetting('supply_signature_name')}
                     onChange={(e) => setSetting('supply_signature_name', e.target.value, 'supply')}
                     placeholder="Masalan: Toirov Alisher"
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-medium"
@@ -820,7 +821,7 @@ export default function SettingsContent({
                   <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
-                    value={getSetting('supply_phone', '+998 90 123 45 67')}
+                    value={getSetting('supply_phone')}
                     onChange={(e) => setSetting('supply_phone', e.target.value, 'supply')}
                     placeholder="+998 90 123 45 67"
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono font-medium"
@@ -835,7 +836,7 @@ export default function SettingsContent({
                 </label>
                 <input
                   type="text"
-                  value={getSetting('supply_signature_title', "Bosh Ta'minotchi")}
+                  value={getSetting('supply_signature_title')}
                   onChange={(e) => setSetting('supply_signature_title', e.target.value, 'supply')}
                   placeholder="Bosh Ta'minotchi"
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-medium"
@@ -849,7 +850,7 @@ export default function SettingsContent({
                 </label>
                 <input
                   type="text"
-                  value={getSetting('supply_order_notes', "Harorat 2°C – 5°C oraliqda bo'lishi va TTN sertifikati taqdim etilishi shart.")}
+                  value={getSetting('supply_order_notes')}
                   onChange={(e) => setSetting('supply_order_notes', e.target.value, 'supply')}
                   placeholder="Yuk yetkazilganda harorat nazorat qilinadi"
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-medium"
@@ -877,14 +878,14 @@ export default function SettingsContent({
                     <div className="space-y-1">
                       <div className="flex items-center gap-1.5">
                         <span className="font-bold text-slate-900 dark:text-white text-sm">
-                          {getSetting('supply_signature_name', 'Toirov A.')}
+                          {getSetting('supply_signature_name') || '—'}
                         </span>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                           Faol imzo ✓
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {getSetting('supply_signature_title', "Bosh Ta'minotchi")}
+                        {getSetting('supply_signature_title') || '—'}
                       </p>
                     </div>
                   </div>
@@ -970,7 +971,7 @@ export default function SettingsContent({
                   <User size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
-                    value={getSetting('qc_signature_name', 'Xodjayeva D.')}
+                    value={getSetting('qc_signature_name')}
                     onChange={(e) => setSetting('qc_signature_name', e.target.value, 'qc')}
                     placeholder="Masalan: Xodjayeva Dilfuza"
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-medium"
@@ -987,7 +988,7 @@ export default function SettingsContent({
                   <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
-                    value={getSetting('qc_phone', '+998 90 987 65 43')}
+                    value={getSetting('qc_phone')}
                     onChange={(e) => setSetting('qc_phone', e.target.value, 'qc')}
                     placeholder="+998 90 987 65 43"
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono font-medium"
@@ -1002,7 +1003,7 @@ export default function SettingsContent({
                 </label>
                 <input
                   type="text"
-                  value={getSetting('qc_signature_title', "Sifat Nazorati Mutaxassisi (QA/QC)")}
+                  value={getSetting('qc_signature_title')}
                   onChange={(e) => setSetting('qc_signature_title', e.target.value, 'qc')}
                   placeholder="Sifat Nazorati Mutaxassisi (QA/QC)"
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-medium"
@@ -1016,7 +1017,7 @@ export default function SettingsContent({
                 </label>
                 <input
                   type="text"
-                  value={getSetting('qc_standard_temp_range', "2°C – 5°C")}
+                  value={getSetting('qc_standard_temp_range')}
                   onChange={(e) => setSetting('qc_standard_temp_range', e.target.value, 'qc')}
                   placeholder="2°C – 5°C"
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono font-medium"
@@ -1044,14 +1045,14 @@ export default function SettingsContent({
                     <div className="space-y-1">
                       <div className="flex items-center gap-1.5">
                         <span className="font-bold text-slate-900 dark:text-white text-sm">
-                          {getSetting('qc_signature_name', 'Xodjayeva D.')}
+                          {getSetting('qc_signature_name') || '—'}
                         </span>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                           Tasdiqlangan imzo ✓
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {getSetting('qc_signature_title', "Sifat Nazorati Mutaxassisi")}
+                        {getSetting('qc_signature_title') || '—'}
                       </p>
                     </div>
                   </div>
@@ -1136,7 +1137,7 @@ export default function SettingsContent({
                   <User size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
-                    value={getSetting('warehouse_signature_name', 'Isakov M.')}
+                    value={getSetting('warehouse_signature_name')}
                     onChange={(e) => setSetting('warehouse_signature_name', e.target.value, 'warehouse')}
                     placeholder="Isakov M."
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-medium"
@@ -1152,7 +1153,7 @@ export default function SettingsContent({
                   <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
-                    value={getSetting('warehouse_phone', '+998 90 555 44 33')}
+                    value={getSetting('warehouse_phone')}
                     onChange={(e) => setSetting('warehouse_phone', e.target.value, 'warehouse')}
                     placeholder="+998 90 555 44 33"
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono font-medium"
@@ -1166,7 +1167,7 @@ export default function SettingsContent({
                 </label>
                 <input
                   type="text"
-                  value={getSetting('warehouse_signature_title', "Ombor xodimi / Mas'ul xodim")}
+                  value={getSetting('warehouse_signature_title')}
                   onChange={(e) => setSetting('warehouse_signature_title', e.target.value, 'warehouse')}
                   placeholder="Ombor xodimi / Mas'ul xodim"
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-medium"
@@ -1194,14 +1195,14 @@ export default function SettingsContent({
                     <div className="space-y-1">
                       <div className="flex items-center gap-1.5">
                         <span className="font-bold text-slate-900 dark:text-white text-sm">
-                          {getSetting('warehouse_signature_name', 'Isakov M.')}
+                          {getSetting('warehouse_signature_name') || '—'}
                         </span>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                           Tasdiqlangan imzo ✓
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {getSetting('warehouse_signature_title', "Ombor xodimi")}
+                        {getSetting('warehouse_signature_title') || '—'}
                       </p>
                     </div>
                   </div>
@@ -1461,7 +1462,7 @@ export default function SettingsContent({
                 </label>
                 <input
                   type="text"
-                  value={getSetting('company_name', 'Green Processing LLC')}
+                  value={getSetting('company_name')}
                   onChange={(e) => setSetting('company_name', e.target.value)}
                   placeholder="Green Processing LLC"
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-medium"
@@ -1474,7 +1475,7 @@ export default function SettingsContent({
                 </label>
                 <input
                   type="text"
-                  value={getSetting('company_phone', '+998 71 200 00 00')}
+                  value={getSetting('company_phone')}
                   onChange={(e) => setSetting('company_phone', e.target.value)}
                   placeholder="+998 XX XXX XX XX"
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono font-medium"
@@ -1487,7 +1488,7 @@ export default function SettingsContent({
                 </label>
                 <input
                   type="text"
-                  value={getSetting('company_address', "Toshkent viloyati, Yuqori Chirchiq tumani")}
+                  value={getSetting('company_address')}
                   onChange={(e) => setSetting('company_address', e.target.value)}
                   placeholder="Korxona manzili"
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-medium"
@@ -1500,7 +1501,7 @@ export default function SettingsContent({
                 </label>
                 <input
                   type="text"
-                  value={getSetting('act_number_prefix', 'КС')}
+                  value={getSetting('act_number_prefix')}
                   onChange={(e) => setSetting('act_number_prefix', e.target.value, 'numbering')}
                   placeholder="КС"
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono font-medium"
@@ -1513,7 +1514,7 @@ export default function SettingsContent({
                 </label>
                 <input
                   type="text"
-                  value={getSetting('act_number_format', 'PREFIX-YEAR-NUMBER')}
+                  value={getSetting('act_number_format')}
                   onChange={(e) => setSetting('act_number_format', e.target.value, 'numbering')}
                   placeholder="PREFIX-YEAR-NUMBER"
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono font-medium"
