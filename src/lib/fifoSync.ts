@@ -1,6 +1,8 @@
 import { prisma } from './prisma'
 import { matchSyrye12Key, getLatestSyryeClosingBalances, toNum } from './shopReport'
 import { MAIN_PRODUCT_IDS } from './productTier'
+import { resolveProductMeta } from './productTaxonomy'
+import { getDefaultRawWarehouseId } from './warehouseDefaults'
 
 function round2(n: number): number {
   if (!Number.isFinite(n)) return 0
@@ -135,6 +137,12 @@ export function normalizeProductNameKey(name: string): string {
   return (name || '').trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ')
 }
 
+/** Taxonomy id for a recognised product name, or null for unclassified (custom_*) / empty names. */
+export function taxonomyKeyOf(name: string): string | null {
+  const id = resolveProductMeta(name).canonicalId
+  return id === 'unknown' || id.startsWith('custom_') ? null : id
+}
+
 export async function syncInventoryBatchesFromDailyBalances() {
   try {
     // Guard: under UNIFIED LEDGER MODE, legacy batch overwriting is strictly disabled
@@ -161,6 +169,7 @@ export async function syncInventoryBatchesFromDailyBalances() {
     // Auto-created nomenclature products are stored with isActive=false, so the
     // existence check must see inactive rows too — otherwise every sync re-creates them.
     const allProductNames = await prisma.product.findMany({ select: { name: true } })
+    const rawWarehouseId = await getDefaultRawWarehouseId()
 
     const { latestDate, endBalances } = getLatestSyryeClosingBalances(allExpenses)
 
@@ -173,6 +182,11 @@ export async function syncInventoryBatchesFromDailyBalances() {
     // Ensure every non-empty nomenclature from ShopArrival exists in Product table
     const products = [...existingProducts]
     const knownProductNames = new Set(allProductNames.map((p) => normalizeProductNameKey(p.name)))
+    // Spelling variants ("Tomat" / "Томат", "suma bac" / "SUMA BAK D") resolve to one taxonomy id;
+    // an existing product with that id already covers the nomenclature.
+    const knownCanonicalIds = new Set(
+      allProductNames.map((p) => taxonomyKeyOf(p.name)).filter((k): k is string => k !== null)
+    )
 
     for (const arr of allArrivals) {
       const nom = (arr.nomenclature || '').trim()
@@ -180,7 +194,8 @@ export async function syncInventoryBatchesFromDailyBalances() {
       if (matchSyrye12Key(nom)) continue // handled by SYRYE_12_DEFS
       if (matchNonSyryeGroupKey(nom).startsWith('group:')) continue // handled by groupedDefs
       const normNom = normalizeProductNameKey(nom)
-      if (!knownProductNames.has(normNom)) {
+      const canonicalKey = taxonomyKeyOf(nom)
+      if (!knownProductNames.has(normNom) && !(canonicalKey && knownCanonicalIds.has(canonicalKey))) {
         const meta = inferNonSyryeProductMeta(nom)
         const slug = nom.replace(/[^a-zA-Z0-9а-яА-ЯёЁ]/g, '').slice(0, 4).toUpperCase() || 'MAT'
         const code = `PRD-${slug}-${Math.floor(100 + Math.random() * 900)}`
@@ -199,6 +214,7 @@ export async function syncInventoryBatchesFromDailyBalances() {
           })
           products.push(created)
           knownProductNames.add(normNom)
+          if (canonicalKey) knownCanonicalIds.add(canonicalKey)
         } catch {
           // ignore race/duplicate
         }
@@ -260,6 +276,7 @@ export async function syncInventoryBatchesFromDailyBalances() {
             qcStatus: 'APPROVED',
             supplierBatchNumber: arr.batch || arr.ttnNumber || null,
             supplierId,
+            warehouseId: rawWarehouseId,
           },
           update: {
             quantity: takeQty,
@@ -294,6 +311,7 @@ export async function syncInventoryBatchesFromDailyBalances() {
             qcStatus: 'APPROVED',
             supplierBatchNumber: '1',
             supplierId: null,
+            warehouseId: rawWarehouseId,
           },
           update: {
             quantity: remainingNeeded,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { validateInspectionQuantity } from '@/lib/qcValidation'
+import { getDefaultRawWarehouseId } from '@/lib/warehouseDefaults'
 
 // GET /api/inspections - list all
 export async function GET(request: NextRequest) {
@@ -323,6 +324,7 @@ export async function POST(request: NextRequest) {
 
       const createdBatch = await prisma.inventoryBatch.create({
         data: {
+          warehouseId: await getDefaultRawWarehouseId(),
           productId: inspection.productId,
           supplierId: inspection.supplierId,
           inspectionId: inspection.id,

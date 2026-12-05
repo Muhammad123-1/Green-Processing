@@ -43,7 +43,7 @@ export async function GET() {
     const saved = [];
     for (const name of products) {
       // check if exists
-      const existing = await prisma.product.findFirst({ where: { name } });
+      const existing = await prisma.product.findFirst({ where: { name: { equals: name.trim(), mode: 'insensitive' } } });
       if (!existing) {
         const p = await prisma.product.create({
           data: {

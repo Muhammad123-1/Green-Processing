@@ -1641,3 +1641,27 @@ model SalesReturn {
   customer     Customer    @relation(fields: [customerId], references: [id])
   product      Product     @relation(fields: [productId], references: [id])
 }
+
+// Inspector degustation checklist. The table is created/queried via raw SQL in
+// src/app/api/inspector/degustation-logs/route.ts; modelled here so that
+// `prisma db push` / `migrate diff` keep it instead of dropping it.
+model DegustationChecklist {
+  id               Int      @id @default(autoincrement())
+  date             String
+  time             String
+  productType      String
+  batchNumber      String
+  colorOk          Boolean  @default(true)
+  smellOk          Boolean  @default(true)
+  crunchOk         Boolean  @default(true)
+  tasteOk          Boolean  @default(true)
+  foreignFlavorOk  Boolean  @default(true)
+  overallScore     Int      @default(5)
+  conclusion       String   @default("Ruxsat berildi (Qabul)")
+  correctiveAction String?
+  responsible      String
+  inspectorId      Int?
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now())
+}

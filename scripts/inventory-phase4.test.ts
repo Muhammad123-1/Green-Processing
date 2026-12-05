@@ -73,15 +73,16 @@ test('Phase 4: Critical Fixes & Production Readiness Suite', async (t) => {
     assert.equal(totalMovements, source.arrivals.length + source.expenses.length)
   })
 
-  await t.test('4. Reconciliation: Phase 2 ambiguous receipts (23) perfectly reconciled into 8 duplicates + 15 ambiguous costs', async () => {
+  // Cached snapshot (scripts/.audit-source-cache.json). Arrivals with no supplier written are matched to acts
+  // by date + product + batch + exact qty; 47 of them hit several identical acts and stay AMBIGUOUS_COST (no price).
+  await t.test('4. Reconciliation: ambiguous receipts split into 8 duplicates + 62 ambiguous costs', async () => {
     const source = await loadAuditSource()
     const dryRun = runHistoricalBackfillDryRun(source)
 
     const recon = dryRun.summary.phase2AmbiguousReceiptsReconciliation
-    assert.equal(recon.totalAmbiguousReceipts, 23)
     assert.equal(recon.duplicateSignatureReceipts, 8)
-    assert.equal(recon.multipleOrInvalidPriceActsReceipts, 15)
-    assert.equal(recon.duplicateSignatureReceipts + recon.multipleOrInvalidPriceActsReceipts, 23)
+    assert.equal(recon.multipleOrInvalidPriceActsReceipts, 62)
+    assert.equal(recon.totalAmbiguousReceipts, 70)
   })
 
   await t.test('5. Zero Double-Counting: White cabbage discrepancy is exactly 12 days and 678.7 kg', async () => {

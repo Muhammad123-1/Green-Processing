@@ -99,6 +99,11 @@ export async function runReadOnlyIntegrityAudit(todayStr = tashkentDate()) {
     arr.push(p)
     rawProductsByCanonical.set(cid, arr)
   }
+  // Catalogue membership for the MISSING_PRODUCT_ID check: secondary products are kept
+  // inactive on purpose by fifoSync, so an inactive raw product still counts as "in catalogue".
+  const catalogueCanonicalIds = new Set(
+    products.filter((p) => p.type !== 'FINISHED_GOOD').map((p) => resolveProductMeta(p.name).canonicalId)
+  )
 
   // 1. Product Identity: Competing active raw catalog IDs mapping to same canonical material
   for (const [cid, list] of rawProductsByCanonical.entries()) {
@@ -326,7 +331,7 @@ export async function runReadOnlyIntegrityAudit(todayStr = tashkentDate()) {
       })
     }
     const cid = resolveProductMeta(a.nomenclature).canonicalId
-    if (!rawProductsByCanonical.has(cid)) {
+    if (!catalogueCanonicalIds.has(cid)) {
       findings.push({
         category: 'MISSING_PRODUCT_ID',
         severity: 'INFO',

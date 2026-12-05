@@ -374,10 +374,10 @@ export function runHistoricalBackfillDryRun(source: InventorySource): BackfillDr
       totalDuplicateCandidateCount: ambiguousReceiptsDuplicateCount,
       totalUnapprovedCount: legacyClassificationCounts.UNAPPROVED,
       phase2AmbiguousReceiptsReconciliation: {
-        totalAmbiguousReceipts: 23,
+        totalAmbiguousReceipts: ambiguousReceiptsDuplicateCount + ambiguousReceiptsPriceCount,
         duplicateSignatureReceipts: ambiguousReceiptsDuplicateCount,
         multipleOrInvalidPriceActsReceipts: ambiguousReceiptsPriceCount,
-        verifiedExplanation: 'Phase 2 dagi 23 ta ambiguous receipt kirimi: 8 tasi DUPLICATE_CANDIDATE (aynan bir xil sana, partiya, miqdor), 15 tasi AMBIGUOUS_COST (narx akti narxsiz yoki bir nechta akt mos kelgan). 8 + 15 = 23.'
+        verifiedExplanation: `Ambiguous receipt kirimlari: ${ambiguousReceiptsDuplicateCount} tasi DUPLICATE_CANDIDATE (aynan bir xil sana, partiya, miqdor), ${ambiguousReceiptsPriceCount} tasi AMBIGUOUS_COST (narx akti narxsiz yoki bir nechta akt mos kelgan).`
       },
       cabbageDiscrepancyAnalysis: {
         totalDiscrepancyKg: totalCabbageDiscrepancyKg,

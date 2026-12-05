@@ -2,8 +2,27 @@ type Row = Record<string, any>
 export const normalizedName = (value: unknown) => String(value ?? '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
 const number = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && v.trim())) && Number.isFinite(Number(v)) ? Number(v) : null
 
+/** Supplier name without legal form / notes: "ECO-GROW MAS'ULIYATI CHEKLANGAN JAMIYAT" and "ECO-GROW (…)" -> "eco-grow". */
+export const supplierKey = (value: unknown) =>
+  normalizedName(value)
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/(^|\s)(mas['`’ʻ]?uliyati cheklangan jamiyat|mchj|ooo|ооо|мчж|ип|xk|чп)(?=\s|$)/giu, ' ')
+    .replace(/["«»]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/**
+ * The act's supplier must agree with the arrival's. A ShopArrival row with no supplier
+ * written does not contradict any act; date + product + batch + exact quantity (and a
+ * single such act) still have to match before a price is accepted.
+ */
+export const supplierMatches = (actSupplier: unknown, arrivalSupplier: unknown) => {
+  const arrivalKey = supplierKey(arrivalSupplier)
+  return !arrivalKey || supplierKey(actSupplier) === arrivalKey
+}
+
 export function matchReceiptCost(arrival: Row, acts: Row[], identity: (name: string) => string, arrivals: Row[] = []) {
-  const candidates = acts.filter(a => a.decisionRating >= 4 && a.actDate === arrival.date && identity(a.productName) === identity(arrival.nomenclature) && arrival.batch && normalizedName(a.batchNumber) === normalizedName(arrival.batch) && arrival.supplier && normalizedName(a.supplierName) === normalizedName(arrival.supplier))
+  const candidates = acts.filter(a => a.decisionRating >= 4 && a.actDate === arrival.date && identity(a.productName) === identity(arrival.nomenclature) && arrival.batch && normalizedName(a.batchNumber) === normalizedName(arrival.batch) && supplierMatches(a.supplierName, arrival.supplier))
   const quantity = number(arrival.quantity)
   const exact = candidates.filter(a => number(a.warehouseKg) !== null && quantity !== null && Math.abs(Number(a.warehouseKg) - quantity) <= 0.0001)
   const peers = arrivals.filter(a => a.id !== arrival.id && a.date === arrival.date && identity(a.nomenclature) === identity(arrival.nomenclature) && normalizedName(a.batch) === normalizedName(arrival.batch) && normalizedName(a.supplier) === normalizedName(arrival.supplier) && number(a.quantity) === quantity)

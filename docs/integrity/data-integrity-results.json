@@ -1,29 +1,29 @@
 {
-  "scannedAt": "2026-12-01T09:15:06.364Z",
-  "todayTashkent": "2026-12-01",
+  "scannedAt": "2026-12-05T05:18:24.648Z",
+  "todayTashkent": "2026-12-05",
   "readOnlyGuarantee": true,
   "summary": {
-    "totalConfirmedDuplicates": 1,
-    "totalSuspiciousCandidates": 44,
-    "totalFindings": 452,
+    "totalConfirmedDuplicates": 0,
+    "totalSuspiciousCandidates": 0,
+    "totalFindings": 233,
     "categoryCounts": {
-      "DUPLICATE_CANDIDATES": 49,
+      "DUPLICATE_CANDIDATES": 0,
       "DOUBLE_POSTED_DOCUMENTS": 0,
       "MISSING_PRODUCT_ID": 0,
       "MISSING_BATCH_ID": 0,
-      "MISSING_WAREHOUSE_ID": 145,
+      "MISSING_WAREHOUSE_ID": 0,
       "NEGATIVE_STOCK": 0,
-      "UNPRICED_RECEIPTS": 303,
+      "UNPRICED_RECEIPTS": 233,
       "BALANCE_EQUATION_DISCREPANCY": 0,
       "UNLINKED_WAYBILLS": 0,
       "UNAPPROVED_OPERATIONS": 0,
       "API_VS_DB_DISCREPANCY": 0
     },
     "tablesScanned": {
-      "shopArrivals": 1576,
+      "shopArrivals": 1551,
       "incomingActs": 2399,
-      "products": 343,
-      "suppliers": 70,
+      "products": 62,
+      "suppliers": 67,
       "inventoryBatches": 145,
       "defectLogs": 0,
       "executiveWastageLogs": 0,
@@ -32,2850 +32,8 @@
       "digitalDocuments": 0
     }
   },
-  "duplicates": [
-    {
-      "issueId": "DUP-PROD-prod_cucumber",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        288,
-        508,
-        510
-      ],
-      "sourceDocumentIds": [
-        "PRD-ОГУР-182",
-        "PRD-ОГУР-650",
-        "PRD-ОГУР-544"
-      ],
-      "sourceLineIds": [],
-      "productId": 288,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-prod_salt",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        454,
-        457,
-        521,
-        524
-      ],
-      "sourceDocumentIds": [
-        "PRD-СОЛЬ-451",
-        "PRD-СОЛЬ-278",
-        "PRD-ТУЗ-745",
-        "PRD-ТУЗ-644"
-      ],
-      "sourceLineIds": [],
-      "productId": 454,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-chem_potassium_sorbate",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        455,
-        459,
-        529,
-        531
-      ],
-      "sourceDocumentIds": [
-        "PRD-СОРБ-523",
-        "PRD-СОРБ-808",
-        "PRD-СОРБ-349",
-        "PRD-СОРБ-206"
-      ],
-      "sourceLineIds": [],
-      "productId": 455,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-chem_acetic_acid",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        456,
-        461
-      ],
-      "sourceDocumentIds": [
-        "PRD-КИСЛ-480",
-        "PRD-КИСЛ-479"
-      ],
-      "sourceLineIds": [],
-      "productId": 456,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_gloves_m",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        458,
-        462,
-        463,
-        466,
-        523,
-        526
-      ],
-      "sourceDocumentIds": [
-        "PRD-ПЕРЧ-717",
-        "PRD-ПЕРЧ-485",
-        "PRD-ПЕРЧ-148",
-        "PRD-ПЕРЧ-169",
-        "PRD-ПЕРЧ-676",
-        "PRD-ПЕРЧ-641"
-      ],
-      "sourceLineIds": [],
-      "productId": 458,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_gloves_l",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        460,
-        464,
-        512,
-        514,
-        525,
-        527
-      ],
-      "sourceDocumentIds": [
-        "PRD-ПЕРЧ-774",
-        "PRD-ПЕРЧ-116",
-        "PRD-ПЕРЧ-765",
-        "PRD-ПЕРЧ-439",
-        "PRD-ПЕРЧ-403",
-        "PRD-ПЕРЧ-751"
-      ],
-      "sourceLineIds": [],
-      "productId": 460,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-chem_suma_bac",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        465,
-        467,
-        553,
-        559
-      ],
-      "sourceDocumentIds": [
-        "PRD-SUMA-820",
-        "PRD-SUMA-188",
-        "PRD-SUMA-160",
-        "PRD-SUMA-353"
-      ],
-      "sourceLineIds": [],
-      "productId": 465,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-pkg_bag_tomato",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        468,
-        469,
-        493,
-        496,
-        520,
-        522
-      ],
-      "sourceDocumentIds": [
-        "PRD-ПОЛИ-488",
-        "PRD-ПОЛИ-572",
-        "PRD-ПОЛИ-614",
-        "PRD-ПОЛИ-714",
-        "PRD-ТОМА-741",
-        "PRD-ТОМА-532"
-      ],
-      "sourceLineIds": [],
-      "productId": 468,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-pkg_stretch_film",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        470,
-        472
-      ],
-      "sourceDocumentIds": [
-        "PRD-СТРИ-750",
-        "PRD-СТРИ-267"
-      ],
-      "sourceLineIds": [],
-      "productId": 470,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-chem_solides",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        471,
-        473
-      ],
-      "sourceDocumentIds": [
-        "PRD-SOLI-806",
-        "PRD-SOLI-475"
-      ],
-      "sourceLineIds": [],
-      "productId": 471,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-chem_citric_acid",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        474,
-        476
-      ],
-      "sourceDocumentIds": [
-        "PRD-ЛИМО-795",
-        "PRD-ЛИМО-434"
-      ],
-      "sourceLineIds": [],
-      "productId": 474,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_paper_towels",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        475,
-        478,
-        479,
-        482
-      ],
-      "sourceDocumentIds": [
-        "PRD-ПОЛО-962",
-        "PRD-ПОЛО-633",
-        "PRD-ПОЛО-253",
-        "PRD-ПОЛО-278"
-      ],
-      "sourceLineIds": [],
-      "productId": 475,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_toilet_paper",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        477,
-        480
-      ],
-      "sourceDocumentIds": [
-        "PRD-ТУАЛ-996",
-        "PRD-ТУАЛ-688"
-      ],
-      "sourceLineIds": [],
-      "productId": 477,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-pkg_bag_30x35",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        481,
-        484,
-        491,
-        494,
-        505,
-        507
-      ],
-      "sourceDocumentIds": [
-        "PRD-ПАКЕ-512",
-        "PRD-ПАКЕ-870",
-        "PRD-ПАКЕ-501",
-        "PRD-ПАКЕ-933",
-        "PRD-ПОЛИ-722",
-        "PRD-ПОЛИ-320"
-      ],
-      "sourceLineIds": [],
-      "productId": 481,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-pkg_bag_30x30",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        483,
-        486
-      ],
-      "sourceDocumentIds": [
-        "PRD-ПАКЕ-227",
-        "PRD-ПАКЕ-191"
-      ],
-      "sourceLineIds": [],
-      "productId": 483,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-pkg_sticker_labels",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        485,
-        488
-      ],
-      "sourceDocumentIds": [
-        "PRD-ЭТИК-353",
-        "PRD-ЭТИК-136"
-      ],
-      "sourceLineIds": [],
-      "productId": 485,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_mask",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        487,
-        490,
-        517,
-        519,
-        541,
-        544
-      ],
-      "sourceDocumentIds": [
-        "PRD-МАСК-583",
-        "PRD-МАСК-173",
-        "PRD-МАСК-386",
-        "PRD-МАСК-865",
-        "PRD-МАСК-409",
-        "PRD-МАСК-522"
-      ],
-      "sourceLineIds": [],
-      "productId": 487,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_cap_white",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        489,
-        492,
-        557,
-        564,
-        538,
-        536
-      ],
-      "sourceDocumentIds": [
-        "PRD-ШАПК-591",
-        "PRD-ШАПК-155",
-        "PRD-ШАПК-272",
-        "PRD-ШАПК-707",
-        "PRD-ШАПК-419",
-        "PRD-ШАПК-507"
-      ],
-      "sourceLineIds": [],
-      "productId": 489,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-pkg_bag_onion",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        495,
-        498
-      ],
-      "sourceDocumentIds": [
-        "PRD-ПОЛИ-481",
-        "PRD-ПОЛИ-200"
-      ],
-      "sourceLineIds": [],
-      "productId": 495,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-prod_dates",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        497,
-        500
-      ],
-      "sourceDocumentIds": [
-        "PRD-ФИНИ-740",
-        "PRD-ФИНИ-101"
-      ],
-      "sourceLineIds": [],
-      "productId": 497,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-eq_water",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        499,
-        501
-      ],
-      "sourceDocumentIds": [
-        "PRD-ВОДА-688",
-        "PRD-ВОДА-474"
-      ],
-      "sourceLineIds": [],
-      "productId": 499,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-prod_cabbage_red",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        503,
-        506
-      ],
-      "sourceDocumentIds": [
-        "PRD-КАПУ-781",
-        "PRD-КАПУ-678"
-      ],
-      "sourceLineIds": [],
-      "productId": 503,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-chem_sodium_benzoate",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        509,
-        511
-      ],
-      "sourceDocumentIds": [
-        "PRD-БЕНЗ-109",
-        "PRD-БЕНЗ-191"
-      ],
-      "sourceLineIds": [],
-      "productId": 509,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_coat",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        513,
-        515,
-        543,
-        547
-      ],
-      "sourceDocumentIds": [
-        "PRD-ХАЛА-167",
-        "PRD-ХАЛА-139",
-        "PRD-ХАЛА-110",
-        "PRD-ХАЛА-120"
-      ],
-      "sourceLineIds": [],
-      "productId": 513,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-pkg_bag_trash",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        528,
-        530
-      ],
-      "sourceDocumentIds": [
-        "PRD-МУСИ-465",
-        "PRD-МУСИ-854"
-      ],
-      "sourceLineIds": [],
-      "productId": 528,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_shoe_covers",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        533,
-        532
-      ],
-      "sourceDocumentIds": [
-        "PRD-БАХИ-727",
-        "PRD-БАХИ-902"
-      ],
-      "sourceLineIds": [],
-      "productId": 533,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_oversleeves_white",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        537,
-        540
-      ],
-      "sourceDocumentIds": [
-        "PRD-РУКА-314",
-        "PRD-РУКА-752"
-      ],
-      "sourceLineIds": [],
-      "productId": 537,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_napkins",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        560,
-        551,
-        558,
-        565
-      ],
-      "sourceDocumentIds": [
-        "PRD-САЛФ-964",
-        "PRD-САЛФ-787",
-        "PRD-САЛФ-736",
-        "PRD-САЛФ-144"
-      ],
-      "sourceLineIds": [],
-      "productId": 560,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-chem_alcoplus",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        562,
-        555
-      ],
-      "sourceDocumentIds": [
-        "PRD-ALCO-770",
-        "PRD-ALCO-877"
-      ],
-      "sourceLineIds": [],
-      "productId": 562,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-pkg_bag_iceberg",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        502,
-        504,
-        561,
-        566
-      ],
-      "sourceDocumentIds": [
-        "PRD-ПОЛИ-692",
-        "PRD-ПОЛИ-312",
-        "PRD-ПОЛИ-235",
-        "PRD-ПОЛИ-547"
-      ],
-      "sourceLineIds": [],
-      "productId": 502,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-pkg_box_general",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        516,
-        518
-      ],
-      "sourceDocumentIds": [
-        "PRD-KARO-117",
-        "PRD-KARO-217"
-      ],
-      "sourceLineIds": [],
-      "productId": 516,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_cap_green",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        535,
-        534
-      ],
-      "sourceDocumentIds": [
-        "PRD-ШАПК-391",
-        "PRD-ШАПК-976"
-      ],
-      "sourceLineIds": [],
-      "productId": 535,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-hyg_oversleeves_black",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        539,
-        542
-      ],
-      "sourceDocumentIds": [
-        "PRD-РУКА-472",
-        "PRD-РУКА-925"
-      ],
-      "sourceLineIds": [],
-      "productId": 539,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-eq_crate_250",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        545,
-        550
-      ],
-      "sourceDocumentIds": [
-        "PRD-ЯШИК-630",
-        "PRD-ЯШИК-377"
-      ],
-      "sourceLineIds": [],
-      "productId": 545,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-eq_chair",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        549,
-        556
-      ],
-      "sourceDocumentIds": [
-        "PRD-СТУЛ-909",
-        "PRD-СТУЛ-856"
-      ],
-      "sourceLineIds": [],
-      "productId": 549,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-eq_crate_200",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        552,
-        546
-      ],
-      "sourceDocumentIds": [
-        "PRD-ЯШИК-893",
-        "PRD-ЯШИК-984"
-      ],
-      "sourceLineIds": [],
-      "productId": 552,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-eq_pallet",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        548,
-        554
-      ],
-      "sourceDocumentIds": [
-        "PRD-ПАДО-370",
-        "PRD-ПАДО-519"
-      ],
-      "sourceLineIds": [],
-      "productId": 548,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-PROD-pkg_bag_lemon",
-      "module": "Products",
-      "databaseTable": "Product",
-      "recordIds": [
-        563,
-        567
-      ],
-      "sourceDocumentIds": [
-        "PRD-ПАКЕ-398",
-        "PRD-ПАКЕ-362"
-      ],
-      "sourceLineIds": [],
-      "productId": 563,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Bir xil xomashyo uchun katalogda bir nechta faol Product ID mavjud (masalan turli nomlar); avtomatik merge qilinmagan",
-      "apiOrFunction": "/api/products, productTaxonomy.ts",
-      "financialOrQtyImpact": "Noto‘g‘ri guruhlash bo‘lmasa ham ehtiyoj va xarid buyurtmalari ikki ID ga bo‘linib ketishi mumkin",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-SUP-strichbiznes",
-      "module": "Supply / Suppliers",
-      "databaseTable": "Supplier",
-      "recordIds": [
-        22,
-        118
-      ],
-      "sourceDocumentIds": [
-        "strich biznes",
-        "Стрич Бизнес"
-      ],
-      "sourceLineIds": [],
-      "productId": null,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Kirill/Lotin yoki bo‘shliq farqlari tufayli bir xil ta’minotchi bir nechta yozuvda mavjud",
-      "apiOrFunction": "/api/suppliers, supplyAnalyticsService.ts",
-      "financialOrQtyImpact": "Ta’minotchi xarid hajmi va sifat ko‘rsatkichlari ikkiga bo‘linadi",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-SUP-ecogrow",
-      "module": "Supply / Suppliers",
-      "databaseTable": "Supplier",
-      "recordIds": [
-        41,
-        117
-      ],
-      "sourceDocumentIds": [
-        "ECO-GROW",
-        "eco grow"
-      ],
-      "sourceLineIds": [],
-      "productId": null,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Kirill/Lotin yoki bo‘shliq farqlari tufayli bir xil ta’minotchi bir nechta yozuvda mavjud",
-      "apiOrFunction": "/api/suppliers, supplyAnalyticsService.ts",
-      "financialOrQtyImpact": "Ta’minotchi xarid hajmi va sifat ko‘rsatkichlari ikkiga bo‘linadi",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-SUP-zarkentpolimer",
-      "module": "Supply / Suppliers",
-      "databaseTable": "Supplier",
-      "recordIds": [
-        74,
-        94
-      ],
-      "sourceDocumentIds": [
-        "Zarkent polimer",
-        "Заркент полимер"
-      ],
-      "sourceLineIds": [],
-      "productId": null,
-      "actNumber": null,
-      "batchNumber": null,
-      "date": null,
-      "quantity": null,
-      "amount": null,
-      "rootCause": "Kirill/Lotin yoki bo‘shliq farqlari tufayli bir xil ta’minotchi bir nechta yozuvda mavjud",
-      "apiOrFunction": "/api/suppliers, supplyAnalyticsService.ts",
-      "financialOrQtyImpact": "Ta’minotchi xarid hajmi va sifat ko‘rsatkichlari ikkiga bo‘linadi",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-ARR-001",
-      "module": "ShopArrival / Warehouse",
-      "databaseTable": "ShopArrival",
-      "recordIds": [
-        7035,
-        7569
-      ],
-      "sourceDocumentIds": [
-        "ShopArrival:7035",
-        "ShopArrival:7569"
-      ],
-      "sourceLineIds": [],
-      "productId": null,
-      "actNumber": null,
-      "batchNumber": "1",
-      "date": "2025-09-15",
-      "quantity": 100,
-      "amount": null,
-      "rootCause": "Bir xil sana, mahsulot, ta’minotchi, partiya va miqdor bilan qayta saqlash (API retry / idempotency yo‘qligi)",
-      "apiOrFunction": "PUT /api/shop-report/arrivals",
-      "financialOrQtyImpact": "100 kg ortiqcha kirim xavfi",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-ARR-002",
-      "module": "ShopArrival / Warehouse",
-      "databaseTable": "ShopArrival",
-      "recordIds": [
-        7036,
-        7561
-      ],
-      "sourceDocumentIds": [
-        "ShopArrival:7036",
-        "ShopArrival:7561"
-      ],
-      "sourceLineIds": [],
-      "productId": null,
-      "actNumber": null,
-      "batchNumber": "1",
-      "date": "2025-09-15",
-      "quantity": 100,
-      "amount": null,
-      "rootCause": "Bir xil sana, mahsulot, ta’minotchi, partiya va miqdor bilan qayta saqlash (API retry / idempotency yo‘qligi)",
-      "apiOrFunction": "PUT /api/shop-report/arrivals",
-      "financialOrQtyImpact": "100 kg ortiqcha kirim xavfi",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-ARR-003",
-      "module": "ShopArrival / Warehouse",
-      "databaseTable": "ShopArrival",
-      "recordIds": [
-        7043,
-        7562
-      ],
-      "sourceDocumentIds": [
-        "ShopArrival:7043",
-        "ShopArrival:7562"
-      ],
-      "sourceLineIds": [],
-      "productId": null,
-      "actNumber": null,
-      "batchNumber": "1",
-      "date": "2025-09-15",
-      "quantity": 25,
-      "amount": null,
-      "rootCause": "Bir xil sana, mahsulot, ta’minotchi, partiya va miqdor bilan qayta saqlash (API retry / idempotency yo‘qligi)",
-      "apiOrFunction": "PUT /api/shop-report/arrivals",
-      "financialOrQtyImpact": "25 kg ortiqcha kirim xavfi",
-      "classification": "SUSPICIOUS_CANDIDATE"
-    },
-    {
-      "issueId": "DUP-ARR-004",
-      "module": "ShopArrival / Warehouse",
-      "databaseTable": "ShopArrival",
-      "recordIds": [
-        7056,
-        7585
-      ],
-      "sourceDocumentIds": [
-        "ShopArrival:7056",
-        "ShopArrival:7585"
-      ],
-      "sourceLineIds": [],
-      "productId": null,
-      "actNumber": null,
-      "batchNumber": "1",
-      "date": "2025-09-19",
-      "quantity": 100,
-      "amount": null,
-      "rootCause": "Bir xil sana, mahsulot, ta’minotchi, partiya va miqdor bilan qayta saqlash (API retry / idempotency yo‘qligi)",
-      "apiOrFunction": "PUT /api/shop-report/arrivals",
-      "financialOrQtyImpact": "100 kg ortiqcha kirim xavfi",
-      "classification": "CONFIRMED_DUPLICATE"
-    }
-  ],
+  "duplicates": [],
   "findings": [
-    {
-      "category": "DUPLICATE_CANDIDATES",
-      "severity": "HIGH",
-      "table": "ShopArrival",
-      "recordId": "7035,7569",
-      "date": "2025-09-15",
-      "productName": "Бензоат натрия порошок",
-      "quantity": 100,
-      "detail": "2 marta bir xil kirim (ta’minotchisiz, batch: 1)",
-      "sourceRef": "ShopArrival:7035"
-    },
-    {
-      "category": "DUPLICATE_CANDIDATES",
-      "severity": "HIGH",
-      "table": "ShopArrival",
-      "recordId": "7036,7561",
-      "date": "2025-09-15",
-      "productName": "Сорбат калия",
-      "quantity": 100,
-      "detail": "2 marta bir xil kirim (ta’minotchisiz, batch: 1)",
-      "sourceRef": "ShopArrival:7036"
-    },
-    {
-      "category": "DUPLICATE_CANDIDATES",
-      "severity": "HIGH",
-      "table": "ShopArrival",
-      "recordId": "7043,7562",
-      "date": "2025-09-15",
-      "productName": "Халат медецинский",
-      "quantity": 25,
-      "detail": "2 marta bir xil kirim (ta’minotchisiz, batch: 1)",
-      "sourceRef": "ShopArrival:7043"
-    },
-    {
-      "category": "DUPLICATE_CANDIDATES",
-      "severity": "HIGH",
-      "table": "ShopArrival",
-      "recordId": "7056,7585",
-      "date": "2025-09-19",
-      "productName": "КИСЛОТА УКСУСНАЯ",
-      "quantity": 100,
-      "detail": "2 marta bir xil kirim (RENAISSANCE PRODUCTION, batch: 1)",
-      "sourceRef": "ShopArrival:7056"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 55,
-      "date": "2026-11-02",
-      "productName": "гофра каробка",
-      "quantity": 1400,
-      "detail": "InventoryBatch#55 (BATCH-PRD-ГОФР-328-20261102-9309) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:55"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 34,
-      "date": "2026-11-24",
-      "productName": "Томат",
-      "quantity": 1296.5,
-      "detail": "InventoryBatch#34 (BATCH-PRD-ТОМА-248-20261124-9440) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:34"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 56,
-      "date": "2026-10-31",
-      "productName": "гофра каробка",
-      "quantity": 6061,
-      "detail": "InventoryBatch#56 (BATCH-PRD-ГОФР-328-20261031-9301) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:56"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 36,
-      "date": "2026-11-23",
-      "productName": "Томат",
-      "quantity": 182.6,
-      "detail": "InventoryBatch#36 (BATCH-PRD-ТОМА-248-20261123-9431) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:36"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 7,
-      "date": "2026-11-10",
-      "productName": "Салат Айсберг",
-      "quantity": 0,
-      "detail": "InventoryBatch#7 (BATCH-PRD-САЛА-480-20261110-9358) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:7"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 8,
-      "date": "2026-11-10",
-      "productName": "Салат Айсберг",
-      "quantity": 0,
-      "detail": "InventoryBatch#8 (BATCH-PRD-САЛА-480-20261110-9356) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:8"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 9,
-      "date": "2026-11-10",
-      "productName": "Салат Айсберг",
-      "quantity": 0,
-      "detail": "InventoryBatch#9 (BATCH-PRD-САЛА-480-20261110-9355) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:9"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 10,
-      "date": "2026-11-09",
-      "productName": "Салат Айсберг",
-      "quantity": 0,
-      "detail": "InventoryBatch#10 (BATCH-PRD-САЛА-480-20261109-9350) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:10"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 11,
-      "date": "2026-11-09",
-      "productName": "Салат Айсберг",
-      "quantity": 0,
-      "detail": "InventoryBatch#11 (BATCH-PRD-САЛА-480-20261109-9349) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:11"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 12,
-      "date": "2026-11-07",
-      "productName": "Салат Айсберг",
-      "quantity": 0,
-      "detail": "InventoryBatch#12 (BATCH-PRD-САЛА-480-20261107-9344) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:12"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 13,
-      "date": "2026-11-07",
-      "productName": "Салат Айсберг",
-      "quantity": 0,
-      "detail": "InventoryBatch#13 (BATCH-PRD-САЛА-480-20261107-9343) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:13"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 14,
-      "date": "2026-11-10",
-      "productName": "Томат",
-      "quantity": 0,
-      "detail": "InventoryBatch#14 (BATCH-PRD-ТОМА-248-20261110-9357) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:14"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 15,
-      "date": "2026-11-09",
-      "productName": "Томат",
-      "quantity": 0,
-      "detail": "InventoryBatch#15 (BATCH-PRD-ТОМА-248-20261109-9351) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:15"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 16,
-      "date": "2026-11-07",
-      "productName": "лук салатный белый",
-      "quantity": 0,
-      "detail": "InventoryBatch#16 (BATCH-PRD-ЛУКС-814-20261107-9341) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:16"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 17,
-      "date": "2026-11-10",
-      "productName": "Капуста белокачанная",
-      "quantity": 0,
-      "detail": "InventoryBatch#17 (BATCH-PRD-КАПУ-370-20261110-9354) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:17"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 18,
-      "date": "2026-11-04",
-      "productName": "Капуста белокачанная",
-      "quantity": 0,
-      "detail": "InventoryBatch#18 (BATCH-PRD-КАПУ-370-20261104-9317) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:18"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 19,
-      "date": "2026-11-07",
-      "productName": "Морковь",
-      "quantity": 0,
-      "detail": "InventoryBatch#19 (BATCH-PRD-МОРК-369-20261107-9342) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:19"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 20,
-      "date": "2026-11-05",
-      "productName": "Лимон",
-      "quantity": 0,
-      "detail": "InventoryBatch#20 (BATCH-PRD-ЛИМО-151-20261105-9324) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:20"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 21,
-      "date": "2026-11-07",
-      "productName": "Lollo Rosso",
-      "quantity": 0,
-      "detail": "InventoryBatch#21 (BATCH-PRD-LOLL-402-20261107-9337) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:21"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 22,
-      "date": "2026-11-10",
-      "productName": "Руккола",
-      "quantity": 0,
-      "detail": "InventoryBatch#22 (BATCH-PRD-РУКК-832-20261110-9352) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:22"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 23,
-      "date": "2026-11-09",
-      "productName": "Руккола",
-      "quantity": 0,
-      "detail": "InventoryBatch#23 (BATCH-PRD-РУКК-832-20261109-9347) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:23"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 24,
-      "date": "2026-11-10",
-      "productName": "Шпинат",
-      "quantity": 0,
-      "detail": "InventoryBatch#24 (BATCH-PRD-ШПИН-591-20261110-9353) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:24"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 25,
-      "date": "2026-11-09",
-      "productName": "Шпинат",
-      "quantity": 0,
-      "detail": "InventoryBatch#25 (BATCH-PRD-ШПИН-591-20261109-9346) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:25"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 26,
-      "date": "2026-11-06",
-      "productName": "Шпинат",
-      "quantity": 0,
-      "detail": "InventoryBatch#26 (BATCH-PRD-ШПИН-591-20261106-9333) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:26"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 27,
-      "date": "2026-11-09",
-      "productName": "Мята",
-      "quantity": 0,
-      "detail": "InventoryBatch#27 (BATCH-PRD-МЯТА-173-20261109-9345) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:27"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 28,
-      "date": "2026-11-09",
-      "productName": "Сельдерей",
-      "quantity": 0,
-      "detail": "InventoryBatch#28 (BATCH-PRD-СЕЛЬ-797-20261109-9348) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:28"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 112,
-      "date": "2026-05-19",
-      "productName": "ПЕРЧАТКА (Л) синий  safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#112 (BATCH-PRD-ПЕРЧ-312-20260519-8303) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:112"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 113,
-      "date": "2026-02-18",
-      "productName": "ПЕРЧАТКА (Л) синий  safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#113 (BATCH-PRD-ПЕРЧ-312-20260218-7822) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:113"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 114,
-      "date": "2026-01-31",
-      "productName": "ПЕРЧАТКА (Л) синий  safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#114 (BATCH-PRD-ПЕРЧ-312-20260131-7725) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:114"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 51,
-      "date": "2026-11-18",
-      "productName": "Сельдерей",
-      "quantity": 3.7,
-      "detail": "InventoryBatch#51 (BATCH-PRD-СЕЛЬ-797-20261118-9405) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:51"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 35,
-      "date": "2026-11-23",
-      "productName": "Томат",
-      "quantity": 901.5,
-      "detail": "InventoryBatch#35 (BATCH-PRD-ТОМА-248-20261123-9432) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:35"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 37,
-      "date": "2026-11-17",
-      "productName": "лук салатный белый",
-      "quantity": 71.5,
-      "detail": "InventoryBatch#37 (BATCH-PRD-ЛУКС-814-20261117-9401) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:37"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 57,
-      "date": "2026-10-28",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#57 (BATCH-PRD-ГОФР-328-20261028-9277) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:57"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 58,
-      "date": "2026-09-19",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#58 (BATCH-PRD-ГОФР-328-20260919-9045) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:58"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 52,
-      "date": "2026-09-07",
-      "productName": "КИСЛОТА УКСУСНАЯ",
-      "quantity": 0,
-      "detail": "InventoryBatch#52 (BATCH-PRD-КИСЛ-752-20260907-8963) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:52"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 53,
-      "date": "2025-09-19",
-      "productName": "КИСЛОТА УКСУСНАЯ",
-      "quantity": 0,
-      "detail": "InventoryBatch#53 (BATCH-PRD-КИСЛ-752-20250919-7585) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:53"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 54,
-      "date": "2026-09-08",
-      "productName": "Этикетки-Стикер",
-      "quantity": 0,
-      "detail": "InventoryBatch#54 (BATCH-PRD-ЭТИК-665-20260908-8967) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:54"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 38,
-      "date": "2026-11-23",
-      "productName": "Капуста белокачанная",
-      "quantity": 1270,
-      "detail": "InventoryBatch#38 (BATCH-PRD-КАПУ-370-20261123-9433) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:38"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 47,
-      "date": "2026-11-23",
-      "productName": "Шпинат",
-      "quantity": 13.8,
-      "detail": "InventoryBatch#47 (BATCH-PRD-ШПИН-591-20261123-9428) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:47"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 170,
-      "date": "2026-08-25",
-      "productName": "Гипохлорит натрия",
-      "quantity": 513.87,
-      "detail": "InventoryBatch#170 (BATCH-PRD-ГИПО-436-20260825-8915) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:170"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 68,
-      "date": "2025-09-15",
-      "productName": "Перчатки неопудренные, размер L, синие",
-      "quantity": 0,
-      "detail": "InventoryBatch#68 (BATCH-PRD-ПЕРЧ-522-20250915-7568) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:68"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 69,
-      "date": "2025-09-15",
-      "productName": "Перчатки неопудренные, размер L, синие",
-      "quantity": 0,
-      "detail": "InventoryBatch#69 (BATCH-PRD-ПЕРЧ-522-20250915-7041) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:69"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 70,
-      "date": "2025-09-15",
-      "productName": "Перчатки неопудренные, размер М, синие",
-      "quantity": 0,
-      "detail": "InventoryBatch#70 (BATCH-PRD-ПЕРЧ-370-20250915-7563) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:70"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 71,
-      "date": "2025-09-15",
-      "productName": "Перчатки неопудренные, размер М, синие",
-      "quantity": 0,
-      "detail": "InventoryBatch#71 (BATCH-PRD-ПЕРЧ-370-20250915-7042) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:71"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 171,
-      "date": "2026-11-23",
-      "productName": "ПЕРЧАТКА (М) синий",
-      "quantity": 0,
-      "detail": "InventoryBatch#171 (BATCH-PRD-ПЕРЧ-606-20261123-9429) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:171"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 172,
-      "date": "2026-09-17",
-      "productName": "ПЕРЧАТКА (М) синий",
-      "quantity": 0,
-      "detail": "InventoryBatch#172 (BATCH-PRD-ПЕРЧ-606-20260917-9031) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:172"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 173,
-      "date": "2026-07-28",
-      "productName": "ПЕРЧАТКА (М) синий",
-      "quantity": 0,
-      "detail": "InventoryBatch#173 (BATCH-PRD-ПЕРЧ-606-20260728-8594) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:173"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 174,
-      "date": "2026-11-23",
-      "productName": "ПЕРЧАТКА (Л) синий",
-      "quantity": 0,
-      "detail": "InventoryBatch#174 (BATCH-PRD-ПЕРЧ-150-20261123-9430) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:174"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 175,
-      "date": "2026-09-17",
-      "productName": "ПЕРЧАТКА (Л) синий",
-      "quantity": 0,
-      "detail": "InventoryBatch#175 (BATCH-PRD-ПЕРЧ-150-20260917-9032) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:175"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 176,
-      "date": "2026-07-28",
-      "productName": "ПЕРЧАТКА (Л) синий",
-      "quantity": 0,
-      "detail": "InventoryBatch#176 (BATCH-PRD-ПЕРЧ-150-20260728-8592) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:176"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 72,
-      "date": "2025-09-15",
-      "productName": "Халат медецинский",
-      "quantity": 0,
-      "detail": "InventoryBatch#72 (BATCH-PRD-ХАЛА-381-20250915-7562) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:72"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 73,
-      "date": "2025-09-15",
-      "productName": "Халат медецинский",
-      "quantity": 0,
-      "detail": "InventoryBatch#73 (BATCH-PRD-ХАЛА-381-20250915-7043) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:73"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 74,
-      "date": "2025-10-04",
-      "productName": "Маска гигиеническая",
-      "quantity": 0,
-      "detail": "InventoryBatch#74 (BATCH-PRD-МАСК-145-20251004-7105) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:74"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 39,
-      "date": "2026-11-20",
-      "productName": "Капуста белокачанная",
-      "quantity": 1108,
-      "detail": "InventoryBatch#39 (BATCH-PRD-КАПУ-370-20261120-9418) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:39"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 40,
-      "date": "2026-11-19",
-      "productName": "Капуста белокачанная",
-      "quantity": 304.7,
-      "detail": "InventoryBatch#40 (BATCH-PRD-КАПУ-370-20261119-9413) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:40"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 41,
-      "date": "2026-11-17",
-      "productName": "Морковь",
-      "quantity": 109.5,
-      "detail": "InventoryBatch#41 (BATCH-PRD-МОРК-369-20261117-9400) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:41"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 49,
-      "date": "2026-11-23",
-      "productName": "Мята",
-      "quantity": 7,
-      "detail": "InventoryBatch#49 (BATCH-PRD-МЯТА-173-20261123-9427) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:49"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 50,
-      "date": "2026-11-24",
-      "productName": "Сельдерей",
-      "quantity": 10,
-      "detail": "InventoryBatch#50 (BATCH-PRD-СЕЛЬ-797-20261124-9436) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:50"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 133,
-      "date": "2026-11-25",
-      "productName": "Салат Айсберг",
-      "quantity": 0,
-      "detail": "InventoryBatch#133 (BATCH-PRD-САЛА-480-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:133"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 134,
-      "date": "2026-11-25",
-      "productName": "Томат",
-      "quantity": 0,
-      "detail": "InventoryBatch#134 (BATCH-PRD-ТОМА-248-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:134"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 135,
-      "date": "2026-11-25",
-      "productName": "лук салатный белый",
-      "quantity": 0,
-      "detail": "InventoryBatch#135 (BATCH-PRD-ЛУКС-814-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:135"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 141,
-      "date": "2026-11-25",
-      "productName": "Капуста белокачанная",
-      "quantity": 0,
-      "detail": "InventoryBatch#141 (BATCH-PRD-КАПУ-370-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:141"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 142,
-      "date": "2026-11-25",
-      "productName": "Морковь",
-      "quantity": 0,
-      "detail": "InventoryBatch#142 (BATCH-PRD-МОРК-369-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:142"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 138,
-      "date": "2026-11-25",
-      "productName": "Lollo Rosso",
-      "quantity": 0,
-      "detail": "InventoryBatch#138 (BATCH-PRD-LOLL-402-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:138"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 137,
-      "date": "2026-11-25",
-      "productName": "Руккола",
-      "quantity": 0,
-      "detail": "InventoryBatch#137 (BATCH-PRD-РУКК-832-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:137"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 139,
-      "date": "2026-11-25",
-      "productName": "Шпинат",
-      "quantity": 0,
-      "detail": "InventoryBatch#139 (BATCH-PRD-ШПИН-591-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:139"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 140,
-      "date": "2026-11-25",
-      "productName": "Мята",
-      "quantity": 0,
-      "detail": "InventoryBatch#140 (BATCH-PRD-МЯТА-173-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:140"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 136,
-      "date": "2026-11-25",
-      "productName": "Сельдерей",
-      "quantity": 0,
-      "detail": "InventoryBatch#136 (BATCH-PRD-СЕЛЬ-797-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:136"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 143,
-      "date": "2026-11-25",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#143 (BATCH-PRD-ГОФР-328-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:143"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 144,
-      "date": "2026-11-25",
-      "productName": "Гипохлорит натрия",
-      "quantity": 0,
-      "detail": "InventoryBatch#144 (BATCH-PRD-ГИПО-436-20261125-OST) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:144"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 59,
-      "date": "2026-08-12",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#59 (BATCH-PRD-ГОФР-328-20260812-8880) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:59"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 60,
-      "date": "2026-07-31",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#60 (BATCH-PRD-ГОФР-328-20260731-8603) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:60"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 61,
-      "date": "2026-07-30",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#61 (BATCH-PRD-ГОФР-328-20260730-8599) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:61"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 62,
-      "date": "2026-07-18",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#62 (BATCH-PRD-ГОФР-328-20260718-8560) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:62"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 63,
-      "date": "2026-06-23",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#63 (BATCH-PRD-ГОФР-328-20260623-8472) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:63"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 64,
-      "date": "2026-06-08",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#64 (BATCH-PRD-ГОФР-328-20260608-8414) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:64"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 65,
-      "date": "2026-05-13",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#65 (BATCH-PRD-ГОФР-328-20260513-8256) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:65"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 66,
-      "date": "2026-04-21",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#66 (BATCH-PRD-ГОФР-328-20260421-8125) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:66"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 67,
-      "date": "2026-04-07",
-      "productName": "гофра каробка",
-      "quantity": 0,
-      "detail": "InventoryBatch#67 (BATCH-PRD-ГОФР-328-20260407-8037) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:67"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 75,
-      "date": "2025-10-30",
-      "productName": "Туз",
-      "quantity": 0,
-      "detail": "InventoryBatch#75 (BATCH-PRD-ТУЗ-133-20251030-7210) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:75"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 76,
-      "date": "2026-06-29",
-      "productName": "Мусир пакет",
-      "quantity": 0,
-      "detail": "InventoryBatch#76 (BATCH-PRD-МУСИ-524-20260629-8486) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:76"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 77,
-      "date": "2025-12-01",
-      "productName": "Мусир пакет",
-      "quantity": 0,
-      "detail": "InventoryBatch#77 (BATCH-PRD-МУСИ-524-20251201-7401) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:77"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 78,
-      "date": "2025-11-24",
-      "productName": "Мусир пакет",
-      "quantity": 0,
-      "detail": "InventoryBatch#78 (BATCH-PRD-МУСИ-524-20251124-7346) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:78"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 79,
-      "date": "2025-11-26",
-      "productName": "ПЕРЧАТКА (М) синий",
-      "quantity": 0,
-      "detail": "InventoryBatch#79 (BATCH-PRD-ПЕРЧ-606-20251126-7369) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:79"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 80,
-      "date": "2025-11-26",
-      "productName": "ПЕРЧАТКА (Л) синий",
-      "quantity": 0,
-      "detail": "InventoryBatch#80 (BATCH-PRD-ПЕРЧ-150-20251126-7370) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:80"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 81,
-      "date": "2025-12-10",
-      "productName": "стрич",
-      "quantity": 0,
-      "detail": "InventoryBatch#81 (BATCH-PRD-СТРИ-885-20251210-7444) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:81"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 82,
-      "date": "2025-12-11",
-      "productName": "SUMA BAK D",
-      "quantity": 0,
-      "detail": "InventoryBatch#82 (BATCH-PRD-SUMA-648-20251211-7449) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:82"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 83,
-      "date": "2025-12-11",
-      "productName": "SOLIDES Моющее с",
-      "quantity": 0,
-      "detail": "InventoryBatch#83 (BATCH-PRD-SOLI-611-20251211-7448) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:83"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 84,
-      "date": "2025-12-12",
-      "productName": "шапка однаразви белый",
-      "quantity": 0,
-      "detail": "InventoryBatch#84 (BATCH-PRD-ШАПК-569-20251212-7464) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:84"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 85,
-      "date": "2025-12-12",
-      "productName": "шапка однаразви зелёный",
-      "quantity": 0,
-      "detail": "InventoryBatch#85 (BATCH-PRD-ШАПК-572-20251212-7463) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:85"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 29,
-      "date": "2026-11-24",
-      "productName": "Салат Айсберг",
-      "quantity": 431,
-      "detail": "InventoryBatch#29 (BATCH-PRD-САЛА-480-20261124-9439) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:29"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 30,
-      "date": "2026-11-24",
-      "productName": "Салат Айсберг",
-      "quantity": 556.6,
-      "detail": "InventoryBatch#30 (BATCH-PRD-САЛА-480-20261124-9438) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:30"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 31,
-      "date": "2026-11-24",
-      "productName": "Салат Айсберг",
-      "quantity": 410.2,
-      "detail": "InventoryBatch#31 (BATCH-PRD-САЛА-480-20261124-9437) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:31"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 32,
-      "date": "2026-11-18",
-      "productName": "Салат Айсберг",
-      "quantity": 524.1,
-      "detail": "InventoryBatch#32 (BATCH-PRD-САЛА-480-20261118-9408) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:32"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 33,
-      "date": "2026-11-18",
-      "productName": "Салат Айсберг",
-      "quantity": 968.2,
-      "detail": "InventoryBatch#33 (BATCH-PRD-САЛА-480-20261118-9407) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:33"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 86,
-      "date": "2025-12-12",
-      "productName": "бахила синий",
-      "quantity": 0,
-      "detail": "InventoryBatch#86 (BATCH-PRD-БАХИ-659-20251212-7462) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:86"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 87,
-      "date": "2025-12-18",
-      "productName": "рукавадник ок,",
-      "quantity": 0,
-      "detail": "InventoryBatch#87 (BATCH-PRD-РУКА-813-20251218-7500) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:87"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 88,
-      "date": "2025-12-18",
-      "productName": "рукавадник к,ора",
-      "quantity": 0,
-      "detail": "InventoryBatch#88 (BATCH-PRD-РУКА-370-20251218-7501) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:88"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 89,
-      "date": "2026-02-21",
-      "productName": "Финики мазафати",
-      "quantity": 0,
-      "detail": "InventoryBatch#89 (BATCH-PRD-ФИНИ-714-20260221-7832) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:89"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 90,
-      "date": "2026-02-06",
-      "productName": "Финики мазафати",
-      "quantity": 0,
-      "detail": "InventoryBatch#90 (BATCH-PRD-ФИНИ-714-20260206-7754) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:90"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 91,
-      "date": "2026-01-26",
-      "productName": "Финики мазафати",
-      "quantity": 0,
-      "detail": "InventoryBatch#91 (BATCH-PRD-ФИНИ-714-20260126-7685) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:91"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 92,
-      "date": "2026-01-29",
-      "productName": "Стул пластмас",
-      "quantity": 0,
-      "detail": "InventoryBatch#92 (BATCH-PRD-СТУЛ-355-20260129-7704) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:92"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 93,
-      "date": "2026-01-29",
-      "productName": "падон",
-      "quantity": 0,
-      "detail": "InventoryBatch#93 (BATCH-PRD-ПАДО-179-20260129-7703) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:93"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 94,
-      "date": "2026-01-29",
-      "productName": "Яшик кр 600х400х200см20",
-      "quantity": 0,
-      "detail": "InventoryBatch#94 (BATCH-PRD-ЯШИК-682-20260129-7702) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:94"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 95,
-      "date": "2026-01-29",
-      "productName": "Яшик 600х400х250см25",
-      "quantity": 0,
-      "detail": "InventoryBatch#95 (BATCH-PRD-ЯШИК-322-20260129-7701) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:95"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 96,
-      "date": "2026-09-17",
-      "productName": "Маска гигиеническая clean 25 белый",
-      "quantity": 0,
-      "detail": "InventoryBatch#96 (BATCH-PRD-МАСК-561-20260917-9033) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:96"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 97,
-      "date": "2026-07-28",
-      "productName": "Маска гигиеническая clean 25 белый",
-      "quantity": 0,
-      "detail": "InventoryBatch#97 (BATCH-PRD-МАСК-561-20260728-8591) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:97"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 98,
-      "date": "2026-05-19",
-      "productName": "Маска гигиеническая clean 25 белый",
-      "quantity": 0,
-      "detail": "InventoryBatch#98 (BATCH-PRD-МАСК-561-20260519-8301) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:98"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 99,
-      "date": "2026-01-29",
-      "productName": "Маска гигиеническая clean 25 белый",
-      "quantity": 0,
-      "detail": "InventoryBatch#99 (BATCH-PRD-МАСК-561-20260129-7700) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:99"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 100,
-      "date": "2026-07-28",
-      "productName": "Халат медецинский NEST-GOWEN",
-      "quantity": 0,
-      "detail": "InventoryBatch#100 (BATCH-PRD-ХАЛА-745-20260728-8590) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:100"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 101,
-      "date": "2026-01-29",
-      "productName": "Халат медецинский NEST-GOWEN",
-      "quantity": 0,
-      "detail": "InventoryBatch#101 (BATCH-PRD-ХАЛА-745-20260129-7699) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:101"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 102,
-      "date": "2026-02-26",
-      "productName": "Маска гигиеническая син 1 шт",
-      "quantity": 0,
-      "detail": "InventoryBatch#102 (BATCH-PRD-МАСК-143-20260226-7846) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:102"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 103,
-      "date": "2026-01-29",
-      "productName": "Маска гигиеническая син 1 шт",
-      "quantity": 0,
-      "detail": "InventoryBatch#103 (BATCH-PRD-МАСК-143-20260129-7698) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:103"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 115,
-      "date": "2026-02-06",
-      "productName": "вода питьевая негазированная Famiy",
-      "quantity": 0,
-      "detail": "InventoryBatch#115 (BATCH-PRD-ВОДА-683-20260206-7755) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:115"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 116,
-      "date": "2026-08-25",
-      "productName": "лимонная кислота",
-      "quantity": 0,
-      "detail": "InventoryBatch#116 (BATCH-PRD-ЛИМО-424-20260825-8916) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:116"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 117,
-      "date": "2026-02-07",
-      "productName": "лимонная кислота",
-      "quantity": 0,
-      "detail": "InventoryBatch#117 (BATCH-PRD-ЛИМО-424-20260207-7764) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:117"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 118,
-      "date": "2026-02-16",
-      "productName": "салфетки бумажные столовые",
-      "quantity": 0,
-      "detail": "InventoryBatch#118 (BATCH-PRD-САЛФ-749-20260216-7805) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:118"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 119,
-      "date": "2026-04-24",
-      "productName": "suma bac",
-      "quantity": 0,
-      "detail": "InventoryBatch#119 (BATCH-PRD-SUMA-293-20260424-8143) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:119"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 120,
-      "date": "2026-03-24",
-      "productName": "suma bac",
-      "quantity": 0,
-      "detail": "InventoryBatch#120 (BATCH-PRD-SUMA-293-20260324-7951) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:120"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 121,
-      "date": "2026-03-24",
-      "productName": "alcoplus",
-      "quantity": 0,
-      "detail": "InventoryBatch#121 (BATCH-PRD-ALCO-404-20260324-7955) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:121"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 122,
-      "date": "2026-05-19",
-      "productName": "шапка однаразви белые",
-      "quantity": 0,
-      "detail": "InventoryBatch#122 (BATCH-PRD-ШАПК-751-20260519-8300) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:122"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 123,
-      "date": "2026-06-10",
-      "productName": "Салфетки бумажные SELEN ( столовые 100)",
-      "quantity": 0,
-      "detail": "InventoryBatch#123 (BATCH-PRD-САЛФ-958-20260610-8427) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:123"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 124,
-      "date": "2026-08-26",
-      "productName": "Полотенца бумажные для диспенсера 200",
-      "quantity": 0,
-      "detail": "InventoryBatch#124 (BATCH-PRD-ПОЛО-370-20260826-8918) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:124"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 125,
-      "date": "2026-06-10",
-      "productName": "Полотенца бумажные для диспенсера 200",
-      "quantity": 0,
-      "detail": "InventoryBatch#125 (BATCH-PRD-ПОЛО-370-20260610-8426) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:125"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 126,
-      "date": "2026-08-26",
-      "productName": "Туалетная бумага \"SELEN\" 64/8",
-      "quantity": 0,
-      "detail": "InventoryBatch#126 (BATCH-PRD-ТУАЛ-643-20260826-8919) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:126"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 127,
-      "date": "2026-06-10",
-      "productName": "Туалетная бумага \"SELEN\" 64/8",
-      "quantity": 0,
-      "detail": "InventoryBatch#127 (BATCH-PRD-ТУАЛ-643-20260610-8432) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:127"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 128,
-      "date": "2026-08-26",
-      "productName": "Полотенца бумажные \"SELEN \" 30/2",
-      "quantity": 0,
-      "detail": "InventoryBatch#128 (BATCH-PRD-ПОЛО-552-20260826-8920) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:128"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 129,
-      "date": "2026-06-10",
-      "productName": "Полотенца бумажные \"SELEN \" 30/2",
-      "quantity": 0,
-      "detail": "InventoryBatch#129 (BATCH-PRD-ПОЛО-552-20260610-8433) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:129"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 130,
-      "date": "2026-09-17",
-      "productName": "Шапка однаразовая белая",
-      "quantity": 0,
-      "detail": "InventoryBatch#130 (BATCH-PRD-ШАПК-814-20260917-9034) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:130"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 131,
-      "date": "2026-10-28",
-      "productName": "Капуста Красная",
-      "quantity": 0,
-      "detail": "InventoryBatch#131 (BATCH-PRD-КАПУ-537-20261028-9279) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:131"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 132,
-      "date": "2026-10-27",
-      "productName": "Капуста Красная",
-      "quantity": 0,
-      "detail": "InventoryBatch#132 (BATCH-PRD-КАПУ-537-20261027-9269) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:132"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 42,
-      "date": "2026-11-24",
-      "productName": "Lollo Rosso",
-      "quantity": 10,
-      "detail": "InventoryBatch#42 (BATCH-PRD-LOLL-402-20261124-9435) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:42"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 43,
-      "date": "2026-11-23",
-      "productName": "Lollo Rosso",
-      "quantity": 24,
-      "detail": "InventoryBatch#43 (BATCH-PRD-LOLL-402-20261123-9426) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:43"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 44,
-      "date": "2026-11-21",
-      "productName": "Lollo Rosso",
-      "quantity": 2.5,
-      "detail": "InventoryBatch#44 (BATCH-PRD-LOLL-402-20261121-9423) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:44"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 45,
-      "date": "2026-11-24",
-      "productName": "Руккола",
-      "quantity": 20,
-      "detail": "InventoryBatch#45 (BATCH-PRD-РУКК-832-20261124-9434) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:45"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 46,
-      "date": "2026-11-23",
-      "productName": "Руккола",
-      "quantity": 8.3,
-      "detail": "InventoryBatch#46 (BATCH-PRD-РУКК-832-20261123-9425) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:46"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 48,
-      "date": "2026-11-21",
-      "productName": "Шпинат",
-      "quantity": 12.9,
-      "detail": "InventoryBatch#48 (BATCH-PRD-ШПИН-591-20261121-9424) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:48"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 104,
-      "date": "2026-11-23",
-      "productName": "ПЕРЧАТКА (М) синий safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#104 (BATCH-PRD-ПЕРЧ-378-20261123-9429) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:104"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 105,
-      "date": "2026-09-17",
-      "productName": "ПЕРЧАТКА (М) синий safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#105 (BATCH-PRD-ПЕРЧ-378-20260917-9031) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:105"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 106,
-      "date": "2026-07-28",
-      "productName": "ПЕРЧАТКА (М) синий safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#106 (BATCH-PRD-ПЕРЧ-378-20260728-8594) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:106"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 107,
-      "date": "2026-02-18",
-      "productName": "ПЕРЧАТКА (М) синий safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#107 (BATCH-PRD-ПЕРЧ-378-20260218-7825) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:107"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 108,
-      "date": "2026-01-31",
-      "productName": "ПЕРЧАТКА (М) синий safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#108 (BATCH-PRD-ПЕРЧ-378-20260131-7724) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:108"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 109,
-      "date": "2026-11-23",
-      "productName": "ПЕРЧАТКА (Л) синий  safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#109 (BATCH-PRD-ПЕРЧ-312-20261123-9430) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:109"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 110,
-      "date": "2026-09-17",
-      "productName": "ПЕРЧАТКА (Л) синий  safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#110 (BATCH-PRD-ПЕРЧ-312-20260917-9032) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:110"
-    },
-    {
-      "category": "MISSING_WAREHOUSE_ID",
-      "severity": "MEDIUM",
-      "table": "InventoryBatch",
-      "recordId": 111,
-      "date": "2026-07-28",
-      "productName": "ПЕРЧАТКА (Л) синий  safe touch нитриловые",
-      "quantity": 0,
-      "detail": "InventoryBatch#111 (BATCH-PRD-ПЕРЧ-312-20260728-8592) da warehouseId NULL",
-      "sourceRef": "InventoryBatch:111"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 6987,
-      "date": "2025-08-30",
-      "productName": "Томат",
-      "quantity": 986.6,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:6987"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 6988,
-      "date": "2025-08-30",
-      "productName": "Салат Айсберг",
-      "quantity": 974.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:6988"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 6989,
-      "date": "2025-08-30",
-      "productName": "Салат Айсберг",
-      "quantity": 526.7,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:6989"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 6990,
-      "date": "2025-09-01",
-      "productName": "Томат",
-      "quantity": 543.6,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:6990"
-    },
     {
       "category": "UNPRICED_RECEIPTS",
       "severity": "INFO",
@@ -2884,19 +42,8 @@
       "date": "2025-09-01",
       "productName": "Салат Айсберг",
       "quantity": 1085.2,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:6991"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 6992,
-      "date": "2025-09-01",
-      "productName": "Томат",
-      "quantity": 321,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:6992"
     },
     {
       "category": "UNPRICED_RECEIPTS",
@@ -2928,7 +75,7 @@
       "date": "2025-09-02",
       "productName": "Томат",
       "quantity": 574.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:6995"
     },
     {
@@ -2939,7 +86,7 @@
       "date": "2025-09-02",
       "productName": "Салат Айсберг",
       "quantity": 449.2,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:6996"
     },
     {
@@ -2950,7 +97,7 @@
       "date": "2025-09-02",
       "productName": "Томат",
       "quantity": 659,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:6997"
     },
     {
@@ -2961,7 +108,7 @@
       "date": "2025-09-03",
       "productName": "Томат",
       "quantity": 1007,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:6998"
     },
     {
@@ -2972,7 +119,7 @@
       "date": "2025-09-03",
       "productName": "Томат",
       "quantity": 1019,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:6999"
     },
     {
@@ -2983,7 +130,7 @@
       "date": "2025-09-03",
       "productName": "Салат Айсберг",
       "quantity": 471.8,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7000"
     },
     {
@@ -2994,52 +141,8 @@
       "date": "2025-09-04",
       "productName": "Томат",
       "quantity": 936.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7001"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7002,
-      "date": "2025-09-04",
-      "productName": "Салат Айсберг",
-      "quantity": 219.4,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7002"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7003,
-      "date": "2025-09-04",
-      "productName": "Салат Айсберг",
-      "quantity": 244.8,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7003"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7004,
-      "date": "2025-09-04",
-      "productName": "Салат Айсберг",
-      "quantity": 509.2,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7004"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7005,
-      "date": "2025-09-05",
-      "productName": "Салат Айсберг",
-      "quantity": 286,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7005"
     },
     {
       "category": "UNPRICED_RECEIPTS",
@@ -3049,7 +152,7 @@
       "date": "2025-09-05",
       "productName": "Томат",
       "quantity": 515.2,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7006"
     },
     {
@@ -3060,7 +163,7 @@
       "date": "2025-09-05",
       "productName": "Томат",
       "quantity": 1022,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7007"
     },
     {
@@ -3078,22 +181,11 @@
       "category": "UNPRICED_RECEIPTS",
       "severity": "INFO",
       "table": "ShopArrival",
-      "recordId": 7009,
-      "date": "2025-09-05",
-      "productName": "Салат Айсберг",
-      "quantity": 455.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7009"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
       "recordId": 7010,
       "date": "2025-09-06",
       "productName": "Салат Айсберг",
       "quantity": 1034.2,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7010"
     },
     {
@@ -3104,19 +196,8 @@
       "date": "2025-09-06",
       "productName": "Салат Айсберг",
       "quantity": 604.4,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7011"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7012,
-      "date": "2025-09-06",
-      "productName": "Капуста белокачанная",
-      "quantity": 1305.2,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7012"
     },
     {
       "category": "UNPRICED_RECEIPTS",
@@ -3126,7 +207,7 @@
       "date": "2025-09-06",
       "productName": "Салат Айсберг",
       "quantity": 328.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7013"
     },
     {
@@ -3137,7 +218,7 @@
       "date": "2025-09-06",
       "productName": "Томат",
       "quantity": 904.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7014"
     },
     {
@@ -3148,7 +229,7 @@
       "date": "2025-09-08",
       "productName": "Салат Айсберг",
       "quantity": 660,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7015"
     },
     {
@@ -3159,7 +240,7 @@
       "date": "2025-09-08",
       "productName": "Томат",
       "quantity": 936.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7016"
     },
     {
@@ -3181,7 +262,7 @@
       "date": "2025-09-08",
       "productName": "Морковь",
       "quantity": 334,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7018"
     },
     {
@@ -3192,7 +273,7 @@
       "date": "2025-09-08",
       "productName": "Салат Айсберг",
       "quantity": 163,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7019"
     },
     {
@@ -3203,7 +284,7 @@
       "date": "2025-09-08",
       "productName": "Томат",
       "quantity": 1037.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7020"
     },
     {
@@ -3214,7 +295,7 @@
       "date": "2025-09-08",
       "productName": "Салат Айсберг",
       "quantity": 587.2,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7021"
     },
     {
@@ -3225,7 +306,7 @@
       "date": "2025-09-09",
       "productName": "Томат",
       "quantity": 771,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7022"
     },
     {
@@ -3236,7 +317,7 @@
       "date": "2025-09-09",
       "productName": "Салат Айсберг",
       "quantity": 408.6,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7023"
     },
     {
@@ -3247,7 +328,7 @@
       "date": "2025-09-10",
       "productName": "Салат Айсберг",
       "quantity": 572.1,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7024"
     },
     {
@@ -3258,7 +339,7 @@
       "date": "2025-09-10",
       "productName": "Томат",
       "quantity": 1005,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7025"
     },
     {
@@ -3269,7 +350,7 @@
       "date": "2025-09-11",
       "productName": "Томат",
       "quantity": 1011,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7026"
     },
     {
@@ -3280,7 +361,7 @@
       "date": "2025-09-11",
       "productName": "Салат Айсберг",
       "quantity": 583,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7027"
     },
     {
@@ -3291,7 +372,7 @@
       "date": "2025-09-11",
       "productName": "Салат Айсберг",
       "quantity": 250.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7028"
     },
     {
@@ -3302,7 +383,7 @@
       "date": "2025-09-11",
       "productName": "Томат",
       "quantity": 696,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7029"
     },
     {
@@ -3313,7 +394,7 @@
       "date": "2025-09-11",
       "productName": "Капуста белокачанная",
       "quantity": 1646,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7030"
     },
     {
@@ -3335,7 +416,7 @@
       "date": "2025-09-12",
       "productName": "Томат",
       "quantity": 905.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7032"
     },
     {
@@ -3346,7 +427,7 @@
       "date": "2025-09-12",
       "productName": "Салат Айсберг",
       "quantity": 527,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7033"
     },
     {
@@ -3357,7 +438,7 @@
       "date": "2025-09-13",
       "productName": "Салат Айсберг",
       "quantity": 542.2,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7034"
     },
     {
@@ -3368,7 +449,7 @@
       "date": "2025-09-15",
       "productName": "Бензоат натрия порошок",
       "quantity": 100,
-      "detail": "Narx tasdiqlanmagan (DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT)",
+      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
       "sourceRef": "ShopArrival:7035"
     },
     {
@@ -3379,7 +460,7 @@
       "date": "2025-09-15",
       "productName": "Сорбат калия",
       "quantity": 100,
-      "detail": "Narx tasdiqlanmagan (DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT)",
+      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
       "sourceRef": "ShopArrival:7036"
     },
     {
@@ -3390,7 +471,7 @@
       "date": "2025-09-15",
       "productName": "Салат Айсберг",
       "quantity": 460.1,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7037"
     },
     {
@@ -3401,7 +482,7 @@
       "date": "2025-09-15",
       "productName": "Томат",
       "quantity": 665.1,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7038"
     },
     {
@@ -3412,7 +493,7 @@
       "date": "2025-09-15",
       "productName": "Салат Айсберг",
       "quantity": 122.3,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7039"
     },
     {
@@ -3423,7 +504,7 @@
       "date": "2025-09-15",
       "productName": "Салат Айсберг",
       "quantity": 362,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7040"
     },
     {
@@ -3456,107 +537,8 @@
       "date": "2025-09-15",
       "productName": "Халат медецинский",
       "quantity": 25,
-      "detail": "Narx tasdiqlanmagan (DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT)",
+      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
       "sourceRef": "ShopArrival:7043"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7561,
-      "date": "2025-09-15",
-      "productName": "Сорбат калия",
-      "quantity": 100,
-      "detail": "Narx tasdiqlanmagan (DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT)",
-      "sourceRef": "ShopArrival:7561"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7562,
-      "date": "2025-09-15",
-      "productName": "Халат медецинский",
-      "quantity": 25,
-      "detail": "Narx tasdiqlanmagan (DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT)",
-      "sourceRef": "ShopArrival:7562"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7564,
-      "date": "2025-09-15",
-      "productName": "Салат Айсберг",
-      "quantity": 460.1,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7564"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7565,
-      "date": "2025-09-15",
-      "productName": "Томат",
-      "quantity": 665.1,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7565"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7566,
-      "date": "2025-09-15",
-      "productName": "Салат Айсберг",
-      "quantity": 122.3,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7566"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7567,
-      "date": "2025-09-15",
-      "productName": "Салат Айсберг",
-      "quantity": 362,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7567"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7569,
-      "date": "2025-09-15",
-      "productName": "Бензоат натрия порошок",
-      "quantity": 100,
-      "detail": "Narx tasdiqlanmagan (DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT)",
-      "sourceRef": "ShopArrival:7569"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7044,
-      "date": "2025-09-16",
-      "productName": "Салат Айсберг",
-      "quantity": 400.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7044"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7045,
-      "date": "2025-09-16",
-      "productName": "Салат Айсберг",
-      "quantity": 531.9,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7045"
     },
     {
       "category": "UNPRICED_RECEIPTS",
@@ -3566,41 +548,8 @@
       "date": "2025-09-16",
       "productName": "Томат",
       "quantity": 699.4,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7046"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7570,
-      "date": "2025-09-16",
-      "productName": "Томат",
-      "quantity": 699.4,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7570"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7571,
-      "date": "2025-09-16",
-      "productName": "Салат Айсберг",
-      "quantity": 531.9,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7571"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7572,
-      "date": "2025-09-16",
-      "productName": "Салат Айсберг",
-      "quantity": 400.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7572"
     },
     {
       "category": "UNPRICED_RECEIPTS",
@@ -3610,41 +559,8 @@
       "date": "2025-09-17",
       "productName": "Морковь",
       "quantity": 387.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7047"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7048,
-      "date": "2025-09-17",
-      "productName": "Салат Айсберг",
-      "quantity": 478.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7048"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7049,
-      "date": "2025-09-17",
-      "productName": "Салат Айсберг",
-      "quantity": 214,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7049"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7050,
-      "date": "2025-09-17",
-      "productName": "Салат Айсберг",
-      "quantity": 264,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7050"
     },
     {
       "category": "UNPRICED_RECEIPTS",
@@ -3654,63 +570,8 @@
       "date": "2025-09-17",
       "productName": "Томат",
       "quantity": 953,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7051"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7573,
-      "date": "2025-09-17",
-      "productName": "Томат",
-      "quantity": 953,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7573"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7574,
-      "date": "2025-09-17",
-      "productName": "Салат Айсберг",
-      "quantity": 214,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7574"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7575,
-      "date": "2025-09-17",
-      "productName": "Салат Айсберг",
-      "quantity": 264,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7575"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7576,
-      "date": "2025-09-17",
-      "productName": "Салат Айсберг",
-      "quantity": 478.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7576"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7577,
-      "date": "2025-09-17",
-      "productName": "Морковь",
-      "quantity": 387.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7577"
     },
     {
       "category": "UNPRICED_RECEIPTS",
@@ -3720,19 +581,8 @@
       "date": "2025-09-18",
       "productName": "Томат",
       "quantity": 1075,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7052"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7053,
-      "date": "2025-09-18",
-      "productName": "Салат Айсберг",
-      "quantity": 547.4,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7053"
     },
     {
       "category": "UNPRICED_RECEIPTS",
@@ -3749,144 +599,12 @@
       "category": "UNPRICED_RECEIPTS",
       "severity": "INFO",
       "table": "ShopArrival",
-      "recordId": 7055,
-      "date": "2025-09-18",
-      "productName": "Салат Айсберг",
-      "quantity": 512,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7055"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7578,
-      "date": "2025-09-18",
-      "productName": "Салат Айсберг",
-      "quantity": 512,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7578"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7579,
-      "date": "2025-09-18",
-      "productName": "лук салатный белый",
-      "quantity": 1001,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7579"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7580,
-      "date": "2025-09-18",
-      "productName": "Салат Айсберг",
-      "quantity": 547.4,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7580"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7581,
-      "date": "2025-09-18",
-      "productName": "Томат",
-      "quantity": 1075,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7581"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7056,
-      "date": "2025-09-19",
-      "productName": "КИСЛОТА УКСУСНАЯ",
-      "quantity": 100,
-      "detail": "Narx tasdiqlanmagan (DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT)",
-      "sourceRef": "ShopArrival:7056"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7057,
-      "date": "2025-09-19",
-      "productName": "Салат Айсберг",
-      "quantity": 324.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7057"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
       "recordId": 7058,
       "date": "2025-09-19",
       "productName": "Томат",
       "quantity": 805.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7058"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7059,
-      "date": "2025-09-19",
-      "productName": "Салат Айсберг",
-      "quantity": 233,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7059"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7582,
-      "date": "2025-09-19",
-      "productName": "Томат",
-      "quantity": 805.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7582"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7583,
-      "date": "2025-09-19",
-      "productName": "Салат Айсберг",
-      "quantity": 324.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7583"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7584,
-      "date": "2025-09-19",
-      "productName": "Салат Айсберг",
-      "quantity": 233,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:7584"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 7585,
-      "date": "2025-09-19",
-      "productName": "КИСЛОТА УКСУСНАЯ",
-      "quantity": 100,
-      "detail": "Narx tasdiqlanmagan (DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT)",
-      "sourceRef": "ShopArrival:7585"
     },
     {
       "category": "UNPRICED_RECEIPTS",
@@ -3896,7 +614,7 @@
       "date": "2025-09-20",
       "productName": "Салат Айсберг",
       "quantity": 384,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7060"
     },
     {
@@ -3907,7 +625,7 @@
       "date": "2025-09-20",
       "productName": "Капуста белокачанная",
       "quantity": 899.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7061"
     },
     {
@@ -3918,7 +636,7 @@
       "date": "2025-09-20",
       "productName": "Томат",
       "quantity": 409.6,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
+      "detail": "Narx tasdiqlanmagan (MULTIPLE_DOCUMENTS)",
       "sourceRef": "ShopArrival:7062"
     },
     {
@@ -5729,61 +2447,6 @@
       "category": "UNPRICED_RECEIPTS",
       "severity": "INFO",
       "table": "ShopArrival",
-      "recordId": 9140,
-      "date": "2026-10-05",
-      "productName": "Томат",
-      "quantity": 1097,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9140"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9141,
-      "date": "2026-10-05",
-      "productName": "Lollo Rosso",
-      "quantity": 15.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9141"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9146,
-      "date": "2026-10-06",
-      "productName": "Руккола",
-      "quantity": 12,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9146"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9147,
-      "date": "2026-10-06",
-      "productName": "Lollo Rosso",
-      "quantity": 12.8,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9147"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9148,
-      "date": "2026-10-06",
-      "productName": "Шпинат",
-      "quantity": 12.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9148"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
       "recordId": 9151,
       "date": "2026-10-07",
       "productName": "лук салатный белый",
@@ -5795,243 +2458,12 @@
       "category": "UNPRICED_RECEIPTS",
       "severity": "INFO",
       "table": "ShopArrival",
-      "recordId": 9164,
-      "date": "2026-10-09",
-      "productName": "Салат Айсберг",
-      "quantity": 1177.1,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9164"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9165,
-      "date": "2026-10-09",
-      "productName": "Шпинат",
-      "quantity": 19,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9165"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9166,
-      "date": "2026-10-09",
-      "productName": "Руккола",
-      "quantity": 32,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9166"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9167,
-      "date": "2026-10-09",
-      "productName": "Lollo Rosso",
-      "quantity": 15.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9167"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9168,
-      "date": "2026-10-10",
-      "productName": "Салат Айсберг",
-      "quantity": 1745.6,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9168"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9169,
-      "date": "2026-10-10",
-      "productName": "Томат",
-      "quantity": 1649.6,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9169"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9170,
-      "date": "2026-10-10",
-      "productName": "Капуста белокачанная",
-      "quantity": 570,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9170"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9171,
-      "date": "2026-10-10",
-      "productName": "Мята",
-      "quantity": 12.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9171"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9172,
-      "date": "2026-10-10",
-      "productName": "Сельдерей",
-      "quantity": 10,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9172"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9178,
-      "date": "2026-10-12",
-      "productName": "Руккола",
-      "quantity": 28.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9178"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9179,
-      "date": "2026-10-12",
-      "productName": "Lollo Rosso",
-      "quantity": 20,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9179"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9180,
-      "date": "2026-10-12",
-      "productName": "Шпинат",
-      "quantity": 38,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9180"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9186,
-      "date": "2026-10-13",
-      "productName": "Руккола",
-      "quantity": 24,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9186"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9187,
-      "date": "2026-10-13",
-      "productName": "Lollo Rosso",
-      "quantity": 16,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9187"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9188,
-      "date": "2026-10-13",
-      "productName": "Шпинат",
-      "quantity": 42,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9188"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9193,
-      "date": "2026-10-14",
-      "productName": "Руккола",
-      "quantity": 32,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9193"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9194,
-      "date": "2026-10-14",
-      "productName": "Lollo Rosso",
-      "quantity": 18,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9194"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9195,
-      "date": "2026-10-14",
-      "productName": "Шпинат",
-      "quantity": 25,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9195"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
       "recordId": 9212,
       "date": "2026-10-17",
       "productName": "лук салатный белый",
       "quantity": 650,
       "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
       "sourceRef": "ShopArrival:9212"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9234,
-      "date": "2026-10-21",
-      "productName": "Руккола",
-      "quantity": 23.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9234"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9235,
-      "date": "2026-10-21",
-      "productName": "Lollo Rosso",
-      "quantity": 15.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9235"
-    },
-    {
-      "category": "UNPRICED_RECEIPTS",
-      "severity": "INFO",
-      "table": "ShopArrival",
-      "recordId": 9236,
-      "date": "2026-10-21",
-      "productName": "Шпинат",
-      "quantity": 20.5,
-      "detail": "Narx tasdiqlanmagan (NO_DOCUMENT)",
-      "sourceRef": "ShopArrival:9236"
     },
     {
       "category": "UNPRICED_RECEIPTS",

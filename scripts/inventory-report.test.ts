@@ -175,3 +175,20 @@ test('different same-day FIFO costs need real receipt ordering', () => {
   const r = calc([arrival(1, '2026-11-01', 10), arrival(2, '2026-11-01', 10)], [expense(1, '2026-11-01', 15, 0)], '2026-11-01', '2026-11-01', [price(1, '2026-11-01', 1), price(2, '2026-11-01', 2)])
   assert.equal(r.items[0].endStock, 5); assert.equal(r.items[0].sum, null); assert.ok(r.issues.some(i => i.code === 'FIFO_ORDER_UNVERIFIED'))
 })
+
+const identity = (name: string) => inventoryMeta(name).canonicalId
+
+test('receipt price: arrival without supplier still needs date+product+batch+exact qty and a single act', () => {
+  const a = { ...arrival(1, '2026-11-01', 10), supplier: '' }
+  assert.equal(matchReceiptCost(a, [price(1, '2026-11-01', 3)], identity, [a]).price, 3)
+  assert.equal(matchReceiptCost(a, [{ ...price(1, '2026-11-01', 3), warehouseKg: 9 }], identity, [a]).status, 'AMBIGUOUS')
+  assert.equal(matchReceiptCost(a, [price(1, '2026-11-01', 3), { ...price(1, '2026-11-01', 4), id: 2 }], identity, [a]).status, 'AMBIGUOUS')
+  assert.equal(matchReceiptCost({ ...a, batch: 'OTHER' }, [price(1, '2026-11-01', 3)], identity, [a]).status, 'MISSING')
+})
+
+test('receipt price: supplier legal-form suffix is ignored, a different supplier is not', () => {
+  const act = { ...price(1, '2026-11-01', 3), supplierName: 'ECO-GROW' }
+  const a = { ...arrival(1, '2026-11-01', 10), supplier: "ECO-GROW MAS'ULIYATI CHEKLANGAN JAMIYAT" }
+  assert.equal(matchReceiptCost(a, [act], identity, [a]).price, 3)
+  assert.equal(matchReceiptCost({ ...a, supplier: 'Zarkent polimer' }, [act], identity, [a]).status, 'MISSING')
+})
