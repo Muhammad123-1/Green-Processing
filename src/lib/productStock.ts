@@ -14,7 +14,9 @@ import { Prisma } from '@prisma/client'
  *    arrivals − consumption would overstate the stock; the remainder is unknown.
  *  - INCONSISTENT: recorded consumption exceeds recorded arrivals; the remainder is unknown.
  *  - NO_DATA: nothing recorded for the product.
- * Unknown remainders are null, never 0.
+ * Unknown remainders are null, never 0. For those, `estimate` still carries the plain
+ * arrivals − recorded consumption figure from the same data, so the UI can show it with a
+ * warning mark (it is not a real stock until an opening count is entered).
  */
 export type ProductStockSource = 'DAILY_REPORT' | 'IN_OUT' | 'NO_OUTFLOW' | 'INCOMPLETE_OUTFLOW' | 'INCONSISTENT' | 'NO_DATA'
 
@@ -25,6 +27,8 @@ export interface ProductStock {
   quantity: number | null
   source: ProductStockSource
   asOf: string | null
+  /** arrivals − recorded consumption; equals quantity when the stock is trusted, unreliable otherwise */
+  estimate: number | null
 }
 
 export interface InventoryItemLike {
@@ -80,25 +84,28 @@ export function productStockFromInventoryItem(
   today: string,
   consumption: { quantity: number; coverage: number } | null = null,
 ): ProductStock {
-  if (!item) return { quantity: null, source: 'NO_DATA', asOf: null }
+  const none = { quantity: null, source: 'NO_DATA' as const, asOf: null, estimate: null }
+  if (!item) return none
 
   if (item.endStock !== null && item.balanceSourceKind && item.balanceSourceKind !== 'UNKNOWN') {
-    return { quantity: round(new Prisma.Decimal(String(item.endStock))), source: 'DAILY_REPORT', asOf: today }
+    const q = round(new Prisma.Decimal(String(item.endStock)))
+    return { quantity: q, source: 'DAILY_REPORT', asOf: today, estimate: q }
   }
 
   const inflow = item.inflow
-  if (inflow === null) return { quantity: null, source: 'NO_DATA', asOf: null }
+  if (inflow === null) return none
   // Consumables: consumption comes from the daily report's materials block when given.
   const outflow = consumption ? consumption.quantity : item.outflow
-  if (outflow === null) return { quantity: null, source: 'NO_DATA', asOf: null }
+  if (outflow === null) return none
   const kitchen = consumption ? 0 : item.kitchenTransfer ?? 0
 
   const consumed = new Prisma.Decimal(String(outflow)).plus(String(kitchen))
-  if (consumed.lte(0)) return { quantity: null, source: inflow > 0 ? 'NO_OUTFLOW' : 'NO_DATA', asOf: null }
-
-  if (consumption && consumption.coverage < MIN_OUTFLOW_COVERAGE) return { quantity: null, source: 'INCOMPLETE_OUTFLOW', asOf: null }
-
   const remainder = new Prisma.Decimal(String(inflow)).minus(consumed)
-  if (remainder.lt(0)) return { quantity: null, source: 'INCONSISTENT', asOf: null }
-  return { quantity: round(remainder), source: 'IN_OUT', asOf: today }
+  const estimate = round(remainder)
+  const unknown = (source: ProductStockSource) => ({ quantity: null, source, asOf: today, estimate })
+
+  if (consumed.lte(0)) return inflow > 0 ? unknown('NO_OUTFLOW') : none
+  if (consumption && consumption.coverage < MIN_OUTFLOW_COVERAGE) return unknown('INCOMPLETE_OUTFLOW')
+  if (remainder.lt(0)) return unknown('INCONSISTENT')
+  return { quantity: estimate, source: 'IN_OUT', asOf: today, estimate }
 }

@@ -289,7 +289,7 @@ export async function GET(request: NextRequest) {
         const stock = !includeStock
           ? undefined
           : p.type === 'FINISHED_GOOD'
-          ? { quantity: null, source: 'NO_DATA' as const, asOf: null }
+          ? { quantity: null, source: 'NO_DATA' as const, asOf: null, estimate: null }
           : productStockFromInventoryItem(inventoryByCanonical.get(canonicalId) as any, period.to, consumption.get(canonicalId) ?? { quantity: 0, coverage: 0 })
         const names = resolveAllProductNames({
           productId: p.id,
@@ -321,7 +321,7 @@ export async function GET(request: NextRequest) {
           deliveriesCount,
           lastArrivalDate,
           canonicalId,
-          ...(stock ? { stockQuantity: stock.quantity, stockSource: stock.source, stockAsOf: stock.asOf } : {}),
+          ...(stock ? { stockQuantity: stock.quantity, stockSource: stock.source, stockAsOf: stock.asOf, stockEstimate: stock.estimate } : {}),
         }
       })
       .sort((a, b) => b.totalArrivalKg - a.totalArrivalKg)

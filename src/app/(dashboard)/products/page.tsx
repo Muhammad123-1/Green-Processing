@@ -52,6 +52,8 @@ interface Product {
   stockQuantity?: number | null
   stockSource?: 'DAILY_REPORT' | 'IN_OUT' | 'NO_OUTFLOW' | 'INCOMPLETE_OUTFLOW' | 'INCONSISTENT' | 'NO_DATA'
   stockAsOf?: string | null
+  /** arrivals − recorded consumption; shown with ⚠ when stockQuantity is unknown */
+  stockEstimate?: number | null
 }
 
 // How the remaining stock was obtained (or why it is unknown) — shown under the number.
@@ -64,9 +66,40 @@ const STOCK_SOURCE_LABEL: Record<NonNullable<Product['stockSource']>, { uz: stri
   NO_DATA: { uz: "Ma'lumot yo'q", ru: 'Нет данных', en: 'No data' },
 }
 
-function formatStock(p: Product): string | null {
-  if (p.stockQuantity === null || p.stockQuantity === undefined) return null
-  return `${p.stockQuantity.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ${p.unit}`
+const formatQty = (n: number, unit: string) => `${n.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ${unit}`
+
+/** Trusted remaining stock, or the computed figure marked as unreliable (⚠), or nothing. */
+function stockView(p: Product): { text: string; flagged: boolean } | null {
+  if (p.stockQuantity !== null && p.stockQuantity !== undefined) return { text: formatQty(p.stockQuantity, p.unit), flagged: false }
+  if (p.stockEstimate !== null && p.stockEstimate !== undefined) return { text: formatQty(p.stockEstimate, p.unit), flagged: true }
+  return null
+}
+
+function StockCell({ p, size }: { p: Product; size: 'sm' | 'xs' }) {
+  const { formatDual } = useLanguage()
+  const v = stockView(p)
+  const label = p.stockSource ? STOCK_SOURCE_LABEL[p.stockSource] : null
+  const reason = label ? formatDual(label.uz, label.ru, label.en) : ''
+  const hint = v?.flagged
+    ? formatDual(
+        `Taxminiy: kirim − kunlik hisobotdagi chiqim. Haqiqiy qoldiq emas (${label?.uz ?? ''}).`,
+        `Расчётно: приход − расход по дневному отчёту. Не фактический остаток (${label?.ru ?? ''}).`,
+        `Estimate: receipts − daily-report consumption. Not an actual stock (${label?.en ?? ''}).`,
+      )
+    : undefined
+  const color = !v ? 'text-slate-500' : v.flagged ? 'text-amber-400' : 'text-emerald-400'
+  return (
+    <div title={hint}>
+      <div className={`font-black whitespace-nowrap ${size === 'sm' ? 'text-sm' : 'text-xs mt-0.5'} ${color}`}>
+        {v ? (v.flagged ? `⚠ ${v.text}` : v.text) : '—'}
+      </div>
+      {reason && (
+        <div className={`${size === 'sm' ? 'text-[10px] whitespace-nowrap' : 'text-[9px] leading-tight'} mt-0.5 ${v?.flagged ? 'text-amber-500/80' : 'text-slate-400'}`}>
+          {reason}
+        </div>
+      )}
+    </div>
+  )
 }
 
 const emptyForm = {
@@ -540,14 +573,7 @@ export default function ProductsPage() {
                   <div className="grid grid-cols-3 gap-2 bg-dark-800/60 p-2 rounded-xl border border-dark-700/60 text-center">
                     <div>
                       <div className="text-[9px] uppercase font-bold text-slate-400">{formatDual('Qoldiq', 'Остаток', 'Stock')}</div>
-                      <div className={`font-black text-xs mt-0.5 ${formatStock(p) ? 'text-emerald-400' : 'text-slate-500'}`}>
-                        {formatStock(p) ?? '—'}
-                      </div>
-                      {p.stockSource && (
-                        <div className="text-[9px] text-slate-500 mt-0.5 leading-tight">
-                          {formatDual(STOCK_SOURCE_LABEL[p.stockSource].uz, STOCK_SOURCE_LABEL[p.stockSource].ru, STOCK_SOURCE_LABEL[p.stockSource].en)}
-                        </div>
-                      )}
+                      <StockCell p={p} size="xs" />
                     </div>
                     <div>
                       <div className="text-[9px] uppercase font-bold text-slate-400">Partiyalar</div>
@@ -656,14 +682,7 @@ export default function ProductsPage() {
 
                       {/* Remaining stock: daily-report method (start + приход − расход) */}
                       <td className="py-4 px-5 text-center whitespace-nowrap min-w-[160px]">
-                        <div className={`font-black text-sm whitespace-nowrap ${formatStock(p) ? 'text-emerald-400' : 'text-slate-500'}`}>
-                          {formatStock(p) ?? '—'}
-                        </div>
-                        {p.stockSource && (
-                          <div className="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">
-                            {formatDual(STOCK_SOURCE_LABEL[p.stockSource].uz, STOCK_SOURCE_LABEL[p.stockSource].ru, STOCK_SOURCE_LABEL[p.stockSource].en)}
-                          </div>
-                        )}
+                        <StockCell p={p} size="sm" />
                       </td>
 
                       {/* Deliveries Count */}
