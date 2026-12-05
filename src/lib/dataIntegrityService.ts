@@ -5,7 +5,6 @@ import { resolveProductMeta } from './productTaxonomy'
 import { loadInventoryReport } from './inventoryReportService'
 import { resolveReportPeriod, tashkentDate } from './reportPeriod'
 import { acceptedArrival, inventoryMeta, realNumber } from './inventoryReport'
-import { loadDigitalDocuments } from './digitalDocumentService'
 
 export type DuplicateClassification = 'CONFIRMED_DUPLICATE' | 'SUSPICIOUS_CANDIDATE'
 
@@ -38,7 +37,6 @@ export interface IntegrityFinding {
     | 'NEGATIVE_STOCK'
     | 'UNPRICED_RECEIPTS'
     | 'BALANCE_EQUATION_DISCREPANCY'
-    | 'UNLINKED_WAYBILLS'
     | 'UNAPPROVED_OPERATIONS'
     | 'API_VS_DB_DISCREPANCY'
   severity: 'HIGH' | 'MEDIUM' | 'INFO'
@@ -72,7 +70,6 @@ export async function runReadOnlyIntegrityAudit(todayStr = tashkentDate()) {
     pos,
     invoices,
     invReport,
-    digitalDocs,
   ] = await Promise.all([
     prisma.shopArrival.findMany({ orderBy: [{ date: 'asc' }, { id: 'asc' }] }),
     prisma.incomingRawMaterialAct.findMany({ orderBy: [{ actDate: 'asc' }, { id: 'asc' }] }),
@@ -84,7 +81,6 @@ export async function runReadOnlyIntegrityAudit(todayStr = tashkentDate()) {
     prisma.purchaseOrder.findMany({ include: { items: true } }),
     prisma.invoice.findMany({ select: { id: true, invoiceNumber: true, totalAmount: true, purchaseOrderId: true, status: true } }),
     loadInventoryReport(period),
-    loadDigitalDocuments().catch(() => []),
   ])
 
   const duplicates: DuplicateEvidenceItem[] = []
@@ -398,22 +394,6 @@ export async function runReadOnlyIntegrityAudit(todayStr = tashkentDate()) {
     }
   }
 
-  for (const doc of digitalDocs as any[]) {
-    if (doc.docType === 'INCOMING_WAYBILL' && (!doc.linkedReceiptIds || doc.linkedReceiptIds.length === 0) && doc.status !== 'POSTED' && doc.status !== 'CANCELLED') {
-      findings.push({
-        category: 'UNLINKED_WAYBILLS',
-        severity: 'INFO',
-        table: 'DigitalDocument',
-        recordId: doc.id,
-        date: doc.effectiveDate,
-        productName: doc.docNumber,
-        quantity: null,
-        detail: `Elektron nakladnoy ${doc.docNumber} (${doc.status}) hali ombor qabuliga posting qilinmagan`,
-        sourceRef: `DigitalDocument:${doc.docNumber}`,
-      })
-    }
-  }
-
   const categoryCounts = {
     DUPLICATE_CANDIDATES: findings.filter((f) => f.category === 'DUPLICATE_CANDIDATES').length + duplicates.length,
     DOUBLE_POSTED_DOCUMENTS: findings.filter((f) => f.category === 'DOUBLE_POSTED_DOCUMENTS').length,
@@ -423,7 +403,6 @@ export async function runReadOnlyIntegrityAudit(todayStr = tashkentDate()) {
     NEGATIVE_STOCK: findings.filter((f) => f.category === 'NEGATIVE_STOCK').length,
     UNPRICED_RECEIPTS: findings.filter((f) => f.category === 'UNPRICED_RECEIPTS').length,
     BALANCE_EQUATION_DISCREPANCY: findings.filter((f) => f.category === 'BALANCE_EQUATION_DISCREPANCY').length,
-    UNLINKED_WAYBILLS: findings.filter((f) => f.category === 'UNLINKED_WAYBILLS').length,
     UNAPPROVED_OPERATIONS: findings.filter((f) => f.category === 'UNAPPROVED_OPERATIONS').length,
     API_VS_DB_DISCREPANCY: findings.filter((f) => f.category === 'API_VS_DB_DISCREPANCY').length,
   }
@@ -447,7 +426,6 @@ export async function runReadOnlyIntegrityAudit(todayStr = tashkentDate()) {
         executiveWastageLogs: wastageLogs.length,
         purchaseOrders: pos.length,
         invoices: invoices.length,
-        digitalDocuments: digitalDocs.length,
       },
     },
     duplicates,

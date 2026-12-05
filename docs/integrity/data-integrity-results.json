@@ -1,5 +1,5 @@
 {
-  "scannedAt": "2026-12-05T06:28:03.748Z",
+  "scannedAt": "2026-12-05T08:46:44.215Z",
   "todayTashkent": "2026-12-05",
   "readOnlyGuarantee": true,
   "summary": {
@@ -15,7 +15,6 @@
       "NEGATIVE_STOCK": 0,
       "UNPRICED_RECEIPTS": 227,
       "BALANCE_EQUATION_DISCREPANCY": 0,
-      "UNLINKED_WAYBILLS": 0,
       "UNAPPROVED_OPERATIONS": 0,
       "API_VS_DB_DISCREPANCY": 0
     },
@@ -28,8 +27,7 @@
       "defectLogs": 0,
       "executiveWastageLogs": 0,
       "purchaseOrders": 0,
-      "invoices": 27,
-      "digitalDocuments": 0
+      "invoices": 27
     }
   },
   "duplicates": [],

@@ -130,7 +130,6 @@ const navSections = [
     title: 'Tizim va Boshqaruv',
     items: [
       { key: 'customTables', href: '/custom-tables', icon: Table2, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
-      { key: 'documents', href: '/documents', icon: FileSpreadsheet, roles: ['ADMIN', 'SUPPLY', 'WAREHOUSE', 'QUALITY_CONTROL', 'PRODUCTION'] },
       { key: 'reconciliation', href: '/admin/reconciliation', icon: ShieldAlert, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'users', href: '/users', icon: Users, roles: ['ADMIN', 'DIRECTOR', 'HR'] },
       { key: 'supervisors', href: '/supervisors', icon: UserCheck, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
@@ -583,8 +582,8 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 directorAllowedKeys.push('supply', 'orders', 'supplierDebts', 'suppliers', 'sales', 'monitoring')
               } else if (['/hr', '/medosmotr', '/first-aid', '/drivers-medical', '/kitchen', '/degustatsiya'].some((p) => pathname.startsWith(p))) {
                 directorAllowedKeys.push('hr', 'medosmotr', 'firstAid', 'driversMedical', 'kitchen', 'degustatsiya')
-              } else if (['/security', '/documents', '/custom-tables', '/surveys', '/users', '/supervisors', '/admin/reconciliation', '/backup'].some((p) => pathname.startsWith(p))) {
-                directorAllowedKeys.push('security', 'documents', 'customTables', 'surveys', 'users', 'supervisors', 'reconciliation', 'backup')
+              } else if (['/security', '/custom-tables', '/surveys', '/users', '/supervisors', '/admin/reconciliation', '/backup'].some((p) => pathname.startsWith(p))) {
+                directorAllowedKeys.push('security', 'customTables', 'surveys', 'users', 'supervisors', 'reconciliation', 'backup')
               }
               return directorAllowedKeys.includes(item.key)
             }
@@ -648,9 +647,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                       <span className="flex-1">
                         {item.href === '/supply'
                           ? formatText("Ta'minot (Supply)", 'Снабжение (Supply)', 'Supply')
-                          : item.href === '/documents'
-                            ? formatText('Elektron Hujjatlar', 'Эл. Документы', 'Digital Documents')
-                            : item.href === '/admin/reconciliation'
+                          : item.href === '/admin/reconciliation'
                               ? formatText('Data Integrity', 'Целостность данных', 'Data Integrity')
                               : translate(item.key)}
                       </span>
@@ -694,9 +691,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                     <span className="flex-1">
                       {item.href === '/supply'
                         ? formatText("Ta'minot (Supply)", 'Снабжение (Supply)', 'Supply')
-                        : item.href === '/documents'
-                          ? formatText('Elektron Hujjatlar', 'Эл. Документы', 'Digital Documents')
-                          : item.href === '/admin/reconciliation'
+                        : item.href === '/admin/reconciliation'
                             ? formatText('Data Integrity', 'Целостность данных', 'Data Integrity')
                             : translate(item.key)}
                     </span>

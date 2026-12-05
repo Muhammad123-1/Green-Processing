@@ -5,7 +5,6 @@ import {
   generateCollisionSafeDocNumber,
   hashIdempotencyPayload,
 } from '../src/lib/idempotencyGuard'
-import { validateDigitalDocTransition } from '../src/lib/digitalDocumentService'
 import { extractDeduplicatedPurchaseReceipts } from '../src/lib/priceAnalyticsService'
 import { resolveLocalizedProductName } from '../src/lib/productI18n'
 import { calculateInventoryReport } from '../src/lib/inventoryReport'
@@ -16,7 +15,6 @@ import {
   calculateWeightedDefectRate,
 } from '../src/lib/defectAnalyticsService'
 import { GET as syncArrivalsGet } from '../src/app/api/incoming-acts/sync-arrivals/route'
-import { DELETE as documentsDelete } from '../src/app/api/documents/route'
 
 // ---------------------------------------------------------------------------
 // 1. DUPLICATE PREVENTION, IDEMPOTENCY & COLLISION-SAFE NUMBERS
@@ -55,38 +53,6 @@ test('Idempotency: retry returns original, mutated payload conflicts, collision-
 // ---------------------------------------------------------------------------
 // 2. DOCUMENT LIFECYCLE IMMUTABILITY & DOUBLE-REVERSAL GUARD
 // ---------------------------------------------------------------------------
-test('Digital Document Lifecycle: unapproved cannot post, posted immutable, double reversal blocked', () => {
-  // Draft cannot be posted directly
-  assert.throws(
-    () => validateDigitalDocTransition({ currentStatus: 'DRAFT', action: 'POST' }),
-    /MUST_BE_APPROVED_BEFORE_POST/
-  )
-
-  // Valid lifecycle DRAFT -> SUBMITTED -> APPROVED -> POSTED -> REVERSED
-  const s1 = validateDigitalDocTransition({ currentStatus: 'DRAFT', action: 'SUBMIT' })
-  const s2 = validateDigitalDocTransition({ currentStatus: s1, action: 'APPROVE' })
-  const s3 = validateDigitalDocTransition({ currentStatus: s2, action: 'POST' })
-  assert.equal(s3, 'POSTED')
-
-  // Posted cannot be directly edited or cancelled
-  assert.throws(
-    () => validateDigitalDocTransition({ currentStatus: 'POSTED', action: 'EDIT' }),
-    /IMMUTABLE_DOCUMENT/
-  )
-  assert.throws(
-    () => validateDigitalDocTransition({ currentStatus: 'POSTED', action: 'CANCEL' }),
-    /CANNOT_CANCEL_POSTED_USE_REVERSE/
-  )
-
-  // Single reversal allowed, second reversal strictly blocked
-  const s4 = validateDigitalDocTransition({ currentStatus: 'POSTED', action: 'REVERSE' })
-  assert.equal(s4, 'REVERSED')
-  assert.throws(
-    () => validateDigitalDocTransition({ currentStatus: 'REVERSED', action: 'REVERSE' }),
-    /ALREADY_REVERSED/
-  )
-})
-
 // ---------------------------------------------------------------------------
 // 3. NO DOUBLE COUNTING ACROSS ARRIVAL & ACT + MULTI-BATCH PRESERVATION
 // ---------------------------------------------------------------------------
@@ -164,10 +130,7 @@ test('Invariance across languages, JAMI equality, defect denominator, future per
   const bal = calculateProcessBalance({ rawInput: 500, finishedOutput: 420, confirmedTechWaste: 60, confirmedDefect: 20 })
   assert.equal(bal.unexplainedProcessDiff, 0)
 
-  // GET /api/incoming-acts/sync-arrivals and DELETE /api/documents must block unsafe operations cleanly
+  // GET /api/incoming-acts/sync-arrivals must block unsafe operations cleanly
   const syncGetRes = await syncArrivalsGet()
   assert.equal(syncGetRes.status, 405)
-
-  const docDelRes = await documentsDelete()
-  assert.equal(docDelRes.status, 405)
 })

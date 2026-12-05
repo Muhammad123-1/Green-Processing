@@ -15,7 +15,6 @@ const CATEGORY_LABELS: Record<string, { uz: string; ru: string; en: string }> = 
   NEGATIVE_STOCK: { uz: 'Manfiy qoldiqlar', ru: 'Отрицательные остатки', en: 'Negative Stock' },
   UNPRICED_RECEIPTS: { uz: 'Narxi noma’lum kirimlar', ru: 'Приходы без цены', en: 'Unpriced Receipts' },
   BALANCE_EQUATION_DISCREPANCY: { uz: 'Qoldiq tenglamasi tafovuti', ru: 'Расхождение баланса', en: 'Balance Equation Discrepancies' },
-  UNLINKED_WAYBILLS: { uz: 'Bog‘lanmagan nakladnoylar', ru: 'Непривязанные накладные', en: 'Unlinked Waybills' },
   UNAPPROVED_OPERATIONS: { uz: 'Tasdiqlanmagan operatsiyalar', ru: 'Неутверждённые операции', en: 'Unapproved Operations' },
   API_VS_DB_DISCREPANCY: { uz: 'API va DB tafovutlari', ru: 'Расхождения API и БД', en: 'API vs DB Discrepancies' },
 }
