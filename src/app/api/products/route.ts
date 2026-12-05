@@ -3,6 +3,10 @@ import { prisma } from '@/lib/prisma'
 import { auditProductTranslations, normalizeTranslationInput, resolveAllProductNames } from '@/lib/productI18n'
 import { loadProductTranslationCatalog, saveProductTranslationEntry } from '@/lib/productTranslationsStore'
 import { getProductTier, loadDeletedProductIds } from '@/lib/productTier'
+import { loadInventoryReport } from '@/lib/inventoryReportService'
+import { resolveReportPeriod } from '@/lib/reportPeriod'
+import { inventoryMeta } from '@/lib/inventoryReport'
+import { consumptionFromDailyReports, productStockFromInventoryItem } from '@/lib/productStock'
 
 function inferProductDetails(name: string) {
   const s = name.toLowerCase()
@@ -202,6 +206,16 @@ export async function GET(request: NextRequest) {
     // Opt-in: also return secondary (non-main) products, which the inventory sync keeps inactive.
     // Default response stays "active only" because many screens consume it.
     const includeSecondary = new URL(request.url).searchParams.get('includeSecondary') === '1'
+    // Opt-in: current stock per product, computed like the daily report (start + приход − расход).
+    const includeStock = new URL(request.url).searchParams.get('includeStock') === '1'
+    const period = resolveReportPeriod({}, new Date())
+    // Stock sources load in parallel with the catalogue queries below.
+    const stockSourcesPromise = includeStock
+      ? Promise.all([
+          loadInventoryReport(period),
+          prisma.shopExpense.findMany({ where: { date: { lte: period.to } }, select: { date: true, materials: true } }),
+        ])
+      : Promise.resolve(null)
     // 1. Fetch real arrivals from Prixod & saved trilingual catalog in parallel (STRICTLY READ-ONLY)
     const [arrivals, existingProducts, catalogMap, deletedIds] = await Promise.all([
       prisma.shopArrival.findMany({
@@ -219,6 +233,11 @@ export async function GET(request: NextRequest) {
       loadProductTranslationCatalog(),
       includeSecondary ? loadDeletedProductIds() : Promise.resolve(new Set<number>()),
     ])
+    const stockSources = await stockSourcesPromise
+    const inventoryByCanonical = new Map((stockSources?.[0]?.items || []).map((i: any) => [i.canonicalId, i]))
+    const consumption = stockSources
+      ? consumptionFromDailyReports(stockSources[1], (name) => inventoryMeta(name).canonicalId)
+      : new Map<string, { quantity: number; coverage: number }>()
 
     const prixodMap: Record<
       string,
@@ -265,6 +284,13 @@ export async function GET(request: NextRequest) {
         const totalTonnes = Math.round((totalKg / 1000) * 100) / 100
         const deliveriesCount = stat ? stat.deliveriesCount : 0
         const lastArrivalDate = stat?.lastArrivalDate || '-'
+        const canonicalId = inventoryMeta(p.name).canonicalId
+        // Finished goods are not raw-material stock; they share a taxonomy id with the vegetable.
+        const stock = !includeStock
+          ? undefined
+          : p.type === 'FINISHED_GOOD'
+          ? { quantity: null, source: 'NO_DATA' as const, asOf: null }
+          : productStockFromInventoryItem(inventoryByCanonical.get(canonicalId) as any, period.to, consumption.get(canonicalId) ?? { quantity: 0, coverage: 0 })
         const names = resolveAllProductNames({
           productId: p.id,
           rawName: p.name,
@@ -294,6 +320,8 @@ export async function GET(request: NextRequest) {
           totalArrivalTonnes: totalTonnes,
           deliveriesCount,
           lastArrivalDate,
+          canonicalId,
+          ...(stock ? { stockQuantity: stock.quantity, stockSource: stock.source, stockAsOf: stock.asOf } : {}),
         }
       })
       .sort((a, b) => b.totalArrivalKg - a.totalArrivalKg)

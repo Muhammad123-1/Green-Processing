@@ -16,19 +16,29 @@ export const supplierKey = (value: unknown) =>
  * written does not contradict any act; date + product + batch + exact quantity (and a
  * single such act) still have to match before a price is accepted.
  */
+/** Looser key for looking a supplier up by name: "eco grow", "ECO-GROW", "ECO-GROW MChJ" -> "ecogrow". */
+export const supplierLookupKey = (value: unknown) => supplierKey(value).replace(/[^\p{L}\p{N}]/gu, '')
+
 export const supplierMatches = (actSupplier: unknown, arrivalSupplier: unknown) => {
   const arrivalKey = supplierKey(arrivalSupplier)
   return !arrivalKey || supplierKey(actSupplier) === arrivalKey
 }
 
 export function matchReceiptCost(arrival: Row, acts: Row[], identity: (name: string) => string, arrivals: Row[] = []) {
-  const candidates = acts.filter(a => a.decisionRating >= 4 && a.actDate === arrival.date && identity(a.productName) === identity(arrival.nomenclature) && arrival.batch && normalizedName(a.batchNumber) === normalizedName(arrival.batch) && supplierMatches(a.supplierName, arrival.supplier))
+  const sameReceipt = (a: Row) => a.decisionRating >= 4 && a.actDate === arrival.date && identity(a.productName) === identity(arrival.nomenclature) && supplierMatches(a.supplierName, arrival.supplier)
   const quantity = number(arrival.quantity)
-  const exact = candidates.filter(a => number(a.warehouseKg) !== null && quantity !== null && Math.abs(Number(a.warehouseKg) - quantity) <= 0.0001)
+  const sameQuantity = (a: Row) => number(a.warehouseKg) !== null && quantity !== null && Math.abs(Number(a.warehouseKg) - quantity) <= 0.0001
+  const batchCandidates = acts.filter(a => sameReceipt(a) && arrival.batch && normalizedName(a.batchNumber) === normalizedName(arrival.batch))
+  // The shop ledger numbers batches per day (1, 2, 3) while the QC act keeps the act's own
+  // batch number (21, 22, 23). When no act carries the arrival's batch at all, the act is
+  // identified by date + product + supplier + exact quantity instead — still one act only.
+  const batchFallback = batchCandidates.length === 0
+  const candidates = batchFallback ? acts.filter(a => sameReceipt(a) && sameQuantity(a)) : batchCandidates
+  const exact = candidates.filter(sameQuantity)
   const peers = arrivals.filter(a => a.id !== arrival.id && a.date === arrival.date && identity(a.nomenclature) === identity(arrival.nomenclature) && normalizedName(a.batch) === normalizedName(arrival.batch) && normalizedName(a.supplier) === normalizedName(arrival.supplier) && number(a.quantity) === quantity)
   const price = exact.length === 1 ? number(exact[0].pricePerKg) : null
   const status = exact.length === 1 && !peers.length && price !== null && price >= 0 ? 'VERIFIED' : candidates.length || exact.length || peers.length ? 'AMBIGUOUS' : 'MISSING'
-  const reason = status === 'VERIFIED' ? 'PRODUCT_DATE_BATCH_SUPPLIER_QUANTITY' : peers.length ? 'DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT' : exact.length > 1 ? 'MULTIPLE_DOCUMENTS' : candidates.length && !exact.length ? 'QUANTITY_MISMATCH' : exact.length === 1 ? 'MISSING_OR_INVALID_PRICE' : 'NO_DOCUMENT'
+  const reason = status === 'VERIFIED' ? (batchFallback ? 'PRODUCT_DATE_SUPPLIER_QUANTITY' : 'PRODUCT_DATE_BATCH_SUPPLIER_QUANTITY') : peers.length ? 'DOCUMENT_REUSE_OR_DUPLICATE_RECEIPT' : exact.length > 1 ? 'MULTIPLE_DOCUMENTS' : candidates.length && !exact.length ? 'QUANTITY_MISMATCH' : exact.length === 1 ? 'MISSING_OR_INVALID_PRICE' : 'NO_DOCUMENT'
   return { status, reason, price: status === 'VERIFIED' ? price : null, actId: status === 'VERIFIED' ? exact[0].id ?? null : null, actNumber: status === 'VERIFIED' ? exact[0].actNumber : null, candidateActIds: candidates.map(a => a.id), peerArrivalIds: peers.map(a => a.id) }
 }
 

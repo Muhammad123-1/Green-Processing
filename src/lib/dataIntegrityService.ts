@@ -4,7 +4,7 @@ import { normalizedName, matchReceiptCost } from './inventoryEvidence'
 import { resolveProductMeta } from './productTaxonomy'
 import { loadInventoryReport } from './inventoryReportService'
 import { resolveReportPeriod, tashkentDate } from './reportPeriod'
-import { acceptedArrival, realNumber } from './inventoryReport'
+import { acceptedArrival, inventoryMeta, realNumber } from './inventoryReport'
 import { loadDigitalDocuments } from './digitalDocumentService'
 
 export type DuplicateClassification = 'CONFIRMED_DUPLICATE' | 'SUSPICIOUS_CANDIDATE'
@@ -102,7 +102,7 @@ export async function runReadOnlyIntegrityAudit(todayStr = tashkentDate()) {
   // Catalogue membership for the MISSING_PRODUCT_ID check: secondary products are kept
   // inactive on purpose by fifoSync, so an inactive raw product still counts as "in catalogue".
   const catalogueCanonicalIds = new Set(
-    products.filter((p) => p.type !== 'FINISHED_GOOD').map((p) => resolveProductMeta(p.name).canonicalId)
+    products.filter((p) => p.type !== 'FINISHED_GOOD').map((p) => inventoryMeta(p.name).canonicalId)
   )
 
   // 1. Product Identity: Competing active raw catalog IDs mapping to same canonical material
@@ -330,8 +330,9 @@ export async function runReadOnlyIntegrityAudit(todayStr = tashkentDate()) {
         sourceRef: `ShopArrival:${a.id}`,
       })
     }
-    const cid = resolveProductMeta(a.nomenclature).canonicalId
-    if (!catalogueCanonicalIds.has(cid)) {
+    // inventoryMeta also applies the stock aliases (e.g. "karobka" = "гофра каробка")
+    if (!catalogueCanonicalIds.has(inventoryMeta(a.nomenclature).canonicalId)) {
+      const cid = inventoryMeta(a.nomenclature).canonicalId
       findings.push({
         category: 'MISSING_PRODUCT_ID',
         severity: 'INFO',

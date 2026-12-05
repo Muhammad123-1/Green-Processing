@@ -49,6 +49,24 @@ interface Product {
   totalArrivalTonnes?: number
   deliveriesCount?: number
   lastArrivalDate?: string
+  stockQuantity?: number | null
+  stockSource?: 'DAILY_REPORT' | 'IN_OUT' | 'NO_OUTFLOW' | 'INCOMPLETE_OUTFLOW' | 'INCONSISTENT' | 'NO_DATA'
+  stockAsOf?: string | null
+}
+
+// How the remaining stock was obtained (or why it is unknown) — shown under the number.
+const STOCK_SOURCE_LABEL: Record<NonNullable<Product['stockSource']>, { uz: string; ru: string; en: string }> = {
+  DAILY_REPORT: { uz: 'Kunlik hisobot', ru: 'Дневной отчёт', en: 'Daily report' },
+  IN_OUT: { uz: 'Kirim − chiqim', ru: 'Приход − расход', en: 'In − out' },
+  NO_OUTFLOW: { uz: 'Chiqim yuritilmaydi', ru: 'Расход не ведётся', en: 'Consumption not recorded' },
+  INCOMPLETE_OUTFLOW: { uz: "Chiqim to'liq yozilmagan", ru: 'Расход записан не полностью', en: 'Consumption incomplete' },
+  INCONSISTENT: { uz: "Chiqim kirimdan ko'p", ru: 'Расход больше прихода', en: 'Consumption exceeds receipts' },
+  NO_DATA: { uz: "Ma'lumot yo'q", ru: 'Нет данных', en: 'No data' },
+}
+
+function formatStock(p: Product): string | null {
+  if (p.stockQuantity === null || p.stockQuantity === undefined) return null
+  return `${p.stockQuantity.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ${p.unit}`
 }
 
 const emptyForm = {
@@ -80,7 +98,7 @@ export default function ProductsPage() {
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState<'ALL' | 'RAW_MATERIAL' | 'PACKAGING' | 'CHEMICALS' | 'KITCHEN' | 'FINISHED_GOOD'>('ALL')
   // Main = the 14 core products; everything else is secondary
-  const [tierView, setTierView] = useState<'MAIN' | 'SECONDARY' | 'ALL'>('MAIN')
+  const [tierView, setTierView] = useState<'MAIN' | 'SECONDARY' | 'ALL'>('ALL')
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editId, setEditId] = useState<number | null>(null)
@@ -93,7 +111,7 @@ export default function ProductsPage() {
   const fetchProducts = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch('/api/products?includeSecondary=1', { cache: 'no-store' })
+      const res = await fetch('/api/products?includeSecondary=1&includeStock=1', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
         setProducts(Array.isArray(data) ? data : [])
@@ -293,7 +311,7 @@ export default function ProductsPage() {
             {formatDual("Jami Nomenklatura", "Всего номенклатур", "Total SKU")}
           </span>
           <div className="text-lg sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white">
-            {stats.totalCount} ta
+            {products.length} ta
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
             {formatDual(
@@ -398,9 +416,9 @@ export default function ProductsPage() {
             <input
               type="text"
               placeholder={formatDual(
-                "Nomi, kodi, kategoriyasi yoki GOST bo'yicha qidirish...",
-                "Поиск по названию, коду, категории или ГОСТ...",
-                "Search by name, code, category, or standard..."
+                "Nomi yoki kategoriyasi bo'yicha qidirish...",
+                "Поиск по названию или категории...",
+                "Search by name or category..."
               )}
               className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl pl-10 pr-4 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500"
               value={search}
@@ -505,12 +523,6 @@ export default function ProductsPage() {
                         </span>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span 
-                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono bg-dark-800 border border-dark-700 text-slate-300 whitespace-nowrap shrink-0"
-                            style={{ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal' }}
-                          >
-                            {p.code || 'PRD'}
-                          </span>
-                          <span 
                             className="text-[10px] text-slate-400 truncate whitespace-nowrap shrink-0"
                             style={{ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal' }}
                           >
@@ -527,14 +539,15 @@ export default function ProductsPage() {
                   {/* Kirim metrics */}
                   <div className="grid grid-cols-3 gap-2 bg-dark-800/60 p-2 rounded-xl border border-dark-700/60 text-center">
                     <div>
-                      <div className="text-[9px] uppercase font-bold text-slate-400">Jami Kirim</div>
-                      <div className={`font-black text-xs mt-0.5 ${p.unit === 'dona' ? 'text-amber-400' : 'text-emerald-400'}`}>
-                        {p.unit === 'dona'
-                          ? `${(p.totalArrivalKg || 0).toLocaleString()} dona`
-                          : (p.totalArrivalTonnes || 0) >= 1
-                          ? `${p.totalArrivalTonnes} tn`
-                          : `${(p.totalArrivalKg || 0).toLocaleString()} ${p.unit}`}
+                      <div className="text-[9px] uppercase font-bold text-slate-400">{formatDual('Qoldiq', 'Остаток', 'Stock')}</div>
+                      <div className={`font-black text-xs mt-0.5 ${formatStock(p) ? 'text-emerald-400' : 'text-slate-500'}`}>
+                        {formatStock(p) ?? '—'}
                       </div>
+                      {p.stockSource && (
+                        <div className="text-[9px] text-slate-500 mt-0.5 leading-tight">
+                          {formatDual(STOCK_SOURCE_LABEL[p.stockSource].uz, STOCK_SOURCE_LABEL[p.stockSource].ru, STOCK_SOURCE_LABEL[p.stockSource].en)}
+                        </div>
+                      )}
                     </div>
                     <div>
                       <div className="text-[9px] uppercase font-bold text-slate-400">Partiyalar</div>
@@ -551,9 +564,7 @@ export default function ProductsPage() {
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[10px] text-slate-400 truncate font-mono">
-                      {p.gost || 'Standart'}
-                    </span>
+                    <span />
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => openEdit(p)}
@@ -576,17 +587,15 @@ export default function ProductsPage() {
 
             {/* Desktop View: Full Table */}
             <div className="hidden sm:block overflow-x-auto rounded-2xl border border-dark-750">
-              <table className="w-full min-w-[1320px] text-left border-collapse text-sm">
+              <table className="w-full min-w-[1000px] text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-dark-800/60 border-b border-slate-200 dark:border-dark-750 text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
                     <th className="py-4 px-5 whitespace-nowrap min-w-[260px]">{formatDual("Mahsulot Nomi", "Наименование", "Product Name")}</th>
-                    <th className="py-4 px-5 whitespace-nowrap min-w-[160px]">{formatDual("Kod", "Код", "Code")}</th>
                     <th className="py-4 px-5 whitespace-nowrap min-w-[220px]">{formatDual("Kategoriya", "Категория", "Category")}</th>
                     <th className="py-4 px-5 text-center whitespace-nowrap min-w-[90px]">{formatDual("Birlik", "Ед. изм.", "Unit")}</th>
-                    <th className="py-4 px-5 text-center whitespace-nowrap min-w-[140px]">{formatDual("Jami Kirim", "Общий приход", "Total Inflow")}</th>
+                    <th className="py-4 px-5 text-center whitespace-nowrap min-w-[160px]">{formatDual("Qoldiq", "Остаток", "Stock")}</th>
                     <th className="py-4 px-5 text-center whitespace-nowrap min-w-[110px]">{formatDual("Partiyalar", "Партий", "Batches")}</th>
                     <th className="py-4 px-5 text-center whitespace-nowrap min-w-[140px]">{formatDual("Harorat Norma", "Норма темп.", "Temp Norm")}</th>
-                    <th className="py-4 px-5 whitespace-nowrap min-w-[160px]">{formatDual("GOST / Standart", "ГОСТ", "Standard")}</th>
                     <th className="py-4 px-5 text-right whitespace-nowrap min-w-[110px]">{formatDual("Amallar", "Действия", "Actions")}</th>
                   </tr>
                 </thead>
@@ -630,16 +639,6 @@ export default function ProductsPage() {
                         </div>
                       </td>
 
-                      {/* Code */}
-                      <td className="py-4 px-5 font-mono text-xs text-slate-300 whitespace-nowrap min-w-[160px]">
-                        <span 
-                          className="inline-flex items-center px-2.5 py-1 rounded-lg bg-dark-800 border border-dark-700 whitespace-nowrap shrink-0 select-none"
-                          style={{ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal', display: 'inline-flex' }}
-                        >
-                          {p.code || '—'}
-                        </span>
-                      </td>
-
                       {/* Category */}
                       <td className="py-4 px-5 whitespace-nowrap min-w-[220px]">
                         <span 
@@ -655,18 +654,14 @@ export default function ProductsPage() {
                         {p.unit}
                       </td>
 
-                      {/* Total Inflow from Prixod */}
-                      <td className="py-4 px-5 text-center whitespace-nowrap min-w-[140px]">
-                        <div className={`font-black text-sm whitespace-nowrap ${p.unit === 'dona' ? 'text-amber-400' : 'text-emerald-400'}`}>
-                          {p.unit === 'dona'
-                            ? `${(p.totalArrivalKg || 0).toLocaleString()} dona`
-                            : (p.totalArrivalTonnes || 0) >= 1
-                            ? `${p.totalArrivalTonnes} tn`
-                            : `${(p.totalArrivalKg || 0).toLocaleString()} ${p.unit}`}
+                      {/* Remaining stock: daily-report method (start + приход − расход) */}
+                      <td className="py-4 px-5 text-center whitespace-nowrap min-w-[160px]">
+                        <div className={`font-black text-sm whitespace-nowrap ${formatStock(p) ? 'text-emerald-400' : 'text-slate-500'}`}>
+                          {formatStock(p) ?? '—'}
                         </div>
-                        {p.unit !== 'dona' && (p.totalArrivalTonnes || 0) >= 1 && (
-                          <div className="text-[10px] text-slate-400 font-mono mt-0.5 whitespace-nowrap">
-                            {(p.totalArrivalKg || 0).toLocaleString()} {p.unit}
+                        {p.stockSource && (
+                          <div className="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">
+                            {formatDual(STOCK_SOURCE_LABEL[p.stockSource].uz, STOCK_SOURCE_LABEL[p.stockSource].ru, STOCK_SOURCE_LABEL[p.stockSource].en)}
                           </div>
                         )}
                       </td>
@@ -683,11 +678,6 @@ export default function ProductsPage() {
                         {p.minTemperature != null && p.maxTemperature != null
                           ? `${p.minTemperature}°C — ${p.maxTemperature}°C`
                           : '—'}
-                      </td>
-
-                      {/* GOST */}
-                      <td className="py-4 px-5 text-xs text-slate-400 whitespace-nowrap min-w-[160px]">
-                        {p.gost || '—'}
                       </td>
 
                       {/* Actions */}

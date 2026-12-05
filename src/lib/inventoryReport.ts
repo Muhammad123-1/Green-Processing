@@ -9,7 +9,10 @@ type Row = Record<string, any>
 export interface InventorySource { arrivals: Row[]; expenses: Row[]; acts: Row[]; products?: Row[] }
 export interface InventoryIssue { code: string; productId?: string; date?: string; sourceId?: string; expected?: number | null; recorded?: number | null; difference?: number | null; message: string }
 export interface InventoryMovement { id: string; date: string; occurredAt?: string | null; productId: string; type: 'IN' | 'OUT' | 'KITCHEN'; quantity: number; unit: string; batch: string | null; actNumber: string | null; price: number | null; value?: number | null; status: string; source: string; warehouse: string }
-const aliases: Record<string, string> = { iceberg: 'Айсберг', tomato: 'Томат', tomatoes: 'Томат', onion: 'Лук', cabbage: 'Капуста', carrot: 'Морковь', cucumber: 'Огурцы', lemon: 'Лимон', celery: 'Сельдерей', rukkola: 'Руккола', lolloRosso: 'Lollo Rosso', spinach: 'Шпинат', mint: 'Мята' }
+const aliases: Record<string, string> = { iceberg: 'Айсберг', tomato: 'Томат', tomatoes: 'Томат', onion: 'Лук', cabbage: 'Капуста', carrot: 'Морковь', cucumber: 'Огурцы', lemon: 'Лимон', celery: 'Сельдерей', rukkola: 'Руккола', lolloRosso: 'Lollo Rosso', spinach: 'Шпинат', mint: 'Мята',
+  // The workshop only uses corrugated boxes: daily-report "Коробки" consumption and the old "karobka"
+  // receipts are the same item as "гофра каробка" (fifoSync groups them the same way; "БРАК" rows excluded).
+  'Коробки': 'гофра каробка', karobka: 'гофра каробка' }
 const inventoryMetaCache = new Map<string, ReturnType<typeof resolveProductMeta>>()
 export function inventoryMeta(name: string) {
   const keyStr = String(name ?? '')

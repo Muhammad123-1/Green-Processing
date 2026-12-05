@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { calculateInventoryReport, stockCoverage, sumKnown } from '../src/lib/inventoryReport'
 import { resolveReportPeriod, tashkentDate } from '../src/lib/reportPeriod'
 import { LatestReportRequest } from '../src/lib/latestReportRequest'
-import { matchReceiptCost, catalogIdentity } from '../src/lib/inventoryEvidence'
+import { matchReceiptCost, catalogIdentity, supplierLookupKey } from '../src/lib/inventoryEvidence'
 import { inventoryMeta } from '../src/lib/inventoryReport'
 import { sanitizeDayReport } from '../src/lib/shopReport'
 
@@ -183,7 +183,20 @@ test('receipt price: arrival without supplier still needs date+product+batch+exa
   assert.equal(matchReceiptCost(a, [price(1, '2026-11-01', 3)], identity, [a]).price, 3)
   assert.equal(matchReceiptCost(a, [{ ...price(1, '2026-11-01', 3), warehouseKg: 9 }], identity, [a]).status, 'AMBIGUOUS')
   assert.equal(matchReceiptCost(a, [price(1, '2026-11-01', 3), { ...price(1, '2026-11-01', 4), id: 2 }], identity, [a]).status, 'AMBIGUOUS')
-  assert.equal(matchReceiptCost({ ...a, batch: 'OTHER' }, [price(1, '2026-11-01', 3)], identity, [a]).status, 'MISSING')
+})
+
+test('receipt price: shop batch numbering differs from the act -> unique date+product+exact qty act is used', () => {
+  const a = { ...arrival(1, '2026-11-01', 10), batch: '1' } // act carries batch "B1"
+  const r = matchReceiptCost(a, [price(1, '2026-11-01', 3)], identity, [a])
+  assert.equal(r.price, 3)
+  assert.equal(r.reason, 'PRODUCT_DATE_SUPPLIER_QUANTITY')
+  // quantity must still be exact
+  assert.equal(matchReceiptCost({ ...a, quantity: 11 }, [price(1, '2026-11-01', 3)], identity, [a]).status, 'MISSING')
+  // two acts with that quantity -> no price
+  assert.equal(matchReceiptCost(a, [price(1, '2026-11-01', 3), { ...price(2, '2026-11-01', 3) }], identity, [a]).status, 'AMBIGUOUS')
+  // an act that does carry the arrival's batch keeps priority (quantity mismatch is not overridden)
+  const withBatch = { ...price(5, '2026-11-01', 7), batchNumber: '1', warehouseKg: 9 }
+  assert.equal(matchReceiptCost(a, [withBatch, price(1, '2026-11-01', 3)], identity, [a]).reason, 'QUANTITY_MISMATCH')
 })
 
 test('receipt price: supplier legal-form suffix is ignored, a different supplier is not', () => {
@@ -191,4 +204,10 @@ test('receipt price: supplier legal-form suffix is ignored, a different supplier
   const a = { ...arrival(1, '2026-11-01', 10), supplier: "ECO-GROW MAS'ULIYATI CHEKLANGAN JAMIYAT" }
   assert.equal(matchReceiptCost(a, [act], identity, [a]).price, 3)
   assert.equal(matchReceiptCost({ ...a, supplier: 'Zarkent polimer' }, [act], identity, [a]).status, 'MISSING')
+})
+
+test('supplier lookup key ignores case, punctuation and legal form', () => {
+  assert.equal(supplierLookupKey('eco grow'), supplierLookupKey("ECO-GROW MAS'ULIYATI CHEKLANGAN JAMIYAT"))
+  assert.equal(supplierLookupKey('OOO SELEN LUX'), supplierLookupKey('SELEN LUX'))
+  assert.notEqual(supplierLookupKey('Zarkent polimer'), supplierLookupKey('SELEN LUX'))
 })

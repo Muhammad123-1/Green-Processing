@@ -3,6 +3,7 @@ import { matchSyrye12Key, getLatestSyryeClosingBalances, toNum } from './shopRep
 import { MAIN_PRODUCT_IDS } from './productTier'
 import { resolveProductMeta } from './productTaxonomy'
 import { getDefaultRawWarehouseId } from './warehouseDefaults'
+import { supplierLookupKey } from './inventoryEvidence'
 
 function round2(n: number): number {
   if (!Number.isFinite(n)) return 0
@@ -175,8 +176,8 @@ export async function syncInventoryBatchesFromDailyBalances() {
 
     const supplierMap = new Map<string, number>()
     suppliers.forEach((s) => {
-      if (s.name) supplierMap.set(s.name.toLowerCase().trim(), s.id)
-      if (s.shortName) supplierMap.set(s.shortName.toLowerCase().trim(), s.id)
+      if (s.name) supplierMap.set(supplierLookupKey(s.name), s.id)
+      if (s.shortName) supplierMap.set(supplierLookupKey(s.shortName), s.id)
     })
 
     // Ensure every non-empty nomenclature from ShopArrival exists in Product table
@@ -262,7 +263,7 @@ export async function syncInventoryBatchesFromDailyBalances() {
 
         const batchNumber = `BATCH-${product.code || product.id}-${arrDateStr.replace(/[^0-9]/g, '')}-${arr.id}`
         const supName = String(arr.supplier || '').toLowerCase().trim()
-        const supplierId = supplierMap.get(supName) || null
+        const supplierId = supplierMap.get(supplierLookupKey(supName)) || null
 
         const batch = await prisma.inventoryBatch.upsert({
           where: { batchNumber },
