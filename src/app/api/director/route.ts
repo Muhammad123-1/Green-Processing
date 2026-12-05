@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { serverErrorResponse } from '@/lib/apiErrorResponse'
+import { calculateSupplierDebts } from '@/lib/supplierDebts'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { detectItemUnit } from '@/lib/units'
@@ -85,6 +86,7 @@ export async function GET(request: NextRequest) {
       mealLogs,
       dailyChecklists,
       logActivity,
+      supplierDebtsResult,
     ] = await Promise.all([
       loadInventoryReport(reportPeriod, { forceFresh: bypassRawCache }),
       loadRawInventorySource(bypassRawCache),
@@ -202,6 +204,8 @@ export async function GET(request: NextRequest) {
         _count: { _all: true },
         _max: { createdAt: true },
       }),
+      // 15. Supplier balances (one formula with the Supplier debts page)
+      calculateSupplierDebts(),
     ])
 
     const shopArrivals = rawSource.arrivals.filter((a) => inStringRange(a.date)).slice().sort((a, b) => b.date.localeCompare(a.date))
@@ -1416,87 +1420,40 @@ export async function GET(request: NextRequest) {
       })
 
     // CHART 4: SUPPLIER OUTSTANDING DEBT (Not Yet Due vs Overdue in UZS)
-    // Derived strictly from authentic incoming receiving quality acts with real verified prices
-    const supplierDebtMap = new Map<
-      string,
-      {
-        supplierName: string
-        totalDebtUzs: number
-        notYetDueUzs: number
-        overdueUzs: number
-        actsCount: number
-        totalKg: number
-        lastDeliveryDate: string
-        invoices: any[]
-      }
-    >()
-
-    const todayDateStr = toYMD(now)
-    incomingActs.forEach((act) => {
-      // A rejected delivery (decisionRating 2) is never payable supplier debt
-      if (act.decisionRating === 2) return
-      if (act.pricePerKg && act.pricePerKg > 0 && act.warehouseKg && act.warehouseKg > 0) {
-        const sName = (act.supplierName || "Boshqa ta'minotchi").trim()
-        const amount = Math.round(act.warehouseKg * act.pricePerKg)
-
-        // Due date: 14 days after actDate
-        let isOverdue = false
-        let dueDateStr = act.actDate
-        try {
-          const actD = new Date(act.actDate)
-          if (!isNaN(actD.getTime())) {
-            const dueD = new Date(actD.getTime() + 14 * 24 * 60 * 60 * 1000)
-            dueDateStr = toYMD(dueD)
-            isOverdue = dueDateStr < todayDateStr
-          }
-        } catch {
-          isOverdue = true
-        }
-
-        const curr = supplierDebtMap.get(sName) || {
-          supplierName: sName,
-          totalDebtUzs: 0,
-          notYetDueUzs: 0,
-          overdueUzs: 0,
-          actsCount: 0,
-          totalKg: 0,
-          lastDeliveryDate: act.actDate,
-          invoices: [],
-        }
-
-        curr.totalDebtUzs += amount
-        if (isOverdue) {
-          curr.overdueUzs += amount
-        } else {
-          curr.notYetDueUzs += amount
-        }
-        curr.actsCount += 1
-        curr.totalKg += Math.round(act.warehouseKg * 10) / 10
-        if (act.actDate > curr.lastDeliveryDate) curr.lastDeliveryDate = act.actDate
-
-        curr.invoices.push({
-          id: `act-inv-${act.id}`,
-          actNumber: act.actNumber,
-          date: act.actDate,
-          dueDate: dueDateStr,
-          productName: act.productName,
-          warehouseKg: Math.round(act.warehouseKg * 10) / 10,
-          pricePerKg: act.pricePerKg,
-          amountUzs: amount,
-          isOverdue,
-          inspector: act.inspectorName || 'Sifat nazoratchisi',
-        })
-
-        supplierDebtMap.set(sName, curr)
+    // The same balance as the Supplier debts page (src/lib/supplierDebts.ts): verified deliveries minus
+    // payments, overdue after the payment term. A debt is a balance as of today, so it is not cut to the
+    // selected period, and the totals cover every supplier (the chart shows the largest 10).
+    const debtsAll = supplierDebtsResult.suppliers.filter((s: any) => s.remainingDebtUzs > 0)
+    const supplierDebts = debtsAll.slice(0, 10).map((s: any) => {
+      const priced = s.acts.filter((a: any) => a.totalAmount !== null)
+      return {
+        supplierName: s.name,
+        totalDebtUzs: s.remainingDebtUzs,
+        notYetDueUzs: s.notYetDueUzs,
+        overdueUzs: s.overdueDebtUzs,
+        actsCount: priced.length,
+        totalKg: Math.round(priced.reduce((sum: number, a: any) => sum + (a.quantityKg || 0), 0) * 10) / 10,
+        lastDeliveryDate: s.lastDeliveryDate,
+        // unpaid deliveries, newest first (what the debt consists of)
+        invoices: priced
+          .filter((a: any) => a.settled === false)
+          .slice(0, 100)
+          .map((a: any) => ({
+            id: `arrival-${a.id}`,
+            actNumber: a.actNumber,
+            date: a.date,
+            dueDate: a.dueDate,
+            productName: a.product,
+            warehouseKg: a.quantityKg,
+            pricePerKg: a.pricePerKg,
+            amountUzs: a.totalAmount,
+            isOverdue: a.isOverdue,
+          })),
       }
     })
 
-    const supplierDebts = Array.from(supplierDebtMap.values())
-      .sort((a, b) => b.totalDebtUzs - a.totalDebtUzs)
-      .slice(0, 10)
-
-    const totalSupplierDebtUzs = supplierDebts.reduce((sum, s) => sum + s.totalDebtUzs, 0)
-    const totalOverdueDebtUzs = supplierDebts.reduce((sum, s) => sum + s.overdueUzs, 0)
+    const totalSupplierDebtUzs = supplierDebtsResult.summary.totalOutstandingDebtUzs
+    const totalOverdueDebtUzs = supplierDebtsResult.summary.totalOverdueDebtUzs
 
     // CHART 5: PRODUCTION PLAN VS ACTUAL (linked to real DailyProductionPlans + LiveOrders + ShopExpenses)
     const topCategories = Array.from(categoryOutputMap.entries())
@@ -2168,7 +2125,7 @@ export async function GET(request: NextRequest) {
         debts: {
           totalSupplierDebtUzs,
           totalOverdueDebtUzs,
-          indebtedSuppliersCount: supplierDebts.length,
+          indebtedSuppliersCount: supplierDebtsResult.summary.suppliersWithDebtCount,
         },
         financialLoss: {
           totalBrakKg: Math.round(totalActualBrakKg),

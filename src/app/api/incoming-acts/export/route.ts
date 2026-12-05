@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getSession } from '@/app/actions/auth'
+import { canViewSupply } from '@/lib/supplyAuth'
 import { prisma } from '@/lib/prisma'
 import { exportIncomingActsToExcel } from '@/lib/incoming-acts/excel'
 
 export async function GET(req: NextRequest) {
   try {
+    // the API is outside the page middleware: check the session here
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canViewSupply(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     const { searchParams } = new URL(req.url)
     const lang = (searchParams.get('lang') || 'uz') as 'uz' | 'ru' | 'en'
     const search = searchParams.get('search')?.trim() || ''

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { canManageSupplierCatalog, canViewSupply } from '@/lib/supplyAuth'
+import { findSupplierByName } from '@/lib/supplierLookup'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -15,6 +18,12 @@ export async function GET(_req: NextRequest, { params }: Params) {
     const numId = parseInt(id)
     if (isNaN(numId)) {
       return NextResponse.json({ error: 'Noto\'g\'ri ta\'minotchi ID' }, { status: 400 })
+    }
+
+    // staff with supply access, or a supplier account looking at its own card
+    const ownCard = session.role === 'SUPPLIER' && session.supplierId === numId
+    if (!canViewSupply(session.role) && !ownCard) {
+      return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     }
 
     const supplier = await prisma.supplier.findUnique({
@@ -123,35 +132,54 @@ export async function GET(_req: NextRequest, { params }: Params) {
 
 export async function PUT(request: NextRequest, { params }: Params) {
   try {
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canManageSupplierCatalog(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     const { id } = await params
-    const body = await request.json()
-    const supplier = await prisma.supplier.update({
-      where: { id: parseInt(id) },
-      data: {
-        name: body.name,
-        shortName: body.shortName || null,
-        address: body.address || null,
-        phone: body.phone || null,
-        email: body.email || null,
-        certificate: body.certificate || null,
-        category: body.category || 'Xomashyo',
-      },
-    })
+    const numId = Number(id)
+    if (!Number.isInteger(numId)) return NextResponse.json({ error: "Noto'g'ri ta'minotchi ID" }, { status: 400 })
+    const existing = await prisma.supplier.findUnique({ where: { id: numId }, select: { id: true } })
+    if (!existing) return NextResponse.json({ error: "Ta'minotchi topilmadi" }, { status: 404 })
+
+    const body = await request.json().catch(() => ({}))
+    // only the fields that were sent change (a missing category no longer resets it to a default)
+    const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+    const data: Record<string, string | null> = {}
+    if (body.name !== undefined) {
+      const name = text(body.name)
+      if (!name) return NextResponse.json({ error: "Ta'minotchi nomi kiritilishi shart" }, { status: 400 })
+      const duplicate = await findSupplierByName(name, numId)
+      if (duplicate) {
+        return NextResponse.json({ error: `Bunday nomli ta'minotchi allaqachon bor: "${duplicate.name}"`, existingId: duplicate.id }, { status: 409 })
+      }
+      data.name = name
+    }
+    for (const k of ['shortName', 'address', 'phone', 'email', 'certificate'] as const) {
+      if (body[k] !== undefined) data[k] = text(body[k])
+    }
+    if (body.category !== undefined && text(body.category)) data.category = text(body.category)
+
+    const supplier = await prisma.supplier.update({ where: { id: numId }, data })
     return NextResponse.json(supplier)
-  } catch {
-    return NextResponse.json({ error: 'Failed to update' }, { status: 500 })
+  } catch (error) {
+    return serverErrorResponse(error, 'Error updating supplier', "Ta'minotchini saqlashda xatolik")
   }
 }
 
+/** Deactivates (history — arrivals, acts, orders, payments — stays linked). */
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canManageSupplierCatalog(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     const { id } = await params
-    await prisma.supplier.update({
-      where: { id: parseInt(id) },
-      data: { isActive: false },
-    })
+    const numId = Number(id)
+    if (!Number.isInteger(numId)) return NextResponse.json({ error: "Noto'g'ri ta'minotchi ID" }, { status: 400 })
+    const existing = await prisma.supplier.findUnique({ where: { id: numId }, select: { id: true } })
+    if (!existing) return NextResponse.json({ error: "Ta'minotchi topilmadi" }, { status: 404 })
+    await prisma.supplier.update({ where: { id: numId }, data: { isActive: false } })
     return NextResponse.json({ success: true })
-  } catch {
-    return NextResponse.json({ error: 'Failed to delete' }, { status: 500 })
+  } catch (error) {
+    return serverErrorResponse(error, 'Error deactivating supplier', "Ta'minotchini o'chirishda xatolik")
   }
 }

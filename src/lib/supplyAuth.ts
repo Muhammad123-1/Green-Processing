@@ -55,3 +55,13 @@ export function canLinkSupplyReceipts(role?: string | null): boolean {
   const r = normalizeRole(role)
   return ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE', 'QUALITY_CONTROL', 'INSPECTOR'].includes(r)
 }
+
+/** Supplier balances (purchases, payments, debts): procurement, accounting and management only. */
+export function canViewSupplierDebts(role?: string | null): boolean {
+  return ['ADMIN', 'DIRECTOR', 'SUPPLY', 'ACCOUNTING', 'ACCOUNTANT'].includes(normalizeRole(role))
+}
+
+/** Bank accounts and money movements: accounting and management only. */
+export function canManageFinance(role?: string | null): boolean {
+  return ['ADMIN', 'DIRECTOR', 'ACCOUNTING', 'ACCOUNTANT'].includes(normalizeRole(role))
+}

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { canManagePurchaseOrders } from '@/lib/supplyAuth'
+import { isOrderStatus, supplierCanSetStatus } from '@/lib/orderInput'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 
 export async function GET(request: NextRequest) {
   try {
@@ -25,21 +28,7 @@ export async function GET(request: NextRequest) {
       targetSupplierId = user.supplierId || null
       targetSupplierName = user.supplier?.name || null
 
-      // If supplierId wasn't directly linked, try to match by user name or supplier name
-      if (!targetSupplierId && !targetSupplierName) {
-        const matched = await prisma.supplier.findFirst({
-          where: {
-            OR: [
-              { name: { contains: user.name, mode: 'insensitive' } },
-              { shortName: { contains: user.username, mode: 'insensitive' } }
-            ]
-          }
-        })
-        if (matched) {
-          targetSupplierId = matched.id
-          targetSupplierName = matched.name
-        }
-      }
+      // No fuzzy fallback by user name: "Agro" must not see "Agro Plus" orders. An unlinked account sees none.
     } else if (session.role === 'ADMIN' || session.role === 'DIRECTOR' || session.role === 'SUPPLY') {
       // Admins/Supply can preview specific supplier portal via ?supplierId=...
       const { searchParams } = new URL(request.url)
@@ -55,17 +44,9 @@ export async function GET(request: NextRequest) {
 
     // Build the query filter strictly isolated to this supplier
     let whereClause: any = {}
-    if (targetSupplierId && targetSupplierName) {
-      whereClause = {
-        OR: [
-          { supplierId: targetSupplierId },
-          { supplierName: { contains: targetSupplierName, mode: 'insensitive' } }
-        ]
-      }
-    } else if (targetSupplierId) {
+    // Strictly by supplier id (a name substring would also match other suppliers)
+    if (targetSupplierId) {
       whereClause = { supplierId: targetSupplierId }
-    } else if (targetSupplierName) {
-      whereClause = { supplierName: { contains: targetSupplierName, mode: 'insensitive' } }
     } else if (session.role === 'SUPPLIER') {
       // Supplier has no linked supplier profile yet
       return NextResponse.json({
@@ -153,15 +134,24 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const body = await request.json()
-    const { orderId, status, driverPhone, vehicleNumber, notes } = body
+    const isSupplier = session.role === 'SUPPLIER'
+    if (!isSupplier && !canManagePurchaseOrders(session.role)) {
+      return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
+    }
 
-    if (!orderId) {
+    const body = await request.json().catch(() => ({}))
+    const { status, driverPhone, vehicleNumber, notes } = body
+    const orderId = Number(body.orderId)
+
+    if (!Number.isInteger(orderId) || orderId <= 0) {
       return NextResponse.json({ error: 'Buyurtma ID kerak' }, { status: 400 })
+    }
+    if (status !== undefined && status !== null && !isOrderStatus(status)) {
+      return NextResponse.json({ error: "Buyurtma holati noto'g'ri" }, { status: 400 })
     }
 
     const existingOrder = await prisma.order.findUnique({
-      where: { id: parseInt(orderId) },
+      where: { id: orderId },
       include: { product: true, supplier: true }
     })
 
@@ -170,10 +160,15 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Security check: if supplier, ensure order belongs to them
-    if (session.role === 'SUPPLIER') {
-      const user = await prisma.user.findUnique({ where: { id: session.id } })
-      if (user?.supplierId && existingOrder.supplierId && user.supplierId !== existingOrder.supplierId) {
+    // A supplier changes only its own orders (an account or order without a supplier link: none),
+    // and only reports "on the way" / "delivered" for an open order
+    if (isSupplier) {
+      const user = await prisma.user.findUnique({ where: { id: session.id }, select: { supplierId: true } })
+      if (!user?.supplierId || existingOrder.supplierId !== user.supplierId) {
         return NextResponse.json({ error: 'Bu buyurtmani o\'zgartirishga ruxsatingiz yo\'q' }, { status: 403 })
+      }
+      if (status && status !== existingOrder.status && !supplierCanSetStatus(existingOrder.status, status)) {
+        return NextResponse.json({ error: `Holatni ${existingOrder.status} dan ${status} ga o'zgartirib bo'lmaydi` }, { status: 409 })
       }
     }
 
@@ -188,7 +183,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const updated = await prisma.order.update({
-      where: { id: parseInt(orderId) },
+      where: { id: orderId },
       data: updateData,
       include: { product: true }
     })
@@ -218,7 +213,6 @@ ${driverPhone ? `Haydovchi tel: ${driverPhone}\n` : ''}${vehicleNumber ? `Mashin
 
     return NextResponse.json({ success: true, order: updated })
   } catch (error: any) {
-    console.error('Update supplier order error:', error)
-    return NextResponse.json({ error: error.message || 'Xatolik yuz berdi' }, { status: 500 })
+    return serverErrorResponse(error, 'Update supplier order error', 'Xatolik yuz berdi')
   }
 }

@@ -157,6 +157,19 @@ export default function SupplierDebtsTable({
         </div>
       </div>
 
+      {summary.unpricedDeliveriesCount > 0 && (
+        <div role="note" className="flex items-start gap-2 rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+          <span aria-hidden>⚠</span>
+          <span>
+            {formatDual(
+              `${summary.unpricedDeliveriesCount} ta kirimga yagona tasdiqlangan QC akti (narx) topilmadi — ularning summasi jamiga qo'shilmagan. Qarz ${summary.paymentTermDays ?? 14} kundan keyin muddati o'tgan hisoblanadi.`,
+              `Для ${summary.unpricedDeliveriesCount} приходов не найден единственный подтверждённый акт ОТК (цена) — их сумма не включена в итог. Долг просрочен через ${summary.paymentTermDays ?? 14} дней.`,
+              `${summary.unpricedDeliveriesCount} deliveries have no single verified QC act (price) — their value is not in the totals. Debt is overdue after ${summary.paymentTermDays ?? 14} days.`
+            )}
+          </span>
+        </div>
+      )}
+
       {/* Toolbar: Search & Status Filters */}
       <div className="bg-white dark:bg-dark-900 p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-dark-750 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
@@ -418,10 +431,21 @@ export default function SupplierDebtsTable({
                             <td className="p-2.5 font-bold text-slate-900 dark:text-white">{act.product}</td>
                             <td className="p-2.5 text-center font-mono font-bold">{act.quantityKg.toLocaleString()} kg</td>
                             <td className="p-2.5 text-right font-mono text-slate-600 dark:text-slate-300">
-                              {act.pricePerKg.toLocaleString()} so'm
+                              {act.pricePerKg != null ? `${act.pricePerKg.toLocaleString()} so'm` : (
+                                <span
+                                  className="text-amber-600 dark:text-amber-400 font-sans font-semibold"
+                                  title={formatDual(
+                                    "Bu kirimga yagona tasdiqlangan QC akti topilmadi — summa qarzga qo'shilmagan",
+                                    'Для прихода не найден единственный подтверждённый акт ОТК — сумма не включена в долг',
+                                    'No single verified QC act for this delivery — not included in the debt'
+                                  )}
+                                >
+                                  ⚠ {formatDual('Narx tasdiqlanmagan', 'Цена не подтверждена', 'Price not verified')}
+                                </span>
+                              )}
                             </td>
                             <td className="p-2.5 text-right font-mono font-black text-slate-900 dark:text-white">
-                              {act.totalAmount.toLocaleString()} so'm
+                              {act.totalAmount != null ? `${act.totalAmount.toLocaleString()} so'm` : '—'}
                             </td>
                             <td className="p-2.5 text-slate-500">{act.inspector}</td>
                           </tr>

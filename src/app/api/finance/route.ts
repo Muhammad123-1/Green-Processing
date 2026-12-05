@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { calculateSupplierDebts } from '@/lib/supplierDebts'
+import { canManageFinance } from '@/lib/supplyAuth'
 
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession()
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canManageFinance(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
 
     // Check if any accounts exist, create defaults if empty
     const accountsCount = await prisma.bankAccount.count()
@@ -35,9 +37,10 @@ export async function GET(request: NextRequest) {
         orderBy: { issuedDate: 'desc' },
         include: { customer: true }
       }),
+      // a failed calculation is reported as unknown (null), never as "no debt"
       calculateSupplierDebts().catch((err) => {
         console.error('Failed to calculate debts for finance route:', err)
-        return { summary: { totalOutstandingDebtUzs: 0, suppliersWithDebtCount: 0 } }
+        return null
       })
     ])
 
@@ -45,9 +48,10 @@ export async function GET(request: NextRequest) {
       accounts,
       transactions,
       invoices,
-      totalSupplierDebt: debtsData.summary.totalOutstandingDebtUzs || 0,
-      suppliersWithDebtCount: debtsData.summary.suppliersWithDebtCount || 0,
-      debtsSummary: debtsData.summary
+      totalSupplierDebt: debtsData ? debtsData.summary.totalOutstandingDebtUzs : null,
+      suppliersWithDebtCount: debtsData ? debtsData.summary.suppliersWithDebtCount : null,
+      debtsSummary: debtsData?.summary ?? null,
+      debtsError: debtsData ? null : "Ta'minotchi qarzlarini hisoblab bo'lmadi",
     })
   } catch (error: any) {
     console.error('Error fetching finance data:', error)

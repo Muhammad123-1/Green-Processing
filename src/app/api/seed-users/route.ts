@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getSession } from '@/app/actions/auth';
 
 export async function GET() {
   try {
+    // creates accounts with a default password: admin only (the API is outside the page middleware)
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!['ADMIN'].includes(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
     const roles = [
       { username: 'director', name: 'Direktor', role: 'DIRECTOR' },
       { username: 'quality', name: 'Bosh Sifat Nazorati', role: 'QUALITY_CONTROL' },

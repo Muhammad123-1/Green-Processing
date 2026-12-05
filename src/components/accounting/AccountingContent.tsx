@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { Wallet, TrendingUp, TrendingDown, Plus, FileText, Landmark, Loader2, ArrowRight, Truck, MessageSquare } from 'lucide-react'
 import { toast } from 'sonner'
@@ -18,6 +18,7 @@ export default function AccountingContent() {
   const [invoices, setInvoices] = useState<any[]>([])
   const [totalSupplierDebt, setTotalSupplierDebt] = useState<number>(0)
   const [suppliersCount, setSuppliersCount] = useState<number>(0)
+  const savingTxRef = useRef(false)
   const [debtsRefreshKey, setDebtsRefreshKey] = useState<number>(0)
 
   // Modal for new transaction
@@ -41,7 +42,12 @@ export default function AccountingContent() {
         setTransactions(data.transactions || [])
         setInvoices(data.invoices || [])
         setTotalSupplierDebt(data.totalSupplierDebt || 0)
-        setSuppliersCount(data.suppliersCount || 0)
+        // the API field is suppliersWithDebtCount (suppliersCount never existed, so this was always 0)
+        setSuppliersCount(data.suppliersWithDebtCount || 0)
+        if (data.debtsError) toast.error(data.debtsError)
+      } else {
+        const err = await res.json().catch(() => ({}))
+        toast.error(err.error || "Ma'lumotlarni yuklashda xatolik yuz berdi")
       }
     } catch {
       toast.error("Ma'lumotlarni yuklashda xatolik yuz berdi")
@@ -52,6 +58,9 @@ export default function AccountingContent() {
 
   async function handleCreateTx(e: React.FormEvent) {
     e.preventDefault()
+    // a second click lands before React re-renders the disabled button: guard synchronously
+    if (savingTxRef.current) return
+    savingTxRef.current = true
     setSavingTx(true)
     try {
       const res = await fetch('/api/finance/transaction', {
@@ -72,6 +81,7 @@ export default function AccountingContent() {
     } catch {
       toast.error("Tarmoq xatosi")
     } finally {
+      savingTxRef.current = false
       setSavingTx(false)
     }
   }

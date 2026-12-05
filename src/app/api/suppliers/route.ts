@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getSession } from '@/app/actions/auth'
+import { canManageSupplierCatalog, canViewSupply } from '@/lib/supplyAuth'
+import { findSupplierByName } from '@/lib/supplierLookup'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 
 function inferProductUnit(name: string, dbUnit?: string): 'kg' | 'dona' | 'litr' {
   if (dbUnit) {
@@ -45,6 +49,11 @@ function inferProductUnit(name: string, dbUnit?: string): 'kg' | 'dona' | 'litr'
 
 export async function GET() {
   try {
+    // the API is outside the page middleware: check the session here
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canViewSupply(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
+
     // 1. Fetch products to get accurate unit definitions
     const dbProducts = await prisma.product.findMany({
       select: { name: true, unit: true, category: true }
@@ -201,9 +210,20 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    if (!body.name || !body.name.trim()) {
+    const session = await getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canManageSupplierCatalog(session.role)) return NextResponse.json({ error: 'Ruxsat etilmagan' }, { status: 403 })
+
+    const body = await request.json().catch(() => ({}))
+    if (typeof body.name !== 'string' || !body.name.trim()) {
       return NextResponse.json({ error: "Ta'minotchi nomi kiritilishi shart" }, { status: 400 })
+    }
+    const duplicate = await findSupplierByName(body.name)
+    if (duplicate) {
+      return NextResponse.json(
+        { error: `Bunday ta'minotchi allaqachon bor: "${duplicate.name}"${duplicate.isActive ? '' : " (o'chirilgan)"}`, existingId: duplicate.id },
+        { status: 409 }
+      )
     }
 
     const supplier = await prisma.supplier.create({
@@ -220,7 +240,6 @@ export async function POST(request: NextRequest) {
     })
     return NextResponse.json(supplier, { status: 201 })
   } catch (error) {
-    console.error('Error creating supplier:', error)
-    return NextResponse.json({ error: String(error) }, { status: 500 })
+    return serverErrorResponse(error, 'Error creating supplier', "Ta'minotchini saqlashda xatolik")
   }
 }

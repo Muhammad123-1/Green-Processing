@@ -236,25 +236,6 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 4. Default min stock resolver helper
-    const getDefaultMinStock = (name: string, category?: string | null): number => {
-      const s = name.toLowerCase()
-      if (s.includes('томат') || s.includes('помидор')) return 5000
-      if (s.includes('айсберг') || s.includes('айзберг') || s.includes('aysberg') || s.includes('ayzberg')) return 5000
-      if (s.includes('капуста')) return 2000
-      if (s.includes('лук')) return 1500
-      if (s.includes('морков')) return 1000
-      if (s.includes('огурц')) return 500
-      if (s.includes('пакет')) return 5000
-      if (s.includes('каробка') || s.includes('короб')) return 2000
-      if (s.includes('этикетк')) return 2000
-      if (s.includes('хлор') || s.includes('гипохлорит')) return 500
-      if (s.includes('сорбат') || s.includes('бензоат')) return 100
-      if (category === 'PACKAGING' || category === 'Qadoqlash & Idishlar') return 2000
-      if (category === 'CHEMICALS' || category === 'Kimyoviy & Dezinfeksiya') return 200
-      return 1000
-    }
-
     // 5. Match and calculate inventory statuses for all products
     let outOfStockCount = 0
     let lowStockCount = 0
@@ -263,7 +244,6 @@ export async function GET(request: NextRequest) {
 
     const seenSyryeKeys = new Set<string>()
     const dedupedProducts = products.filter((p) => {
-      if (p.id === 284) return false // secondary duplicate of ID=288 "Огурцы свежие"
       const sk = matchSyrye12Key(p.name)
       if (sk) {
         if (seenSyryeKeys.has(sk)) return false
@@ -328,10 +308,9 @@ export async function GET(request: NextRequest) {
       }
 
       // Min stock & needed
-      const minStock =
-        product.minStockLevel && product.minStockLevel > 0
-          ? product.minStockLevel
-          : getDefaultMinStock(prodName, product.category)
+      // Only the norm entered in Settings/Products. No invented per-name defaults: without a norm
+      // "low stock" and "how much to order" are unknown (0 = not entered; the UI shows "-").
+      const minStock = product.minStockLevel && product.minStockLevel > 0 ? product.minStockLevel : 0
 
       let neededQuantity = 0
       let status: 'red' | 'yellow' | 'green' = 'green'
@@ -340,7 +319,7 @@ export async function GET(request: NextRequest) {
         status = 'red'
         outOfStockCount++
         orderNeededCount++
-        neededQuantity = minStock > 0 ? minStock * 1.5 : 1000
+        neededQuantity = minStock > 0 ? minStock * 1.5 : 0
       } else if (minStock > 0 && totalQuantity <= minStock * 0.5) {
         status = 'red'
         outOfStockCount++

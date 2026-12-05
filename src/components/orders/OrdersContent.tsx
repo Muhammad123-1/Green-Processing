@@ -222,7 +222,8 @@ export default function OrdersContent() {
       productId: item.id.toString(),
       supplierId: '',
       supplierName: '',
-      quantity: (item.neededQuantity > 0 ? item.neededQuantity : (item.minStockLevel || 1000)).toString(),
+      // no norm entered: leave the amount for the user to fill in (no invented 1000)
+      quantity: item.neededQuantity > 0 ? item.neededQuantity.toString() : item.minStockLevel > 0 ? String(item.minStockLevel) : '',
       unit: item.unit || 'kg',
       expectedDate: tomorrowStr,
       timeRange: '09:00 - 12:00',

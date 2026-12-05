@@ -4,6 +4,8 @@ import { getSession } from '@/app/actions/auth'
 import { canLinkSupplyReceipts, canManagePurchaseOrders } from '@/lib/supplyAuth'
 import { invalidateSupplyDashboardCache } from '@/lib/supplyDashboardCache'
 import { tashkentDate } from '@/lib/reportPeriod'
+import { checkReceivedQuantities, isOrderStatus, optionalQuantity, parseExpectedDate } from '@/lib/orderInput'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -22,37 +24,82 @@ export async function PUT(request: NextRequest, { params }: Params) {
       return NextResponse.json({ error: 'Noto\'g\'ri buyurtma ID' }, { status: 400 })
     }
 
-    const body = await request.json()
+    const existing = await prisma.order.findUnique({ where: { id: numId } })
+    if (!existing) {
+      return NextResponse.json({ error: 'Buyurtma topilmadi' }, { status: 404 })
+    }
+
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: "So'rov noto'g'ri" }, { status: 400 })
+    }
+    const bad = (error: string) => NextResponse.json({ error }, { status: 400 })
     const updateData: any = {}
 
-    if (body.status !== undefined) updateData.status = body.status
+    // Warehouse / QC record what arrived; product, supplier, price and plan belong to procurement
+    const isProcurement = canManagePurchaseOrders(session.role)
+    const procurementFields = ['productId', 'supplierId', 'supplierName', 'quantity', 'unit', 'expectedDate', 'timeRange', 'price']
+    if (!isProcurement) {
+      const denied = procurementFields.filter((k) => body[k] !== undefined)
+      if (denied.length) {
+        return NextResponse.json({ error: `Bu maydonlarni faqat ta'minot bo'limi o'zgartiradi: ${denied.join(', ')}` }, { status: 403 })
+      }
+    }
+
+    if (body.status !== undefined) {
+      if (!isOrderStatus(body.status)) return bad("Buyurtma holati noto'g'ri")
+      updateData.status = body.status
+    }
     if (body.imageUrl !== undefined) updateData.imageUrl = body.imageUrl
-    if (body.productId !== undefined && !isNaN(parseInt(body.productId))) updateData.productId = parseInt(body.productId)
+    if (body.productId !== undefined) {
+      const productId = Number(body.productId)
+      if (!Number.isInteger(productId) || !(await prisma.product.findUnique({ where: { id: productId }, select: { id: true } }))) {
+        return bad('Mahsulot topilmadi')
+      }
+      updateData.productId = productId
+    }
     if (body.supplierId !== undefined) {
-      updateData.supplierId = body.supplierId && !isNaN(parseInt(body.supplierId)) ? parseInt(body.supplierId) : null
+      if (body.supplierId === null || body.supplierId === '') updateData.supplierId = null
+      else {
+        const supplierId = Number(body.supplierId)
+        if (!Number.isInteger(supplierId) || !(await prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true } }))) {
+          return bad("Ta'minotchi topilmadi")
+        }
+        updateData.supplierId = supplierId
+      }
     }
     if (body.supplierName !== undefined) updateData.supplierName = body.supplierName?.trim() || null
-    if (body.quantity !== undefined && !isNaN(parseFloat(body.quantity))) updateData.quantity = parseFloat(body.quantity)
+    if (body.quantity !== undefined) {
+      const q = optionalQuantity(body.quantity, 'Miqdor')
+      if (!q.ok) return bad(q.error)
+      if (!q.value || q.value <= 0) return bad("Buyurtma miqdori 0 dan katta bo'lishi shart")
+      updateData.quantity = q.value
+    }
     if (body.unit !== undefined) updateData.unit = body.unit
     if (body.expectedDate !== undefined) {
-      const d = new Date(body.expectedDate)
-      if (!isNaN(d.getTime())) updateData.expectedDate = d
+      const d = parseExpectedDate(body.expectedDate)
+      if (!d.ok) return bad(d.error)
+      updateData.expectedDate = d.value
     }
     if (body.timeRange !== undefined) updateData.timeRange = body.timeRange
-    if (body.price !== undefined) {
-      updateData.price = body.price && !isNaN(parseFloat(body.price)) ? parseFloat(body.price) : null
-    }
     if (body.notes !== undefined) updateData.notes = body.notes
     if (body.warehouseNotes !== undefined) updateData.warehouseNotes = body.warehouseNotes
-    if (body.deliveredQuantity !== undefined) {
-      updateData.deliveredQuantity = body.deliveredQuantity !== null && !isNaN(parseFloat(body.deliveredQuantity)) ? parseFloat(body.deliveredQuantity) : null
+    for (const [field, label] of [
+      ['price', 'Narx'],
+      ['deliveredQuantity', 'Yetkazilgan miqdor'],
+      ['acceptedQuantity', 'Qabul qilingan miqdor'],
+      ['rejectedQuantity', 'Rad etilgan miqdor'],
+    ] as const) {
+      const r = optionalQuantity(body[field], label)
+      if (!r.ok) return bad(r.error)
+      if (r.value !== undefined) updateData[field] = r.value
     }
-    if (body.acceptedQuantity !== undefined) {
-      updateData.acceptedQuantity = body.acceptedQuantity !== null && !isNaN(parseFloat(body.acceptedQuantity)) ? parseFloat(body.acceptedQuantity) : null
-    }
-    if (body.rejectedQuantity !== undefined) {
-      updateData.rejectedQuantity = body.rejectedQuantity !== null && !isNaN(parseFloat(body.rejectedQuantity)) ? parseFloat(body.rejectedQuantity) : null
-    }
+    const qtyError = checkReceivedQuantities({
+      delivered: updateData.deliveredQuantity !== undefined ? updateData.deliveredQuantity : existing.deliveredQuantity,
+      accepted: updateData.acceptedQuantity !== undefined ? updateData.acceptedQuantity : existing.acceptedQuantity,
+      rejected: updateData.rejectedQuantity !== undefined ? updateData.rejectedQuantity : existing.rejectedQuantity,
+    })
+    if (qtyError) return bad(qtyError)
     if (body.actualDeliveryTime !== undefined) {
       const d = new Date(body.actualDeliveryTime)
       updateData.actualDeliveryTime = !isNaN(d.getTime()) ? d : null
@@ -100,8 +147,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
 
     return NextResponse.json(order)
   } catch (error: any) {
-    console.error('Update order error:', error)
-    return NextResponse.json({ error: error.message || 'Failed to update order' }, { status: 500 })
+    return serverErrorResponse(error, 'Update order error', 'Buyurtmani yangilashda xatolik')
   }
 }
 
@@ -142,7 +188,6 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     } catch {}
     return NextResponse.json({ success: true })
   } catch (error: any) {
-    console.error('Delete order error:', error)
-    return NextResponse.json({ error: error.message || 'Failed to delete order' }, { status: 500 })
+    return serverErrorResponse(error, 'Delete order error', "Buyurtmani o'chirishda xatolik")
   }
 }

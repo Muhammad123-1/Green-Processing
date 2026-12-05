@@ -2752,10 +2752,14 @@ export default function DirectorPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {renderCompactChartRange()}
+                {/* a debt is a balance as of today, not a sum over the selected period */}
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-500/10 text-slate-500 border border-slate-500/20">
+                  {formatDual("Bugungi holat", "На сегодня", "As of today")}
+                </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
                   {formatDual("Jami qarz:", "Всего долг:", "Total debt:")} {
-                    (supplierDebts.reduce((sum: number, s: any) => sum + (Number(s.totalDebtUzs) || 0), 0) / 1_000_000).toFixed(1)
+                    // all suppliers (the chart itself shows the largest 10)
+                    ((Number(kpis?.debts?.totalSupplierDebtUzs) || 0) / 1_000_000).toFixed(1)
                   }M UZS
                 </span>
               </div>
