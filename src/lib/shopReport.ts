@@ -1072,6 +1072,32 @@ const RAW_OUTPUT_MIRROR_TARGETS: Array<{ rawPattern: RegExp; finishedPatterns: R
 ]
 
 /**
+ * Keys of a flat ShopExpense.outputs map that only mirror another line: the raw-material summary row
+ * ("ТОМАТЫ": 2578) written next to the finished-good row with the same weight ("Томаты целые": 2578 kg,
+ * 430 boxes). Counting both doubles the day's output. A mirror row carries no packaging data.
+ */
+export function mirroredRawOutputKeys(outputs: Record<string, any> | null | undefined): Set<string> {
+  const mirrored = new Set<string>()
+  if (!outputs || typeof outputs !== 'object') return mirrored
+  const entries = Object.entries(outputs).map(([key, val]: [string, any]) => ({
+    key: key.trim(),
+    rawKey: key,
+    kg: typeof val === 'object' && val !== null ? toNum(val.kg ?? val.val) : toNum(val),
+    packaging: typeof val === 'object' && val !== null ? toNum(val.korobki) + toNum(val.upakovki) + toNum(val.ses) : 0,
+  }))
+  for (const entry of entries) {
+    if (entry.kg <= 0 || entry.packaging !== 0) continue
+    const rule = RAW_OUTPUT_MIRROR_TARGETS.find((r) => r.rawPattern.test(entry.key))
+    if (!rule) continue
+    const duplicated = entries.some(
+      (other) => other.key !== entry.key && rule.finishedPatterns.some((fp) => fp.test(other.key)) && Math.abs(other.kg - entry.kg) <= 0.05
+    )
+    if (duplicated) mirrored.add(entry.rawKey)
+  }
+  return mirrored
+}
+
+/**
  * Extracts verified, non-duplicated finished-good outputs for a ShopExpense record.
  * Prefers the edited daily report outputs (`balances.report.outputs`) when populated,
  * and otherwise strips raw-material alias mirror keys from flat `exp.outputs`

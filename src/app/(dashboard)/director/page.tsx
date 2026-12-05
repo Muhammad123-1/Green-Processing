@@ -113,7 +113,8 @@ export interface WeekOption {
   to: string
 }
 
-const DIRECTOR_SESSION_CACHE_KEY = 'gp_director_snapshot_v1'
+// v2: snapshots made before the output de-duplication / loss recalculation must not be reused
+const DIRECTOR_SESSION_CACHE_KEY = 'gp_director_snapshot_v2'
 
 const EMPTY_DIRECTOR_SHELL: any = {
   hasData: true,
@@ -318,6 +319,9 @@ export default function DirectorPage() {
       : []
   )
   const [reportError, setReportError] = useState<string | null>(null)
+  // The selected period failed to load: what is in state is either the empty shell (all zeros) or the
+  // previous period's report, so none of it may be shown under the current period.
+  const showLoadError = Boolean(reportError) && dataKey !== reportKey
 
   // Drill-down modal state
   const [activeModal, setActiveModal] = useState<
@@ -510,9 +514,25 @@ export default function DirectorPage() {
         viewer: res.headers.get('X-Director-Viewer') || lastViewerRef.current,
       })
 
+      // The product loss table comes from this second request: a failure is shown, not swallowed,
+      // otherwise the table would silently keep the stock-only figures without loss percentages.
+      const reportExecFailure = (message: string) => {
+        if (version !== requestVersion.current || controller.signal.aborted) return
+        toast.error(
+          formatDual(
+            `Mahsulotlar bo‘yicha yo‘qotish tahlili yuklanmadi: ${message}`,
+            `Анализ потерь по продуктам не загружен: ${message}`,
+            `Product loss analysis failed to load: ${message}`
+          )
+        )
+      }
       execPromise
         .then(async (execRes) => {
-          if (!execRes.ok) return
+          if (!execRes.ok) {
+            const body = await execRes.json().catch(() => ({}))
+            reportExecFailure(body?.error || `HTTP ${execRes.status}`)
+            return
+          }
           const execJson = await execRes.json()
           if (version !== requestVersion.current) return
           if (Array.isArray(execJson?.productBalances)) {
@@ -526,9 +546,18 @@ export default function DirectorPage() {
             })
           }
         })
-        .catch(() => {})
+        .catch((err) => {
+          if ((err as any)?.name !== 'AbortError') reportExecFailure(formatDual('tarmoq xatosi', 'ошибка сети', 'network error'))
+        })
     } catch (err: any) {
-      if (!controller.signal.aborted && version === requestVersion.current && !silent) { setReportError(err.message); toast.error(err.message) }
+      if (!controller.signal.aborted && version === requestVersion.current && !silent) {
+        // fetch() rejects with a TypeError when the network is down: say so instead of 'Failed to fetch'
+        const message = err?.name === 'TypeError'
+          ? formatDual('Server bilan aloqa yo‘q. Internet ulanishini tekshirib, qayta urinib ko‘ring.', 'Нет связи с сервером. Проверьте интернет и повторите.', 'No connection to the server. Check the internet and retry.')
+          : err.message
+        setReportError(message)
+        toast.error(message)
+      }
     } finally {
       if (version === requestVersion.current && !silent) setLoading(false)
     }
@@ -1249,7 +1278,7 @@ export default function DirectorPage() {
 
     // 6. Sales Orders (Accounting)
     ;(details.recentSalesOrders || []).forEach((so: any) => {
-      const soDate = new Date(so.createdAt)
+      const soDate = new Date(so.orderDate || so.createdAt) // the order date, as the list is filtered by it
       map.accounting.push({
         id: `so-${so.id}`,
         dept: 'accounting',
@@ -1825,7 +1854,33 @@ export default function DirectorPage() {
       {/* ========================================================================= */}
       {/* 3. SUSPICIOUS ALERTS BANNER (IF ANY ANOMALIES DETECTED) */}
       {/* ========================================================================= */}
-      {alerts.length > 0 && (
+      {showLoadError && (
+        <div
+          role="alert"
+          className="rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-6 flex flex-col sm:flex-row sm:items-center gap-4"
+        >
+          <div className="w-10 h-10 shrink-0 rounded-2xl bg-rose-500 text-white flex items-center justify-center">
+            <AlertTriangle size={20} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="text-sm font-black text-rose-700 dark:text-rose-300">
+              {formatDual('Hisobot yuklanmadi', 'Отчёт не загружен', 'The report failed to load')}
+            </h3>
+            <p className="text-xs text-rose-700/80 dark:text-rose-300/80 mt-1 break-words">{reportError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchData(true)}
+            disabled={loading}
+            className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            {formatDual('Qayta urinish', 'Повторить', 'Retry')}
+          </button>
+        </div>
+      )}
+
+      {!showLoadError && alerts.length > 0 && (
         <div className="bg-amber-500/10 border-2 border-amber-500/30 rounded-3xl p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -1897,7 +1952,7 @@ export default function DirectorPage() {
       {/* ========================================================================= */}
       {/* 3.2 REAL-TIME ISHLAB CHIQARISH JARAYONI (BUYURTMALAR VA KUNLIK REJA) */}
       {/* ========================================================================= */}
-      {liveProductionOrders.length > 0 && (
+      {!showLoadError && liveProductionOrders.length > 0 && (
         <div className="bg-white dark:bg-dark-900 border-2 border-indigo-500/25 rounded-3xl p-5 shadow-sm space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -2002,7 +2057,7 @@ export default function DirectorPage() {
         </div>
       )}
 
-      {data.hasData === false ? (
+      {showLoadError ? null : data.hasData === false ? (
         <div
           className="rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 p-8 text-center text-sm font-medium text-slate-600 dark:text-slate-300 shadow-sm"
           role="status"
@@ -4592,35 +4647,35 @@ export default function DirectorPage() {
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Yetkazib beruvchi:", "Поставщик:", "Supplier:")}</span>
                       <span className="text-xs font-bold text-slate-900 dark:text-white">
-                        {selectedAuditAction.rawData.supplier?.name || selectedAuditAction.rawData.supplier || '-'}
+                        {selectedAuditAction.rawData.supplier?.name || selectedAuditAction.rawData.supplier || selectedAuditAction.rawData.supplierName || '-'}
                       </span>
                     </div>
 
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Mahsulot / Nomenklatura:", "Товар / Номенклатура:", "Product / Item:")}</span>
                       <span className="text-xs font-bold text-slate-900 dark:text-white">
-                        {translateProductName(selectedAuditAction.rawData.product?.name || selectedAuditAction.rawData.nomenclature, directorLang) || '-'}
+                        {translateProductName(selectedAuditAction.rawData.product?.name || selectedAuditAction.rawData.nomenclature || selectedAuditAction.rawData.productName, directorLang) || '-'}
                       </span>
                     </div>
 
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Umumiy miqdor:", "Общий объем:", "Total quantity:")}</span>
                       <span className="text-xs font-bold font-mono text-slate-900 dark:text-white">
-                        {selectedAuditAction.rawData.quantity ? `${selectedAuditAction.rawData.quantity} kg` : '-'}
+                        {(selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg) != null ? `${selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg} kg` : '-'}
                       </span>
                     </div>
 
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Qabul qilingan:", "Принято:", "Accepted:")}</span>
                       <span className="text-xs font-bold font-mono text-emerald-600">
-                        {selectedAuditAction.rawData.acceptedQuantity ? `${selectedAuditAction.rawData.acceptedQuantity} kg` : selectedAuditAction.rawData.quantity ? `${selectedAuditAction.rawData.quantity} kg` : '-'}
+                        {(selectedAuditAction.rawData.acceptedQuantity ?? selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg) != null ? `${selectedAuditAction.rawData.acceptedQuantity ?? selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg} kg` : '-'}
                       </span>
                     </div>
 
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Rad etilgan (Brak):", "Брак / Отклонено:", "Rejected:")}</span>
                       <span className={`text-xs font-bold font-mono ${selectedAuditAction.rawData.rejectedQuantity > 0 ? 'text-red-600' : 'text-slate-500'}`}>
-                        {selectedAuditAction.rawData.rejectedQuantity ? `${selectedAuditAction.rawData.rejectedQuantity} kg` : '0 kg'}
+                        {selectedAuditAction.rawData.rejectedQuantity != null ? `${selectedAuditAction.rawData.rejectedQuantity} kg` : '—'}
                       </span>
                     </div>
 
@@ -4631,7 +4686,7 @@ export default function DirectorPage() {
                         selectedAuditAction.rawData.status === 'REJECTED' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400' :
                         'bg-amber-100 text-amber-700'
                       }`}>
-                        {selectedAuditAction.rawData.status || 'N/A'}
+                        {selectedAuditAction.rawData.status || selectedAuditAction.rawData.decisionText || selectedAuditAction.rawData.finalDecision || '—'}
                       </span>
                     </div>
 

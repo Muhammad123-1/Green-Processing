@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { getCachedComputed } from '@/lib/erpCache'
@@ -701,7 +702,9 @@ export async function GET(req: NextRequest) {
         stockRelativeOutputPercent,
         productionYieldPercent,
         yieldPercent: productionYieldPercent,
-        // Loss norms
+        // Loss norms (inventoryProductBalances recomputes the percentages from the reported figures)
+        loggedTechWasteKg: Number(item.techWasteKg.toFixed(1)),
+        lossCriticalThreshold: criticalThreshold,
         standardLossPercent,
         actualLossPercent,
         actualDefectPercent,
@@ -844,7 +847,9 @@ export async function GET(req: NextRequest) {
     const payload = {
       success: true,
       hasData: inventoryReport.hasData,
-      inventoryReport,
+      // the full inventory report (~1 MB: movements, issues, reconciliation) is not used by the page;
+      // only its totals are sent. /api/director/stock-balance serves the report itself.
+      inventoryTotals: inventoryReport.totals,
       period: {
         from: dateFrom || null,
         to: reportPeriod.requestedTo,
@@ -910,7 +915,6 @@ export async function GET(req: NextRequest) {
     })
   } catch (error: any) {
     if (error instanceof ReportInputError) return NextResponse.json({ error: error.message }, { status: 400 })
-    console.error('Executive overview error:', error)
-    return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
+    return serverErrorResponse(error, 'Executive overview error')
   }
 }

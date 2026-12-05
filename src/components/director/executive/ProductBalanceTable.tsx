@@ -38,7 +38,7 @@ export interface ProductBalanceItem {
   totalAvailableRawKg?: number | null
   consumedKg?: number | null
   outputKg: number | null
-  techWasteKg: number
+  techWasteKg: number | null
   actualDefectKg: number
   currentStockKg: number | null
   auditIssues?: { code: string; message: string; date?: string; difference?: number | null }[]
@@ -64,7 +64,7 @@ export interface ProductBalanceItem {
   status: 'NORMAL' | 'WARNING' | 'CRITICAL' | 'NO_DATA'
   stages: {
     incoming: { defectKg: number; reasons: Record<string, number>; suppliers: Record<string, number> }
-    processing: { techWasteKg: number; defectKg: number; reasons: Record<string, number> }
+    processing: { techWasteKg: number | null; defectKg: number; reasons: Record<string, number> }
     storage: { defectKg: number; reasons: Record<string, number> }
     finalQc?: { checkedKg: number; approvedKg: number; rejectedKg: number }
   }
@@ -708,8 +708,9 @@ export default function ProductBalanceTable({
                   4. Chiqindi & Yo‘qotish (-)
                 </span>
                 <b className="mt-1 block text-base font-mono text-rose-700 dark:text-rose-400">
-                  {((selectedCardProduct.techWasteKg || 0) + (selectedCardProduct.actualDefectKg || 0)).toLocaleString()}{' '}
-                  {selectedCardProduct.unit}
+                  {selectedCardProduct.techWasteKg === null
+                    ? '—'
+                    : `${(selectedCardProduct.techWasteKg + (selectedCardProduct.actualDefectKg || 0)).toLocaleString()} ${selectedCardProduct.unit}`}
                 </b>
                 <span className="text-[10px] text-rose-600/80">Tozalash va sifat chetlanishi</span>
               </div>
@@ -880,7 +881,7 @@ export default function ProductBalanceTable({
                           )}
                         </td>
                         <td className="p-3.5 text-right font-mono text-amber-600 dark:text-amber-400">
-                          {item.techWasteKg > 0 ? `${item.techWasteKg.toLocaleString()} ${item.unit}` : '0'}
+                          {item.techWasteKg === null ? '—' : item.techWasteKg > 0 ? `${item.techWasteKg.toLocaleString()} ${item.unit}` : '0'}
                         </td>
                         <td className="p-3.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400">
                           {item.actualDefectKg > 0 ? `${item.actualDefectKg.toLocaleString()} ${item.unit}` : '0'}

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import { getSession } from '@/app/actions/auth'
 import { prisma } from '@/lib/prisma'
 import { resolveReportPeriod, ReportInputError } from '@/lib/reportPeriod'
@@ -158,7 +159,6 @@ export async function GET(request: NextRequest) {
     if (error instanceof ReportInputError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
-    console.error('GET /api/director/defect-analytics failed:', error)
-    return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
+    return serverErrorResponse(error, 'GET /api/director/defect-analytics failed')
   }
 }

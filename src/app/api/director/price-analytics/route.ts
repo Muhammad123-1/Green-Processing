@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import { getSession } from '@/app/actions/auth'
 import { canViewSupply } from '@/lib/supplyAuth'
 import { prisma } from '@/lib/prisma'
@@ -128,7 +129,6 @@ export async function GET(request: NextRequest) {
       { headers: { 'Cache-Control': 'no-store' } }
     )
   } catch (error: any) {
-    console.error('GET /api/director/price-analytics failed:', error)
-    return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
+    return serverErrorResponse(error, 'GET /api/director/price-analytics failed')
   }
 }

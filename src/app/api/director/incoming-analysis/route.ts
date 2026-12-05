@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import { getSession } from '@/app/actions/auth'
 import { prisma } from '@/lib/prisma'
 import { detectItemUnit } from '@/lib/units'
@@ -311,7 +312,6 @@ export async function GET(request: NextRequest) {
       },
     })
   } catch (error: any) {
-    console.error('Incoming executive analysis error:', error)
-    return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
+    return serverErrorResponse(error, 'Incoming executive analysis error')
   }
 }

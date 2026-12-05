@@ -27,7 +27,6 @@ export const CLIENT_CACHE_ROUTES: ClientCacheRoute[] = [
   { url: "/api/director/executive", pattern: /^\/api\/director\/executive\/?$/, domains: ["acts","arrivals","director","expenses","inspections","operations","production","products","settings","warehouse"] },
   { url: "/api/director/incoming-analysis", pattern: /^\/api\/director\/incoming-analysis\/?$/, domains: ["acts","arrivals","director","operations","production","products","settings"] },
   { url: "/api/director/loss-standards", pattern: /^\/api\/director\/loss-standards\/?$/, domains: ["director","operations","production","products","settings"] },
-  { url: "/api/director/operations-overview", pattern: /^\/api\/director\/operations-overview\/?$/, domains: ["director","expenses","inspections","operations","production","products","settings","warehouse"] },
   { url: "/api/director/price-analytics", pattern: /^\/api\/director\/price-analytics\/?$/, domains: ["acts","arrivals","director","operations","production","products","settings"] },
   { url: "/api/director/stock-balance", pattern: /^\/api\/director\/stock-balance\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings"] },
   { url: "/api/director/wastage-logs", pattern: /^\/api\/director\/wastage-logs\/?$/, domains: ["director","inspections","operations","production","products","settings"] },
@@ -136,10 +135,6 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
   {
     "url": "/api/director/notes",
     "reason": "file system in src\\app\\api\\director\\notes\\route.ts"
-  },
-  {
-    "url": "/api/director/plan-forecast-actual",
-    "reason": "file system in src\\app\\api\\director\\plan-forecast-actual\\route.ts; file system in src\\lib\\planForecastEngine.ts"
   },
   {
     "url": "/api/finance",

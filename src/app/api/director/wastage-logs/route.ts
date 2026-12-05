@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { toNum } from '@/lib/shopReport'
@@ -81,7 +82,7 @@ export async function GET(req: NextRequest) {
       },
     })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
+    return serverErrorResponse(error, 'wastage-logs')
   }
 }
 
@@ -188,7 +189,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, log })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
+    return serverErrorResponse(error, 'wastage-logs')
   }
 }
 
@@ -267,6 +268,6 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true, log: updated })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
+    return serverErrorResponse(error, 'wastage-logs')
   }
 }

@@ -271,7 +271,7 @@ export default function ProductLossDrawer({
               </div>
               <div className="text-right">
                 <span className="text-xs font-black text-amber-600 block">
-                  Tabiiy tex. chiqindi: {processing.techWasteKg.toLocaleString()} kg
+                  Tabiiy tex. chiqindi: {processing.techWasteKg == null ? '—' : `${processing.techWasteKg.toLocaleString()} kg`}
                 </span>
                 <span className="text-xs font-black text-rose-600 block mt-0.5">
                   Haqiqiy sex braki: {processing.defectKg.toLocaleString()} kg

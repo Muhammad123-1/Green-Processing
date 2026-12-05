@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import ExcelJS from 'exceljs'
 import { sumKnown } from '@/lib/inventoryReport'
 import { loadInventoryDynamics } from '@/lib/inventoryDynamics'
@@ -484,7 +485,6 @@ export async function GET(req: NextRequest) {
     }
   } catch (err: any) {
     if (err instanceof ReportInputError) return NextResponse.json({ error: err.message }, { status: 400 })
-    console.error('Excel Export Error:', err)
-    return NextResponse.json({ error: err.message || 'Export failed' }, { status: 500 })
+    return serverErrorResponse(err, 'Excel Export Error', 'Eksport qilib bo‘lmadi')
   }
 }

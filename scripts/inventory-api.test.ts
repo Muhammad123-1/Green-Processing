@@ -57,11 +57,13 @@ test('dashboard, executive and balance share the same real inventory results', a
   for (const endpoint of ['stock-balance', 'executive', '']) {
     const res = await get(`/api/director${endpoint ? `/${endpoint}` : ''}?${range}`)
     assert.equal(res.status, 200)
-    const json = await res.json(); reports.push(endpoint === 'stock-balance' ? json.report : json.inventoryReport)
+    reports.push(await res.json())
   }
-  assert.deepEqual(reports[0].totals, reports[1].totals); assert.deepEqual(reports[1].totals, reports[2].totals)
-  assert.deepEqual(reports[0].items, reports[1].items)
-  assert.equal(reports[0].period.to, tashkentDate())
+  const [balance, executive, dashboard] = reports
+  assert.deepEqual(balance.report.totals, executive.inventoryTotals); assert.deepEqual(executive.inventoryTotals, dashboard.inventoryTotals)
+  const byId = (items: any[]) => [...items].sort((a, b) => String(a.canonicalId).localeCompare(String(b.canonicalId)))
+  assert.deepEqual(byId(balance.report.items), byId(executive.productBalances.map((p: any) => p.inventoryDetails)))
+  assert.equal(balance.report.period.to, tashkentDate())
 })
 test('Excel exports exactly the selected inventory values and unknown states', async () => {
   const range = `from=${year}-01-01&to=${year}-12-31`

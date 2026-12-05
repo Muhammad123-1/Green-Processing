@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { detectItemUnit } from '@/lib/units'
@@ -83,10 +84,13 @@ export async function GET(request: NextRequest) {
       shippingLogs,
       mealLogs,
       dailyChecklists,
+      logActivity,
     ] = await Promise.all([
       loadInventoryReport(reportPeriod, { forceFresh: bypassRawCache }),
       loadRawInventorySource(bypassRawCache),
+      // Staff only: SUPPLIER accounts are external supplier-portal logins, not employees
       prisma.user.findMany({
+        where: { role: { not: 'SUPPLIER' } },
         select: {
           id: true,
           name: true,
@@ -122,14 +126,15 @@ export async function GET(request: NextRequest) {
         },
         orderBy: { name: 'asc' },
       }),
-      // 6. Sales
+      // 6. Sales — by the order's own date (createdAt is the import time: a batch imported on one day
+      // would put every order, of any month, into that day's revenue)
       prisma.salesOrder.findMany({
-        where: dateFilter,
+        where: { orderDate: dateFilter.createdAt },
         include: {
           customer: { select: { id: true, name: true } },
           items: true,
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { orderDate: 'desc' },
       }),
       // 7. Customer Surveys
       prisma.survey.findMany({
@@ -138,7 +143,7 @@ export async function GET(request: NextRequest) {
           responses: {
             where: { submittedAt: { ...(startDate ? { gte: startDate } : {}), lt: reportPeriod.endExclusive } },
             include: { answers: true },
-            take: 50,
+            // not limited: the rating KPIs average every response of the period
             orderBy: { submittedAt: 'desc' },
           },
         },
@@ -151,7 +156,7 @@ export async function GET(request: NextRequest) {
           user: { select: { id: true, name: true, username: true, role: true } },
         },
         orderBy: { createdAt: 'desc' },
-        take: 150,
+        take: 150, // display list only; activity counts come from logActivity below
       }),
       // 9. Defect Logs
       prisma.defectLog.findMany({
@@ -167,11 +172,10 @@ export async function GET(request: NextRequest) {
         where: { ...incidentDateFilter, isCancelled: false },
         orderBy: { incidentDate: 'desc' },
       }),
-      // 11. Shipping Logs (Stage D — Final QC before dispatch)
+      // 11. Shipping Logs (Stage D — Final QC before dispatch). Not limited: the final QC totals add them up.
       prisma.shippingLog.findMany({
         where: stringDateFilter,
         orderBy: { date: 'desc' },
-        take: 100,
       }),
       // 12. Kitchen Logs
       (prisma as any).mealLog?.findMany
@@ -179,7 +183,7 @@ export async function GET(request: NextRequest) {
             where: stringDateFilter.date ? { cookedDate: stringDateFilter.date } : {},
             include: { feedbacks: true },
             orderBy: { cookedDate: 'desc' },
-            take: 30,
+            // not limited: kitchen satisfaction averages every feedback of the period
           })
         : Promise.resolve([]),
       // 13. Smena hisobotlari va QC Cheklistlar
@@ -189,7 +193,14 @@ export async function GET(request: NextRequest) {
           user: { select: { id: true, name: true, username: true } },
         },
         orderBy: [{ date: 'desc' }, { id: 'desc' }],
-        take: 100,
+        // not limited: shift output and employee activity are summed from these
+      }),
+      // 14. Per-user audit-log activity over the whole period (the log list above is only the latest 150)
+      prisma.log.groupBy({
+        by: ['userId'],
+        where: { ...dateFilter, userId: { not: null } },
+        _count: { _all: true },
+        _max: { createdAt: true },
       }),
     ])
 
@@ -1124,7 +1135,7 @@ export async function GET(request: NextRequest) {
           currentStockKg: p.currentStock,
           inflowKg: p.totalInKg || 0,
           consumedKg: p.totalOutKg || 0,
-          outputKg: p.totalOutKg || 0,
+          outputKg: null, // finished output is not part of the stock summary (totalOutKg is consumption)
           techWasteKg: 0,
           actualDefectKg: 0,
           avgDailyConsumptionKg: p.avgDailyConsumptionKg,
@@ -1736,12 +1747,13 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    // 6E. System Audit Logs
-    logs.forEach((lg) => {
-      if (lg.userId && employeeActivityMap[lg.userId]) {
-        employeeActivityMap[lg.userId].logsCount++
-        employeeActivityMap[lg.userId].totalActions++
-        updateLastAction(lg.userId, lg.createdAt.toISOString())
+    // 6E. System Audit Logs (counted over the whole period)
+    logActivity.forEach((row) => {
+      const uid = row.userId
+      if (uid && employeeActivityMap[uid]) {
+        employeeActivityMap[uid].logsCount += row._count._all
+        employeeActivityMap[uid].totalActions += row._count._all
+        if (row._max.createdAt) updateLastAction(uid, row._max.createdAt.toISOString())
       }
     })
 
@@ -1895,9 +1907,9 @@ export async function GET(request: NextRequest) {
         const titleUz = `Me'yordan ortiqcha zaxira (buzilish xavfi): ${uzName}`
         const titleRu = `Избыточный запас (риск порчи): ${ruName}`
         const titleEn = `Excess stock (spoilage risk): ${enName}`
-        const descUz = `Hozirgi qoldiq: ${prod.currentStock} ${prod.unit} (${prod.stockCoverageDays ?? '-'} kunlik zaxira). Tasdiqlangan maksimal me'yor: ${prod.maxRecommendedStockKg} ${prod.unit} (${prod.approvedMaxStorageDays} kun).`
-        const descRu = `Текущий остаток: ${prod.currentStock} ${prod.unit} (на ${prod.stockCoverageDays ?? '-'} дн.). Макс. норма: ${prod.maxRecommendedStockKg} ${prod.unit} (${prod.approvedMaxStorageDays} дн.).`
-        const descEn = `Current stock: ${prod.currentStock} ${prod.unit} (${prod.stockCoverageDays ?? '-'} days). Max recommended: ${prod.maxRecommendedStockKg} ${prod.unit} (${prod.approvedMaxStorageDays} days).`
+        const descUz = `Hozirgi qoldiq: ${prod.currentStock} ${prod.unit}${prod.stockCoverageDays != null ? ` (${prod.stockCoverageDays} kunlik zaxira)` : ''}. Tasdiqlangan maksimal me'yor: ${prod.maxRecommendedStockKg} ${prod.unit} (${prod.approvedMaxStorageDays} kun).`
+        const descRu = `Текущий остаток: ${prod.currentStock} ${prod.unit}${prod.stockCoverageDays != null ? ` (на ${prod.stockCoverageDays} дн.)` : ''}. Макс. норма: ${prod.maxRecommendedStockKg} ${prod.unit} (${prod.approvedMaxStorageDays} дн.).`
+        const descEn = `Current stock: ${prod.currentStock} ${prod.unit}${prod.stockCoverageDays != null ? ` (${prod.stockCoverageDays} days)` : ''}. Max recommended: ${prod.maxRecommendedStockKg} ${prod.unit} (${prod.approvedMaxStorageDays} days).`
         alerts.push({
           id: `stock-excess-${prod.id}`,
           type: 'WARNING',
@@ -1923,9 +1935,11 @@ export async function GET(request: NextRequest) {
         const titleUz = `Mahsulot zaxirasi kam qoldi: ${uzName}`
         const titleRu = `Низкий остаток товара: ${ruName}`
         const titleEn = `Low stock warning: ${enName}`
-        const descUz = `Hozirgi qoldiq: ${prod.currentStock} ${prod.unit} (Qoplash muddati: ${prod.stockCoverageDays ?? '-'} kun).`
-        const descRu = `Текущий остаток: ${prod.currentStock} ${prod.unit} (Покрытие: ${prod.stockCoverageDays ?? '-'} дн.).`
-        const descEn = `Current stock: ${prod.currentStock} ${prod.unit} (Coverage: ${prod.stockCoverageDays ?? '-'} days).`
+        // coverage is unknown when consumption is not reliable: then it is left out, not shown as "- kun"
+        const cov = prod.stockCoverageDays
+        const descUz = `Hozirgi qoldiq: ${prod.currentStock} ${prod.unit}${cov != null ? ` (Qoplash muddati: ${cov} kun)` : ''}.`
+        const descRu = `Текущий остаток: ${prod.currentStock} ${prod.unit}${cov != null ? ` (Покрытие: ${cov} дн.)` : ''}.`
+        const descEn = `Current stock: ${prod.currentStock} ${prod.unit}${cov != null ? ` (Coverage: ${cov} days)` : ''}.`
         alerts.push({
           id: `stock-low-${prod.id}`,
           type: 'ATTENTION',
@@ -2054,7 +2068,9 @@ export async function GET(request: NextRequest) {
     const payload = {
       period,
       hasData: inventoryReport.hasData,
-      inventoryReport,
+      // the full inventory report (~1 MB: movements, issues, reconciliation) is not used by the page;
+      // only its totals are sent. /api/director/stock-balance serves the report itself.
+      inventoryTotals: inventoryReport.totals,
       startDate: startDate ? startDate.toISOString() : null,
       endDate: endDate.toISOString(),
       operationalDaysCount: globalOperationalDays,
@@ -2078,9 +2094,9 @@ export async function GET(request: NextRequest) {
       },
       kpis: {
         arrivals: {
-          totalKg: Math.round(totalPrixodKg),
+          totalKg: Math.round(totalPrixodKg * 10) / 10, // same precision as acceptedKg (accepted must never exceed total)
           acceptedKg: inventoryReport.totals.inflow,
-          rejectedKg: Math.round(rejectedPrixodKg),
+          rejectedKg: Math.round(rejectedPrixodKg * 10) / 10,
           rejectionRate: totalPrixodKg > 0 ? Math.round((rejectedPrixodKg / totalPrixodKg) * 1000) / 10 : null,
           totalCount: totalPrixodCount,
           rejectedCount: incomingActs.filter((a) => a.decisionRating === 2).length,
@@ -2179,7 +2195,7 @@ export async function GET(request: NextRequest) {
       details: {
         productStockDetails,
         productBalances: balances,
-        recentChecklists: dailyChecklists,
+        recentChecklists: dailyChecklists.slice(0, 100),
         recentShopArrivals: shopArrivals
           .filter((sa) => {
             const raw = (sa.nomenclature || '').trim()
@@ -2192,13 +2208,38 @@ export async function GET(request: NextRequest) {
               (sa.batch && sa.batch.trim() !== '')
                 ? sa.batch
                 : arrivalBatchLookup.get(`${sa.date}_${norm}`) || latestBatchByProduct.get(norm) || ''
+            // only the fields the page shows (the full rows of a long period weigh megabytes)
             return {
-              ...sa,
+              id: sa.id,
+              date: sa.date,
+              nomenclature: sa.nomenclature,
+              quantity: sa.quantity,
+              supplier: sa.supplier,
               batch: matchedBatch,
+              ttnNumber: sa.ttnNumber,
+              temperature: sa.temperature,
+              finalDecision: sa.finalDecision,
+              createdAt: sa.createdAt,
             }
           }),
         recentShopExpenses: shopExpenses.slice(0, 100),
-        recentIncomingActs: incomingActs,
+        recentIncomingActs: incomingActs.map((act) => ({
+          id: act.id,
+          actNumber: act.actNumber,
+          actDate: act.actDate,
+          productName: act.productName,
+          supplierName: act.supplierName,
+          temperature: act.temperature,
+          batchNumber: act.batchNumber,
+          decisionRating: act.decisionRating,
+          decisionText: act.decisionText,
+          warehouseKg: act.warehouseKg,
+          rejectionActNumber: act.rejectionActNumber,
+          inspectorName: act.inspectorName,
+          pricePerKg: act.pricePerKg,
+          notes: act.notes,
+          createdAt: act.createdAt,
+        })),
         recentTransfers: stockTransfers.slice(0, 50),
         recentSalesOrders: salesOrders.slice(0, 50),
         recentDefectLogs: defectLogs.slice(0, 50),
@@ -2206,7 +2247,7 @@ export async function GET(request: NextRequest) {
         recentShippingLogs: shippingLogs.slice(0, 50),
         recentLogs: logs.slice(0, 100),
         employeeStats,
-        recentSurveys: surveys.slice(0, 20),
+        recentSurveys: surveys.slice(0, 20).map((s) => ({ ...s, responses: s.responses.slice(0, 50) })),
         recentMealLogs: safeMealLogs.slice(0, 20),
       },
     }
@@ -2240,7 +2281,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (error: any) {
     if (error instanceof ReportInputError) return NextResponse.json({ error: error.message }, { status: 400 })
-    console.error('Error fetching director dashboard stats:', error)
-    return NextResponse.json({ error: error.message || 'Statistikani yuklashda xatolik' }, { status: 500 })
+    return serverErrorResponse(error, 'Error fetching director dashboard stats', 'Statistikani yuklashda xatolik')
   }
 }

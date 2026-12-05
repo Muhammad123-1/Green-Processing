@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, standards })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
+    return serverErrorResponse(error, 'loss-standards')
   }
 }
 
@@ -79,6 +80,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, record })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Server xatoligi' }, { status: 500 })
+    return serverErrorResponse(error, 'loss-standards')
   }
 }

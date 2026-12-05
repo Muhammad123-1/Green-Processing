@@ -1,6 +1,7 @@
 import { prisma } from './prisma'
 import { calculateInventoryReport } from './inventoryReport'
 import { ReportPeriod } from './reportPeriod'
+import { computeProductLossMetrics } from './productLossMetrics'
 import { getCachedComputed, getCachedSlice } from './erpCache'
 import {
   calculateStockCoverage,
@@ -110,12 +111,34 @@ export function inventoryProductBalances(report: Awaited<ReturnType<typeof loadI
       maxStorageDays: storageDays,
       coverageDays: coverage.days,
     })
+    const outputKg = report.outputs.some(o => o.productId === item.canonicalId) ? report.outputs.filter(o => o.productId === item.canonicalId).reduce<number | null>((n, o) => n === null || o.quantity === null ? null : n + o.quantity, 0) : null
+    const totalAvailableRawKg = item.startStock === null || item.inflow === null ? null : item.startStock + item.inflow
+    const stages = old.stages || { incoming: { defectKg: 0, reasons: {}, suppliers: {} }, processing: { techWasteKg: 0, defectKg: 0, reasons: {} }, storage: { defectKg: 0, reasons: {} } }
+    // Loss and yield come from the consumption/output shown in this row (not from a second parse of the
+    // daily reports), so a row never pairs "output unknown" with a yield of 165% or a loss of 100%.
+    const loss = computeProductLossMetrics({
+      consumedKg: item.outflow,
+      outputKg,
+      availableRawKg: totalAvailableRawKg,
+      loggedTechWasteKg: old.loggedTechWasteKg ?? 0,
+      actualDefectKg: old.actualDefectKg ?? 0,
+      processingDefectKg: stages.processing?.defectKg ?? 0,
+      standardLossPercent: old.standardLossPercent ?? null,
+      criticalThreshold: old.lossCriticalThreshold ?? null,
+    })
     return {
-      techWasteKg: 0, actualDefectKg: 0,
-      standardLossPercent: null, actualLossPercent: null, actualDefectPercent: null, yieldPercent: null, variancePercent: null,
-      stages: { incoming: { defectKg: 0, reasons: {}, suppliers: {} }, processing: { techWasteKg: 0, defectKg: 0, reasons: {} }, storage: { defectKg: 0, reasons: {} } },
+      actualDefectKg: 0, standardLossPercent: null,
       ...old,
-      outputKg: report.outputs.some(o => o.productId === item.canonicalId) ? report.outputs.filter(o => o.productId === item.canonicalId).reduce<number | null>((n, o) => n === null || o.quantity === null ? null : n + o.quantity, 0) : null,
+      techWasteKg: loss.techWasteKg,
+      yieldPercent: loss.productionYieldPercent,
+      productionYieldPercent: loss.productionYieldPercent,
+      stockRelativeOutputPercent: loss.stockRelativeOutputPercent,
+      actualLossPercent: loss.actualLossPercent,
+      actualDefectPercent: loss.actualDefectPercent,
+      variancePercent: loss.variancePercent,
+      outputExceedsConsumption: loss.outputExceedsConsumption,
+      stages: { ...stages, processing: { ...stages.processing, techWasteKg: loss.techWasteKg } },
+      outputKg,
       productName: item.name, canonicalId: item.canonicalId, category: item.category, unit: item.unit,
       approvedMaxStorageDays: storageDays,
       minStockThresholdKg: configured?.minStockLevel ?? null,
@@ -127,8 +150,8 @@ export function inventoryProductBalances(report: Awaited<ReturnType<typeof loadI
       stockCoverageWeeks: coverage.weeks, stockCoverageDays: coverage.days, coverageState: coverage.state,
       operationalDaysCount: item.observedDays, inventoryDetails: item,
       inventoryStatus,
-      status: item.endStock === null ? 'NO_DATA' : item.endStock < 0 ? 'CRITICAL' : old.status || 'NO_DATA',
-      totalAvailableRawKg: item.startStock === null || item.inflow === null ? null : item.startStock + item.inflow,
+      status: item.endStock !== null && item.endStock < 0 ? 'CRITICAL' : loss.lossStatus,
+      totalAvailableRawKg,
       auditIssues: report.issues.filter(i => i.productId === item.canonicalId),
     }
   })
