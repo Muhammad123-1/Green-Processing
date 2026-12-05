@@ -40,7 +40,14 @@ import { Archive,
   HelpCircle,
   Target
  } from 'lucide-react'
-import { logout } from '@/app/actions/auth'
+import { logout as serverLogout } from '@/app/actions/auth'
+import { clearClientCache } from '@/lib/clientCache'
+
+// Local cached API responses belong to the signed-in user: wipe them before signing out.
+const logout = async () => {
+  await clearClientCache().catch(() => {})
+  await serverLogout()
+}
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { useSidebar } from '@/store/sidebar'
 import { useChatBadge } from '@/store/chatBadge'

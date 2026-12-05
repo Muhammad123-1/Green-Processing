@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { withRawWriteBump } from '@/lib/erpCache'
+import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 
-const prisma = new PrismaClient()
-
-export async function PUT(req: NextRequest) {
+async function handlePUT(req: NextRequest) {
   try {
     const session = await getSession()
     const body = await req.json()
@@ -51,3 +50,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: error.message || 'Xatolik' }, { status: 500 })
   }
 }
+
+// Raw SQL writes bypass the Prisma cache hook: bump the cache domains of these tables after a successful write.
+const RAW_WRITE_TABLES = ["FsscQcLog","DisinfectionLog","CalibrationLog","DegustationLog","ProcessQCLog","ReceivingLog"]
+export const PUT = withRawWriteBump(RAW_WRITE_TABLES, handlePUT)

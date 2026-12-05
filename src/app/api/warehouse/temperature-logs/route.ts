@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withRawWriteBump } from '@/lib/erpCache'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 
@@ -94,7 +95,7 @@ export async function GET(request: NextRequest) {
  * Sifat Nazoratchisi / Inspector faqat harorat, organoleptika va sifat xulosasini kiritadi.
  * Omborchi ma'lumotlari (miqdor, ta'minotchi, xomashyo) tegilmaydi!
  */
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const session = await getSession()
     if (!session) {
@@ -164,7 +165,7 @@ export async function PATCH(request: NextRequest) {
  * POST /api/warehouse/temperature-logs
  * Yangi kirim va harorat yozuvi kiritish (Birgalikda qabul)
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const session = await getSession()
     if (!session) {
@@ -236,7 +237,7 @@ export async function POST(request: NextRequest) {
  * PUT /api/warehouse/temperature-logs
  * To'liq tahrirlash (Sifat Nazoratchisi faqat o'ziga tegishli inputlarni yangilay oladi)
  */
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
   try {
     const session = await getSession()
     if (!session) {
@@ -301,7 +302,7 @@ export async function PUT(request: NextRequest) {
  * DELETE /api/warehouse/temperature-logs
  * Faqat ADMIN va DIRECTOR o'chira oladi. Sifat nazoratchisi o'chira olmaydi!
  */
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     const session = await getSession()
     if (!session) return NextResponse.json({ error: 'Ruxsat berilmagan' }, { status: 401 })
@@ -323,3 +324,10 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'O\'chirishda xatolik yuz berdi' }, { status: 500 })
   }
 }
+
+// Raw SQL writes bypass the Prisma cache hook: bump the cache domains of these tables after a successful write.
+const RAW_WRITE_TABLES = ["ShopArrival"]
+export const POST = withRawWriteBump(RAW_WRITE_TABLES, handlePOST)
+export const PUT = withRawWriteBump(RAW_WRITE_TABLES, handlePUT)
+export const PATCH = withRawWriteBump(RAW_WRITE_TABLES, handlePATCH)
+export const DELETE = withRawWriteBump(RAW_WRITE_TABLES, handleDELETE)

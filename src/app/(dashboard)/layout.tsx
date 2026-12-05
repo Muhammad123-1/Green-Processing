@@ -3,6 +3,7 @@ import Sidebar from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
 import MobileNav from '@/components/layout/MobileNav'
 import ChatBadgeListener from '@/components/chat/ChatBadgeListener'
+import ClientCacheInstaller from '@/components/providers/ClientCacheInstaller'
 import { getSession } from '@/app/actions/auth'
 
 export const dynamic = 'force-dynamic'
@@ -21,6 +22,7 @@ export default async function DashboardLayout({
   
   return (
     <div className="flex h-screen bg-dark-950 overflow-hidden">
+      <ClientCacheInstaller />
       <ChatBadgeListener />
       <Sidebar userRole={session?.role} userName={session?.name} />
       <div className="flex-1 flex flex-col min-w-0">

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withRawWriteBump } from '@/lib/erpCache'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     await ensureTable()
     const session = await getSession()
@@ -140,7 +141,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
   try {
     await ensureTable()
     const session = await getSession()
@@ -218,7 +219,7 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     await ensureTable()
     const session = await getSession()
@@ -246,3 +247,9 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'O\'chirishda xatolik' }, { status: 500 })
   }
 }
+
+// Raw SQL writes bypass the Prisma cache hook: bump the cache domains of these tables after a successful write.
+const RAW_WRITE_TABLES = ["TemperatureLog"]
+export const POST = withRawWriteBump(RAW_WRITE_TABLES, handlePOST)
+export const PUT = withRawWriteBump(RAW_WRITE_TABLES, handlePUT)
+export const DELETE = withRawWriteBump(RAW_WRITE_TABLES, handleDELETE)

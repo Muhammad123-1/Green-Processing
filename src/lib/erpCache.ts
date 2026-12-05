@@ -415,3 +415,24 @@ export function resolveCacheDomainsForPrismaWrite(model: string | undefined, arg
       return ['operations']
   }
 }
+
+/**
+ * Raw SQL writes ($executeRaw / $queryRaw with INSERT/UPDATE/DELETE) bypass the Prisma write hook in
+ * src/lib/prisma.ts, so they never bump cache epochs. Wrap every mutating route handler that writes
+ * with raw SQL in this, naming the tables it writes: after a successful response the matching cache
+ * domains are bumped, so server and browser caches drop the stale data.
+ * scripts/generate-client-cache-routes.ts relies on this wrapper being present.
+ */
+export function withRawWriteBump<A extends unknown[], R extends Response>(
+  tables: string[],
+  handler: (...args: A) => Promise<R>
+): (...args: A) => Promise<R> {
+  const domains = Array.from(new Set(tables.flatMap((t) => resolveCacheDomainsForPrismaWrite(t, {}))))
+  return async (...args: A) => {
+    const res = await handler(...args)
+    if (res.status < 400 && domains.length > 0) {
+      await bumpCacheDomains(domains).catch(() => {})
+    }
+    return res
+  }
+}

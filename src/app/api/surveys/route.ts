@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { withRawWriteBump } from '@/lib/erpCache'
+import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { randomBytes } from 'crypto'
 import { getDefaultQuestionsForTemplate } from '@/lib/defaultSurveys'
-
-const prisma = new PrismaClient()
 
 // GET: Barcha so'rovnomalarni olish (admin uchun)
 export async function GET() {
@@ -88,7 +87,7 @@ export async function GET() {
 }
 
 // POST: Yangi so'rovnoma yaratish
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const session = await getSession()
     const body = await req.json()
@@ -136,3 +135,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }
+
+// Raw SQL writes bypass the Prisma cache hook: bump the cache domains of these tables after a successful write.
+const RAW_WRITE_TABLES = ["Survey","SurveyQuestion"]
+export const POST = withRawWriteBump(RAW_WRITE_TABLES, handlePOST)
