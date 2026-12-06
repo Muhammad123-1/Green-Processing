@@ -1789,6 +1789,7 @@ model ProductionPlanDay {
   updatedAt        DateTime  @updatedAt
 
   lines            ProductionPlanLine[]
+  requests         PlanSupplyRequest[]
 
   @@index([status])
 }
@@ -1814,4 +1815,18 @@ model ProductionPlanLine {
   day          ProductionPlanDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
 
   @@unique([dayId, product])
+}
+
+// Ishlab chiqarish Ta'minotga yuborgan xomashyo yetishmovchiligi xabarlari; qoplanish holatini ishlab chiqarish yuritadi
+model PlanSupplyRequest {
+  id      Int      @id @default(autoincrement())
+  dayId   Int
+  sentBy  String
+  sentAt  DateTime @default(now())
+  // [{ canonicalId, material, needKg, stockKg, shortageKg, status: PENDING | PARTIAL | COVERED, coveredKg, note, updatedBy, updatedAt }]
+  items   Json
+
+  day     ProductionPlanDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+
+  @@index([dayId])
 }

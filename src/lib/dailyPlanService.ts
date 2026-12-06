@@ -98,7 +98,7 @@ export async function importPlanFile(params: { data: ArrayBuffer; fileName: stri
 
 export async function loadPlanView(date: string) {
   const day = await prisma.productionPlanDay.findUnique({ where: { planDate: date }, include: { lines: { orderBy: { id: 'asc' } } } })
-  if (!day) return { day: null, lines: [], shortages: [] as ShortageRow[], stockKnown: false }
+  if (!day) return { day: null, lines: [], shortages: [] as ShortageRow[], stockKnown: false, requests: [] as SupplyRequestView[] }
   const [yields, stock, todayReport] = await Promise.all([
     loadYields(date),
     loadStock(date),
@@ -118,7 +118,35 @@ export async function loadPlanView(date: string) {
     }
   })
   const shortages = computeShortages(lines.map((l) => ({ product: l.product, needs: l.needs })), stock)
-  return { day: { ...day, lines: undefined }, lines, shortages, stockKnown: Object.keys(stock).length > 0 }
+  const requests = await loadSupplyRequests(day.id)
+  return { day: { ...day, lines: undefined }, lines, shortages, stockKnown: Object.keys(stock).length > 0, requests }
+}
+
+export const SHORTAGE_STATUSES = ['PENDING', 'PARTIAL', 'COVERED'] as const
+export type ShortageStatus = (typeof SHORTAGE_STATUSES)[number]
+
+export interface SupplyRequestItem {
+  canonicalId: string
+  material: string
+  needKg: number
+  stockKg: number | null
+  shortageKg: number | null
+  status: ShortageStatus
+  coveredKg: number | null
+  note: string | null
+  updatedBy: string | null
+  updatedAt: string | null
+}
+export interface SupplyRequestView {
+  id: number
+  sentBy: string
+  sentAt: Date
+  items: SupplyRequestItem[]
+}
+
+async function loadSupplyRequests(dayId: number): Promise<SupplyRequestView[]> {
+  const rows = await prisma.planSupplyRequest.findMany({ where: { dayId }, orderBy: { sentAt: 'desc' } })
+  return rows.map((r) => ({ id: r.id, sentBy: r.sentBy, sentAt: r.sentAt, items: Array.isArray(r.items) ? (r.items as unknown as SupplyRequestItem[]) : [] }))
 }
 
 const fmt = (n: number | null) => (n == null ? '—' : String(Math.round(n * 10) / 10))
@@ -137,11 +165,24 @@ export async function notifySupply(date: string, user: string) {
     '',
     `Yubordi: ${user}`,
   ].join('\n')
+  const items: SupplyRequestItem[] = short.map((s) => ({
+    canonicalId: s.canonicalId,
+    material: s.material,
+    needKg: s.needKg,
+    stockKg: s.stockKg,
+    shortageKg: s.shortageKg,
+    status: 'PENDING',
+    coveredKg: null,
+    note: null,
+    updatedBy: null,
+    updatedAt: null,
+  }))
   await prisma.$transaction([
     prisma.productionPlanDay.update({
       where: { planDate: date },
       data: { supplyNotifiedAt: new Date(), supplyNotifiedBy: user, supplyShortages: short as unknown as Prisma.InputJsonValue },
     }),
+    prisma.planSupplyRequest.create({ data: { dayId: view.day.id, sentBy: user, items: items as unknown as Prisma.InputJsonValue } }),
     prisma.chatMessage.create({ data: { sender: 'TIZIM', text, groupId: 'qa_warehouse' } }),
   ])
   return { sent: short.length }
@@ -213,5 +254,37 @@ export async function loadPlanHistory(from: string, to: string) {
       supplyNotifiedAt: d.supplyNotifiedAt,
       lines: d.lines.map((l) => ({ product: l.product, plannedQty: l.plannedQty, actualQty: l.actualQty, varianceQty: l.varianceQty, brakQty: l.brakQty, brakPercent: l.brakPercent, reason: l.reason })),
     }
+  })
+}
+
+/** Production records how a shortage was handled: not done / partly covered / covered. */
+export async function updateSupplyRequestItem(input: { requestId: number; canonicalId: string; status: unknown; coveredKg?: unknown; note?: unknown; user: string }) {
+  const status = String(input.status) as ShortageStatus
+  if (!(SHORTAGE_STATUSES as readonly string[]).includes(status)) throw new PlanError("Noma'lum holat")
+  return prisma.$transaction(async (tx) => {
+    const req = await tx.planSupplyRequest.findUnique({ where: { id: input.requestId } })
+    if (!req) throw new PlanError('Xabar topilmadi', 404)
+    const items = (Array.isArray(req.items) ? req.items : []) as unknown as SupplyRequestItem[]
+    const idx = items.findIndex((i) => i.canonicalId === input.canonicalId)
+    if (idx < 0) throw new PlanError('Xomashyo topilmadi', 404)
+    const item = items[idx]
+    let coveredKg: number | null = null
+    if (status === 'COVERED') coveredKg = item.shortageKg
+    if (status === 'PARTIAL') {
+      const n = Number(String(input.coveredKg ?? '').replace(',', '.'))
+      if (!(n > 0)) throw new PlanError('Qisman qoplangan miqdorni (kg) kiriting')
+      if (item.shortageKg != null && n >= item.shortageKg) throw new PlanError("Qisman qoplash miqdori yetishmovchilikdan kam bo'lishi kerak; to'liq bo'lsa «Qoplangan» tanlang")
+      coveredKg = Math.round(n * 10) / 10
+    }
+    items[idx] = {
+      ...item,
+      status,
+      coveredKg,
+      note: input.note === undefined ? item.note : String(input.note ?? '').trim() || null,
+      updatedBy: input.user,
+      updatedAt: new Date().toISOString(),
+    }
+    await tx.planSupplyRequest.update({ where: { id: req.id }, data: { items: items as unknown as Prisma.InputJsonValue } })
+    return items[idx]
   })
 }

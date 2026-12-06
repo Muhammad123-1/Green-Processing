@@ -5,6 +5,7 @@
  *   POST  multipart { file, planDate? }    import the request file (production)
  *   PATCH { date, action: 'notify' }       send the shortage list to Supply
  *   PATCH { date, action: 'close', lines: [{ id, actualQty, rawUsedQty?, reason? }], note? }
+ *   PATCH { date, action: 'shortage-status', requestId, canonicalId, status: PENDING|PARTIAL|COVERED, coveredKg?, note? }  production
  *   PATCH { date, action: 'reopen' }       director / admin
  */
 import { NextRequest, NextResponse } from 'next/server'
@@ -21,6 +22,7 @@ import {
   loadPlanView,
   notifySupply,
   reopenPlanDay,
+  updateSupplyRequestItem,
 } from '@/lib/dailyPlanService'
 
 export const dynamic = 'force-dynamic'
@@ -85,6 +87,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (!canManagePlan(session.role)) return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     if (body.action === 'notify') return NextResponse.json(await notifySupply(date, user))
+    if (body.action === 'shortage-status') return NextResponse.json(await updateSupplyRequestItem({ requestId: Number(body.requestId), canonicalId: String(body.canonicalId || ''), status: body.status, coveredKg: body.coveredKg, note: body.note, user }))
     if (body.action === 'close') return NextResponse.json(await closePlanDay({ date, lines: Array.isArray(body.lines) ? body.lines : [], note: body.note, user }))
     throw new PlanError("Noma'lum amal")
   } catch (e) {

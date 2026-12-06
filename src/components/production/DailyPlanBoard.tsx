@@ -111,6 +111,62 @@ function Shortages({ rows }: { rows: any[] }) {
   )
 }
 
+const STATUS_UI: Record<string, { label: string; cls: string }> = {
+  PENDING: { label: 'Bajarilmagan', cls: 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300' },
+  PARTIAL: { label: 'Kam qoplangan', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' },
+  COVERED: { label: 'Qoplangan', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' },
+}
+
+function RequestItemRow({ req, item, canEdit, onSave }: { req: any; item: any; canEdit: boolean; onSave: (body: Record<string, unknown>) => Promise<boolean> }) {
+  const [status, setStatus] = useState<string>(item.status)
+  const [covered, setCovered] = useState<string>(item.coveredKg != null ? String(item.coveredKg) : '')
+  const [note, setNote] = useState<string>(item.note || '')
+  const [saving, setSaving] = useState(false)
+  const dirty = status !== item.status || (status === 'PARTIAL' && covered !== String(item.coveredKg ?? '')) || note !== (item.note || '')
+  const ui = STATUS_UI[item.status]
+  return (
+    <div className="space-y-2 rounded-2xl border border-slate-200 p-3 dark:border-dark-750">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="font-semibold text-slate-900 dark:text-white">{name(item.material)}</div>
+          <div className="text-xs text-slate-500">
+            kerak {q(item.needKg)} · omborda {q(item.stockKg)} · yetishmadi {item.shortageKg == null ? "noma'lum" : q(item.shortageKg)}
+          </div>
+        </div>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ui.cls}`}>
+          {ui.label}
+          {item.status === 'PARTIAL' && item.coveredKg != null ? `: ${q(item.coveredKg)}` : ''}
+        </span>
+      </div>
+      {canEdit ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${input} w-auto`}>
+            <option value="PENDING">Bajarilmagan</option>
+            <option value="PARTIAL">Kam qoplangan</option>
+            <option value="COVERED">Qoplangan</option>
+          </select>
+          {status === 'PARTIAL' && <input inputMode="decimal" placeholder="Qoplangan kg" value={covered} onChange={(e) => setCovered(e.target.value)} className={`${input} w-32`} />}
+          <input placeholder="Izoh (ixtiyoriy)" value={note} onChange={(e) => setNote(e.target.value)} className={`${input} min-w-[140px] flex-1`} />
+          <button
+            disabled={!dirty || saving}
+            onClick={async () => {
+              setSaving(true)
+              await onSave({ action: 'shortage-status', requestId: req.id, canonicalId: item.canonicalId, status, coveredKg: covered, note })
+              setSaving(false)
+            }}
+            className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
+          >
+            Saqlash
+          </button>
+        </div>
+      ) : (
+        item.note && <div className="text-sm text-slate-600 dark:text-slate-300">Izoh: {item.note}</div>
+      )}
+      {item.updatedBy && <div className="text-xs text-slate-400">{item.updatedBy} · {new Date(item.updatedAt).toLocaleString('uz-UZ')}</div>}
+    </div>
+  )
+}
+
 export default function DailyPlanBoard() {
   const [date, setDate] = useState<string>('')
   const [data, setData] = useState<any>(null)
@@ -119,12 +175,13 @@ export default function DailyPlanBoard() {
   const [busy, setBusy] = useState(false)
   const [showPlan, setShowPlan] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [showRequests, setShowRequests] = useState(false)
   const [form, setForm] = useState<Record<number, { actualQty: string; rawUsedQty: string; reason: string }>>({})
   const [note, setNote] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const load = useCallback(async (d?: string) => {
-    setLoading(true)
+  const load = useCallback(async (d?: string, silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const [res, hist] = await Promise.all([
         fetch(`/api/production/daily-plan${d ? `?date=${d}` : ''}`, { cache: 'no-store' }).then((r) => r.json()),
@@ -171,7 +228,7 @@ export default function DailyPlanBoard() {
       const j = await res.json()
       if (!res.ok) throw new Error(j.error)
       toast.success(ok)
-      await load(date)
+      await load(date, true)
       return true
     } catch (e: any) {
       toast.error(e.message || 'Xato')
@@ -199,6 +256,15 @@ export default function DailyPlanBoard() {
   const lines: any[] = data?.lines || []
   const shortages: any[] = data?.shortages || []
   const short = shortages.filter((s) => s.shortageKg == null || s.shortageKg > 0)
+  const requests: any[] = data?.requests || []
+  const reqStats = requests.flatMap((r) => r.items).reduce(
+    (a: { pending: number; partial: number; covered: number }, i: any) => ({
+      pending: a.pending + (i.status === 'PENDING' ? 1 : 0),
+      partial: a.partial + (i.status === 'PARTIAL' ? 1 : 0),
+      covered: a.covered + (i.status === 'COVERED' ? 1 : 0),
+    }),
+    { pending: 0, partial: 0, covered: 0 }
+  )
   const closed = day?.status === 'CLOSED'
   const canManage = !!data?.can?.manage
 
@@ -207,7 +273,6 @@ export default function DailyPlanBoard() {
       <div className={`${card} flex flex-wrap items-center justify-between gap-3`}>
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">Kunlik ishlab chiqarish rejasi</h1>
-          <p className="text-sm text-slate-500">Mijoz zayavkasi → bugungi reja → xomashyo tekshiruvi → kun yakuni va brak</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
@@ -239,18 +304,28 @@ export default function DailyPlanBoard() {
             <div className={card}>
               <div className="text-xs text-slate-500">Reja jami</div>
               <div className="text-2xl font-bold text-slate-900 dark:text-white">{q(lines.reduce((n, l) => n + l.plannedQty, 0))}</div>
-              <div className="text-xs text-slate-400">{day.customer} · jo'natish {dmy(day.shipDate)}</div>
             </div>
             <div className={card}>
               <div className="text-xs text-slate-500">Holat</div>
               <div className={`text-2xl font-bold ${closed ? 'text-emerald-600' : 'text-amber-600'}`}>{closed ? 'Yopilgan' : 'Ochiq'}</div>
-              <div className="text-xs text-slate-400">{closed ? `${day.closedBy} · ${new Date(day.closedAt).toLocaleString('uz-UZ')}` : `import: ${day.importedBy}`}</div>
+              {closed && <div className="text-xs text-slate-400">{day.closedBy} · {new Date(day.closedAt).toLocaleString('uz-UZ')}</div>}
             </div>
-            <div className={card}>
+            <button type="button" onClick={() => setShowRequests(true)} className={`${card} text-left transition hover:border-blue-300 hover:shadow-md dark:hover:border-blue-700`}>
               <div className="text-xs text-slate-500">Yetishmaydigan xomashyo</div>
               <div className={`text-2xl font-bold ${short.length ? 'text-red-600' : 'text-emerald-600'}`}>{short.length}</div>
-              <div className="text-xs text-slate-400">{day.supplyNotifiedAt ? `Ta'minotga yuborilgan: ${new Date(day.supplyNotifiedAt).toLocaleString('uz-UZ')}` : "Ta'minotga yuborilmagan"}</div>
-            </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                {requests.length === 0 ? (
+                  <span className="text-slate-400">Ta'minotga yuborilmagan</span>
+                ) : (
+                  <>
+                    <span className="text-slate-500">{requests.length} ta xabar</span>
+                    {reqStats.pending > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">{reqStats.pending} bajarilmagan</span>}
+                    {reqStats.partial > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{reqStats.partial} kam qoplangan</span>}
+                    {reqStats.covered > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{reqStats.covered} qoplangan</span>}
+                  </>
+                )}
+              </div>
+            </button>
             <div className={card}>
               <div className="text-xs text-slate-500">Brak (ishlab chiqarish)</div>
               {(() => {
@@ -260,7 +335,7 @@ export default function DailyPlanBoard() {
                 return (
                   <>
                     <div className="text-2xl font-bold text-slate-900 dark:text-white">{b.length ? q(brak) : '—'}</div>
-                    <div className="text-xs text-slate-400">{b.length && raw ? `${Math.round((brak / raw) * 1000) / 10}% xomashyodan` : 'kun yopilgach hisoblanadi'}</div>
+                    {b.length > 0 && raw > 0 && <div className="text-xs text-slate-400">{Math.round((brak / raw) * 1000) / 10}% xomashyodan</div>}
                   </>
                 )
               })()}
@@ -399,6 +474,26 @@ export default function DailyPlanBoard() {
             <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
               <CheckCircle2 size={16} /> Omborda hamma xomashyo yetarli
             </div>
+          )}
+        </Modal>
+      )}
+
+      {showRequests && (
+        <Modal title={`Ta'minotga yuborilgan xabarlar — ${dmy(date)}`} onClose={() => setShowRequests(false)} wide>
+          {requests.length === 0 ? (
+            <p className="text-sm text-slate-500">Bu kun uchun Ta'minotga xabar yuborilmagan.</p>
+          ) : (
+            requests.map((r) => (
+              <div key={r.id} className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-slate-900 dark:text-white">{new Date(r.sentAt).toLocaleString('uz-UZ')}</span>
+                  <span className="text-slate-500">yubordi: {r.sentBy}</span>
+                </div>
+                {r.items.map((i: any) => (
+                  <RequestItemRow key={i.canonicalId} req={r} item={i} canEdit={canManage} onSave={(body) => patch(body, 'Holat saqlandi')} />
+                ))}
+              </div>
+            ))
           )}
         </Modal>
       )}

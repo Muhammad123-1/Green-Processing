@@ -337,6 +337,32 @@ html.dark input[type="date"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
+/* Date inputs everywhere: whole field opens the picker, tidy digits, calmer calendar icon */
+input[type="date"] {
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  accent-color: #4f46e5;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.55;
+  padding: 2px;
+  border-radius: 6px;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  background-color: rgba(99, 102, 241, 0.12);
+}
+input[type="date"]::-webkit-datetime-edit-day-field:focus,
+input[type="date"]::-webkit-datetime-edit-month-field:focus,
+input[type="date"]::-webkit-datetime-edit-year-field:focus {
+  background-color: rgba(99, 102, 241, 0.2);
+  color: inherit;
+  border-radius: 4px;
+  outline: none;
+}
+
 /* Excel spreadsheet cell inputs (always crisp light/transparent, never black in dark mode) */
 input.excel-cell-input,
 html.dark input.excel-cell-input,
