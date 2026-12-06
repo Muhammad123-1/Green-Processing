@@ -85,6 +85,7 @@ const navSections = [
     items: [
       { key: 'prihod', href: '/inbound', icon: ArrowDownLeft, roles: ['ADMIN', 'WAREHOUSE'] },
       { key: 'rashod', href: '/outbound', icon: ArrowUpRight, roles: ['ADMIN', 'WAREHOUSE'] },
+      { key: 'receiving', href: '/receiving', icon: ClipboardList, roles: ['ADMIN', 'WAREHOUSE', 'SUPPLY', 'ACCOUNTING', 'ACCOUNTANT'] },
       { key: 'gp', href: '/finished-goods', icon: Boxes, roles: ['ADMIN', 'WAREHOUSE', 'SALES'] },
       { key: 'products', href: '/products', icon: Package, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'SUPPLY', 'WAREHOUSE'] },
       { key: 'kitchen', href: '/kitchen', icon: Utensils, roles: ['ADMIN', 'KITCHEN', 'HR'] },
@@ -570,6 +571,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 'archive',
                 'production',
                 'accounting',
+                'receiving',
                 'reports',
                 'staff',
                 'chat',

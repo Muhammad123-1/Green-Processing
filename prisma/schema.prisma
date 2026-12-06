@@ -493,6 +493,47 @@ model Order {
   product     Product      @relation(fields: [productId], references: [id])
   supplier    Supplier?    @relation(fields: [supplierId], references: [id])
   inspections Inspection[]
+  receipt     GoodsReceipt?
+}
+
+// -----------------------------------------------------------------------------
+// ELEKTRON NAKLADNOY (Goods receipt): Ta'minot buyurtmasi -> Zavsklad qabuli -> farqlar -> nakladnoy
+// -----------------------------------------------------------------------------
+model GoodsReceipt {
+  id              Int       @id @default(autoincrement())
+  number          String?   @unique // NAK-2026-000001: tasdiqlanganda beriladi
+  orderId         Int       @unique
+  date            String    // Qabul sanasi (YYYY-MM-DD, Toshkent)
+  productId       Int
+  productName     String
+  supplierId      Int?
+  supplierName    String?
+  unit            String    @default("kg")
+  orderedQty      Float     // Ta'minot buyurtma qilgan miqdor
+  invoiceQty      Float?    // Ta'minotchining qog'oz nakladnoyidagi miqdor
+  actualQty       Float     // Zavsklad tortib tekshirgan haqiqiy miqdor
+  rejectedQty     Float     @default(0) // Yaroqsiz / qaytarilgan miqdor
+  acceptedQty     Float?    // Omborga kirim qilingan miqdor (tasdiqlanganda)
+  unitPrice       Float?    // Xarid narxi (Ta'minot kiritgan)
+  totalAmount     Float?    // acceptedQty x unitPrice
+  batch           String?
+  status          String    @default("DISCREPANCY") // DISCREPANCY, CONFIRMED, CANCELLED
+  discrepancies   Json?     // [{ code, text }] — nima sababdan farq deb topildi
+  resolutionNote  String?
+  resolvedBy      String?
+  resolvedAt      DateTime?
+  receivedBy      String    // Zavsklad F.I.O
+  receivedAt      DateTime  @default(now())
+  warehouseNote   String?
+  shopArrivalId   Int?
+  confirmedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  order           Order     @relation(fields: [orderId], references: [id])
+
+  @@index([status])
+  @@index([date])
 }
 
 // -----------------------------------------------------------------------------
@@ -1336,6 +1377,8 @@ model ShopArrival {
   editReason         String?
   editedAt           DateTime?
   editedBy           String?
+  unitPrice          Float?    // Xarid narxi (so'm / birlik) — tasdiqlangan elektron nakladnoydan
+  goodsReceiptId     Int?      // Shu kirimni yaratgan elektron nakladnoy (GoodsReceipt.id)
 }
 
 model ShopExpense {

@@ -359,6 +359,8 @@ export function resolveCacheDomainsForPrismaWrite(model: string | undefined, arg
   switch (model) {
     case 'ShopArrival':
       return ['arrivals']
+    case 'GoodsReceipt':
+      return ['supply', 'arrivals', 'finance']
     case 'ShopExpense':
       return ['expenses']
     case 'IncomingRawMaterialAct':

@@ -147,7 +147,7 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
   },
   {
     "url": "/api/hr",
-    "reason": "GET handler writes to the database"
+    "reason": "always excluded (live/file/auth)"
   },
   {
     "url": "/api/incoming-acts",
@@ -187,6 +187,10 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
   },
   {
     "url": "/api/notifications",
+    "reason": "always excluded (live/file/auth)"
+  },
+  {
+    "url": "/api/receiving",
     "reason": "always excluded (live/file/auth)"
   },
   {

@@ -25,6 +25,12 @@ export const supplierMatches = (actSupplier: unknown, arrivalSupplier: unknown) 
 }
 
 export function matchReceiptCost(arrival: Row, acts: Row[], identity: (name: string) => string, arrivals: Row[] = []) {
+  // A receipt confirmed through an electronic nakladnoy carries its own purchase price (entered by
+  // Supply, checked against the weighed quantity): that is the verified cost of exactly this arrival.
+  const receiptPrice = arrival.goodsReceiptId != null ? number(arrival.unitPrice) : null
+  if (receiptPrice !== null && receiptPrice >= 0) {
+    return { status: 'VERIFIED', reason: 'ELECTRONIC_NAKLADNOY', price: receiptPrice, actId: null, actNumber: arrival.ttnNumber || `NAK#${arrival.goodsReceiptId}`, candidateActIds: [] as any[], peerArrivalIds: [] as any[] }
+  }
   const sameReceipt = (a: Row) => a.decisionRating >= 4 && a.actDate === arrival.date && identity(a.productName) === identity(arrival.nomenclature) && supplierMatches(a.supplierName, arrival.supplier)
   const quantity = number(arrival.quantity)
   const sameQuantity = (a: Row) => number(a.warehouseKg) !== null && quantity !== null && Math.abs(Number(a.warehouseKg) - quantity) <= 0.0001

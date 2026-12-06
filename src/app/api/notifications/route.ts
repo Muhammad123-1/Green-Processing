@@ -225,6 +225,83 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // ---------------------------------------------------------------------------
+    // 4. QABUL VA ELEKTRON NAKLADNOY: Zavskladga yuk topshirig'i, Ta'minotga farq, rahbariyatga nakladnoy
+    // ---------------------------------------------------------------------------
+    {
+      const role = String(userRole).toUpperCase()
+      if (role === 'WAREHOUSE' || role === 'ADMIN') {
+        const tasks = await prisma.order.findMany({
+          where: { status: { in: ['PENDING', 'IN_TRANSIT', 'SHIPPED', 'DELAYED'] }, receipt: null },
+          include: { product: { select: { name: true } } },
+          orderBy: { expectedDate: 'asc' },
+          take: 5,
+        })
+        for (const o of tasks) {
+          notifications.push({
+            id: `receive-task-${o.id}`,
+            type: 'INFO',
+            priority: new Date(o.expectedDate).getTime() <= Date.now() ? 'high' : 'medium',
+            title: `Qabul topshirig'i: ${o.product?.name || 'Mahsulot'} — ${o.quantity} ${o.unit || 'kg'}`,
+            titleRu: `Задание на приёмку: ${o.product?.name || 'Товар'} — ${o.quantity} ${o.unit || 'кг'}`,
+            message: `Ta'minotchi: ${o.supplierName || '—'}. Kutilgan sana: ${new Date(o.expectedDate).toISOString().slice(0, 10)} ${o.timeRange || ''}. Haqiqiy miqdorni tortib kiriting.`,
+            messageRu: `Поставщик: ${o.supplierName || '—'}. Ожидается: ${new Date(o.expectedDate).toISOString().slice(0, 10)} ${o.timeRange || ''}. Взвесьте и внесите фактическое количество.`,
+            source: "Ta'minot bo'limi",
+            sourceCategory: 'warehouse',
+            link: '/receiving',
+            actionLabel: 'Qabul qilish',
+            actionLabelRu: 'Принять',
+            createdAt: o.createdAt.toISOString(),
+            icon: 'package',
+          })
+        }
+      }
+      if (role === 'SUPPLY' || role === 'DIRECTOR' || role === 'ADMIN') {
+        const open = await prisma.goodsReceipt.findMany({ where: { status: 'DISCREPANCY' }, orderBy: { receivedAt: 'desc' }, take: 5 })
+        for (const r of open) {
+          const texts = Array.isArray(r.discrepancies) ? (r.discrepancies as any[]).map((d) => d?.text).filter(Boolean).join('; ') : ''
+          notifications.push({
+            id: `receipt-diff-${r.id}`,
+            type: 'CRITICAL_REPORT',
+            priority: 'high',
+            title: `Qabulda farq: ${r.productName}`,
+            titleRu: `Расхождение при приёмке: ${r.productName}`,
+            message: texts || 'Farqni hal qiling',
+            messageRu: texts || 'Требуется решение по расхождению',
+            source: 'Zavsklad',
+            sourceCategory: 'warehouse',
+            link: '/receiving',
+            actionLabel: 'Hal qilish',
+            actionLabelRu: 'Решить',
+            createdAt: r.receivedAt.toISOString(),
+            icon: 'AlertTriangle',
+          })
+        }
+      }
+      if (role === 'DIRECTOR' || role === 'ACCOUNTING' || role === 'ACCOUNTANT' || role === 'ADMIN') {
+        const since = new Date(Date.now() - 24 * 3600 * 1000)
+        const fresh = await prisma.goodsReceipt.findMany({ where: { status: 'CONFIRMED', confirmedAt: { gte: since } }, orderBy: { confirmedAt: 'desc' }, take: 5 })
+        for (const r of fresh) {
+          notifications.push({
+            id: `receipt-new-${r.id}`,
+            type: 'INFO',
+            priority: 'normal',
+            title: `Yangi nakladnoy ${r.number}: ${r.productName}`,
+            titleRu: `Новая накладная ${r.number}: ${r.productName}`,
+            message: `Kirim: ${r.acceptedQty} ${r.unit}${r.totalAmount != null ? `, summa ${Math.round(r.totalAmount).toLocaleString()} so'm` : ''}. Ta'minotchi: ${r.supplierName || '—'}`,
+            messageRu: `Приход: ${r.acceptedQty} ${r.unit}${r.totalAmount != null ? `, сумма ${Math.round(r.totalAmount).toLocaleString()} сум` : ''}. Поставщик: ${r.supplierName || '—'}`,
+            source: 'Elektron nakladnoy',
+            sourceCategory: 'director',
+            link: '/receiving',
+            actionLabel: "Ko'rish",
+            actionLabelRu: 'Открыть',
+            createdAt: (r.confirmedAt || r.updatedAt).toISOString(),
+            icon: 'FileText',
+          })
+        }
+      }
+    }
+
     // Sort: High priority first, then by date descending
     const sorted = notifications.sort((a, b) => {
       if (a.priority === 'high' && b.priority !== 'high') return -1
