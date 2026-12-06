@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { AnimatedModal } from '@/components/common/MotionComponents'
+import { importShopReportFile, SHOP_REPORT_IMPORT_ENDPOINT } from '@/lib/shopReportImportClient'
 
 interface AdminImportModalProps {
   isOpen: boolean
@@ -133,21 +134,21 @@ export default function AdminImportModal({
 
     setLoading(true)
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-      formData.append('reason', reason.trim())
-      formData.append('target', targetName)
-      formData.append('mode', mode)
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        body: formData,
-      })
-
-      const data = await res.json().catch(() => ({}))
-
-      if (!res.ok || data?.error) {
-        throw new Error(data?.error || "Import jarayonida xatolik yuz berdi")
+      let data: any
+      if (endpoint === SHOP_REPORT_IMPORT_ENDPOINT) {
+        // read in the browser, send only the rows (large workbooks exceed the 4.5 MB upload limit)
+        data = await importShopReportFile(file, { reason: reason.trim(), target: targetName })
+      } else {
+        const formData = new FormData()
+        formData.append('file', file)
+        formData.append('reason', reason.trim())
+        formData.append('target', targetName)
+        formData.append('mode', mode)
+        const res = await fetch(endpoint, { method: 'POST', body: formData })
+        data = await res.json().catch(() => ({}))
+        if (!res.ok || data?.error) {
+          throw new Error(data?.error || (res.status === 413 ? 'Fayl juda katta (4.5 MB dan oshmasligi kerak)' : 'Import jarayonida xatolik yuz berdi'))
+        }
       }
 
       toast.success(
@@ -156,6 +157,14 @@ export default function AdminImportModal({
           "Файл успешно импортирован и записан в журнал аудита!"
         )
       )
+      if (data?.brak?.days > 0) {
+        toast.info(
+          formatDual(
+            `Brak hisoblandi: ${data.brak.days} kun, jami ${Number(data.brak.totalKg).toLocaleString('uz-UZ')} kg (xomashyo − tayyor mahsulot)`,
+            `Брак рассчитан: ${data.brak.days} дн., всего ${Number(data.brak.totalKg).toLocaleString('ru-RU')} кг (сырьё − готовая продукция)`
+          )
+        )
+      }
       onSuccess(data)
       onClose()
     } catch (err: any) {

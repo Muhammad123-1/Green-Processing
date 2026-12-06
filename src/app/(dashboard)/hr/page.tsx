@@ -1,6 +1,12 @@
+import { redirect } from 'next/navigation'
 import HrContent from '@/components/hr/HrContent'
+import { getSession } from '@/app/actions/auth'
+import { canViewStaffPay } from '@/lib/staffAccess'
 
-export default function HrPage() {
+export default async function HrPage() {
+  // salaries and phones are for HR and the director only (not the administrator)
+  const session = await getSession()
+  if (!session || !canViewStaffPay(session.role)) redirect('/')
   return (
     <div className="p-0 sm:p-4 lg:p-6 w-full max-w-7xl mx-auto">
       <HrContent />

@@ -41,6 +41,9 @@ export interface ProductBalanceItem {
   techWasteKg: number | null
   actualDefectKg: number
   currentStockKg: number | null
+  /** how the stock was derived (see productStock.ts); estimate = arrivals − recorded consumption, shown flagged when the stock is unknown */
+  stockSource?: string
+  stockEstimate?: number | null
   auditIssues?: { code: string; message: string; date?: string; difference?: number | null }[]
   inventoryDetails?: { anchor: string | null; expectedClosing: number | null; recordedClosing: number | null; balanceDifference: number | null }
   // Requirement 3 & 4 fields
@@ -888,7 +891,16 @@ export default function ProductBalanceTable({
                         </td>
                         <td className="p-3.5 text-right font-mono text-indigo-600 dark:text-indigo-400">
                           <div className="flex items-center justify-end gap-1.5">
-                            <span>{item.currentStockKg?.toLocaleString() ?? '—'} {item.unit}</span>
+                            {item.currentStockKg === null && item.stockEstimate !== null && item.stockEstimate !== undefined ? (
+                              <span
+                                className="text-amber-600 dark:text-amber-400"
+                                title={lang === 'ru' ? 'Остаток неизвестен: расход записан не за все дни. Показана разница приход − записанный расход (ориентировочно)' : 'Qoldiq aniq emas: sarf barcha kunlarda yozilmagan. Kirim − yozilgan sarf farqi (taxminiy)'}
+                              >
+                                ≈ {item.stockEstimate.toLocaleString()} {item.unit} ⚠
+                              </span>
+                            ) : (
+                              <span>{item.currentStockKg?.toLocaleString() ?? '—'} {item.unit}</span>
+                            )}
                             {renderInventoryStatusPill(item.inventoryStatus)}
                           </div>
                           {item.stockCoverageDays !== null && item.stockCoverageDays !== undefined && (

@@ -20,7 +20,6 @@ import {
   Package,
   Layers,
   Filter,
-  Thermometer,
   CheckCircle2
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -130,7 +129,6 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
           date: today,
           nomenclature: '',
           quantity: '',
-          temperature: '',
           supplier: '',
           batch: '1',
           _dirty: false,
@@ -293,7 +291,6 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
             date: today,
             nomenclature: '',
             quantity: '',
-            temperature: '',
             supplier: '',
             batch: '1',
             _dirty: false,
@@ -335,7 +332,6 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
         date: targetDate,
         nomenclature: '',
         quantity: '',
-        temperature: '',
         supplier: '',
         batch: '',
         _dirty: true,
@@ -537,7 +533,6 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
             date: r.date,
             nomenclature: r.nomenclature,
             quantity: toNum(r.quantity),
-            temperature: r.temperature !== '' && r.temperature !== null && r.temperature !== undefined ? Number(r.temperature) : null,
             supplier: r.supplier,
             batch: r.batch,
             editReason: reason || r.editReason,
@@ -913,12 +908,6 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
                 <th className="p-3 border-r border-amber-600 text-right min-w-[120px]">
                   {lang === 'ru' ? 'КОЛИЧЕСТВО (КГ)' : 'MIQDOR (KG)'}
                 </th>
-                <th className="p-3 border-r border-amber-600 text-center min-w-[100px] max-w-[115px]">
-                  <div className="flex items-center justify-center gap-1">
-                    <Thermometer size={14} className="text-white shrink-0" />
-                    <span>{lang === 'ru' ? 'ТЕМП. (°C)' : 'HARORAT (°C)'}</span>
-                  </div>
-                </th>
                 <th className="p-3 border-r border-amber-600 min-w-[180px]">
                   {lang === 'ru' ? 'ПОСТАВЩИК' : 'YETKAZIB BERUVCHI'}
                 </th>
@@ -1166,40 +1155,6 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
                       />
                     </td>
 
-                    {/* HARORAT (°C) - Skladchi kiritishi bilan /incoming-acts sifat aktiga to'g'ridan-to'g'ri o'tadi */}
-                    <td className="p-1.5 border-r border-slate-200 dark:border-dark-750 text-center">
-                      <div className="relative flex items-center justify-center">
-                        <input
-                          type="number"
-                          step="0.1"
-                          readOnly={!isRowEditable}
-                          disabled={!isRowEditable}
-                          value={inputVal(row.temperature)}
-                          onClick={() => {
-                            if (!isRowEditable) toast.warning(perm.reason || "Ushbu yozuvni tahrirlash qulflangan")
-                          }}
-                          onChange={(e) => {
-                            if (isRowEditable) updateArrival(idx, { temperature: e.target.value })
-                          }}
-                          placeholder={
-                            row.nomenclature?.toUpperCase().includes('ТОМАТ') || row.nomenclature?.toUpperCase().includes('POMIDOR')
-                              ? '18'
-                              : row.nomenclature?.toUpperCase().includes('АЙСБЕРГ') || row.nomenclature?.toUpperCase().includes('AYSBERG')
-                              ? '16'
-                              : row.nomenclature?.toUpperCase().includes('КАПУСТА') || row.nomenclature?.toUpperCase().includes('KARAM')
-                              ? '22.6'
-                              : '18'
-                          }
-                          className={`w-full min-w-[70px] max-w-[85px] px-2 py-1.5 text-xs font-mono font-bold text-center rounded-lg border outline-none text-sky-700 dark:text-sky-400 transition-all ${
-                            !isRowEditable
-                              ? 'bg-slate-100 dark:bg-dark-800 border-transparent cursor-not-allowed opacity-80'
-                              : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-dark-700 focus:border-sky-500'
-                          }`}
-                        />
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 ml-1 font-bold">°C</span>
-                      </div>
-                    </td>
-
                     {/* YETKAZIB BERUVCHI */}
                     <td className="p-1.5 border-r border-slate-200 dark:border-dark-750">
                       <input
@@ -1237,26 +1192,12 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
                           onChange={(e) => {
                             if (isRowEditable) updateArrival(idx, { batch: e.target.value })
                           }}
-                          className={`w-full min-w-[90px] px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border outline-none pr-7 transition-all ${
+                          className={`w-full min-w-[90px] px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border outline-none transition-all ${
                             !isRowEditable
                               ? 'bg-slate-100 dark:bg-dark-800 border-transparent text-slate-500 cursor-not-allowed'
                               : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-dark-700 text-slate-900 dark:text-white focus:border-amber-500'
                           }`}
                         />
-                        {isRowEditable && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const nextB = computeNextBatch(arrivals, row.nomenclature, row.date)
-                              updateArrival(idx, { batch: nextB })
-                              toast.info(lang === 'ru' ? `Партия: #${nextB}` : `Partiya: #${nextB}`)
-                            }}
-                            title={lang === 'ru' ? "Пересчитать партию (с 1 в начале месяца)" : "Partiyani hisoblash (har oy boshidan 1)"}
-                            className="absolute right-1 text-amber-500 hover:text-amber-700 hover:bg-amber-100 dark:hover:bg-dark-750 p-1 rounded transition-colors text-xs font-bold"
-                          >
-                            <Sparkles size={12} />
-                          </button>
-                        )}
                       </div>
                     </td>
 

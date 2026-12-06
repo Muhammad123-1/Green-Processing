@@ -1144,3 +1144,87 @@ export function extractCleanDailyOutputs(exp: any): Record<string, { kg: number;
   }
   return result
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Daily brak ("% Брака" of the production report workbook):
+//   brak = raw material used − finished product, per product group and per day; % = brak / raw.
+// The workbook's own pivot reproduces this exactly (e.g. 10.11.2026 tomatoes: 1 − 2447 / 2939.6 = 16.8%).
+// ---------------------------------------------------------------------------------------------------
+export interface BrakGroup {
+  id: string
+  name: string
+  /** allowed brak, % of raw (workbook "норма"); informational */
+  norm: string
+  /** daily-report matrix cells [row, column] whose sum is the raw material used */
+  raw: [string, string][]
+  /** key of the finished product in the day's outputs */
+  output: string
+  /** flat import (no daily block): raw material / finished product keys */
+  flatRaw: RegExp
+  flatOut: RegExp
+}
+
+export const BRAK_GROUPS: BrakGroup[] = [
+  { id: 'iceberg', name: 'Салат Айсберг', norm: '25-35', raw: [['Салат Айсберг', 'Салат Айсберг нарезанный']], output: 'Салат Айсберг нарезанный', flatRaw: /^(салат\s*)?ай[сз]берг(?!.*листов)/i, flatOut: /^(салат\s*)?ай[сз]берг(?!.*листов)/i },
+  { id: 'tomato', name: 'Томаты', norm: '15', raw: [['Томаты', 'Томаты целые']], output: 'Томаты целые', flatRaw: /^(томат|помидор)/i, flatOut: /^(томат|помидор)/i },
+  { id: 'onion', name: 'Лук салатный белый', norm: '20-25', raw: [['Лук салатный белый', 'Лук салатный белый нарезанный']], output: 'Лук салатный белый нарезанный', flatRaw: /^лук/i, flatOut: /^лук/i },
+  { id: 'koul', name: 'Коул Слоу (капуста/морковь)', norm: '', raw: [['Капуста/Морковь', 'Капуста'], ['Капуста/Морковь', 'Морковь']], output: 'Коул Слоу', flatRaw: /^(капуст|морков)/i, flatOut: /^(коул|капуст)/i },
+  { id: 'lemon', name: 'Лимон', norm: '', raw: [['Лимон', 'Лимон']], output: 'Лимон', flatRaw: /^лимон/i, flatOut: /^лимон/i },
+  { id: 'cucumber', name: 'Огурцы свежие', norm: '', raw: [['Огурцы свежие', 'Огурцы свежие']], output: 'Огурцы свежие', flatRaw: /^огур/i, flatOut: /^огур/i },
+  { id: 'mix', name: 'Микс салат', norm: '', raw: [['Микс салат', 'Lollo Rosso'], ['Микс салат', 'Руккола'], ['Микс салат', 'Шпинат']], output: 'Микс салат', flatRaw: /^(lollo|лолло|руккол|шпинат)/i, flatOut: /^микс/i },
+  { id: 'celery', name: 'Сельдерей', norm: '', raw: [['Сельдерей', 'Сельдерей']], output: 'Сельдерей', flatRaw: /^сельдер/i, flatOut: /^сельдер/i },
+  { id: 'leaf', name: 'Айсберг (листовой)', norm: '', raw: [['Айсберг (листовой)', 'Айсберг (листовой)']], output: 'Айсберг (листовой)', flatRaw: /листов/i, flatOut: /листов/i },
+  { id: 'mint', name: 'Мята', norm: '', raw: [['Мята', 'Мята']], output: 'Мята', flatRaw: /^мят/i, flatOut: /^мят/i },
+]
+
+export interface DailyBrakItem {
+  id: string
+  name: string
+  norm: string
+  rawKg: number
+  outputKg: number
+  brakKg: number
+  /** brak / raw, % (1 decimal) */
+  brakPercent: number
+  source: 'MATRIX' | 'FLAT'
+}
+
+const brakNum = (v: unknown): number => {
+  const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(',', '.'))
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+const brakOut = (v: unknown): number => (v && typeof v === 'object' ? brakNum((v as any).kg ?? (v as any).val) : brakNum(v))
+
+/**
+ * Brak of one production day per product group. A group is reported only when both the raw material and
+ * the finished product are recorded (a missing output is not evidence that everything became brak) and
+ * the finished weight is below the raw weight.
+ */
+export function computeDailyBrak(day: {
+  matrix?: Record<string, Record<string, unknown>> | null
+  outputs?: Record<string, unknown> | null
+  materials?: Record<string, unknown> | null
+}): DailyBrakItem[] {
+  const matrix = day.matrix || {}
+  const outputs = day.outputs || {}
+  const materials = day.materials || {}
+  const items: DailyBrakItem[] = []
+  for (const g of BRAK_GROUPS) {
+    let raw = g.raw.reduce((s, [row, col]) => s + brakNum(matrix[row]?.[col]), 0)
+    let output = brakOut(outputs[g.output])
+    let source: 'MATRIX' | 'FLAT' = 'MATRIX'
+    if (raw <= 0 || output <= 0) {
+      // flat import: daily totals by name (no per-cell matrix)
+      const flatRaw = Object.entries(materials)
+        .filter(([k]) => g.flatRaw.test(k.trim()) && !/брак/i.test(k))
+        .reduce((s, [, v]) => s + brakNum(v), 0)
+      const flatOut = Object.entries(outputs).find(([k, v]) => g.flatOut.test(k.trim()) && brakOut(v) > 0)
+      if (raw <= 0 && flatRaw > 0) { raw = flatRaw; source = 'FLAT' }
+      if (output <= 0 && flatOut) { output = brakOut(flatOut[1]); source = 'FLAT' }
+    }
+    if (raw <= 0 || output <= 0 || output >= raw) continue
+    const brakKg = Math.round((raw - output) * 100) / 100
+    items.push({ id: g.id, name: g.name, norm: g.norm, rawKg: Math.round(raw * 100) / 100, outputKg: Math.round(output * 100) / 100, brakKg, brakPercent: Math.round((brakKg / raw) * 1000) / 10, source })
+  }
+  return items
+}

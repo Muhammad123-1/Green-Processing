@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { canViewStaffPay, parsePayDay, STAFF_FORBIDDEN_MESSAGE } from '@/lib/staffAccess'
+
+async function staffSession() {
+  const session = await getSession()
+  if (!session) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  if (!canViewStaffPay(session.role)) return { error: NextResponse.json({ error: STAFF_FORBIDDEN_MESSAGE }, { status: 403 }) }
+  return { session }
+}
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSession()
-    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const auth = await staffSession()
+    if (auth.error) return auth.error
 
     let employees = await prisma.employee.findMany({
       orderBy: { createdAt: 'desc' },
@@ -106,11 +114,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSession()
-    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const auth = await staffSession()
+    if (auth.error) return auth.error
 
     const data = await request.json()
     const { firstName, lastName, position, department, phone, baseSalary } = data
+    const payDay = parsePayDay(data.payDay)
+    if (payDay === undefined && data.payDay !== undefined) return NextResponse.json({ error: "Oylik kuni 1 dan 31 gacha bo'lishi kerak" }, { status: 400 })
+    const hireDate = data.hireDate ? new Date(`${String(data.hireDate).slice(0, 10)}T00:00:00Z`) : new Date()
+    if (Number.isNaN(hireDate.getTime())) return NextResponse.json({ error: "Ishga kirgan sana noto'g'ri" }, { status: 400 })
 
     if (!firstName || !lastName || !position) {
       return NextResponse.json({ error: "Ism, familiya va lavozim majburiy" }, { status: 400 })
@@ -126,8 +138,9 @@ export async function POST(request: NextRequest) {
         departmentId: parsedDeptId,
         phone,
         salaryBase: baseSalary ? parseFloat(baseSalary) : 0,
+        payDay: payDay ?? null,
         status: 'ACTIVE',
-        hireDate: new Date()
+        hireDate,
       }
     })
 
@@ -140,5 +153,46 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error creating employee:', error)
     return NextResponse.json({ error: 'Xodim yaratishda xatolik' }, { status: 500 })
+  }
+}
+
+/** HR / director: correct an employee's data (phone, salary, pay day, hire date, name, position). */
+export async function PATCH(request: NextRequest) {
+  try {
+    const auth = await staffSession()
+    if (auth.error) return auth.error
+    const data = await request.json()
+    const id = Number(data.id)
+    if (!Number.isInteger(id)) return NextResponse.json({ error: 'Xodim aniqlanmadi' }, { status: 400 })
+
+    const update: Record<string, unknown> = {}
+    for (const key of ['firstName', 'lastName', 'position'] as const) {
+      if (data[key] !== undefined) {
+        const v = String(data[key]).trim()
+        if (!v) return NextResponse.json({ error: 'Ism, familiya va lavozim bo‘sh bo‘lmasligi kerak' }, { status: 400 })
+        update[key] = v
+      }
+    }
+    if (data.phone !== undefined) update.phone = String(data.phone).trim() || null
+    if (data.baseSalary !== undefined) {
+      const n = Number(data.baseSalary)
+      if (!Number.isFinite(n) || n < 0) return NextResponse.json({ error: "Maosh noto'g'ri" }, { status: 400 })
+      update.salaryBase = n
+    }
+    if (data.payDay !== undefined) {
+      const pd = parsePayDay(data.payDay)
+      if (pd === undefined) return NextResponse.json({ error: "Oylik kuni 1 dan 31 gacha bo'lishi kerak" }, { status: 400 })
+      update.payDay = pd
+    }
+    if (data.hireDate !== undefined) {
+      const d = new Date(`${String(data.hireDate).slice(0, 10)}T00:00:00Z`)
+      if (Number.isNaN(d.getTime())) return NextResponse.json({ error: "Ishga kirgan sana noto'g'ri" }, { status: 400 })
+      update.hireDate = d
+    }
+    const employee = await prisma.employee.update({ where: { id }, data: update })
+    return NextResponse.json({ ...employee, baseSalary: employee.salaryBase || 0, isActive: employee.status === 'ACTIVE' })
+  } catch (error: any) {
+    console.error('Error updating employee:', error)
+    return NextResponse.json({ error: 'Xodimni yangilashda xatolik' }, { status: 500 })
   }
 }

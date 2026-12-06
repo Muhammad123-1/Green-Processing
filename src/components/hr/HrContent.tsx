@@ -3,6 +3,11 @@
 import { useState, useEffect } from 'react'
 import { Users, UserPlus, Clock, Calculator, Loader2, Briefcase, Phone, BadgeCheck, FileCheck } from 'lucide-react'
 import { toast } from 'sonner'
+import { tenureBetween } from '@/lib/staffAccess'
+
+const EMPTY_FORM = { id: 0, firstName: '', lastName: '', position: '', department: 'Ishlab chiqarish (Sex)', phone: '', salaryType: 'FIXED', baseSalary: '', hireDate: '', payDay: '' }
+const todayTashkent = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date())
+const dmy = (v: unknown) => String(v || '').slice(0, 10).split('-').reverse().join('.')
 
 export default function HrContent() {
   const [activeTab, setActiveTab] = useState<'employees' | 'attendance' | 'payroll'>('employees')
@@ -12,9 +17,7 @@ export default function HrContent() {
   // New Employee Modal
   const [showEmployeeModal, setShowEmployeeModal] = useState(false)
   const [savingEmployee, setSavingEmployee] = useState(false)
-  const [employeeForm, setEmployeeForm] = useState({
-    firstName: '', lastName: '', position: '', department: 'Ishlab chiqarish (Sex)', phone: '', salaryType: 'FIXED', baseSalary: ''
-  })
+  const [employeeForm, setEmployeeForm] = useState(EMPTY_FORM)
 
   useEffect(() => {
     loadData()
@@ -26,6 +29,8 @@ export default function HrContent() {
       const res = await fetch('/api/hr')
       if (res.ok) {
         setEmployees(await res.json())
+      } else if (res.status === 403) {
+        toast.error("Xodimlar ma'lumotlari faqat HR va Direktor uchun")
       }
     } catch {
       toast.error("Ma'lumotlarni yuklashda xatolik yuz berdi")
@@ -38,18 +43,20 @@ export default function HrContent() {
     e.preventDefault()
     setSavingEmployee(true)
     try {
+      const editing = employeeForm.id > 0
       const res = await fetch('/api/hr', {
-        method: 'POST',
+        method: editing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(employeeForm)
+        body: JSON.stringify(editing ? { ...employeeForm, payDay: employeeForm.payDay === '' ? null : Number(employeeForm.payDay) } : employeeForm)
       })
       if (res.ok) {
-        toast.success("Yangi xodim qo'shildi!")
+        toast.success(editing ? "Xodim ma'lumotlari saqlandi" : "Yangi xodim qo'shildi!")
         setShowEmployeeModal(false)
-        setEmployeeForm({ firstName: '', lastName: '', position: '', department: 'Ishlab chiqarish (Sex)', phone: '', salaryType: 'FIXED', baseSalary: '' })
+        setEmployeeForm(EMPTY_FORM)
         loadData()
       } else {
-        toast.error("Xatolik yuz berdi")
+        const j = await res.json().catch(() => ({}))
+        toast.error(j?.error || "Xatolik yuz berdi")
       }
     } catch {
       toast.error("Tarmoq xatosi")
@@ -81,7 +88,7 @@ export default function HrContent() {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={() => setShowEmployeeModal(true)}
+            onClick={() => { setEmployeeForm(EMPTY_FORM); setShowEmployeeModal(true) }}
             className="flex items-center gap-2 px-5 py-2.5 rounded-2xl font-bold text-sm bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white shadow-lg shadow-orange-500/25 transition-all cursor-pointer"
           >
             <UserPlus size={18} /> Yangi Xodim
@@ -200,7 +207,7 @@ export default function HrContent() {
                 Hozircha tizimga xodimlar qo'shilmagan. Yangi xodim qo'shish tugmasi orqali xodimlarni kiriting.
               </p>
               <button
-                onClick={() => setShowEmployeeModal(true)}
+                onClick={() => { setEmployeeForm(EMPTY_FORM); setShowEmployeeModal(true) }}
                 className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-orange-500/20 cursor-pointer"
               >
                 <UserPlus size={15} /> Yangi xodim qo'shish
@@ -249,6 +256,20 @@ export default function HrContent() {
                         {emp.salaryType === 'HOURLY' ? 'Soatbay' : emp.salaryType === 'PIECEWORK' ? 'Ishbay (Sdelno)' : 'Oklad'}
                       </span>
                     </div>
+                    <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                      <span>Oylik tushadigan kun:</span>
+                      <span className="text-slate-900 dark:text-slate-200 font-medium">{emp.payDay ? `har oyning ${emp.payDay}-sanasi` : 'kiritilmagan'}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                      <span>Ishga kirgan sana:</span>
+                      <span className="text-slate-900 dark:text-slate-200 font-medium">
+                        {dmy(emp.hireDate)}
+                        {(() => {
+                          const t = tenureBetween(String(emp.hireDate).slice(0, 10), todayTashkent())
+                          return t ? ` (${t.years > 0 ? t.years + ' yil ' : ''}${t.months} oy)` : ''
+                        })()}
+                      </span>
+                    </div>
                     <div className="flex justify-between text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-dark-700/60">
                       <span className="font-bold">Oylik stavka:</span>
                       <span className="text-emerald-600 dark:text-emerald-400 font-bold font-mono">
@@ -257,6 +278,27 @@ export default function HrContent() {
                     </div>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmployeeForm({
+                      id: emp.id,
+                      firstName: emp.firstName || '',
+                      lastName: emp.lastName || '',
+                      position: emp.position || '',
+                      department: emp.department || 'Ishlab chiqarish (Sex)',
+                      phone: emp.phone || '',
+                      salaryType: 'FIXED',
+                      baseSalary: String(emp.baseSalary ?? emp.salaryBase ?? ''),
+                      hireDate: String(emp.hireDate || '').slice(0, 10),
+                      payDay: emp.payDay ? String(emp.payDay) : '',
+                    })
+                    setShowEmployeeModal(true)
+                  }}
+                  className="mt-3 w-full py-2 rounded-xl border border-slate-200 dark:border-dark-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-dark-800 transition-colors cursor-pointer"
+                >
+                  Tahrirlash
+                </button>
               </div>
             ))
           )}
@@ -334,7 +376,7 @@ export default function HrContent() {
           <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col">
             <div className="p-5 border-b border-slate-100 dark:border-dark-800 flex justify-between items-center bg-slate-50/50 dark:bg-dark-850/50">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <UserPlus className="text-orange-500" size={20} /> Yangi Xodim Qo'shish
+                <UserPlus className="text-orange-500" size={20} /> {employeeForm.id > 0 ? "Xodim ma'lumotlarini tahrirlash" : "Yangi Xodim Qo'shish"}
               </h2>
               <button
                 onClick={() => setShowEmployeeModal(false)}
@@ -403,6 +445,30 @@ export default function HrContent() {
                   onChange={e => setEmployeeForm({ ...employeeForm, phone: e.target.value })}
                   className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl p-2.5 text-sm text-slate-900 dark:text-white font-mono placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5 block">Ishga kirgan sana</label>
+                  <input
+                    type="date"
+                    value={employeeForm.hireDate}
+                    onChange={e => setEmployeeForm({ ...employeeForm, hireDate: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl p-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5 block">Oylik har oyning nechanchi sanasida tushadi</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={31}
+                    placeholder="Masalan: 5"
+                    value={employeeForm.payDay}
+                    onChange={e => setEmployeeForm({ ...employeeForm, payDay: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl p-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+                  />
+                </div>
               </div>
 
               <div className="p-4 bg-slate-50 dark:bg-dark-850 rounded-2xl border border-slate-200/80 dark:border-dark-700 mt-2">

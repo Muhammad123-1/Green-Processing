@@ -976,6 +976,7 @@ model Employee {
   departmentId   Int?
   hireDate       DateTime
   salaryBase     Float    @default(0)
+  payDay         Int?     // Day of the month the salary is paid (1-31); only HR and the director see pay data
   status         String   @default("ACTIVE") // ACTIVE, ON_LEAVE, TERMINATED
   phone          String?
   createdAt      DateTime @default(now())

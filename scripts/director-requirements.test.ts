@@ -418,9 +418,11 @@ test('Defects & Waste: ShopExpense matrix vs outputs tech waste & dedupe against
   const tomato = res.products.find((p) => p.canonicalId === 'prod_tomato')!
   assert.ok(iceberg)
   assert.ok(tomato)
-  assert.equal(iceberg.techWasteQty, 300)
+  // The workbook's daily brak (raw used - finished product) is production brak, not natural tech waste
+  assert.equal(iceberg.productionDefectQty, 300)
+  assert.equal(iceberg.techWasteQty, 0)
   assert.equal(iceberg.rawUsedQty, 1000)
-  assert.equal(iceberg.techWasteRate, 30)
+  assert.equal(iceberg.productionDefectRate, 30)
   // Tomato tech waste remains 35 kg (no double counting of 200 - 165 = 35 kg!)
   assert.equal(tomato.techWasteQty, 35)
   assert.equal(tomato.rawUsedQty, 200)

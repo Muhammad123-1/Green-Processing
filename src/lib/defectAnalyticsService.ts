@@ -3,7 +3,7 @@ import { resolveProductMeta } from './productTaxonomy'
 import { resolveAllProductNames, ProductTranslationCatalogMap } from './productI18n'
 import { actualDayReport, acceptedArrival, realNumber } from './inventoryReport'
 import { tashkentDate } from './reportPeriod'
-import { PERCENT_COLS, PERCENT_ROWS, getDayReport, hasReportData } from './shopReport'
+import { computeDailyBrak, getDayReport, hasReportData } from './shopReport'
 
 export type DefectStage = 'INCOMING' | 'STORAGE' | 'PROCESSING' | 'PACKAGING'
 export type WastageCategory = 'ACTUAL_DEFECT' | 'NATURAL_TECH_WASTE'
@@ -548,53 +548,43 @@ export function buildDefectAnalytics(params: {
     const matrix = (useReport ? dayReport?.matrix : exp?.matrix) as Record<string, Record<string, number>> | undefined
     const outputs = (useReport ? dayReport?.outputs : exp?.outputs) as Record<string, any> | undefined
 
-    if (matrix && outputs) {
-      for (const def of PERCENT_ROWS) {
-        if (def.col === undefined || !def.raw) continue
-        const raw = def.raw.reduce((sum, [row, col]) => sum + (realNumber(matrix?.[row]?.[col]) || 0), 0)
-        const output = realNumber(outputs?.[PERCENT_COLS[def.col]]?.kg) || 0
-        if (raw <= 0 || output <= 0 || raw <= output) continue
-
-        const targetName = def.name.includes('/') ? PERCENT_COLS[def.col] : def.name
-        const cls = classifyProductOrUnlinked(targetName)
-        const existingMatQty = dayMatRawByProduct.get(cls.canonicalId) || 0
-        if (raw > existingMatQty) {
-          const extraBase = roundTo(dec(raw).minus(dec(existingMatQty)).toNumber(), 4)
-          rawUsedByProduct.set(cls.canonicalId, (rawUsedByProduct.get(cls.canonicalId) || 0) + extraBase)
-          dayMatRawByProduct.set(cls.canonicalId, raw)
-        }
-
-        const wasteKg = roundTo(dec(raw).minus(dec(output)).toNumber(), 2)
-        if (wasteKg <= 0 || loggedTechWasteKeys.has(`${exp.date}::${cls.canonicalId}`)) continue
-
-        const key = makeDedupeKey(`EXP-TECH-${exp.id}`, exp.date, cls.canonicalId, 'PROCESSING', wasteKg)
-        if (!seenActProductKeys.has(key)) {
-          seenActProductKeys.add(key)
-          records.push({
-            id: `exp-tech-${exp.id}-${cls.canonicalId}`,
-            sourceTable: 'ShopExpense',
-            sourceId: exp.id,
-            actNumber: `SEX-${exp.date}`,
-            date: exp.date,
-            time: null,
-            productId: null,
-            canonicalId: cls.canonicalId,
-            rawProductName: targetName,
-            category: cls.category,
-            unit: 'kg',
-            batchNumber: null,
-            supplierName: null,
-            stage: 'PROCESSING',
-            wastageType: 'NATURAL_TECH_WASTE',
-            quantity: wasteKg,
-            baseQuantity: roundTo(raw, 2),
-            reason: 'Texnologik chiqindi (tozalash va qayta ishlash farqi: xomashyo - tayyor mahsulot)',
-            notes: null,
-            responsible: null,
-            approvalStatus: useReport ? 'COMPLETED_DOCUMENT' : 'RECORDED',
-          })
-        }
+    // Daily brak of the production report ("% Брака"): raw material used − finished product, per product.
+    // This is the workbook's own brak, so it is counted as production brak (not as "natural" waste).
+    for (const b of computeDailyBrak({ matrix, outputs, materials: exp.materials as any })) {
+      const targetName = b.id === 'koul' ? 'Коул Слоу' : b.name
+      const cls = classifyProductOrUnlinked(targetName)
+      const existingMatQty = dayMatRawByProduct.get(cls.canonicalId) || 0
+      if (b.rawKg > existingMatQty) {
+        rawUsedByProduct.set(cls.canonicalId, (rawUsedByProduct.get(cls.canonicalId) || 0) + roundTo(dec(b.rawKg).minus(dec(existingMatQty)).toNumber(), 4))
+        dayMatRawByProduct.set(cls.canonicalId, b.rawKg)
       }
+      if (loggedTechWasteKeys.has(`${exp.date}::${cls.canonicalId}`)) continue
+      const key = makeDedupeKey(`EXP-BRAK-${exp.id}`, exp.date, cls.canonicalId, 'PROCESSING', b.brakKg)
+      if (seenActProductKeys.has(key)) continue
+      seenActProductKeys.add(key)
+      records.push({
+        id: `exp-tech-${exp.id}-${cls.canonicalId}`,
+        sourceTable: 'ShopExpense',
+        sourceId: exp.id,
+        actNumber: `SEX-${exp.date}`,
+        date: exp.date,
+        time: null,
+        productId: null,
+        canonicalId: cls.canonicalId,
+        rawProductName: targetName,
+        category: cls.category,
+        unit: 'kg',
+        batchNumber: null,
+        supplierName: null,
+        stage: 'PROCESSING',
+        wastageType: 'ACTUAL_DEFECT',
+        quantity: b.brakKg,
+        baseQuantity: b.rawKg,
+        reason: `Kunlik brak: xomashyo ${b.rawKg} kg − tayyor mahsulot ${b.outputKg} kg = ${b.brakPercent}%${b.norm ? ` (me'yor ${b.norm}%)` : ''}`,
+        notes: null,
+        responsible: null,
+        approvalStatus: useReport ? 'COMPLETED_DOCUMENT' : 'RECORDED',
+      })
     }
   }
 

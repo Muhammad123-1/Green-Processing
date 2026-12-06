@@ -18,8 +18,17 @@ export interface ConsumptionItem {
   unit?: string
   date: string
   workshop?: string
+  /** OUT = issued to the workshop (sex), KITCHEN = issued to the kitchen (oshxona) */
+  kind?: 'OUT' | 'KITCHEN'
   status?: string
   source?: string
+}
+
+export type ConsumptionScope = 'workshop' | 'kitchen'
+
+/** Workshop and kitchen issues are separate ledgers: one is shown at a time. */
+export function filterConsumptionScope(items: ConsumptionItem[], scope: ConsumptionScope): ConsumptionItem[] {
+  return items.filter((i) => (scope === 'kitchen' ? i.kind === 'KITCHEN' : i.kind !== 'KITCHEN'))
 }
 
 export interface ConsumptionProductRow {
@@ -61,6 +70,7 @@ export function consumptionItemsFromReport(report: ReportLike): ConsumptionItem[
       unit: m.unit,
       date: m.date,
       workshop: m.type === 'KITCHEN' ? 'Oshxona' : 'Ishlab chiqarish',
+      kind: m.type === 'KITCHEN' ? ('KITCHEN' as const) : ('OUT' as const),
       status: m.status,
       source: m.source,
     }))

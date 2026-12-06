@@ -3,11 +3,12 @@ import { getSession } from '@/app/actions/auth'
 import { loadInventoryReport } from '@/lib/inventoryReportService'
 import { resolveReportPeriod, ReportInputError } from '@/lib/reportPeriod'
 import { serverErrorResponse } from '@/lib/apiErrorResponse'
-import { consumptionItemsFromReport, consumptionRecordsPage, summarizeConsumption } from '@/lib/consumptionQuery'
+import { consumptionItemsFromReport, consumptionRecordsPage, filterConsumptionScope, summarizeConsumption } from '@/lib/consumptionQuery'
 
 /**
  * Consumption (rasxod) for the director dashboard, in pages.
- *   ?period&from&to                 -> totals + one row per product
+ *   ?period&from&to&scope=workshop|kitchen -> totals + one row per product (workshop is the default;
+ *                                    the kitchen's issues are a separate list)
  *   ...&product=<canonicalId>&q&sort=asc|desc&page&pageSize -> also one page of that product's rows
  * Same period rules and the same cached inventory report as /api/director.
  */
@@ -20,7 +21,8 @@ export async function GET(request: NextRequest) {
     const sp = new URL(request.url).searchParams
     const reportPeriod = resolveReportPeriod({ from: sp.get('from'), to: sp.get('to'), period: sp.get('period') || 'all' })
     const report = await loadInventoryReport(reportPeriod)
-    const items = consumptionItemsFromReport(report)
+    const scope = sp.get('scope') === 'kitchen' ? 'kitchen' : 'workshop'
+    const items = filterConsumptionScope(consumptionItemsFromReport(report), scope)
     const summary = summarizeConsumption(items)
     const product = sp.get('product')
     const page = product
