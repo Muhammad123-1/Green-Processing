@@ -7,9 +7,12 @@ import { readXlsx } from './xlsxLite'
 import { tashkentDate, resolveReportPeriod } from './reportPeriod'
 import { loadInventoryReport } from './inventoryReportService'
 import { getDayReport, hasReportData } from './shopReport'
+import { resolveProductMeta } from './productTaxonomy'
+import { RECEIVABLE_ORDER_STATUSES } from './goodsReceipt'
 import {
   closeLine,
-  computeShortages,
+  computeCoverage,
+  type CoverageRow,
   groupYieldsFromDays,
   lastDayYieldBases,
   needsReason,
@@ -17,7 +20,6 @@ import {
   parsePlanWorkbook,
   rawNeedsFor,
   type YieldBasis,
-  type ShortageRow,
 } from './dailyPlan'
 
 export class PlanError extends Error {
@@ -48,21 +50,74 @@ function reportDayShape(exp: { matrix: unknown; outputs: unknown; balances: unkn
   return { matrix: (useReport ? report?.matrix : exp.matrix) as any, outputs: (useReport ? report?.outputs : exp.outputs) as any }
 }
 
-/** Yield of each product group from the last day it was produced before the plan date (see dailyPlan.ts). */
-async function loadBases(planDate: string): Promise<Record<string, YieldBasis>> {
-  const from = addDays(planDate, -45)
+/** Yield of each product group from the last day it was produced before each plan date (see dailyPlan.ts). */
+async function loadBasesFor(planDates: string[]): Promise<Record<string, Record<string, YieldBasis>>> {
+  if (!planDates.length) return {}
+  const sorted = [...planDates].sort()
+  const from = addDays(sorted[0], -45)
+  const to = sorted[sorted.length - 1]
   const [days, lines] = await Promise.all([
-    prisma.shopExpense.findMany({ where: { date: { gte: from, lt: planDate } }, select: { date: true, matrix: true, outputs: true, balances: true } }),
+    prisma.shopExpense.findMany({ where: { date: { gte: from, lt: to } }, select: { date: true, matrix: true, outputs: true, balances: true } }),
     prisma.productionPlanLine.findMany({
-      where: { day: { status: 'CLOSED', planDate: { gte: from, lt: planDate } } },
+      where: { day: { status: 'CLOSED', planDate: { gte: from, lt: to } } },
       select: { groupId: true, actualQty: true, rawUsedQty: true, day: { select: { planDate: true } } },
     }),
   ])
-  return lastDayYieldBases(
-    planDate,
-    days.map((d) => ({ date: d.date, ...reportDayShape(d) })),
-    lines.map((l) => ({ date: l.day.planDate, groupId: l.groupId, actualQty: l.actualQty, rawUsedQty: l.rawUsedQty }))
+  const shaped = days.map((d) => ({ date: d.date, ...reportDayShape(d) }))
+  const closed = lines.map((l) => ({ date: l.day.planDate, groupId: l.groupId, actualQty: l.actualQty, rawUsedQty: l.rawUsedQty }))
+  return Object.fromEntries(planDates.map((d) => [d, lastDayYieldBases(d, shaped, closed)]))
+}
+
+async function loadBases(planDate: string): Promise<Record<string, YieldBasis>> {
+  return (await loadBasesFor([planDate]))[planDate]
+}
+
+/** Ordered and not yet received (kg) by canonical product. */
+async function loadIncoming(): Promise<Record<string, number>> {
+  const orders = await prisma.order.findMany({
+    where: { status: { in: [...RECEIVABLE_ORDER_STATUSES] }, receipt: null },
+    select: { quantity: true, acceptedQuantity: true, product: { select: { name: true } } },
+  })
+  const out: Record<string, number> = {}
+  for (const o of orders) {
+    const cid = resolveProductMeta(o.product.name).canonicalId
+    out[cid] = (out[cid] || 0) + Math.max(0, o.quantity - (o.acceptedQuantity || 0))
+  }
+  return out
+}
+
+export type PlanCoverageRow = CoverageRow & { draft: { id: number; quantity: number; needDate: string } | null }
+
+/**
+ * All open plans from the date on together against the warehouse stock now: how many days of plans the
+ * stock covers and how much must be ordered (net of what is on the way).
+ */
+export async function loadCoverage(fromDate: string): Promise<{ planDates: string[]; rows: PlanCoverageRow[] }> {
+  const plans = await prisma.productionPlanDay.findMany({
+    where: { status: 'OPEN', planDate: { gte: fromDate } },
+    include: { lines: { select: { product: true, groupId: true, plannedQty: true } } },
+    orderBy: { planDate: 'asc' },
+  })
+  if (!plans.length) return { planDates: [], rows: [] }
+  const [basesByDate, stock, incoming, drafts] = await Promise.all([
+    loadBasesFor(plans.map((p) => p.planDate)),
+    loadStock(tashkentDate()),
+    loadIncoming(),
+    prisma.purchaseDraft.findMany({ where: { status: 'OPEN' }, select: { id: true, canonicalId: true, quantity: true, needDate: true } }),
+  ])
+  const rows = computeCoverage(
+    plans.map((p) => ({ date: p.planDate, lines: p.lines.map((l) => ({ product: l.product, needs: rawNeedsFor(l.groupId, l.plannedQty, basesByDate[p.planDate]) })) })),
+    stock,
+    incoming
   )
+  const draftBy = new Map(drafts.map((d) => [d.canonicalId, d]))
+  return {
+    planDates: plans.map((p) => p.planDate),
+    rows: rows.map((r) => {
+      const d = draftBy.get(r.canonicalId)
+      return { ...r, draft: d ? { id: d.id, quantity: d.quantity, needDate: d.needDate } : null }
+    }),
+  }
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10
@@ -90,11 +145,23 @@ async function loadStock(date: string): Promise<Record<string, number | null>> {
   return out
 }
 
-export async function importPlanFile(params: { data: ArrayBuffer; fileName: string; planDate?: string | null; user: string }) {
+export async function importPlanFile(params: { data: ArrayBuffer; fileName: string; planDate?: string | null; user: string; preview?: boolean }) {
   const sheets = await readXlsx(params.data)
   const parsed = parsePlanWorkbook(sheets as any)
   if (!parsed.lines.length) throw new PlanError("Faylda reja topilmadi: «Данные о заказах» yoki «Сводная» varag'i kerak")
-  const planDate = isYmd(params.planDate) ? params.planDate : tashkentDate()
+  const planDate = isYmd(params.planDate) ? params.planDate : parsed.shipDate || tashkentDate()
+  if (params.preview) {
+    const existing = await prisma.productionPlanDay.findUnique({ where: { planDate }, select: { status: true } })
+    return {
+      preview: true,
+      planDate,
+      shipDate: parsed.shipDate,
+      customer: parsed.customer,
+      restaurants: parsed.restaurantsCount,
+      lines: parsed.lines.map((l) => ({ product: l.product, plannedQty: l.plannedQty, unit: l.unit })),
+      existing: existing?.status ?? null,
+    }
+  }
 
   return prisma.$transaction(async (tx) => {
     const existing = await tx.productionPlanDay.findUnique({ where: { planDate } })
@@ -119,16 +186,17 @@ export async function importPlanFile(params: { data: ArrayBuffer; fileName: stri
         restaurants: l.restaurants as unknown as Prisma.InputJsonValue,
       })),
     })
-    return { planDate, shipDate: parsed.shipDate, lines: parsed.lines.length, restaurants: parsed.restaurantsCount, replaced: Boolean(existing) }
+    return { preview: false, planDate, shipDate: parsed.shipDate, lines: parsed.lines.length, restaurants: parsed.restaurantsCount, replaced: Boolean(existing) }
   })
 }
 
 export async function loadPlanView(date: string) {
   const day = await prisma.productionPlanDay.findUnique({ where: { planDate: date }, include: { lines: { orderBy: { id: 'asc' } } } })
-  if (!day) return { day: null, lines: [], shortages: [] as ShortageRow[], stockKnown: false, requests: [] as SupplyRequestView[] }
-  const [bases, stock, todayReport] = await Promise.all([
+  const today = tashkentDate()
+  const coverage = await loadCoverage(date > today ? today : date)
+  if (!day) return { day: null, lines: [], coverage, requests: [] as SupplyRequestView[] }
+  const [bases, todayReport] = await Promise.all([
     loadBases(date),
-    loadStock(date),
     prisma.shopExpense.findUnique({ where: { date }, select: { matrix: true, outputs: true, balances: true } }),
   ])
   // real raw material / output of the day from the production report (prefill for closing; never invented)
@@ -148,9 +216,8 @@ export async function loadPlanView(date: string) {
       reportRawKg: rep?.days ? Math.round(Object.values(rep.rawByMaterial).reduce((a, b) => a + b, 0) * 10) / 10 : null,
     }
   })
-  const shortages = computeShortages(lines.map((l) => ({ product: l.product, needs: l.needs })), stock)
   const requests = await loadSupplyRequests(day.id)
-  return { day: { ...day, lines: undefined }, lines, shortages, stockKnown: Object.keys(stock).length > 0, requests }
+  return { day: { ...day, lines: undefined }, lines, coverage, requests }
 }
 
 export const SHORTAGE_STATUSES = ['PENDING', 'PARTIAL', 'COVERED'] as const
@@ -182,41 +249,89 @@ async function loadSupplyRequests(dayId: number): Promise<SupplyRequestView[]> {
 
 const fmt = (n: number | null) => (n == null ? '—' : String(Math.round(n * 10) / 10))
 
-/** One button: the shortage list goes to Supply (chat + notification). */
+const ddmm = (d: string | null) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : '—')
+
+/** canonical product -> catalogue product (raw material in kg preferred) for the purchase drafts. */
+async function productsByCanonical(): Promise<Map<string, { id: number; name: string; unit: string }>> {
+  const products = await prisma.product.findMany({ select: { id: true, name: true, unit: true, type: true } })
+  const rank = (p: { type: string | null; unit: string | null }) => (p.type === 'RAW_MATERIAL' ? 0 : 2) + (/^(kg|кг)$/i.test(p.unit || '') ? 0 : 1)
+  const out = new Map<string, { id: number; name: string; unit: string; r: number }>()
+  for (const p of products) {
+    const cid = resolveProductMeta(p.name).canonicalId
+    const r = rank(p)
+    const cur = out.get(cid)
+    if (!cur || r < cur.r) out.set(cid, { id: p.id, name: p.name, unit: p.unit || 'kg', r })
+  }
+  return out as any
+}
+
+/**
+ * One button: stock against all open plans goes to Supply (chat + notification), and every raw material to
+ * order becomes a purchase draft on the Supply orders page (only supplier, price and time are left to fill).
+ */
 export async function notifySupply(date: string, user: string) {
-  const view = await loadPlanView(date)
-  if (!view.day) throw new PlanError('Bu sana uchun reja yuklanmagan', 404)
-  const short = view.shortages.filter((s) => s.shortageKg == null || s.shortageKg > 0)
-  if (!short.length) throw new PlanError("Omborda hamma xomashyo yetarli: Ta'minotga yuboriladigan narsa yo'q")
+  const day = await prisma.productionPlanDay.findUnique({ where: { planDate: date } })
+  if (!day) throw new PlanError('Bu sana uchun reja yuklanmagan', 404)
+  const today = tashkentDate()
+  const coverage = await loadCoverage(date > today ? today : date)
+  const short = coverage.rows.filter((r) => r.orderKg == null || r.orderKg > 0)
+  if (!short.length) throw new PlanError("Ombordagi xomashyo barcha rejalarga yetadi: Ta'minotga yuboriladigan narsa yo'q")
+
+  const products = await productsByCanonical()
+  const toDraft = short.filter((r) => r.orderKg != null && r.orderKg > 0)
+  const missing = toDraft.filter((r) => !products.has(r.canonicalId)).map((r) => r.material)
+  const period = coverage.planDates.length > 1 ? `${ddmm(coverage.planDates[0])}–${ddmm(coverage.planDates[coverage.planDates.length - 1])} (${coverage.planDates.length} kunlik reja)` : ddmm(coverage.planDates[0])
   const text = [
-    `⚠️ ISHLAB CHIQARISHDA XOMASHYO YETARLI EMAS — ${date} rejasi (${view.day.customer})`,
-    ...view.lines.map((l) => `• Bugun chiqarish kerak: ${l.product} — ${fmt(l.plannedQty)} ${l.unit}`),
+    `⚠️ ISHLAB CHIQARISHDA XOMASHYO YETARLI EMAS — ${period}`,
     '',
-    ...short.map((s) => `❗ ${s.material}: kerak ${fmt(s.needKg)} kg, omborda ${fmt(s.stockKg)} kg, yetishmaydi ${s.shortageKg == null ? "noma'lum (qoldiq kiritilmagan)" : fmt(s.shortageKg) + ' kg'}`),
+    ...short.map((r) =>
+      r.orderKg == null
+        ? `❗ ${r.material}: kerak ${fmt(r.totalNeedKg)} kg, ombor qoldig'i noma'lum`
+        : `❗ ${r.material}: omborda ${fmt(r.stockKg)} kg — ${fmt(r.coverDays)} kunlik rejaga yetadi; jami kerak ${fmt(r.totalNeedKg)} kg${r.incomingKg ? `, yo'lda ${fmt(r.incomingKg)} kg` : ''}; buyurtma kerak ${fmt(r.orderKg)} kg, ${ddmm(r.needDate)} gacha`
+    ),
     '',
+    toDraft.length ? `Zayavkalar Ta'minot «Buyurtmalar» sahifasiga tushdi: ta'minotchi, narx va vaqtni kiriting.` : '',
+    missing.length ? `Katalogda topilmadi (qo'lda buyurtma qiling): ${missing.join(', ')}` : '',
     `Yubordi: ${user}`,
-  ].join('\n')
-  const items: SupplyRequestItem[] = short.map((s) => ({
-    canonicalId: s.canonicalId,
-    material: s.material,
-    needKg: s.needKg,
-    stockKg: s.stockKg,
-    shortageKg: s.shortageKg,
+  ]
+    .filter((x, i, a) => x !== '' || a[i - 1] !== '')
+    .join('\n')
+
+  const items: SupplyRequestItem[] = short.map((r) => ({
+    canonicalId: r.canonicalId,
+    material: r.material,
+    needKg: r.totalNeedKg,
+    stockKg: r.stockKg,
+    shortageKg: r.orderKg,
     status: 'PENDING',
     coveredKg: null,
     note: null,
     updatedBy: null,
     updatedAt: null,
   }))
-  await prisma.$transaction([
-    prisma.productionPlanDay.update({
-      where: { planDate: date },
-      data: { supplyNotifiedAt: new Date(), supplyNotifiedBy: user, supplyShortages: short as unknown as Prisma.InputJsonValue },
-    }),
-    prisma.planSupplyRequest.create({ data: { dayId: view.day.id, sentBy: user, items: items as unknown as Prisma.InputJsonValue } }),
-    prisma.chatMessage.create({ data: { sender: 'TIZIM', text, groupId: 'qa_warehouse' } }),
-  ])
-  return { sent: short.length }
+
+  const drafts = await prisma.$transaction(async (tx) => {
+    await tx.productionPlanDay.update({
+      where: { id: day.id },
+      data: { supplyNotifiedAt: new Date(), supplyNotifiedBy: user, supplyShortages: items as unknown as Prisma.InputJsonValue },
+    })
+    await tx.planSupplyRequest.create({ data: { dayId: day.id, sentBy: user, items: items as unknown as Prisma.InputJsonValue } })
+    await tx.chatMessage.create({ data: { sender: 'TIZIM', text, groupId: 'qa_warehouse' } })
+    let n = 0
+    for (const r of toDraft) {
+      const p = products.get(r.canonicalId)
+      if (!p) continue
+      const detail = { stockKg: r.stockKg, incomingKg: r.incomingKg, needKg: r.totalNeedKg, coverDays: r.coverDays, planDates: coverage.planDates } as unknown as Prisma.InputJsonValue
+      const data = { quantity: r.orderKg!, needDate: r.needDate || coverage.planDates[0], detail, productId: p.id, productName: p.name, unit: p.unit }
+      // one open draft per raw material: a new send updates it instead of ordering twice
+      const open = await tx.purchaseDraft.findFirst({ where: { canonicalId: r.canonicalId, status: 'OPEN' } })
+      if (open) await tx.purchaseDraft.update({ where: { id: open.id }, data })
+      else await tx.purchaseDraft.create({ data: { ...data, canonicalId: r.canonicalId, createdBy: user } })
+      n++
+    }
+    return n
+  })
+  return { sent: short.length, drafts }
 }
 
 /** End of day: real output, raw used and the reason for any gap; brak = raw used − output. */

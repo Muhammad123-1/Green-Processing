@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
+import PlanDraftOrders from './PlanDraftOrders'
 import { createPortal } from 'react-dom'
 import {
   Plus,
@@ -183,6 +184,16 @@ export default function OrdersContent() {
       setLoading(false)
     }
   }
+
+  // a draft from the daily plan became an order: refresh the list below
+  useEffect(() => {
+    const onChange = () => {
+      refreshData()
+    }
+    window.addEventListener('gp:orders-changed', onChange)
+    return () => window.removeEventListener('gp:orders-changed', onChange)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function refreshData() {
     setRefreshing(true)
@@ -466,6 +477,7 @@ export default function OrdersContent() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto animate-enter">
+      <PlanDraftOrders />
       {/* Header Banner - Dual theme adaptive */}
       <div className="relative overflow-hidden bg-white dark:bg-dark-900 p-5 sm:p-6 rounded-3xl border border-slate-200 dark:border-dark-750 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div className="relative z-10">

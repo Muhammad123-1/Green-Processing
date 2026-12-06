@@ -397,3 +397,88 @@ export function closeLine(l: { plannedQty: number; actualQty: number; rawUsedQty
 export function overTake(rawUsed: number | null, plannedRaw: number | null): number | null {
   return rawUsed != null && rawUsed > 0 && plannedRaw != null && plannedRaw > 0 ? Math.round(((rawUsed - plannedRaw) / plannedRaw) * 1000) / 10 : null
 }
+
+export interface PlanDayNeeds {
+  date: string
+  lines: Array<{ product: string; needs: RawNeed[] | null }>
+}
+
+export interface CoverageRow {
+  canonicalId: string
+  material: string
+  stockKg: number | null
+  /** ordered and not yet received */
+  incomingKg: number
+  /** raw needed on each plan day (0 when that day does not need it) */
+  days: { date: string; needKg: number }[]
+  totalNeedKg: number
+  /** how many plan days the warehouse stock covers (fraction on the day it runs out); null = stock unknown */
+  coverDays: number | null
+  allCovered: boolean
+  /** first plan day the stock alone runs out */
+  firstShortDate: string | null
+  /** first plan day stock + incoming runs out: when the new delivery must be there */
+  needDate: string | null
+  /** to order: total need − stock − incoming (≥ 0); null when the stock is unknown */
+  orderKg: number | null
+  forProducts: string[]
+}
+
+const r1c = (n: number) => Math.round(n * 10) / 10
+
+/**
+ * Warehouse stock against all upcoming plan days together: how many days of plans it covers and how much
+ * must be ordered (net of what is already on the way). Unknown stock stays unknown.
+ */
+export function computeCoverage(days: PlanDayNeeds[], stock: Record<string, number | null>, incoming: Record<string, number>): CoverageRow[] {
+  const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date))
+  const rows = new Map<string, CoverageRow>()
+  sorted.forEach((d, i) => {
+    for (const l of d.lines) {
+      for (const n of l.needs || []) {
+        let row = rows.get(n.canonicalId)
+        if (!row) {
+          row = {
+            canonicalId: n.canonicalId,
+            material: n.material,
+            stockKg: stock[n.canonicalId] ?? null,
+            incomingKg: r1c(incoming[n.canonicalId] || 0),
+            days: sorted.map((x) => ({ date: x.date, needKg: 0 })),
+            totalNeedKg: 0,
+            coverDays: null,
+            allCovered: false,
+            firstShortDate: null,
+            needDate: null,
+            orderKg: null,
+            forProducts: [],
+          }
+          rows.set(n.canonicalId, row)
+        }
+        row.days[i].needKg = r1c(row.days[i].needKg + n.needKg)
+        row.totalNeedKg = r1c(row.totalNeedKg + n.needKg)
+        if (!row.forProducts.includes(l.product)) row.forProducts.push(l.product)
+      }
+    }
+  })
+  const runOut = (available: number, perDay: { date: string; needKg: number }[]) => {
+    let left = available
+    let covered = 0
+    for (const d of perDay) {
+      if (left + 1e-9 >= d.needKg) {
+        left -= d.needKg
+        covered += 1
+      } else return { covered: covered + (d.needKg > 0 ? Math.max(0, left) / d.needKg : 0), short: d.date }
+    }
+    return { covered, short: null as string | null }
+  }
+  for (const row of rows.values()) {
+    if (row.stockKg == null) continue
+    const s = runOut(Math.max(0, row.stockKg), row.days)
+    row.coverDays = Math.round(s.covered * 10) / 10
+    row.firstShortDate = s.short
+    row.allCovered = s.short == null
+    row.needDate = runOut(Math.max(0, row.stockKg) + row.incomingKg, row.days).short
+    row.orderKg = Math.max(0, r1c(row.totalNeedKg - Math.max(0, row.stockKg) - row.incomingKg))
+  }
+  return [...rows.values()].sort((a, b) => (b.orderKg ?? -1) - (a.orderKg ?? -1) || a.material.localeCompare(b.material))
+}

@@ -315,6 +315,26 @@ export async function GET(req: NextRequest) {
       const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10)
       // "omborda yetarli emas" goes to Supply only (not the director)
       if (role === 'SUPPLY') {
+        const drafts = await prisma.purchaseDraft.findMany({ where: { status: 'OPEN' }, orderBy: { needDate: 'asc' }, take: 20 })
+        if (drafts.length) {
+          const first = drafts[0]
+          notifications.push({
+            id: `plan-drafts-${drafts.map((d) => `${d.id}:${d.updatedAt.getTime()}`).join(',')}`,
+            type: 'CRITICAL_REPORT',
+            priority: 'high',
+            title: `Rejadan ${drafts.length} ta xarid zayavkasi`,
+            titleRu: `${drafts.length} заявок на закупку по плану`,
+            message: `${drafts.map((d) => `${d.productName} ${Math.round(d.quantity * 10) / 10} ${d.unit}`).join('; ')}. Eng yaqini ${first.needDate} gacha kerak: ta'minotchi, narx va vaqtni kiriting.`,
+            messageRu: `${drafts.map((d) => `${d.productName} ${Math.round(d.quantity * 10) / 10} ${d.unit}`).join('; ')}. Укажите поставщика, цену и время.`,
+            source: 'Kunlik reja',
+            sourceCategory: 'warehouse',
+            link: '/orders',
+            actionLabel: 'Buyurtma berish',
+            actionLabelRu: 'Заказать',
+            createdAt: drafts.reduce((m, d) => (d.updatedAt > m ? d.updatedAt : m), drafts[0].updatedAt).toISOString(),
+            icon: 'package',
+          })
+        }
         const since = new Date(Date.now() - 36 * 3600 * 1000)
         const days = await prisma.productionPlanDay.findMany({ where: { supplyNotifiedAt: { gte: since } }, orderBy: { supplyNotifiedAt: 'desc' }, take: 3 })
         for (const d of days) {

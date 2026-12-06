@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { closeLine, computeShortages, lastDayYieldBases, needsReason, overTake, packHeader, parsePlanWorkbook, parseRuDate, planGroupOf, rawNeedsFor } from '../src/lib/dailyPlan'
+import { closeLine, computeCoverage, computeShortages, lastDayYieldBases, needsReason, overTake, packHeader, parsePlanWorkbook, parseRuDate, planGroupOf, rawNeedsFor } from '../src/lib/dailyPlan'
 
 function sheet(name: string, rows: unknown[][]) {
   return {
@@ -173,4 +173,31 @@ test('end of day: reason rule and production brak', () => {
   assert.equal(c.actualYieldPercent, 70.3)
   assert.equal(overTake(1700, 1780), -4.5)
   assert.equal(overTake(null, 1780), null)
+})
+
+test('coverage: stock against several plan days, net of what is on the way', () => {
+  const need = (kg: number) => [{ material: 'Томаты', canonicalId: 'prod_tomato', needKg: kg }]
+  const rows = computeCoverage(
+    [
+      { date: '2026-12-10', lines: [{ product: 'ТОМАТЫ', needs: need(1000) }] },
+      { date: '2026-12-09', lines: [{ product: 'ТОМАТЫ', needs: need(1000) }, { product: 'Коул', needs: [{ material: 'Капуста', canonicalId: 'prod_cabbage_white', needKg: 50 }] }] },
+      { date: '2026-12-11', lines: [{ product: 'ЛУК', needs: null }] },
+    ],
+    { prod_tomato: 1500, prod_cabbage_white: null },
+    { prod_tomato: 200 }
+  )
+  const tom = rows.find((r) => r.canonicalId === 'prod_tomato')!
+  assert.deepEqual(tom.days.map((d) => [d.date, d.needKg]), [['2026-12-09', 1000], ['2026-12-10', 1000], ['2026-12-11', 0]])
+  assert.equal(tom.totalNeedKg, 2000)
+  assert.equal(tom.coverDays, 1.5) // 1500 kg: the 9th fully, half of the 10th
+  assert.equal(tom.firstShortDate, '2026-12-10')
+  assert.equal(tom.needDate, '2026-12-10') // 1500 + 200 still short on the 10th
+  assert.equal(tom.orderKg, 300)
+  const cab = rows.find((r) => r.canonicalId === 'prod_cabbage_white')!
+  assert.equal(cab.coverDays, null)
+  assert.equal(cab.orderKg, null)
+  const enough = computeCoverage([{ date: '2026-12-09', lines: [{ product: 'ТОМАТЫ', needs: need(100) }] }], { prod_tomato: 500 }, {})[0]
+  assert.equal(enough.allCovered, true)
+  assert.equal(enough.coverDays, 1)
+  assert.equal(enough.orderKg, 0)
 })

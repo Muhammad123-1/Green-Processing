@@ -115,36 +115,57 @@ function PlanTable({ lines }: { lines: any[] }) {
   )
 }
 
-function Shortages({ rows }: { rows: any[] }) {
-  if (!rows.length) return <p className="text-sm text-slate-500">Xomashyo talabini hisoblab bo'lmadi (chiqish normasi yo'q).</p>
+/** Warehouse stock against all upcoming plans: per day need, how many days it covers, what to order. */
+function Coverage({ coverage }: { coverage: { planDates: string[]; rows: any[] } }) {
+  if (!coverage?.rows?.length) return <p className="text-sm text-slate-500">Ochiq reja yo'q yoki xomashyo talabini hisoblab bo'lmadi (foiz yo'q).</p>
+  const dates: string[] = coverage.planDates
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs uppercase text-slate-500">
             <th className="py-2 pr-3">Xomashyo</th>
-            <th className="py-2 pr-3 text-right">Kerak</th>
             <th className="py-2 pr-3 text-right">Omborda</th>
-            <th className="py-2 pr-3 text-right">Holat</th>
+            <th className="py-2 pr-3 text-right">Yo'lda</th>
+            {dates.map((d) => (
+              <th key={d} className="py-2 pr-3 text-right">
+                {ddmm(d)}
+              </th>
+            ))}
+            <th className="py-2 pr-3 text-right">Jami kerak</th>
+            <th className="py-2 pr-3 text-right">Necha kunga yetadi</th>
+            <th className="py-2 pr-3 text-right">Buyurtma kerak</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {coverage.rows.map((r) => (
             <tr key={r.canonicalId} className="border-t border-slate-100 dark:border-dark-800">
               <td className="py-2 pr-3 font-medium text-slate-900 dark:text-white">
                 {name(r.material)}
                 <div className="text-xs text-slate-400">{r.forProducts.map(name).join(', ')} uchun</div>
               </td>
-              <td className="py-2 pr-3 text-right">{q(r.needKg)}</td>
               <td className="py-2 pr-3 text-right">{q(r.stockKg)}</td>
+              <td className="py-2 pr-3 text-right text-slate-500">{r.incomingKg ? q(r.incomingKg) : '—'}</td>
+              {r.days.map((d: any) => (
+                <td key={d.date} className={`py-2 pr-3 text-right ${r.firstShortDate && d.date >= r.firstShortDate && d.needKg > 0 ? 'font-semibold text-red-600' : 'text-slate-600 dark:text-slate-300'}`}>
+                  {d.needKg ? q(d.needKg) : '—'}
+                </td>
+              ))}
+              <td className="py-2 pr-3 text-right font-semibold">{q(r.totalNeedKg)}</td>
               <td className="py-2 pr-3 text-right">
-                {r.shortageKg == null ? (
+                {r.coverDays == null ? (
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-dark-800 dark:text-slate-300">qoldiq noma'lum</span>
-                ) : r.shortageKg > 0 ? (
-                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">omborda yetarli emas: −{q(r.shortageKg)}</span>
+                ) : r.allCovered ? (
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">hammasiga yetadi</span>
                 ) : (
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">yetarli</span>
+                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                    {r.coverDays} kun · {ddmm(r.firstShortDate)} dan yetmaydi
+                  </span>
                 )}
+              </td>
+              <td className="py-2 pr-3 text-right">
+                {r.orderKg == null ? '—' : r.orderKg > 0 ? <b className="text-red-600">{q(r.orderKg)}</b> : <span className="text-emerald-600">0</span>}
+                {r.draft && <div className="text-[11px] text-blue-600">zayavka: {q(r.draft.quantity)}</div>}
               </td>
             </tr>
           ))}
@@ -219,6 +240,7 @@ export default function DailyPlanBoard() {
   const [showPlan, setShowPlan] = useState(false)
   const [closing, setClosing] = useState(false)
   const [showRequests, setShowRequests] = useState(false)
+  const [pending, setPending] = useState<{ file: File; preview: any; planDate: string } | null>(null)
   const [form, setForm] = useState<Record<number, { actualQty: string; rawUsedQty: string; reason: string }>>({})
   const [note, setNote] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
@@ -244,23 +266,44 @@ export default function DailyPlanBoard() {
     load()
   }, [load])
 
+  // step 1: read the file; the plan date defaults to the shipment date written in it (plans can be days ahead)
   const upload = async (file: File) => {
     setBusy(true)
     try {
       const fd = new FormData()
       fd.append('file', file)
-      fd.append('planDate', date)
+      fd.append('preview', '1')
       const res = await fetch('/api/production/daily-plan', { method: 'POST', body: fd })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error)
-      toast.success(`Reja yuklandi: ${j.lines} ta mahsulot, ${j.restaurants} ta restoran${j.replaced ? ' (oldingi reja almashtirildi)' : ''}`)
-      await load(j.planDate)
-      setShowPlan(true) // the window with today's plan opens right after the import
+      setPending({ file, preview: j, planDate: j.planDate })
     } catch (e: any) {
       toast.error(e.message || 'Import xatosi')
     } finally {
       setBusy(false)
       if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  // step 2: save for the chosen date
+  const confirmImport = async () => {
+    if (!pending) return
+    setBusy(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', pending.file)
+      fd.append('planDate', pending.planDate)
+      const res = await fetch('/api/production/daily-plan', { method: 'POST', body: fd })
+      const j = await res.json()
+      if (!res.ok) throw new Error(j.error)
+      toast.success(`${dmy(j.planDate)} rejasi yuklandi: ${j.lines} ta mahsulot, ${j.restaurants} ta restoran${j.replaced ? ' (oldingi reja almashtirildi)' : ''}`)
+      setPending(null)
+      await load(j.planDate)
+      setShowPlan(true) // the plan window opens right after the import
+    } catch (e: any) {
+      toast.error(e.message || 'Import xatosi')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -270,7 +313,7 @@ export default function DailyPlanBoard() {
       const res = await fetch('/api/production/daily-plan', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, ...body }) })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error)
-      toast.success(ok)
+      toast.success(typeof j.drafts === 'number' && j.drafts > 0 ? `${ok}: ${j.drafts} ta zayavka Ta'minot buyurtmalariga tushdi` : ok)
       await load(date, true)
       return true
     } catch (e: any) {
@@ -297,8 +340,9 @@ export default function DailyPlanBoard() {
 
   const day = data?.day
   const lines: any[] = data?.lines || []
-  const shortages: any[] = data?.shortages || []
-  const short = shortages.filter((s) => s.shortageKg == null || s.shortageKg > 0)
+  const coverage = data?.coverage || { planDates: [], rows: [] }
+  const short: any[] = coverage.rows.filter((r: any) => r.orderKg == null || r.orderKg > 0)
+  const toOrder = coverage.rows.filter((r: any) => r.orderKg > 0)
   const requests: any[] = data?.requests || []
   const reqStats = requests.flatMap((r) => r.items).reduce(
     (a: { pending: number; partial: number; covered: number }, i: any) => ({
@@ -322,7 +366,7 @@ export default function DailyPlanBoard() {
             <CalendarDays size={16} />
             <input type="date" value={date} onChange={(e) => load(e.target.value)} className={`${input} w-auto`} />
           </label>
-          {canManage && !closed && (
+          {canManage && (
             <>
               <input ref={fileRef} type="file" accept=".xlsx" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
               <button disabled={busy} onClick={() => fileRef.current?.click()} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
@@ -332,6 +376,21 @@ export default function DailyPlanBoard() {
           )}
         </div>
       </div>
+
+      {coverage.planDates.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold uppercase text-slate-400">Ochiq rejalar:</span>
+          {coverage.planDates.map((d: string) => (
+            <button
+              key={d}
+              onClick={() => load(d)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${d === date ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-dark-900 dark:text-slate-300 dark:hover:bg-dark-800'}`}
+            >
+              {dmy(d)}
+            </button>
+          ))}
+        </div>
+      )}
 
       {loading ? (
         <div className={`${card} flex items-center gap-2 text-slate-500`}>
@@ -355,7 +414,7 @@ export default function DailyPlanBoard() {
             </div>
             <button type="button" onClick={() => setShowRequests(true)} className={`${card} text-left transition hover:border-blue-300 hover:shadow-md dark:hover:border-blue-700`}>
               <div className="text-xs text-slate-500">Yetishmaydigan xomashyo</div>
-              <div className={`text-2xl font-bold ${short.length ? 'text-red-600' : 'text-emerald-600'}`}>{short.length}</div>
+              <div className={`text-2xl font-bold ${toOrder.length ? 'text-red-600' : 'text-emerald-600'}`}>{toOrder.length}</div>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                 {requests.length === 0 ? (
                   <span className="text-slate-400">Ta'minotga yuborilmagan</span>
@@ -451,14 +510,16 @@ export default function DailyPlanBoard() {
 
           <div className={card}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold text-slate-900 dark:text-white">Xomashyo: kerak va omborda</h2>
-              {canManage && !closed && short.length > 0 && (
+              <h2 className="font-bold text-slate-900 dark:text-white">
+                Ombor qoldig'i va rejalar{coverage.planDates.length > 1 ? ` (${coverage.planDates.length} kunlik)` : ''}
+              </h2>
+              {canManage && short.length > 0 && (
                 <button disabled={busy} onClick={() => patch({ action: 'notify' }, "Ta'minotga yuborildi")} className="flex items-center gap-2 rounded-xl bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
                   <Send size={15} /> Ta'minotga yuborish
                 </button>
               )}
             </div>
-            <Shortages rows={shortages} />
+            <Coverage coverage={coverage} />
           </div>
         </>
       )}
@@ -504,19 +565,19 @@ export default function DailyPlanBoard() {
       </div>
 
       {showPlan && day && (
-        <Modal title={`Bugungi reja — ${dmy(day.planDate)}`} onClose={() => setShowPlan(false)} wide>
+        <Modal title={`${day.planDate === data?.today ? 'Bugungi reja' : 'Reja'} — ${dmy(day.planDate)}`} onClose={() => setShowPlan(false)} wide>
           <p className="text-sm text-slate-500">
             {day.customer} zayavkasi · jo'natish {dmy(day.shipDate)} · {day.sourceFile}
           </p>
           <PlanTable lines={lines} />
-          <h4 className="pt-2 font-semibold text-slate-900 dark:text-white">Xomashyo omborda</h4>
+          <h4 className="pt-2 font-semibold text-slate-900 dark:text-white">Ombor qoldig'i va barcha ochiq rejalar</h4>
           {short.length > 0 && (
             <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" /> Omborda yetarli emas: {short.map((s) => name(s.material)).join(', ')}
             </div>
           )}
-          <Shortages rows={shortages} />
-          {canManage && !closed && short.length > 0 && (
+          <Coverage coverage={coverage} />
+          {canManage && short.length > 0 && (
             <button
               disabled={busy}
               onClick={async () => (await patch({ action: 'notify' }, "Ta'minotga yuborildi")) && setShowPlan(false)}
@@ -525,11 +586,52 @@ export default function DailyPlanBoard() {
               <Send size={16} /> Ta'minotga yuborish
             </button>
           )}
-          {short.length === 0 && shortages.length > 0 && (
+          {short.length === 0 && coverage.rows.length > 0 && (
             <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
-              <CheckCircle2 size={16} /> Omborda hamma xomashyo yetarli
+              <CheckCircle2 size={16} /> Ombordagi xomashyo barcha ochiq rejalarga yetadi
             </div>
           )}
+        </Modal>
+      )}
+
+      {pending && (
+        <Modal title="Zayavkani import qilish" onClose={() => setPending(null)} wide>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl bg-slate-50 p-3 text-sm dark:bg-dark-850">
+              <div className="text-xs text-slate-500">Fayl</div>
+              <div className="font-semibold">{pending.file.name}</div>
+              <div className="text-xs text-slate-500">
+                {pending.preview.customer} · {pending.preview.restaurants} ta restoran · jo'natish {dmy(pending.preview.shipDate) || '—'}
+              </div>
+            </div>
+            <label className="text-xs text-slate-500">
+              Qaysi kunning rejasi
+              <input type="date" value={pending.planDate} onChange={(e) => setPending({ ...pending, planDate: e.target.value })} className={input} />
+              <span className="mt-1 block">Fayldagi jo'natish sanasi avtomatik qo'yildi; kerak bo'lsa o'zgartiring.</span>
+            </label>
+          </div>
+          <table className="w-full text-sm">
+            <tbody>
+              {pending.preview.lines.map((l: any) => (
+                <tr key={l.product} className="border-t border-slate-100 dark:border-dark-800">
+                  <td className="py-1.5">{name(l.product)}</td>
+                  <td className="py-1.5 text-right font-semibold">{q(l.plannedQty, l.unit)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {coverage.planDates.includes(pending.planDate) && (
+            <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+              <AlertTriangle size={16} /> {dmy(pending.planDate)} uchun reja bor: yangi fayl uni almashtiradi.
+            </div>
+          )}
+          <button
+            disabled={busy || !pending.planDate}
+            onClick={confirmImport}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />} {dmy(pending.planDate)} rejasi sifatida saqlash
+          </button>
         </Modal>
       )}
 

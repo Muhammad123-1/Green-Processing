@@ -2,7 +2,8 @@
  * Daily production plan (customer request file -> plan -> raw material check -> end of day).
  *   GET   ?date=YYYY-MM-DD                 the day's plan, raw material needs vs stock, shortages
  *   GET   ?history=1&from=&to=             plan vs actual per day (analytics)
- *   POST  multipart { file, planDate? }    import the request file (production)
+ *   POST  multipart { file, planDate?, preview? }  import the request file (production); preview=1 only reads it
+ *         (plan date defaults to the shipment date in the file: plans can be entered days ahead)
  *   PATCH { date, action: 'notify' }       send the shortage list to Supply
  *   PATCH { date, action: 'close', lines: [{ id, actualQty, rawUsedQty?, reason? }], note? }
  *   PATCH { date, action: 'shortage-status', requestId, canonicalId, status: PENDING|PARTIAL|COVERED, coveredKg?, note? }  production
@@ -64,8 +65,8 @@ export async function POST(request: NextRequest) {
     const file = form.get('file')
     if (!(file instanceof File)) throw new PlanError('Fayl tanlanmagan')
     if (!/\.xlsx$/i.test(file.name)) throw new PlanError('Faqat .xlsx fayl')
-    const result = await importPlanFile({ data: await file.arrayBuffer(), fileName: file.name, planDate: String(form.get('planDate') || '') || null, user: session.name || 'user' })
-    return NextResponse.json(result, { status: 201 })
+    const result = await importPlanFile({ data: await file.arrayBuffer(), fileName: file.name, planDate: String(form.get('planDate') || '') || null, user: session.name || 'user', preview: form.get('preview') === '1' })
+    return NextResponse.json(result, { status: result.preview ? 200 : 201 })
   } catch (e) {
     return fail(e, 'daily-plan POST')
   }
