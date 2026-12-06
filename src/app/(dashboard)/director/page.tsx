@@ -83,7 +83,6 @@ import ExecutiveSummaryReportModal from '@/components/director/ExecutiveSummaryR
 import IncomingMaterialsAnalysis from '@/components/director/executive/IncomingMaterialsAnalysis'
 import ConsumptionMaterialsAnalysis from '@/components/director/executive/ConsumptionMaterialsAnalysis'
 import DefectMaterialsAnalysis from '@/components/director/executive/DefectMaterialsAnalysis'
-import StaffDirectory from '@/components/director/StaffDirectory'
 import ProductBalanceTable, { ProductBalanceItem } from '@/components/director/executive/ProductBalanceTable'
 import ProductLossDrawer from '@/components/director/executive/ProductLossDrawer'
 import CustomDropdown from '@/components/ui/CustomDropdown'
@@ -2249,9 +2248,6 @@ export default function DirectorPage() {
             {formatDual("Xodimlar faoliyati", "Деятельность отделов", "Department activities")}
           </h4>
         </div>
-
-        {/* CARD 5: XODIMLAR RO'YXATI (oylik, telefon, oylik kuni, ish staji) — faqat Direktor va HR */}
-        <StaffDirectory lang={directorLang} />
       </div>
 
       {/* ========================================================================= */}

@@ -25,6 +25,7 @@ import {
 import { translateProductName } from '@/lib/directorLocalization'
 import { matchesMultilingualSearch, resolveLocalizedProductName } from '@/lib/productI18n'
 import { formatDailyConsumption, summarizeWarehouseTotals } from '@/lib/warehouseStockMetrics'
+import { ScrollSentinel, useVisibleCount } from '@/components/common/InfiniteScroll'
 
 export interface ProductBalanceItem {
   productName: string
@@ -175,6 +176,8 @@ export default function ProductBalanceTable({
       return matchSearch && matchStatus && matchUnit
     })
   }, [products, search, statusFilter, unitFilter])
+  // 25 rows at a time; the next 25 load when the end of the list is reached
+  const scroll = useVisibleCount(`${search}|${statusFilter}|${unitFilter}|${sortKey}|${sortOrder}`, filteredProducts.length)
 
   const sorted = useMemo(() => {
     return [...filteredProducts].sort((a, b) => {
@@ -280,11 +283,8 @@ export default function ProductBalanceTable({
           </span>
         )
       default:
-        return (
-          <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-dark-800 dark:text-slate-400 border border-slate-200 dark:border-dark-700">
-            {lang === 'ru' ? 'Мало данных' : lang === 'en' ? 'Unknown' : "Ma'lumot yetarli emas"}
-          </span>
-        )
+        // unknown stock: no "insufficient data" label, the numbers (kirim, chiqim, ≈ qoldiq) are shown as they are
+        return null
     }
   }
 
@@ -527,7 +527,7 @@ export default function ProductBalanceTable({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 divide-x divide-y divide-slate-100 dark:divide-dark-800">
-            {sorted.map((item) => (
+            {sorted.slice(0, scroll.visible).map((item) => (
               <button
                 key={item.productName}
                 onClick={() => setSelectedCardProduct(item)}
@@ -550,6 +550,7 @@ export default function ProductBalanceTable({
             ))}
           </div>
 
+          <ScrollSentinel hasMore={scroll.hasMore} onMore={scroll.more} shown={Math.min(scroll.visible, sorted.length)} total={sorted.length} label={lang === 'ru' ? 'Всего позиций' : 'Jami mahsulot'} />
           {!sorted.length && (
             <div className="p-12 text-center text-sm text-slate-400">
               {lang === 'ru' ? 'Позиции не найдены.' : 'Mahsulotlar topilmadi.'}
@@ -841,7 +842,7 @@ export default function ProductBalanceTable({
                     </td>
                   </tr>
                 ) : (
-                  sorted.map((item, idx) => {
+                  sorted.slice(0, scroll.visible).map((item, idx) => {
                     const yieldVal = item.productionYieldPercent ?? item.yieldPercent
                     return (
                       <tr
@@ -950,6 +951,7 @@ export default function ProductBalanceTable({
                 )}
               </tbody>
             </table>
+            <ScrollSentinel hasMore={scroll.hasMore} onMore={scroll.more} shown={Math.min(scroll.visible, sorted.length)} total={sorted.length} label={lang === 'ru' ? 'Всего позиций' : 'Jami mahsulot'} />
           </div>
         </div>
       )}

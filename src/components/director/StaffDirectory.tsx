@@ -1,14 +1,14 @@
 'use client'
 
 /**
- * Director panel: staff directory with phone, salary, pay day and hire date / tenure.
+ * Staff directory page (/director/staff) with phone, salary, pay day and hire date / tenure.
  * Only HR and the director receive this data (/api/hr answers 403 to everyone else, including the
  * administrator); when the API refuses, the card is not rendered at all.
  */
 import React, { useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Briefcase, Phone, Search, UserRound, Users, X } from 'lucide-react'
+import { Briefcase, Phone, Search, Users } from 'lucide-react'
 import { tenureBetween } from '@/lib/staffAccess'
+import { ScrollSentinel, useVisibleCount } from '@/components/common/InfiniteScroll'
 
 interface StaffRow {
   id: number
@@ -31,12 +31,9 @@ export default function StaffDirectory({ lang = 'uz' }: { lang?: string }) {
   const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
   const [rows, setRows] = useState<StaffRow[] | null>(null)
   const [allowed, setAllowed] = useState(true)
-  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
-    setMounted(true)
     let cancelled = false
     fetch('/api/hr', { cache: 'no-store' })
       .then(async (res) => {
@@ -52,13 +49,6 @@ export default function StaffDirectory({ lang = 'uz' }: { lang?: string }) {
     }
   }, [])
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
-
   const today = todayTashkent()
   const active = useMemo(() => (rows || []).filter((r) => r.isActive !== false && r.status !== 'TERMINATED'), [rows])
   const payroll = useMemo(() => active.reduce((n, r) => n + (Number(r.baseSalary) || 0), 0), [active])
@@ -67,7 +57,9 @@ export default function StaffDirectory({ lang = 'uz' }: { lang?: string }) {
     return (rows || []).filter((r) => !q || `${r.firstName} ${r.lastName} ${r.position} ${r.phone || ''} ${r.department || ''}`.toLowerCase().includes(q))
   }, [rows, query])
 
-  if (!allowed) return null
+  const scroll = useVisibleCount(query, filtered.length)
+
+  if (!allowed) return <div className="p-8 text-center text-slate-500">{t('Bu bo‘lim faqat Direktor va HR uchun', 'Раздел только для директора и HR', 'Director and HR only')}</div>
 
   const tenure = (hire: string) => {
     const x = tenureBetween(String(hire).slice(0, 10), today)
@@ -77,31 +69,8 @@ export default function StaffDirectory({ lang = 'uz' }: { lang?: string }) {
   }
 
   return (
-    <>
-      <div
-        onClick={() => setOpen(true)}
-        className="group relative overflow-hidden bg-white dark:bg-dark-900 p-5 rounded-3xl border border-slate-200 dark:border-dark-750 hover:border-emerald-500 shadow-sm hover:shadow-xl transition-all cursor-pointer flex flex-col justify-between"
-      >
-        <div className="flex items-center justify-between mb-3">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-            <UserRound size={24} />
-          </div>
-          <span className="flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-1 transition-transform">
-            {t("Ko'rish", 'Открыть', 'Open')} &rarr;
-          </span>
-        </div>
-        <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1">{t('Xodimlar ro‘yxati', 'Список сотрудников', 'Staff directory')}</h4>
-        <p className="text-xs text-slate-500 mt-1">
-          {rows ? `${active.length} ${t('ta xodim', 'сотр.', 'staff')} · ${payroll.toLocaleString('uz-UZ')} UZS` : t('Yuklanmoqda…', 'Загрузка…', 'Loading…')}
-        </p>
-      </div>
-
-      {mounted &&
-        open &&
-        createPortal(
-          <div onClick={() => setOpen(false)} className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-6xl max-h-[90vh] flex flex-col bg-white dark:bg-dark-900 rounded-3xl border border-slate-200 dark:border-dark-750 shadow-2xl overflow-hidden">
-              <div className="flex items-center justify-between gap-3 p-5 border-b border-slate-100 dark:border-dark-800">
+    <div className="flex flex-col bg-white dark:bg-dark-900 rounded-3xl border border-slate-200 dark:border-dark-750 shadow-sm overflow-hidden">
+      <div className="flex items-center justify-between gap-3 p-5 border-b border-slate-100 dark:border-dark-800">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
                     <Users size={20} />
@@ -114,9 +83,6 @@ export default function StaffDirectory({ lang = 'uz' }: { lang?: string }) {
                     </p>
                   </div>
                 </div>
-                <button onClick={() => setOpen(false)} aria-label="close" className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer">
-                  <X size={18} />
-                </button>
               </div>
               <div className="p-4 border-b border-slate-100 dark:border-dark-800">
                 <div className="relative max-w-sm">
@@ -143,7 +109,7 @@ export default function StaffDirectory({ lang = 'uz' }: { lang?: string }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((r) => (
+                    {filtered.slice(0, scroll.visible).map((r) => (
                       <tr key={r.id} className="border-t border-slate-100 dark:border-dark-800 hover:bg-slate-50/70 dark:hover:bg-dark-850">
                         <td className="p-3 font-semibold text-slate-900 dark:text-white">{r.firstName} {r.lastName}</td>
                         <td className="p-3 text-slate-600 dark:text-slate-300">
@@ -165,11 +131,8 @@ export default function StaffDirectory({ lang = 'uz' }: { lang?: string }) {
                     )}
                   </tbody>
                 </table>
+                <ScrollSentinel hasMore={scroll.hasMore} onMore={scroll.more} />
               </div>
-            </div>
-          </div>,
-          document.body
-        )}
-    </>
+    </div>
   )
 }

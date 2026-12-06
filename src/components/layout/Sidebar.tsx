@@ -118,6 +118,7 @@ const navSections = [
     items: [
       { key: 'accounting', href: '/accounting', icon: DollarSign, roles: ['ADMIN', 'DIRECTOR', 'ACCOUNTING'] },
       { key: 'hr', href: '/hr', icon: Briefcase, roles: ['DIRECTOR', 'HR'] },
+      { key: 'staff', href: '/director/staff', icon: Users, roles: ['DIRECTOR', 'HR'] },
       { key: 'firstAid', href: '/first-aid', icon: HeartPulse, roles: ['ADMIN', 'HR'] },
       { key: 'medosmotr', href: '/medosmotr', icon: Activity, roles: ['ADMIN', 'DIRECTOR', 'HR', 'QUALITY_CONTROL'] },
       { key: 'driversMedical', href: '/drivers-medical', icon: Truck, roles: ['ADMIN', 'LOGISTICS', 'HR'] },

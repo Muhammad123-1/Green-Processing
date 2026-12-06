@@ -25,6 +25,7 @@ import {
   ProductMeta,
   ProductCategory,
 } from '@/lib/productTaxonomy'
+import { ScrollSentinel } from '@/components/common/InfiniteScroll'
 
 export interface ConsumptionItem {
   id: string
@@ -86,13 +87,14 @@ export default function ConsumptionMaterialsAnalysis({
   const [selectedItem, setSelectedItem] = useState<ConsumptionItem | null>(null)
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState<number>(1)
-  const pageSize = 20
+  const pageSize = 25 // rows are loaded 25 at a time while scrolling
 
   // Totals + product list, then one page of the selected product's rows, from the server
   // (/api/director/consumption). The full row list is not sent to the browser.
   const [summary, setSummary] = useState<ConsumptionSummaryResponse | null>(null)
   const [summaryError, setSummaryError] = useState<string | null>(null)
   const [pageData, setPageData] = useState<ConsumptionPageResponse | null>(null)
+  const [loadedRecords, setLoadedRecords] = useState<ConsumptionItem[]>([])
   const [pageLoading, setPageLoading] = useState(false)
   const [debouncedSearch, setDebouncedSearch] = useState('')
 
@@ -120,6 +122,7 @@ export default function ConsumptionMaterialsAnalysis({
   useEffect(() => {
     if (!selectedCanonicalId) {
       setPageData(null)
+      setLoadedRecords([])
       return
     }
     const controller = new AbortController()
@@ -136,6 +139,8 @@ export default function ConsumptionMaterialsAnalysis({
         const json = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(json.error || 'Xatolik')
         setPageData(json.page || null)
+        const got: ConsumptionItem[] = json.page?.records || []
+        setLoadedRecords((prev) => (page <= 1 ? got : [...prev, ...got.filter((r) => !prev.some((p) => p.id === r.id))]))
         setPageLoading(false)
       })
       .catch((e) => {
@@ -204,7 +209,7 @@ export default function ConsumptionMaterialsAnalysis({
     return allProductsSummary.find((p) => p.canonicalId === selectedCanonicalId) || null
   }, [allProductsSummary, selectedCanonicalId])
 
-  const paginatedRecords: ConsumptionItem[] = pageData?.records || []
+  const paginatedRecords: ConsumptionItem[] = loadedRecords
   const filteredTotal = pageData?.total ?? 0
   const totalPages = pageData?.totalPages ?? 1
 
@@ -607,32 +612,7 @@ export default function ConsumptionMaterialsAnalysis({
               </div>
             )}
 
-            <div className="p-3.5 border-t border-slate-100 dark:border-dark-800 flex items-center justify-between text-xs text-slate-500">
-              <span>
-                {lang === 'ru' ? 'Всего:' : 'Jami:'}{' '}
-                <b className="text-slate-900 dark:text-white font-mono">{filteredTotal}</b>{' '}
-                {lang === 'ru' ? 'записей' : 'ta yozuv'}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-dark-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-dark-800"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                <span className="px-2 font-mono font-bold text-slate-700 dark:text-slate-300">
-                  {page} / {totalPages}
-                </span>
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-dark-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-dark-800"
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            </div>
+            <ScrollSentinel hasMore={!!pageData && page < totalPages} loading={pageLoading} onMore={() => setPage((p) => p + 1)} shown={paginatedRecords.length} total={filteredTotal} label={lang === 'ru' ? 'Всего записей' : 'Jami yozuv'} />
           </div>
         </div>
       )}

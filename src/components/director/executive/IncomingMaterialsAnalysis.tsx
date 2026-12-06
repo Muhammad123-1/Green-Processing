@@ -31,6 +31,7 @@ import {
   ProductMeta,
   ProductCategory,
 } from '@/lib/productTaxonomy'
+import { ScrollSentinel } from '@/components/common/InfiniteScroll'
 
 export interface IncomingItem {
   id: string
@@ -180,7 +181,7 @@ export default function IncomingMaterialsAnalysis({
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc') // Default descending (kattadan kichikka)
   const [mounted, setMounted] = useState(false)
   const [page, setPage] = useState<number>(1)
-  const pageSize = 20
+  const pageSize = 25 // rows are loaded 25 at a time while scrolling; `page` counts the loaded chunks
 
   useEffect(() => {
     setMounted(true)
@@ -487,8 +488,7 @@ export default function IncomingMaterialsAnalysis({
 
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize))
   const paginatedRecords = useMemo(() => {
-    const start = (page - 1) * pageSize
-    return filteredRecords.slice(start, start + pageSize)
+    return filteredRecords.slice(0, page * pageSize)
   }, [filteredRecords, page])
 
   const formatQty = (val: number, unit = 'kg') => {
@@ -923,33 +923,7 @@ export default function IncomingMaterialsAnalysis({
               </div>
             )}
 
-            {/* Table pagination */}
-            <div className="p-3.5 border-t border-slate-100 dark:border-dark-800 flex items-center justify-between text-xs text-slate-500">
-              <span>
-                {lang === 'ru' ? 'Всего:' : 'Jami:'}{' '}
-                <b className="text-slate-900 dark:text-white font-mono">{filteredRecords.length}</b>{' '}
-                {lang === 'ru' ? 'партий' : 'ta partiya'}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-dark-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-dark-800"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                <span className="px-2 font-mono font-bold text-slate-700 dark:text-slate-300">
-                  {page} / {totalPages}
-                </span>
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-dark-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-dark-800"
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            </div>
+            <ScrollSentinel hasMore={page < totalPages} onMore={() => setPage((p) => Math.min(totalPages, p + 1))} shown={paginatedRecords.length} total={filteredRecords.length} label={lang === 'ru' ? 'Всего партий' : 'Jami partiya'} />
           </div>
         </div>
       )}

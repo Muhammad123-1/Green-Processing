@@ -29,6 +29,7 @@ import {
   DefectLevel3Act,
 } from '@/lib/defectAnalyticsService'
 import { matchesMultilingualSearch } from '@/lib/productI18n'
+import { ScrollSentinel, useVisibleCount } from '@/components/common/InfiniteScroll'
 
 export interface DefectItem {
   id: string
@@ -108,6 +109,10 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
       return true
     })
   }, [products, unitFilter, search])
+  // 25 rows at a time; the next 25 load when the end of the list is reached
+  const prodScroll = useVisibleCount(`${unitFilter}|${search}`, filteredProducts.length)
+  const batchScroll = useVisibleCount(selectedProduct?.canonicalId, selectedProduct?.batches.length ?? 0)
+  const actScroll = useVisibleCount(selectedBatch?.batchKey, selectedBatch?.acts.length ?? 0)
 
   const productChartData = useMemo(() => {
     return filteredProducts
@@ -345,7 +350,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                       </td>
                     </tr>
                   ) : (
-                    filteredProducts.map((p) => (
+                    filteredProducts.slice(0, prodScroll.visible).map((p) => (
                       <tr
                         key={p.canonicalId}
                         onClick={() => setSelectedProduct(p)}
@@ -388,6 +393,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                   )}
                 </tbody>
               </table>
+              <ScrollSentinel hasMore={prodScroll.hasMore} onMore={prodScroll.more} />
             </div>
           )}
 
@@ -418,7 +424,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
-                  {selectedProduct.batches.map((b) => (
+                  {selectedProduct.batches.slice(0, batchScroll.visible).map((b) => (
                     <tr
                       key={b.batchKey}
                       onClick={() => setSelectedBatch(b)}
@@ -444,6 +450,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                   ))}
                 </tbody>
               </table>
+              <ScrollSentinel hasMore={batchScroll.hasMore} onMore={batchScroll.more} />
             </div>
           )}
 
@@ -470,7 +477,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
-                  {selectedBatch.acts.map((a) => (
+                  {selectedBatch.acts.slice(0, actScroll.visible).map((a) => (
                     <tr key={a.id} onClick={() => setSelectedAct(a)} className="hover:bg-slate-50 dark:hover:bg-dark-800/40 cursor-pointer">
                       <td className="p-3 font-mono">{a.date} {a.time || ''}</td>
                       <td className="p-3 font-mono font-bold text-indigo-600">{a.actNumber || '—'}</td>
@@ -489,6 +496,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                   ))}
                 </tbody>
               </table>
+              <ScrollSentinel hasMore={actScroll.hasMore} onMore={actScroll.more} />
             </div>
           )}
 
