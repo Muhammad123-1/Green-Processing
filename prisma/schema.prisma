@@ -1809,6 +1809,12 @@ model ProductionPlanLine {
   brakPercent  Float?
   varianceQty  Float?   // actualQty - plannedQty
   reason       String?  // Rejadan farq sababi
+  planYieldPercent   Float?  // Reja hisobidagi chiqish foizi (oldingi ishlab chiqarilgan kundagi haqiqiy chiqish)
+  yieldBasisDate     String? // Foiz olingan kun
+  yieldSource        String? // REPORT (ishlab chiqarish hisoboti), PLAN_CLOSE (yopilgan reja), NO_LOSS (ko'kat: foizsiz)
+  plannedRawQty      Float?  // Skladdan olish kerak edi (reja / foiz)
+  actualYieldPercent Float?  // Haqiqiy chiqish: tayyor mahsulot / skladdan olingan
+  overTakePercent    Float?  // Skladdan rejadagidan necha foiz ko'p olindi
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

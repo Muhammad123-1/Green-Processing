@@ -3,6 +3,9 @@
  *   import -> today's plan per product -> raw material needed vs warehouse stock -> shortages to Supply
  *   -> end of day: real output and raw used per product (with the reason for any gap to plan)
  *   -> brak = raw used - finished product (production brak).
+ * Raw material to take from the warehouse (грязный склад) = plan / yield, where the yield is the real output
+ * share of the last day the product was made (output / raw taken that day). Greens (mix salad, celery, mint,
+ * leaf iceberg) arrive packed: no yield is applied, the plan kg is taken as is (mix salad split 30/30/40).
  * Pure functions (browser + server, tested). Database work: dailyPlanService.ts.
  */
 import { BRAK_GROUPS } from './shopReport'
@@ -14,7 +17,7 @@ export interface PlanImportLine {
   canonicalId: string
   unit: string
   plannedQty: number
-  restaurants: { name: string; code?: string | null; qty: number }[]
+  restaurants: { name: string; code?: string | null; qty: number; packs?: number }[]
 }
 
 export interface ParsedPlanFile {
@@ -22,11 +25,12 @@ export interface ParsedPlanFile {
   customer: string
   lines: PlanImportLine[]
   restaurantsCount: number
-  source: 'ORDERS' | 'SUMMARY'
+  source: 'ORDERS' | 'SUMMARY' | 'PACKS'
 }
 
 /** File product name -> production report group (raw material -> finished product). */
 const PRODUCT_GROUPS: [RegExp, string][] = [
+  [/ай[сз]берг.*(очищ|листов)/i, 'leaf'], // packed leaf iceberg from the greens order: no yield
   [/ай[сз]берг/i, 'iceberg'],
   [/томат|помидор/i, 'tomato'],
   [/коул|coleslaw|cole\s*slaw/i, 'koul'],
@@ -142,7 +146,13 @@ export function parsePlanWorkbook(sheets: SheetLike[]): ParsedPlanFile {
     }
   }
 
-  // 2. pivot: products in column 1, restaurants across, "Итого" total column
+  // 2. greens order: restaurants in rows, products across with their pack weight ("Микс салат 0,3")
+  for (const sh of sheets) {
+    const packs = parsePackOrderSheet(sh)
+    if (packs) return { shipDate, customer, lines: packs.lines, restaurantsCount: packs.restaurants, source: 'PACKS' }
+  }
+
+  // 3. pivot: products in column 1, restaurants across, "Итого" total column
   const pivot = sheets.find((s) => /сводн/i.test(s.name)) || sheets[0]
   if (!pivot) return { shipDate, customer, lines: [], restaurantsCount: 0, source: 'SUMMARY' }
   let headerRow = 0
@@ -174,6 +184,55 @@ export function parsePlanWorkbook(sheets: SheetLike[]): ParsedPlanFile {
   return { shipDate, customer, lines, restaurantsCount: Object.keys(names).length, source: 'SUMMARY' }
 }
 
+/** "Микс салат 0,3" -> { name: "Микс салат", kg: 0.3 }; "Сельдерей 0,100гр" -> 0.1 kg; "Мята 200гр" -> 0.2 kg */
+export function packHeader(h: string): { name: string; kg: number } | null {
+  const m = h.trim().match(/^(.*?[^\d\s.,])\s*(\d+(?:[.,]\d+)?)\s*(гр|г|кг|kg|g)?\.?\s*$/i)
+  if (!m) return null
+  let kg = Number(m[2].replace(',', '.'))
+  if (m[3] && /^г|^g/i.test(m[3]) && kg >= 1) kg = kg / 1000
+  return kg > 0 && kg < 50 ? { name: m[1].trim(), kg } : null
+}
+
+function parsePackOrderSheet(sh: SheetLike): { lines: PlanImportLine[]; restaurants: number } | null {
+  for (let r = 1; r <= Math.min(10, sh.rowCount); r++) {
+    const vals = sh.getRow(r).values
+    const nameCol = vals.findIndex((v) => /наименование\s+ресторан|^ресторан/i.test(text(v)))
+    if (nameCol < 0) continue
+    // product headers sit on the same row or the one above (merged cells)
+    const cols: { col: number; name: string; kg: number }[] = []
+    for (const hr of [r, r - 1].filter((x) => x >= 1)) {
+      sh.getRow(hr).values.forEach((v, c) => {
+        if (c <= nameCol || cols.some((x) => x.col === c)) return
+        const p = packHeader(text(v))
+        if (p) cols.push({ col: c, ...p })
+      })
+    }
+    if (!cols.length) continue
+    const byCol = new Map<number, PlanImportLine>()
+    let restaurants = 0
+    for (let rr = r + 1; rr <= sh.rowCount; rr++) {
+      const row = sh.getRow(rr).values
+      const rest = text(row[nameCol])
+      if (/итог/i.test(rest) || /итог/i.test(text(row[1]))) break
+      if (!rest) continue
+      let any = false
+      for (const c of cols) {
+        const n = toNum(row[c.col])
+        if (n == null || n <= 0) continue
+        any = true
+        let line = byCol.get(c.col)
+        if (!line) byCol.set(c.col, (line = { ...lineFor(c.name, 'kg'), plannedQty: 0, restaurants: [] }))
+        const kg = round3(n * c.kg)
+        line.plannedQty = round3(line.plannedQty + kg)
+        line.restaurants.push({ name: rest, qty: kg, packs: n })
+      }
+      if (any) restaurants++
+    }
+    if (byCol.size) return { lines: [...byCol.values()], restaurants }
+  }
+  return null
+}
+
 /** Raw material history of one group: kg of each raw input per kg of finished product. */
 export interface GroupYield {
   groupId: string
@@ -198,7 +257,8 @@ export function groupYieldsFromDays(days: Array<{ matrix?: any; outputs?: any }>
     for (const d of days) {
       const m = d.matrix || {}
       // one raw input: the row is the raw material's name; several (Коул Слоу): the columns are
-      const cells = g.raw.map(([row, col]) => [g.raw.length === 1 ? row : col, num(m[row]?.[col])] as const)
+      // a single raw material may be recorded only as "Приход в цех" (raw issued to the shop floor), e.g. Лимон
+      const cells = g.raw.map(([row, col]) => [g.raw.length === 1 ? row : col, num(m[row]?.[col]) || (g.raw.length === 1 ? num(m[row]?.['Приход в цех']) : 0)] as const)
       const raw = cells.reduce((n, [, v]) => n + v, 0)
       const o = out((d.outputs || {})[g.output])
       if (!(raw > 0) || !(o > 0) || o > raw) continue
@@ -217,14 +277,77 @@ export interface RawNeed {
   needKg: number
 }
 
-/** Raw material for a planned output, by the group's real yield; null when there is no history. */
-export function rawNeedsFor(groupId: string | null, plannedQty: number, yields: Record<string, GroupYield>): RawNeed[] | null {
+/** Packed greens: the plan kg is taken from the warehouse as is (share of each raw green). */
+export const NO_LOSS_GROUPS: Record<string, Record<string, number>> = {
+  mix: { 'Lollo Rosso': 0.3, 'Шпинат': 0.3, 'Руккола': 0.4 },
+  celery: { 'Сельдерей': 1 },
+  mint: { 'Мята': 1 },
+  leaf: { 'Айсберг (листовой)': 1 },
+}
+
+export interface YieldBasis {
+  groupId: string
+  source: 'REPORT' | 'PLAN_CLOSE' | 'NO_LOSS'
+  /** the production day the share was taken from (null for greens) */
+  date: string | null
+  /** finished product / raw taken */
+  yieldFraction: number
+  /** kg of each raw material taken per kg of finished product */
+  rawPerOutput: Record<string, number>
+}
+
+/**
+ * Yield of each group from the LAST day it was produced before the plan date (not an average: brak changes
+ * from day to day). Sources: the production report of that day (per raw material) or a closed daily plan
+ * (finished / raw taken); the later day wins, the report on the same day.
+ */
+export function lastDayYieldBases(
+  planDate: string,
+  reportDays: Array<{ date: string; matrix?: any; outputs?: any }>,
+  closedLines: Array<{ date: string; groupId: string | null; actualQty: number | null; rawUsedQty: number | null }>
+): Record<string, YieldBasis> {
+  const res: Record<string, YieldBasis> = {}
+  const days = reportDays.filter((d) => d.date < planDate).sort((a, b) => b.date.localeCompare(a.date))
+  for (const g of BRAK_GROUPS) {
+    if (NO_LOSS_GROUPS[g.id]) {
+      res[g.id] = { groupId: g.id, source: 'NO_LOSS', date: null, yieldFraction: 1, rawPerOutput: { ...NO_LOSS_GROUPS[g.id] } }
+      continue
+    }
+    let report: { date: string; y: GroupYield } | null = null
+    for (const d of days) {
+      const y = groupYieldsFromDays([d])[g.id]
+      if (y?.days) {
+        report = { date: d.date, y }
+        break
+      }
+    }
+    const plan = closedLines
+      .filter((l) => l.groupId === g.id && l.date < planDate && (l.actualQty ?? 0) > 0 && (l.rawUsedQty ?? 0) > 0 && l.actualQty! <= l.rawUsedQty!)
+      .sort((a, b) => b.date.localeCompare(a.date))[0]
+    if (plan && (!report || plan.date > report.date)) {
+      const yieldFraction = plan.actualQty! / plan.rawUsedQty!
+      // split between raw materials (Коул Слоу) as on the last report day; one material otherwise
+      const shares = report ? report.y.rawByMaterial : { [g.raw.length === 1 ? g.raw[0][0] : g.name]: 1 }
+      const total = Object.values(shares).reduce((a, b) => a + b, 0)
+      const rawPerOutput = Object.fromEntries(Object.entries(shares).map(([m, kg]) => [m, kg / total / yieldFraction]))
+      res[g.id] = { groupId: g.id, source: 'PLAN_CLOSE', date: plan.date, yieldFraction, rawPerOutput }
+    } else if (report) {
+      const total = Object.values(report.y.rawByMaterial).reduce((a, b) => a + b, 0)
+      const rawPerOutput = Object.fromEntries(Object.entries(report.y.rawByMaterial).map(([m, kg]) => [m, kg / report!.y.outputKg]))
+      res[g.id] = { groupId: g.id, source: 'REPORT', date: report.date, yieldFraction: report.y.outputKg / total, rawPerOutput }
+    }
+  }
+  return res
+}
+
+/** Raw material to take from the warehouse for a planned output; null without a known yield. */
+export function rawNeedsFor(groupId: string | null, plannedQty: number, bases: Record<string, YieldBasis>): RawNeed[] | null {
   if (!groupId) return null
-  const y = yields[groupId]
-  if (!y || !(y.outputKg > 0) || y.days === 0) return null
-  return Object.entries(y.rawByMaterial)
-    .filter(([, kg]) => kg > 0)
-    .map(([material, kg]) => ({ material, canonicalId: resolveProductMeta(material).canonicalId, needKg: Math.round(((plannedQty * kg) / y.outputKg) * 10) / 10 }))
+  const b = bases[groupId]
+  if (!b) return null
+  return Object.entries(b.rawPerOutput)
+    .filter(([, k]) => k > 0)
+    .map(([material, k]) => ({ material, canonicalId: resolveProductMeta(material).canonicalId, needKg: Math.round(plannedQty * k * 10) / 10 }))
 }
 
 export interface ShortageRow {
@@ -256,11 +379,21 @@ export function needsReason(plannedQty: number, actualQty: number): boolean {
   return Math.abs(actualQty - plannedQty) > Math.max(0.1, plannedQty * 0.01) + 1e-9
 }
 
-/** End of day for one product: production brak = raw used - finished product. */
-export function closeLine(l: { plannedQty: number; actualQty: number; rawUsedQty: number | null }) {
+/**
+ * End of day for one product: production brak = raw taken - finished product; real yield = finished / raw;
+ * over-take = how much more raw was taken from the warehouse than the plan said (plan / yield).
+ */
+export function closeLine(l: { plannedQty: number; actualQty: number; rawUsedQty: number | null; plannedRawQty?: number | null }) {
   const varianceQty = Math.round((l.actualQty - l.plannedQty) * 1000) / 1000
   const raw = l.rawUsedQty
   const brakQty = raw != null && raw > 0 && l.actualQty <= raw ? Math.round((raw - l.actualQty) * 100) / 100 : null
   const brakPercent = brakQty != null && raw ? Math.round((brakQty / raw) * 1000) / 10 : null
-  return { varianceQty, brakQty, brakPercent }
+  const actualYieldPercent = raw != null && raw > 0 && l.actualQty <= raw ? Math.round((l.actualQty / raw) * 1000) / 10 : null
+  const overTakePercent = overTake(raw, l.plannedRawQty ?? null)
+  return { varianceQty, brakQty, brakPercent, actualYieldPercent, overTakePercent }
+}
+
+/** Raw taken vs raw the plan called for, % (+ = more taken). */
+export function overTake(rawUsed: number | null, plannedRaw: number | null): number | null {
+  return rawUsed != null && rawUsed > 0 && plannedRaw != null && plannedRaw > 0 ? Math.round(((rawUsed - plannedRaw) / plannedRaw) * 1000) / 10 : null
 }

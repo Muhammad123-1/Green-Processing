@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { closeLine, computeShortages, groupYieldsFromDays, needsReason, parsePlanWorkbook, parseRuDate, planGroupOf, rawNeedsFor } from '../src/lib/dailyPlan'
+import { closeLine, computeShortages, lastDayYieldBases, needsReason, overTake, packHeader, parsePlanWorkbook, parseRuDate, planGroupOf, rawNeedsFor } from '../src/lib/dailyPlan'
 
 function sheet(name: string, rows: unknown[][]) {
   return {
@@ -66,15 +66,84 @@ test('pivot sheet is used without order rows, total column wins', () => {
   assert.equal(p.lines[0].groupId, 'iceberg')
 })
 
-test('raw need follows the real yield; no history = null (not invented)', () => {
-  const y = groupYieldsFromDays([
-    { matrix: { 'Томаты': { 'Томаты целые': 100 } }, outputs: { 'Томаты целые': { kg: 80 } } },
-    { matrix: { 'Томаты': { 'Томаты целые': 100 } }, outputs: {} }, // no output: skipped
-  ])
-  assert.equal(y.tomato.days, 1)
-  assert.deepEqual(rawNeedsFor('tomato', 40, y)?.map((n) => [n.material, n.needKg]), [['Томаты', 50]])
-  assert.equal(rawNeedsFor('iceberg', 40, y), null)
-  assert.equal(rawNeedsFor(null, 40, y), null)
+test('yield comes from the LAST day the product was made, not an average', () => {
+  const bases = lastDayYieldBases(
+    '2026-12-09',
+    [
+      { date: '2026-12-01', matrix: { 'Томаты': { 'Томаты целые': 100 } }, outputs: { 'Томаты целые': { kg: 90 } } },
+      { date: '2026-12-04', matrix: { 'Томаты': { 'Томаты целые': 100 } }, outputs: { 'Томаты целые': { kg: 75 } } },
+      { date: '2026-12-05', matrix: { 'Томаты': { 'Томаты целые': 100 } }, outputs: {} }, // no output: not a production day
+      { date: '2026-12-09', matrix: { 'Томаты': { 'Томаты целые': 100 } }, outputs: { 'Томаты целые': { kg: 50 } } }, // the plan day itself
+    ],
+    []
+  )
+  assert.equal(bases.tomato.date, '2026-12-04')
+  assert.equal(bases.tomato.source, 'REPORT')
+  assert.equal(bases.tomato.yieldFraction, 0.75)
+  // Excel: Томаты 1646 / 0,75 = 2194,7 from the dirty warehouse
+  assert.deepEqual(rawNeedsFor('tomato', 1646, bases)?.map((n) => [n.material, n.needKg]), [['Томаты', 2194.7]])
+  assert.equal(rawNeedsFor('iceberg', 40, bases), null) // never produced: unknown, not invented
+  assert.equal(rawNeedsFor(null, 40, bases), null)
+})
+
+test('a later closed plan wins; Коул Слоу keeps the cabbage / carrot split of the report', () => {
+  const bases = lastDayYieldBases(
+    '2026-12-09',
+    [{ date: '2026-12-04', matrix: { 'Капуста/Морковь': { 'Капуста': 85, 'Морковь': 15 } }, outputs: { 'Коул Слоу': { kg: 80 } } }],
+    [
+      { date: '2026-12-08', groupId: 'koul', actualQty: 70, rawUsedQty: 100 },
+      { date: '2026-12-08', groupId: 'tomato', actualQty: 80, rawUsedQty: 100 },
+    ]
+  )
+  assert.equal(bases.koul.source, 'PLAN_CLOSE')
+  assert.equal(bases.koul.date, '2026-12-08')
+  assert.deepEqual(rawNeedsFor('koul', 70, bases)?.map((n) => [n.material, n.needKg]), [['Капуста', 85], ['Морковь', 15]])
+  assert.equal(bases.tomato.yieldFraction, 0.8)
+  assert.deepEqual(rawNeedsFor('tomato', 80, bases)?.map((n) => [n.material, n.needKg]), [['Томаты', 100]])
+})
+
+test('a single raw material recorded only as "Приход в цех" counts (Лимон)', () => {
+  const bases = lastDayYieldBases('2026-12-09', [{ date: '2026-12-04', matrix: { 'Лимон': { 'Приход в цех': 1.5 } }, outputs: { 'Лимон': { kg: 1.35 } } }], [])
+  assert.equal(bases.lemon.date, '2026-12-04')
+  assert.equal(Math.round(bases.lemon.yieldFraction * 100), 90)
+})
+
+test('greens: no yield, the plan kg is taken as is; mix salad 30/30/40', () => {
+  const bases = lastDayYieldBases('2026-12-09', [], [])
+  assert.deepEqual(rawNeedsFor('mint', 2, bases)?.map((n) => n.needKg), [2])
+  assert.deepEqual(rawNeedsFor('mix', 47.7, bases)?.map((n) => [n.material, n.needKg]), [['Lollo Rosso', 14.3], ['Шпинат', 14.3], ['Руккола', 19.1]])
+  assert.equal(planGroupOf('Айсберг очищенный'), 'leaf')
+  assert.equal(bases.leaf.source, 'NO_LOSS')
+})
+
+test('pack headers carry the pack weight', () => {
+  assert.deepEqual(packHeader('Микс салат 0,3'), { name: 'Микс салат', kg: 0.3 })
+  assert.deepEqual(packHeader('Сельдерей 0,100гр'), { name: 'Сельдерей', kg: 0.1 })
+  assert.deepEqual(packHeader('Мята не очищенная 0,2гр'), { name: 'Мята не очищенная', kg: 0.2 })
+  assert.deepEqual(packHeader('Мята 200гр'), { name: 'Мята', kg: 0.2 })
+  assert.equal(packHeader('Наименование ресторанов'), null)
+})
+
+test('greens order (restaurants in rows, packs) becomes kg', () => {
+  const p = parsePlanWorkbook([
+    sheet('Лист1', [
+      ['№', 'Наименование ресторанов', 'Микс салат 0,3', 'Айсберг очищенный 0,5', 'Сельдерей 0,100гр', 'Мята не очищенная 0,2гр'],
+      [1, 'Ривера', 5, 4],
+      [2, 'Навои', 6, 4, null, 1],
+      [8, 'Пойтахт'],
+      [9, 'Статус', 7, null, 2, 1],
+      ['ИТОГО:', null, 18, 8, 2, 2],
+    ]),
+  ] as any)
+  assert.equal(p.source, 'PACKS')
+  assert.equal(p.restaurantsCount, 3)
+  const by = Object.fromEntries(p.lines.map((l) => [l.product, l]))
+  assert.equal(by['Микс салат'].plannedQty, 5.4) // 18 packs x 0,3
+  assert.equal(by['Айсберг очищенный'].plannedQty, 4)
+  assert.equal(by['Сельдерей'].plannedQty, 0.2)
+  assert.equal(by['Мята не очищенная'].plannedQty, 0.4)
+  assert.equal(by['Микс салат'].groupId, 'mix')
+  assert.equal(by['Микс салат'].restaurants[0].packs, 5)
 })
 
 test('shortages: unknown stock stays unknown', () => {
@@ -96,6 +165,12 @@ test('shortages: unknown stock stays unknown', () => {
 test('end of day: reason rule and production brak', () => {
   assert.equal(needsReason(100, 100.5), false)
   assert.equal(needsReason(100, 98), true)
-  assert.deepEqual(closeLine({ plannedQty: 100, actualQty: 90, rawUsedQty: 120 }), { varianceQty: -10, brakQty: 30, brakPercent: 25 })
-  assert.deepEqual(closeLine({ plannedQty: 100, actualQty: 110, rawUsedQty: null }), { varianceQty: 10, brakQty: null, brakPercent: null })
+  assert.deepEqual(closeLine({ plannedQty: 100, actualQty: 90, rawUsedQty: 120 }), { varianceQty: -10, brakQty: 30, brakPercent: 25, actualYieldPercent: 75, overTakePercent: null })
+  assert.deepEqual(closeLine({ plannedQty: 100, actualQty: 110, rawUsedQty: null }), { varianceQty: 10, brakQty: null, brakPercent: null, actualYieldPercent: null, overTakePercent: null })
+  // plan 1335 kg iceberg at 75% -> 1780 kg to take; 1900 taken -> 6,7% more than planned, real yield 70,3%
+  const c = closeLine({ plannedQty: 1335, actualQty: 1335, rawUsedQty: 1900, plannedRawQty: 1780 })
+  assert.equal(c.overTakePercent, 6.7)
+  assert.equal(c.actualYieldPercent, 70.3)
+  assert.equal(overTake(1700, 1780), -4.5)
+  assert.equal(overTake(null, 1780), null)
 })

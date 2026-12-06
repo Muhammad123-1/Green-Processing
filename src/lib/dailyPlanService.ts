@@ -11,10 +11,12 @@ import {
   closeLine,
   computeShortages,
   groupYieldsFromDays,
+  lastDayYieldBases,
   needsReason,
+  overTake,
   parsePlanWorkbook,
   rawNeedsFor,
-  type GroupYield,
+  type YieldBasis,
   type ShortageRow,
 } from './dailyPlan'
 
@@ -46,13 +48,38 @@ function reportDayShape(exp: { matrix: unknown; outputs: unknown; balances: unkn
   return { matrix: (useReport ? report?.matrix : exp.matrix) as any, outputs: (useReport ? report?.outputs : exp.outputs) as any }
 }
 
-/** Real yield of each product group over the last 60 production days before the date. */
-async function loadYields(beforeDate: string): Promise<Record<string, GroupYield>> {
-  const days = await prisma.shopExpense.findMany({
-    where: { date: { gte: addDays(beforeDate, -60), lt: beforeDate } },
-    select: { matrix: true, outputs: true, balances: true },
-  })
-  return groupYieldsFromDays(days.map(reportDayShape))
+/** Yield of each product group from the last day it was produced before the plan date (see dailyPlan.ts). */
+async function loadBases(planDate: string): Promise<Record<string, YieldBasis>> {
+  const from = addDays(planDate, -45)
+  const [days, lines] = await Promise.all([
+    prisma.shopExpense.findMany({ where: { date: { gte: from, lt: planDate } }, select: { date: true, matrix: true, outputs: true, balances: true } }),
+    prisma.productionPlanLine.findMany({
+      where: { day: { status: 'CLOSED', planDate: { gte: from, lt: planDate } } },
+      select: { groupId: true, actualQty: true, rawUsedQty: true, day: { select: { planDate: true } } },
+    }),
+  ])
+  return lastDayYieldBases(
+    planDate,
+    days.map((d) => ({ date: d.date, ...reportDayShape(d) })),
+    lines.map((l) => ({ date: l.day.planDate, groupId: l.groupId, actualQty: l.actualQty, rawUsedQty: l.rawUsedQty }))
+  )
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10
+
+/** Plan figures of one line: % used, raw to take from the warehouse, waste. */
+function planFigures(l: { groupId: string | null; plannedQty: number }, bases: Record<string, YieldBasis>) {
+  const needs = rawNeedsFor(l.groupId, l.plannedQty, bases)
+  const b = l.groupId ? bases[l.groupId] : undefined
+  const plannedRawQty = needs ? r1(needs.reduce((n, x) => n + x.needKg, 0)) : null
+  return {
+    needs,
+    yieldPercent: b ? r1(b.yieldFraction * 100) : null,
+    yieldDate: b?.date ?? null,
+    yieldSource: b?.source ?? null,
+    plannedRawQty,
+    wasteQty: plannedRawQty != null ? r1(Math.max(0, plannedRawQty - l.plannedQty)) : null,
+  }
 }
 
 /** Raw material stock now (kg) by canonical product; a product without a known balance is left out (unknown). */
@@ -99,20 +126,24 @@ export async function importPlanFile(params: { data: ArrayBuffer; fileName: stri
 export async function loadPlanView(date: string) {
   const day = await prisma.productionPlanDay.findUnique({ where: { planDate: date }, include: { lines: { orderBy: { id: 'asc' } } } })
   if (!day) return { day: null, lines: [], shortages: [] as ShortageRow[], stockKnown: false, requests: [] as SupplyRequestView[] }
-  const [yields, stock, todayReport] = await Promise.all([
-    loadYields(date),
+  const [bases, stock, todayReport] = await Promise.all([
+    loadBases(date),
     loadStock(date),
     prisma.shopExpense.findUnique({ where: { date }, select: { matrix: true, outputs: true, balances: true } }),
   ])
   // real raw material / output of the day from the production report (prefill for closing; never invented)
   const reportYields = todayReport ? groupYieldsFromDays([reportDayShape(todayReport)]) : {}
   const lines = day.lines.map((l) => {
-    const needs = rawNeedsFor(l.groupId, l.plannedQty, yields)
+    const live = planFigures(l, bases)
     const rep = l.groupId ? reportYields[l.groupId] : undefined
+    // a closed day keeps the % and the raw amount it was planned with
+    const frozen = day.status === 'CLOSED' && l.plannedRawQty != null
     return {
       ...l,
-      needs,
-      yieldPercent: l.groupId && yields[l.groupId]?.days ? Math.round((yields[l.groupId].outputKg / Object.values(yields[l.groupId].rawByMaterial).reduce((a, b) => a + b, 0)) * 1000) / 10 : null,
+      ...live,
+      ...(frozen
+        ? { yieldPercent: l.planYieldPercent, yieldDate: l.yieldBasisDate, yieldSource: l.yieldSource, plannedRawQty: l.plannedRawQty, wasteQty: r1(Math.max(0, l.plannedRawQty! - l.plannedQty)) }
+        : {}),
       reportOutputKg: rep?.days ? Math.round(rep.outputKg * 10) / 10 : null,
       reportRawKg: rep?.days ? Math.round(Object.values(rep.rawByMaterial).reduce((a, b) => a + b, 0) * 10) / 10 : null,
     }
@@ -194,6 +225,7 @@ export async function closePlanDay(input: { date: string; lines: Array<Record<st
   if (!day) throw new PlanError('Bu sana uchun reja yuklanmagan', 404)
   if (day.status === 'CLOSED') throw new PlanError('Reja allaqachon yopilgan', 409)
   const given = new Map(input.lines.map((l) => [Number(l.id), l]))
+  const bases = await loadBases(input.date)
   const num = (v: unknown, label: string, required: boolean): number | null => {
     if (v === undefined || v === null || v === '') {
       if (required) throw new PlanError(`${label} kiritilmagan`)
@@ -210,7 +242,18 @@ export async function closePlanDay(input: { date: string; lines: Array<Record<st
     if (rawUsedQty != null && rawUsedQty > 0 && actualQty > rawUsedQty + 1e-9) throw new PlanError(`${l.product}: chiqqan mahsulot sarflangan xomashyodan ko'p bo'lishi mumkin emas`)
     const reason = String(g.reason ?? '').trim() || null
     if (needsReason(l.plannedQty, actualQty) && !reason) throw new PlanError(`${l.product}: rejadan farq bor (${fmt(l.plannedQty)} → ${fmt(actualQty)} ${l.unit}) — sababini yozing`)
-    return { id: l.id, actualQty, rawUsedQty, reason, ...closeLine({ plannedQty: l.plannedQty, actualQty, rawUsedQty }) }
+    const f = planFigures(l, bases)
+    return {
+      id: l.id,
+      actualQty,
+      rawUsedQty,
+      reason,
+      planYieldPercent: f.yieldPercent,
+      yieldBasisDate: f.yieldDate,
+      yieldSource: f.yieldSource,
+      plannedRawQty: f.plannedRawQty,
+      ...closeLine({ plannedQty: l.plannedQty, actualQty, rawUsedQty, plannedRawQty: f.plannedRawQty }),
+    }
   })
   await prisma.$transaction([
     ...updates.map((u) => prisma.productionPlanLine.update({ where: { id: u.id }, data: u })),
@@ -240,6 +283,10 @@ export async function loadPlanHistory(from: string, to: string) {
     const brakLines = d.lines.filter((l) => l.brakQty != null)
     const brak = brakLines.length ? brakLines.reduce((n, l) => n + (l.brakQty ?? 0), 0) : null
     const raw = brakLines.length ? brakLines.reduce((n, l) => n + (l.rawUsedQty ?? 0), 0) : null
+    // over-take over the lines where both the planned and the taken raw are known
+    const both = d.lines.filter((l) => l.plannedRawQty != null && l.rawUsedQty != null && l.rawUsedQty > 0)
+    const plannedRaw = both.length ? both.reduce((n, l) => n + l.plannedRawQty!, 0) : null
+    const takenRaw = both.length ? both.reduce((n, l) => n + l.rawUsedQty!, 0) : null
     return {
       planDate: d.planDate,
       shipDate: d.shipDate,
@@ -251,8 +298,24 @@ export async function loadPlanHistory(from: string, to: string) {
       completionPercent: actual == null || !planned ? null : Math.round((actual / planned) * 1000) / 10,
       brakQty: brak == null ? null : Math.round(brak * 10) / 10,
       brakPercent: brak == null || !raw ? null : Math.round((brak / raw) * 1000) / 10,
+      plannedRawQty: plannedRaw == null ? null : r1(plannedRaw),
+      rawUsedQty: takenRaw == null ? null : r1(takenRaw),
+      overTakePercent: overTake(takenRaw, plannedRaw),
       supplyNotifiedAt: d.supplyNotifiedAt,
-      lines: d.lines.map((l) => ({ product: l.product, plannedQty: l.plannedQty, actualQty: l.actualQty, varianceQty: l.varianceQty, brakQty: l.brakQty, brakPercent: l.brakPercent, reason: l.reason })),
+      lines: d.lines.map((l) => ({
+        product: l.product,
+        plannedQty: l.plannedQty,
+        actualQty: l.actualQty,
+        varianceQty: l.varianceQty,
+        brakQty: l.brakQty,
+        brakPercent: l.brakPercent,
+        planYieldPercent: l.planYieldPercent,
+        actualYieldPercent: l.actualYieldPercent,
+        plannedRawQty: l.plannedRawQty,
+        rawUsedQty: l.rawUsedQty,
+        overTakePercent: l.overTakePercent,
+        reason: l.reason,
+      })),
     }
   })
 }

@@ -42,32 +42,75 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
   )
 }
 
+const ddmm = (v: string | null | undefined) => (v ? `${v.slice(8, 10)}.${v.slice(5, 7)}` : '')
+const pct = (n: number | null | undefined) => (n == null ? '—' : `${n > 0 ? '+' : ''}${n}%`)
+
+/** Where the % came from: the last day the product was made, or greens (no %). */
+function YieldNote({ l }: { l: any }) {
+  if (l.yieldSource === 'NO_LOSS') return <div className="text-[11px] text-slate-400">ko'kat: foizsiz</div>
+  if (!l.yieldDate) return null
+  return <div className="text-[11px] text-slate-400">{ddmm(l.yieldDate)} dagi chiqish{l.yieldSource === 'PLAN_CLOSE' ? ' (yopilgan reja)' : ''}</div>
+}
+
 function PlanTable({ lines }: { lines: any[] }) {
+  const totalPlan = lines.reduce((n, l) => n + l.plannedQty, 0)
+  const known = lines.filter((l) => l.plannedRawQty != null)
+  const totalRaw = known.reduce((n, l) => n + l.plannedRawQty, 0)
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs uppercase text-slate-500">
             <th className="py-2 pr-3">Mahsulot</th>
-            <th className="py-2 pr-3 text-right">Bugun chiqarish kerak</th>
-            <th className="py-2 pr-3">Kerakli xomashyo</th>
+            <th className="py-2 pr-3 text-right">Reja</th>
+            <th className="py-2 pr-3 text-right">%</th>
+            <th className="py-2 pr-3 text-right">Skladdan olish</th>
+            <th className="py-2 pr-3 text-right">Otxod</th>
             <th className="py-2 pr-3 text-right">Restoranlar</th>
           </tr>
         </thead>
         <tbody>
           {lines.map((l) => (
-            <tr key={l.id} className="border-t border-slate-100 dark:border-dark-800">
-              <td className="py-2 pr-3 font-semibold text-slate-900 dark:text-white">{name(l.product)}</td>
-              <td className="py-2 pr-3 text-right font-bold text-blue-600">{q(l.plannedQty, l.unit)}</td>
-              <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">
-                {l.needs ? l.needs.map((n: any) => `${name(n.material)} ${q(n.needKg)}`).join(', ') : <span className="text-slate-400">chiqish normasi yo'q (tarix kam)</span>}
-                {l.yieldPercent != null && <span className="ml-1 text-xs text-slate-400">· chiqish {l.yieldPercent}%</span>}
-              </td>
-              <td className="py-2 pr-3 text-right text-slate-500">{Array.isArray(l.restaurants) ? l.restaurants.length : '—'}</td>
-            </tr>
+            <React.Fragment key={l.id}>
+              <tr className="border-t border-slate-100 dark:border-dark-800">
+                <td className="py-2 pr-3 font-semibold text-slate-900 dark:text-white">{name(l.product)}</td>
+                <td className="py-2 pr-3 text-right font-bold text-blue-600">{q(l.plannedQty, l.unit)}</td>
+                <td className="py-2 pr-3 text-right">
+                  {l.yieldPercent == null ? <span className="text-xs text-slate-400">foiz yo'q</span> : <span className="font-semibold">{l.yieldPercent}%</span>}
+                  <YieldNote l={l} />
+                </td>
+                <td className="py-2 pr-3 text-right font-bold text-slate-900 dark:text-white">{q(l.plannedRawQty)}</td>
+                <td className="py-2 pr-3 text-right text-slate-500">{l.wasteQty ? q(l.wasteQty) : '—'}</td>
+                <td className="py-2 pr-3 text-right text-slate-500">{Array.isArray(l.restaurants) ? l.restaurants.length : '—'}</td>
+              </tr>
+              {/* several raw materials (Коул Слоу: cabbage + carrot, mix salad: three greens) */}
+              {l.needs && l.needs.length > 1 &&
+                l.needs.map((n: any) => (
+                  <tr key={n.canonicalId} className="text-xs text-slate-500">
+                    <td className="py-1 pl-4 pr-3">↳ {name(n.material)}</td>
+                    <td />
+                    <td />
+                    <td className="py-1 pr-3 text-right">{q(n.needKg)}</td>
+                    <td colSpan={2} />
+                  </tr>
+                ))}
+            </React.Fragment>
           ))}
         </tbody>
+        <tfoot>
+          <tr className="border-t-2 border-slate-200 font-bold dark:border-dark-700">
+            <td className="py-2 pr-3">Jami</td>
+            <td className="py-2 pr-3 text-right">{q(totalPlan)}</td>
+            <td />
+            <td className="py-2 pr-3 text-right">{known.length ? q(totalRaw) : '—'}</td>
+            <td className="py-2 pr-3 text-right text-slate-500">{known.length ? q(Math.max(0, totalRaw - known.reduce((n, l) => n + l.plannedQty, 0))) : '—'}</td>
+            <td />
+          </tr>
+        </tfoot>
       </table>
+      {lines.some((l) => l.yieldPercent == null) && (
+        <p className="mt-2 text-xs text-slate-400">«foiz yo'q» — bu mahsulot oxirgi 45 kunda ishlab chiqarilmagan, skladdan olish miqdorini hisoblab bo'lmaydi.</p>
+      )}
     </div>
   )
 }
@@ -370,7 +413,10 @@ export default function DailyPlanBoard() {
                       <th className="py-2 pr-3 text-right">Reja</th>
                       <th className="py-2 pr-3 text-right">Haqiqiy</th>
                       <th className="py-2 pr-3 text-right">Farq</th>
-                      <th className="py-2 pr-3 text-right">Xomashyo</th>
+                      <th className="py-2 pr-3 text-right">Skladdan kerak edi</th>
+                      <th className="py-2 pr-3 text-right">Olindi</th>
+                      <th className="py-2 pr-3 text-right">Ko'p olindi</th>
+                      <th className="py-2 pr-3 text-right">Chiqish % (reja → haqiqiy)</th>
                       <th className="py-2 pr-3 text-right">Brak</th>
                       <th className="py-2 pr-3">Sabab</th>
                     </tr>
@@ -384,7 +430,12 @@ export default function DailyPlanBoard() {
                         <td className={`py-2 pr-3 text-right font-semibold ${l.varianceQty < 0 ? 'text-red-600' : l.varianceQty > 0 ? 'text-emerald-600' : ''}`}>
                           {l.varianceQty == null ? '—' : `${l.varianceQty > 0 ? '+' : ''}${q(l.varianceQty, l.unit)}`}
                         </td>
+                        <td className="py-2 pr-3 text-right">{q(l.plannedRawQty)}</td>
                         <td className="py-2 pr-3 text-right">{q(l.rawUsedQty)}</td>
+                        <td className={`py-2 pr-3 text-right font-semibold ${l.overTakePercent > 0 ? 'text-red-600' : l.overTakePercent < 0 ? 'text-emerald-600' : ''}`}>{pct(l.overTakePercent)}</td>
+                        <td className="py-2 pr-3 text-right">
+                          {l.yieldPercent ?? '—'}% → <b>{l.actualYieldPercent ?? '—'}%</b>
+                        </td>
                         <td className="py-2 pr-3 text-right">{l.brakQty == null ? '—' : `${q(l.brakQty)} (${l.brakPercent}%)`}</td>
                         <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{l.reason || '—'}</td>
                       </tr>
@@ -425,6 +476,8 @@ export default function DailyPlanBoard() {
                   <th className="py-2 pr-3 text-right">Reja</th>
                   <th className="py-2 pr-3 text-right">Haqiqiy</th>
                   <th className="py-2 pr-3 text-right">Bajarilish</th>
+                  <th className="py-2 pr-3 text-right">Skladdan (reja → olindi)</th>
+                  <th className="py-2 pr-3 text-right">Ko'p olindi</th>
                   <th className="py-2 pr-3 text-right">Brak</th>
                   <th className="py-2 pr-3">Holat</th>
                 </tr>
@@ -438,6 +491,8 @@ export default function DailyPlanBoard() {
                     <td className={`py-2 pr-3 text-right font-semibold ${h.completionPercent == null ? '' : h.completionPercent < 99 ? 'text-red-600' : h.completionPercent > 101 ? 'text-blue-600' : 'text-emerald-600'}`}>
                       {h.completionPercent == null ? '—' : `${h.completionPercent}%`}
                     </td>
+                    <td className="py-2 pr-3 text-right">{h.plannedRawQty == null ? '—' : `${q(h.plannedRawQty)} → ${q(h.rawUsedQty)}`}</td>
+                    <td className={`py-2 pr-3 text-right font-semibold ${h.overTakePercent > 0 ? 'text-red-600' : h.overTakePercent < 0 ? 'text-emerald-600' : ''}`}>{pct(h.overTakePercent)}</td>
                     <td className="py-2 pr-3 text-right">{h.brakQty == null ? '—' : `${q(h.brakQty)} (${h.brakPercent ?? '—'}%)`}</td>
                     <td className="py-2 pr-3">{h.status === 'CLOSED' ? 'Yopilgan' : 'Ochiq'}</td>
                   </tr>
@@ -501,7 +556,7 @@ export default function DailyPlanBoard() {
       {closing && (
         <Modal title={`Kunni yopish — ${dmy(date)}`} onClose={() => setClosing(false)} wide>
           <p className="text-sm text-slate-500">
-            Har bir mahsulot bo'yicha haqiqatda chiqqan tayyor mahsulot va sarflangan xomashyoni kiriting. Rejadan farq bo'lsa sababini yozing. Brak = xomashyo − tayyor mahsulot.
+            Har bir mahsulot bo'yicha haqiqatda chiqqan tayyor mahsulot va skladdan olingan xomashyoni kiriting. Rejadan farq bo'lsa sababini yozing.
           </p>
           {lines.map((l) => {
             const f = form[l.id] || { actualQty: '', rawUsedQty: '', reason: '' }
@@ -515,7 +570,14 @@ export default function DailyPlanBoard() {
               <div key={l.id} className="space-y-2 rounded-2xl border border-slate-200 p-3 dark:border-dark-750">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-900 dark:text-white">{name(l.product)}</span>
-                  <span className="text-sm text-slate-500">reja {q(l.plannedQty, l.unit)}</span>
+                  <span className="text-right text-sm text-slate-500">
+                    reja {q(l.plannedQty, l.unit)}
+                    {l.plannedRawQty != null && (
+                      <>
+                        {' '}· skladdan {q(l.plannedRawQty)} ({l.yieldPercent}%)
+                      </>
+                    )}
+                  </span>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <label className="text-xs text-slate-500">
@@ -523,7 +585,7 @@ export default function DailyPlanBoard() {
                     <input inputMode="decimal" value={f.actualQty} onChange={(e) => set('actualQty', e.target.value)} className={input} />
                   </label>
                   <label className="text-xs text-slate-500">
-                    Sarflangan xomashyo (kg)
+                    Skladdan olindi (kg)
                     <input inputMode="decimal" value={f.rawUsedQty} onChange={(e) => set('rawUsedQty', e.target.value)} className={input} />
                   </label>
                 </div>
@@ -532,9 +594,18 @@ export default function DailyPlanBoard() {
                     Farq: <b className={actual < l.plannedQty ? 'text-red-600' : 'text-emerald-600'}>{actual - l.plannedQty > 0 ? '+' : ''}{q(actual - l.plannedQty, l.unit)}</b>
                     {brak != null && (
                       <>
-                        {' '}· Brak: <b>{q(brak)}</b> ({Math.round((brak / raw) * 1000) / 10}%)
+                        {' '}· Brak: <b>{q(brak)}</b> · Chiqish: <b>{Math.round((actual / raw) * 1000) / 10}%</b>
+                        {l.yieldPercent != null && <> (reja {l.yieldPercent}%)</>}
                       </>
                     )}
+                    {f.rawUsedQty !== '' && raw > 0 && l.plannedRawQty > 0 && (() => {
+                      const ot = Math.round(((raw - l.plannedRawQty) / l.plannedRawQty) * 1000) / 10
+                      return (
+                        <>
+                          {' '}· Skladdan: <b className={ot > 0 ? 'text-red-600' : 'text-emerald-600'}>{ot > 0 ? `+${ot}% ko'p olindi` : ot < 0 ? `${ot}% kam olindi` : 'rejadagidek'}</b>
+                        </>
+                      )
+                    })()}
                   </div>
                 )}
                 {diff && (
