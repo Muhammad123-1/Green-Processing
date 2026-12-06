@@ -24,6 +24,8 @@ import {
 } from '@/lib/productionPlanService'
 
 export const dynamic = 'force-dynamic'
+// the whole-period ("Barchasi") report takes ~9 s: do not let the host cut it at the 10 s default
+export const maxDuration = 60
 
 function hasOverdueLiveOrder(liveOrders: any[], nowMs = Date.now()): boolean {
   if (!Array.isArray(liveOrders)) return false
