@@ -32,6 +32,7 @@ import {
   ProductCategory,
 } from '@/lib/productTaxonomy'
 import { ScrollSentinel } from '@/components/common/InfiniteScroll'
+import { toUzLatin } from '@/lib/cyrillicToUz'
 
 export interface IncomingItem {
   id: string
@@ -232,9 +233,12 @@ export default function IncomingMaterialsAnalysis({
   }, [items, dateFrom, dateTo])
 
   // Effective items: either from props or from fetch
+  // Names of suppliers and receivers typed in Cyrillic are shown in Uzbek Latin (the Uzbek interface has no Cyrillic)
   const effectiveItems = useMemo(() => {
-    return items && items.length > 0 ? items : fetchedItems
-  }, [items, fetchedItems])
+    const list = items && items.length > 0 ? items : fetchedItems
+    if (lang !== 'uz') return list
+    return list.map((i) => ({ ...i, supplierName: i.supplierName ? toUzLatin(i.supplierName) : i.supplierName, receivedBy: i.receivedBy ? toUzLatin(i.receivedBy) : i.receivedBy }))
+  }, [items, fetchedItems, lang])
 
   // 1. Separate totals for KG and DONA
   const totalKg = useMemo(() => {
@@ -882,7 +886,7 @@ export default function IncomingMaterialsAnalysis({
                     <td className="p-3.5 font-bold text-slate-900 dark:text-white">
                       <div>
                         <span>{getLocalizedName(item.productName, lang)}</span>
-                        {item.productName !== getLocalizedName(item.productName, lang) && (
+                        {lang !== 'uz' && item.productName !== getLocalizedName(item.productName, lang) && (
                           <span className="text-[10px] text-slate-400 block font-normal">
                             {item.productName}
                           </span>

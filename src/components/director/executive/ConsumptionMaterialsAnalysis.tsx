@@ -569,7 +569,7 @@ export default function ConsumptionMaterialsAnalysis({
                     <td className="p-3.5 font-bold text-slate-900 dark:text-white">
                       <div>
                         <span>{getLocalizedName(item.productName, lang)}</span>
-                        {item.productName !== getLocalizedName(item.productName, lang) && (
+                        {lang !== 'uz' && item.productName !== getLocalizedName(item.productName, lang) && (
                           <span className="text-[10px] text-slate-400 block font-normal">
                             {item.productName}
                           </span>

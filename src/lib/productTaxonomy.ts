@@ -72,7 +72,7 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   },
   {
     canonicalId: 'prod_onion_white',
-    match: [/лук.*салат/i, /салат.*лук/i, /^лук$/i, /onion/i, /piyoz/i],
+    match: [/лук.*салат/i, /салат.*лук/i, /^лук$/i, /^лук\s*бел/i, /onion/i, /piyoz/i],
     exclude: [/пакет/i, /paket/i, /\bbag/i, /коробк/i, /karobk/i, /quti/i, /\bbox/i],
     uz: 'Oq salat piyozi',
     ru: 'Лук салатный белый',
