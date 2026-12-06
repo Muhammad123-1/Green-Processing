@@ -7,6 +7,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { Archive, 
   LayoutDashboard,
   ClipboardList,
+  CalendarCheck,
   History,
   Package,
   Truck,
@@ -95,6 +96,7 @@ const navSections = [
     key: 'navProduction',
     title: 'Ishlab chiqarish',
     items: [
+      { key: 'dailyPlan', href: '/daily-plan', icon: CalendarCheck, roles: ['ADMIN', 'PRODUCTION', 'SUPPLY', 'WAREHOUSE', 'TECHNOLOGY'] },
       { key: 'production', href: '/production', icon: ChefHat, roles: ['ADMIN', 'DIRECTOR', 'PRODUCTION'] },
       { key: 'productionJournals', href: '/production/journals', icon: ClipboardCheck, roles: ['ADMIN', 'PRODUCTION', 'QUALITY_CONTROL', 'INSPECTOR'] },
       { key: 'dailyChecklist', href: '/production/daily-checklist', icon: CheckCircle2, roles: ['ADMIN', 'PRODUCTION', 'QUALITY_CONTROL', 'INSPECTOR'] },

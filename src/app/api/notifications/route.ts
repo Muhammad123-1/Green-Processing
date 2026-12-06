@@ -302,6 +302,59 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // ---------------------------------------------------------------------------
+    // 5. Daily production plan: shortages sent to Supply; production reminders
+    // ---------------------------------------------------------------------------
+    {
+      const role = String(userRole).toUpperCase()
+      const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10)
+      if (role === 'SUPPLY' || role === 'DIRECTOR' || role === 'ADMIN') {
+        const since = new Date(Date.now() - 36 * 3600 * 1000)
+        const days = await prisma.productionPlanDay.findMany({ where: { supplyNotifiedAt: { gte: since } }, orderBy: { supplyNotifiedAt: 'desc' }, take: 3 })
+        for (const d of days) {
+          const rows = Array.isArray(d.supplyShortages) ? (d.supplyShortages as any[]) : []
+          const text = rows.map((r) => `${r.material}: kerak ${r.needKg} kg, omborda ${r.stockKg ?? '—'} kg`).join('; ')
+          notifications.push({
+            id: `plan-shortage-${d.id}-${d.supplyNotifiedAt!.getTime()}`,
+            type: 'CRITICAL_REPORT',
+            priority: 'high',
+            title: `Ishlab chiqarishda xomashyo yetarli emas (${d.planDate})`,
+            titleRu: `На производстве не хватает сырья (${d.planDate})`,
+            message: text || 'Yetishmovchilik ro‘yxati',
+            messageRu: text || 'Список нехватки',
+            source: 'Ishlab chiqarish',
+            sourceCategory: 'warehouse',
+            link: '/daily-plan',
+            actionLabel: "Ko'rish",
+            actionLabelRu: 'Открыть',
+            createdAt: d.supplyNotifiedAt!.toISOString(),
+            icon: 'AlertTriangle',
+          })
+        }
+      }
+      if (role === 'PRODUCTION' || role === 'ADMIN') {
+        const day = await prisma.productionPlanDay.findUnique({ where: { planDate: today } })
+        const hour = new Date(Date.now() + 5 * 3600 * 1000).getUTCHours()
+        if (!day) {
+          notifications.push({
+            id: `plan-missing-${today}`, type: 'INFO', priority: 'medium',
+            title: 'Bugungi reja yuklanmagan', titleRu: 'План на сегодня не загружен',
+            message: 'KFC zayavka faylini import qiling', messageRu: 'Импортируйте файл заявки KFC',
+            source: 'Kunlik reja', sourceCategory: 'warehouse', link: '/daily-plan',
+            actionLabel: 'Import', actionLabelRu: 'Импорт', createdAt: new Date().toISOString(), icon: 'package',
+          })
+        } else if (day.status === 'OPEN' && hour >= 16) {
+          notifications.push({
+            id: `plan-close-${today}`, type: 'INFO', priority: 'high',
+            title: 'Kun oxiri: rejani yoping', titleRu: 'Конец дня: закройте план',
+            message: 'Haqiqiy chiqqan mahsulot va sarflangan xomashyoni kiriting', messageRu: 'Внесите фактический выпуск и расход сырья',
+            source: 'Kunlik reja', sourceCategory: 'warehouse', link: '/daily-plan',
+            actionLabel: 'Yopish', actionLabelRu: 'Закрыть', createdAt: new Date().toISOString(), icon: 'package',
+          })
+        }
+      }
+    }
+
     // Sort: High priority first, then by date descending
     const sorted = notifications.sort((a, b) => {
       if (a.priority === 'high' && b.priority !== 'high') return -1

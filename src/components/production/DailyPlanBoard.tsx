@@ -1,0 +1,466 @@
+'use client'
+
+/**
+ * Kunlik reja (KFC zayavkasi):
+ *   1. Ishlab chiqarish zayavka faylini yuklaydi -> «Bugungi reja» oynasi ochiladi
+ *   2. Har bir mahsulot: bugun qancha chiqarish kerak, qancha xomashyo kerak, omborda qancha bor
+ *   3. Yetmasa — bitta tugma bilan Ta'minotga xabar
+ *   4. Kun oxirida: haqiqiy chiqqan mahsulot, sarflangan xomashyo, farq sababi -> reja yopiladi, brak hisoblanadi
+ *   5. Reja / haqiqiy tarixi (analitika)
+ */
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { AlertTriangle, CalendarDays, CheckCircle2, FileUp, Loader2, Lock, Send, Unlock, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { getLocalizedName } from '@/lib/productTaxonomy'
+import { needsReason } from '@/lib/dailyPlan'
+
+const q = (n: number | null | undefined, unit = 'kg') => (n == null ? '—' : `${(Math.round(n * 10) / 10).toLocaleString('uz-UZ')} ${unit}`)
+const dmy = (v: unknown) => String(v || '').slice(0, 10).split('-').reverse().join('.')
+const name = (n: string) => getLocalizedName(n, 'uz')
+const input =
+  'w-full rounded-xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500'
+const card = 'rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-dark-750 dark:bg-dark-900 sm:p-5'
+
+function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  if (!mounted) return null
+  return createPortal(
+    <div onClick={onClose} className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+      <div onClick={(e) => e.stopPropagation()} className={`max-h-[90vh] w-full overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-dark-750 dark:bg-dark-900 ${wide ? 'max-w-3xl' : 'max-w-lg'}`}>
+        <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white px-5 py-4 dark:border-dark-800 dark:bg-dark-900">
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">{title}</h3>
+          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-800">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="space-y-4 p-5">{children}</div>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+function PlanTable({ lines }: { lines: any[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs uppercase text-slate-500">
+            <th className="py-2 pr-3">Mahsulot</th>
+            <th className="py-2 pr-3 text-right">Bugun chiqarish kerak</th>
+            <th className="py-2 pr-3">Kerakli xomashyo</th>
+            <th className="py-2 pr-3 text-right">Restoranlar</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.id} className="border-t border-slate-100 dark:border-dark-800">
+              <td className="py-2 pr-3 font-semibold text-slate-900 dark:text-white">{name(l.product)}</td>
+              <td className="py-2 pr-3 text-right font-bold text-blue-600">{q(l.plannedQty, l.unit)}</td>
+              <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">
+                {l.needs ? l.needs.map((n: any) => `${name(n.material)} ${q(n.needKg)}`).join(', ') : <span className="text-slate-400">chiqish normasi yo'q (tarix kam)</span>}
+                {l.yieldPercent != null && <span className="ml-1 text-xs text-slate-400">· chiqish {l.yieldPercent}%</span>}
+              </td>
+              <td className="py-2 pr-3 text-right text-slate-500">{Array.isArray(l.restaurants) ? l.restaurants.length : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function Shortages({ rows }: { rows: any[] }) {
+  if (!rows.length) return <p className="text-sm text-slate-500">Xomashyo talabini hisoblab bo'lmadi (chiqish normasi yo'q).</p>
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs uppercase text-slate-500">
+            <th className="py-2 pr-3">Xomashyo</th>
+            <th className="py-2 pr-3 text-right">Kerak</th>
+            <th className="py-2 pr-3 text-right">Omborda</th>
+            <th className="py-2 pr-3 text-right">Holat</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.canonicalId} className="border-t border-slate-100 dark:border-dark-800">
+              <td className="py-2 pr-3 font-medium text-slate-900 dark:text-white">
+                {name(r.material)}
+                <div className="text-xs text-slate-400">{r.forProducts.map(name).join(', ')} uchun</div>
+              </td>
+              <td className="py-2 pr-3 text-right">{q(r.needKg)}</td>
+              <td className="py-2 pr-3 text-right">{q(r.stockKg)}</td>
+              <td className="py-2 pr-3 text-right">
+                {r.shortageKg == null ? (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-dark-800 dark:text-slate-300">qoldiq noma'lum</span>
+                ) : r.shortageKg > 0 ? (
+                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">omborda yetarli emas: −{q(r.shortageKg)}</span>
+                ) : (
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">yetarli</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export default function DailyPlanBoard() {
+  const [date, setDate] = useState<string>('')
+  const [data, setData] = useState<any>(null)
+  const [history, setHistory] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [showPlan, setShowPlan] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const [form, setForm] = useState<Record<number, { actualQty: string; rawUsedQty: string; reason: string }>>({})
+  const [note, setNote] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const load = useCallback(async (d?: string) => {
+    setLoading(true)
+    try {
+      const [res, hist] = await Promise.all([
+        fetch(`/api/production/daily-plan${d ? `?date=${d}` : ''}`, { cache: 'no-store' }).then((r) => r.json()),
+        fetch('/api/production/daily-plan?history=1', { cache: 'no-store' }).then((r) => r.json()),
+      ])
+      if (res.error) throw new Error(res.error)
+      setData(res)
+      setDate(res.date)
+      setHistory(hist.days || [])
+    } catch (e: any) {
+      toast.error(e.message || 'Yuklab bo‘lmadi')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const upload = async (file: File) => {
+    setBusy(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      fd.append('planDate', date)
+      const res = await fetch('/api/production/daily-plan', { method: 'POST', body: fd })
+      const j = await res.json()
+      if (!res.ok) throw new Error(j.error)
+      toast.success(`Reja yuklandi: ${j.lines} ta mahsulot, ${j.restaurants} ta restoran${j.replaced ? ' (oldingi reja almashtirildi)' : ''}`)
+      await load(j.planDate)
+      setShowPlan(true) // the window with today's plan opens right after the import
+    } catch (e: any) {
+      toast.error(e.message || 'Import xatosi')
+    } finally {
+      setBusy(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  const patch = async (body: Record<string, unknown>, ok: string) => {
+    setBusy(true)
+    try {
+      const res = await fetch('/api/production/daily-plan', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, ...body }) })
+      const j = await res.json()
+      if (!res.ok) throw new Error(j.error)
+      toast.success(ok)
+      await load(date)
+      return true
+    } catch (e: any) {
+      toast.error(e.message || 'Xato')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openClose = () => {
+    const f: typeof form = {}
+    for (const l of data.lines) {
+      f[l.id] = {
+        actualQty: l.actualQty != null ? String(l.actualQty) : l.reportOutputKg != null ? String(l.reportOutputKg) : '',
+        rawUsedQty: l.rawUsedQty != null ? String(l.rawUsedQty) : l.reportRawKg != null ? String(l.reportRawKg) : '',
+        reason: l.reason || '',
+      }
+    }
+    setForm(f)
+    setNote('')
+    setClosing(true)
+  }
+
+  const day = data?.day
+  const lines: any[] = data?.lines || []
+  const shortages: any[] = data?.shortages || []
+  const short = shortages.filter((s) => s.shortageKg == null || s.shortageKg > 0)
+  const closed = day?.status === 'CLOSED'
+  const canManage = !!data?.can?.manage
+
+  return (
+    <div className="space-y-4">
+      <div className={`${card} flex flex-wrap items-center justify-between gap-3`}>
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Kunlik ishlab chiqarish rejasi</h1>
+          <p className="text-sm text-slate-500">Mijoz zayavkasi → bugungi reja → xomashyo tekshiruvi → kun yakuni va brak</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <CalendarDays size={16} />
+            <input type="date" value={date} onChange={(e) => load(e.target.value)} className={`${input} w-auto`} />
+          </label>
+          {canManage && !closed && (
+            <>
+              <input ref={fileRef} type="file" accept=".xlsx" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+              <button disabled={busy} onClick={() => fileRef.current?.click()} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+                {busy ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />} Zayavkani import qilish
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {loading ? (
+        <div className={`${card} flex items-center gap-2 text-slate-500`}>
+          <Loader2 size={16} className="animate-spin" /> Yuklanmoqda…
+        </div>
+      ) : !day ? (
+        <div className={`${card} text-sm text-slate-500`}>
+          {dmy(date)} uchun reja yuklanmagan.{canManage ? ' KFC zayavka faylini (.xlsx) import qiling.' : ''}
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className={card}>
+              <div className="text-xs text-slate-500">Reja jami</div>
+              <div className="text-2xl font-bold text-slate-900 dark:text-white">{q(lines.reduce((n, l) => n + l.plannedQty, 0))}</div>
+              <div className="text-xs text-slate-400">{day.customer} · jo'natish {dmy(day.shipDate)}</div>
+            </div>
+            <div className={card}>
+              <div className="text-xs text-slate-500">Holat</div>
+              <div className={`text-2xl font-bold ${closed ? 'text-emerald-600' : 'text-amber-600'}`}>{closed ? 'Yopilgan' : 'Ochiq'}</div>
+              <div className="text-xs text-slate-400">{closed ? `${day.closedBy} · ${new Date(day.closedAt).toLocaleString('uz-UZ')}` : `import: ${day.importedBy}`}</div>
+            </div>
+            <div className={card}>
+              <div className="text-xs text-slate-500">Yetishmaydigan xomashyo</div>
+              <div className={`text-2xl font-bold ${short.length ? 'text-red-600' : 'text-emerald-600'}`}>{short.length}</div>
+              <div className="text-xs text-slate-400">{day.supplyNotifiedAt ? `Ta'minotga yuborilgan: ${new Date(day.supplyNotifiedAt).toLocaleString('uz-UZ')}` : "Ta'minotga yuborilmagan"}</div>
+            </div>
+            <div className={card}>
+              <div className="text-xs text-slate-500">Brak (ishlab chiqarish)</div>
+              {(() => {
+                const b = lines.filter((l) => l.brakQty != null)
+                const brak = b.reduce((n, l) => n + l.brakQty, 0)
+                const raw = b.reduce((n, l) => n + (l.rawUsedQty || 0), 0)
+                return (
+                  <>
+                    <div className="text-2xl font-bold text-slate-900 dark:text-white">{b.length ? q(brak) : '—'}</div>
+                    <div className="text-xs text-slate-400">{b.length && raw ? `${Math.round((brak / raw) * 1000) / 10}% xomashyodan` : 'kun yopilgach hisoblanadi'}</div>
+                  </>
+                )
+              })()}
+            </div>
+          </div>
+
+          <div className={card}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-slate-900 dark:text-white">{closed ? 'Reja va haqiqiy natija' : 'Bugungi reja'}</h2>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => setShowPlan(true)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-dark-700 dark:hover:bg-dark-800">
+                  Reja oynasi
+                </button>
+                {canManage && !closed && (
+                  <button disabled={busy} onClick={openClose} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+                    <Lock size={15} /> Kunni yopish
+                  </button>
+                )}
+                {closed && data?.can?.reopen && (
+                  <button disabled={busy} onClick={() => patch({ action: 'reopen' }, 'Reja qayta ochildi')} className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 dark:border-dark-700 dark:hover:bg-dark-800">
+                    <Unlock size={15} /> Qayta ochish
+                  </button>
+                )}
+              </div>
+            </div>
+            {closed ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs uppercase text-slate-500">
+                      <th className="py-2 pr-3">Mahsulot</th>
+                      <th className="py-2 pr-3 text-right">Reja</th>
+                      <th className="py-2 pr-3 text-right">Haqiqiy</th>
+                      <th className="py-2 pr-3 text-right">Farq</th>
+                      <th className="py-2 pr-3 text-right">Xomashyo</th>
+                      <th className="py-2 pr-3 text-right">Brak</th>
+                      <th className="py-2 pr-3">Sabab</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lines.map((l) => (
+                      <tr key={l.id} className="border-t border-slate-100 dark:border-dark-800">
+                        <td className="py-2 pr-3 font-semibold">{name(l.product)}</td>
+                        <td className="py-2 pr-3 text-right">{q(l.plannedQty, l.unit)}</td>
+                        <td className="py-2 pr-3 text-right font-semibold">{q(l.actualQty, l.unit)}</td>
+                        <td className={`py-2 pr-3 text-right font-semibold ${l.varianceQty < 0 ? 'text-red-600' : l.varianceQty > 0 ? 'text-emerald-600' : ''}`}>
+                          {l.varianceQty == null ? '—' : `${l.varianceQty > 0 ? '+' : ''}${q(l.varianceQty, l.unit)}`}
+                        </td>
+                        <td className="py-2 pr-3 text-right">{q(l.rawUsedQty)}</td>
+                        <td className="py-2 pr-3 text-right">{l.brakQty == null ? '—' : `${q(l.brakQty)} (${l.brakPercent}%)`}</td>
+                        <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{l.reason || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {day.closeNote && <p className="mt-2 text-sm text-slate-500">Izoh: {day.closeNote}</p>}
+              </div>
+            ) : (
+              <PlanTable lines={lines} />
+            )}
+          </div>
+
+          <div className={card}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-slate-900 dark:text-white">Xomashyo: kerak va omborda</h2>
+              {canManage && !closed && short.length > 0 && (
+                <button disabled={busy} onClick={() => patch({ action: 'notify' }, "Ta'minotga yuborildi")} className="flex items-center gap-2 rounded-xl bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+                  <Send size={15} /> Ta'minotga yuborish
+                </button>
+              )}
+            </div>
+            <Shortages rows={shortages} />
+          </div>
+        </>
+      )}
+
+      <div className={card}>
+        <h2 className="mb-3 font-bold text-slate-900 dark:text-white">Reja / haqiqiy — oy bo'yicha</h2>
+        {history.length === 0 ? (
+          <p className="text-sm text-slate-500">Bu oyda reja yo'q.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase text-slate-500">
+                  <th className="py-2 pr-3">Sana</th>
+                  <th className="py-2 pr-3 text-right">Reja</th>
+                  <th className="py-2 pr-3 text-right">Haqiqiy</th>
+                  <th className="py-2 pr-3 text-right">Bajarilish</th>
+                  <th className="py-2 pr-3 text-right">Brak</th>
+                  <th className="py-2 pr-3">Holat</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.map((h) => (
+                  <tr key={h.planDate} onClick={() => load(h.planDate)} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-dark-800 dark:hover:bg-dark-850">
+                    <td className="py-2 pr-3 font-medium">{dmy(h.planDate)}</td>
+                    <td className="py-2 pr-3 text-right">{q(h.plannedQty)}</td>
+                    <td className="py-2 pr-3 text-right">{q(h.actualQty)}</td>
+                    <td className={`py-2 pr-3 text-right font-semibold ${h.completionPercent == null ? '' : h.completionPercent < 99 ? 'text-red-600' : h.completionPercent > 101 ? 'text-blue-600' : 'text-emerald-600'}`}>
+                      {h.completionPercent == null ? '—' : `${h.completionPercent}%`}
+                    </td>
+                    <td className="py-2 pr-3 text-right">{h.brakQty == null ? '—' : `${q(h.brakQty)} (${h.brakPercent ?? '—'}%)`}</td>
+                    <td className="py-2 pr-3">{h.status === 'CLOSED' ? 'Yopilgan' : 'Ochiq'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {showPlan && day && (
+        <Modal title={`Bugungi reja — ${dmy(day.planDate)}`} onClose={() => setShowPlan(false)} wide>
+          <p className="text-sm text-slate-500">
+            {day.customer} zayavkasi · jo'natish {dmy(day.shipDate)} · {day.sourceFile}
+          </p>
+          <PlanTable lines={lines} />
+          <h4 className="pt-2 font-semibold text-slate-900 dark:text-white">Xomashyo omborda</h4>
+          {short.length > 0 && (
+            <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" /> Omborda yetarli emas: {short.map((s) => name(s.material)).join(', ')}
+            </div>
+          )}
+          <Shortages rows={shortages} />
+          {canManage && !closed && short.length > 0 && (
+            <button
+              disabled={busy}
+              onClick={async () => (await patch({ action: 'notify' }, "Ta'minotga yuborildi")) && setShowPlan(false)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+            >
+              <Send size={16} /> Ta'minotga yuborish
+            </button>
+          )}
+          {short.length === 0 && shortages.length > 0 && (
+            <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
+              <CheckCircle2 size={16} /> Omborda hamma xomashyo yetarli
+            </div>
+          )}
+        </Modal>
+      )}
+
+      {closing && (
+        <Modal title={`Kunni yopish — ${dmy(date)}`} onClose={() => setClosing(false)} wide>
+          <p className="text-sm text-slate-500">
+            Har bir mahsulot bo'yicha haqiqatda chiqqan tayyor mahsulot va sarflangan xomashyoni kiriting. Rejadan farq bo'lsa sababini yozing. Brak = xomashyo − tayyor mahsulot.
+          </p>
+          {lines.map((l) => {
+            const f = form[l.id] || { actualQty: '', rawUsedQty: '', reason: '' }
+            const actual = Number(String(f.actualQty).replace(',', '.'))
+            const raw = Number(String(f.rawUsedQty).replace(',', '.'))
+            const hasActual = f.actualQty !== '' && Number.isFinite(actual)
+            const diff = hasActual && needsReason(l.plannedQty, actual)
+            const brak = hasActual && f.rawUsedQty !== '' && raw > 0 && actual <= raw ? raw - actual : null
+            const set = (k: keyof typeof f, v: string) => setForm((p) => ({ ...p, [l.id]: { ...f, [k]: v } }))
+            return (
+              <div key={l.id} className="space-y-2 rounded-2xl border border-slate-200 p-3 dark:border-dark-750">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-900 dark:text-white">{name(l.product)}</span>
+                  <span className="text-sm text-slate-500">reja {q(l.plannedQty, l.unit)}</span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="text-xs text-slate-500">
+                    Haqiqiy chiqdi ({l.unit})
+                    <input inputMode="decimal" value={f.actualQty} onChange={(e) => set('actualQty', e.target.value)} className={input} />
+                  </label>
+                  <label className="text-xs text-slate-500">
+                    Sarflangan xomashyo (kg)
+                    <input inputMode="decimal" value={f.rawUsedQty} onChange={(e) => set('rawUsedQty', e.target.value)} className={input} />
+                  </label>
+                </div>
+                {hasActual && (
+                  <div className="text-xs text-slate-500">
+                    Farq: <b className={actual < l.plannedQty ? 'text-red-600' : 'text-emerald-600'}>{actual - l.plannedQty > 0 ? '+' : ''}{q(actual - l.plannedQty, l.unit)}</b>
+                    {brak != null && (
+                      <>
+                        {' '}· Brak: <b>{q(brak)}</b> ({Math.round((brak / raw) * 1000) / 10}%)
+                      </>
+                    )}
+                  </div>
+                )}
+                {diff && (
+                  <input placeholder="Nega rejadan farq bor? (majburiy)" value={f.reason} onChange={(e) => set('reason', e.target.value)} className={`${input} ${f.reason.trim() ? '' : 'border-amber-400'}`} />
+                )}
+              </div>
+            )
+          })}
+          <textarea placeholder="Umumiy izoh (ixtiyoriy)" value={note} onChange={(e) => setNote(e.target.value)} className={input} rows={2} />
+          <button
+            disabled={busy}
+            onClick={async () => {
+              const ok = await patch({ action: 'close', note, lines: lines.map((l) => ({ id: l.id, ...form[l.id] })) }, 'Kun yopildi, brak hisoblandi')
+              if (ok) setClosing(false)
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Lock size={16} />} Saqlash va rejani yopish
+          </button>
+        </Modal>
+      )}
+    </div>
+  )
+}

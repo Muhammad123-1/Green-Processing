@@ -1766,3 +1766,52 @@ model DriverTripExam {
   @@index([date])
   @@index([driverName])
 }
+
+// -----------------------------------------------------------------------------
+// KUNLIK ISHLAB CHIQARISH REJASI (KFC zayavkasi importi -> xomashyo tekshiruvi -> kun yakuni va brak)
+// -----------------------------------------------------------------------------
+model ProductionPlanDay {
+  id               Int       @id @default(autoincrement())
+  planDate         String    @unique // Ishlab chiqarish sanasi (YYYY-MM-DD, Toshkent)
+  shipDate         String?   // Mijozga jo'natish sanasi (fayldagi "Отгрузка")
+  customer         String    @default("KFC")
+  sourceFile       String?
+  status           String    @default("OPEN") // OPEN, CLOSED
+  importedBy       String
+  importedAt       DateTime  @default(now())
+  supplyNotifiedAt DateTime?
+  supplyNotifiedBy String?
+  supplyShortages  Json?     // Ta'minotga yuborilgan yetishmovchilik ro'yxati
+  closedBy         String?
+  closedAt         DateTime?
+  closeNote        String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  lines            ProductionPlanLine[]
+
+  @@index([status])
+}
+
+model ProductionPlanLine {
+  id           Int      @id @default(autoincrement())
+  dayId        Int
+  product      String   // Fayldagi nom: АЙСБЕРГ, ТОМАТЫ, ЛУК, Коул-Слоу, Лимон (уп)
+  groupId      String?  // Ishlab chiqarish hisobotidagi guruh (iceberg, tomato, onion, koul, lemon)
+  canonicalId  String
+  unit         String   @default("kg")
+  plannedQty   Float
+  restaurants  Json?    // [{ name, code, qty }]
+  actualQty    Float?   // Kun oxirida chiqqan tayyor mahsulot
+  rawUsedQty   Float?   // Shu mahsulotga sarflangan xomashyo
+  brakQty      Float?   // rawUsedQty - actualQty (ishlab chiqarish braki)
+  brakPercent  Float?
+  varianceQty  Float?   // actualQty - plannedQty
+  reason       String?  // Rejadan farq sababi
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  day          ProductionPlanDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+
+  @@unique([dayId, product])
+}

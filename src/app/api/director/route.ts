@@ -809,6 +809,40 @@ export async function GET(request: NextRequest) {
       })
     })
 
+    // C2. Brak from closed daily plans (production enters raw used and real output at the end of the day).
+    // Counted only where the production report has no brak for that day and product group (no double count).
+    {
+      const reportBrakKeys = new Set(brakItems.filter((b) => b.defectType === 'PRODUCTION_BRAK').map((b) => String(b.id).replace(/^brak-/, '')))
+      const planLines = await prisma.productionPlanLine.findMany({
+        where: { brakQty: { gt: 0 }, day: { status: 'CLOSED', planDate: { ...(startDateStr ? { gte: startDateStr } : {}), lte: stringMax } } },
+        include: { day: { select: { planDate: true, closedBy: true } } },
+      })
+      for (const l of planLines) {
+        if (l.groupId && reportBrakKeys.has(`${l.day.planDate}-${l.groupId}`)) continue
+        totalActualBrakKg += l.brakQty!
+        brakItems.push({
+          id: `plan-brak-${l.id}`,
+          type: 'BRAK',
+          wastageCategory: 'ACTUAL_DEFECT',
+          stage: 'PROCESSING',
+          defectNumber: null,
+          productName: l.product,
+          batchNumber: 'Partiya yozilmagan',
+          quantityKg: l.brakQty!,
+          unit: 'kg',
+          defectType: 'PRODUCTION_BRAK',
+          reason: `Kunlik reja yopilishi: xomashyo ${l.rawUsedQty} kg − tayyor mahsulot ${l.actualQty} kg = ${l.brakPercent}%${l.reason ? ` · ${l.reason}` : ''}`,
+          actionTaken: 'ACTUAL_DEFECT',
+          date: l.day.planDate,
+          responsibleDepartment: 'PRODUCTION',
+          responsibilityStatus: 'NOT_DETERMINED',
+          responsible: l.day.closedBy || 'Javobgar aniqlanmagan',
+          status: 'RECORDED',
+          cost: null,
+        })
+      }
+    }
+
     // D. Packaging defects recorded in production (dona)
     shopExpenses.forEach((exp) => {
       if (exp.materials && typeof exp.materials === 'object') {
