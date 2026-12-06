@@ -163,6 +163,11 @@ export async function GET(req: NextRequest) {
         continue
       }
 
+      // Out-of-stock alerts (production shortage, warehouse requisition) are for Supply, not the director
+      if (String(userRole).toUpperCase() === 'DIRECTOR' && /XOMASHYO YETARLI EMAS|Mahsulot qolmadi/i.test(msg.text || '')) {
+        continue
+      }
+
       // Strict group & DM access control per role/department
       if (!canUserAccessGroup(msg.groupId, { id: currentUserId, role: userRole, supplierId: session?.supplierId })) {
         continue
@@ -308,7 +313,8 @@ export async function GET(req: NextRequest) {
     {
       const role = String(userRole).toUpperCase()
       const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10)
-      if (role === 'SUPPLY' || role === 'DIRECTOR' || role === 'ADMIN') {
+      // "omborda yetarli emas" goes to Supply only (not the director)
+      if (role === 'SUPPLY') {
         const since = new Date(Date.now() - 36 * 3600 * 1000)
         const days = await prisma.productionPlanDay.findMany({ where: { supplyNotifiedAt: { gte: since } }, orderBy: { supplyNotifiedAt: 'desc' }, take: 3 })
         for (const d of days) {

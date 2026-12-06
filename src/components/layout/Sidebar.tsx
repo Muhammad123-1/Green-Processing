@@ -573,7 +573,6 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 'archive',
                 'production',
                 'accounting',
-                'receiving',
                 'reports',
                 'staff',
                 'chat',
