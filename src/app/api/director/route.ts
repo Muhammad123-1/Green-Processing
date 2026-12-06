@@ -1173,13 +1173,40 @@ export async function GET(request: NextRequest) {
     // -------------------------------------------------------------------------
     
     // CHART 1: PRODUCTION DYNAMICS (Raw Material Consumed vs Finished Product Output over time)
-    const productionDynamics = Array.from(dailyProductionMap.values())
+    // The whole selected period is shown (not the last 30 days): up to 62 days day by day, up to ~a year by
+    // week, longer by month. Sums are added up, the yield is recomputed from the sums.
+    const dynDays = Array.from(dailyProductionMap.values()).sort((a, b) => a.date.localeCompare(b.date))
+    const dynSpan = dynDays.length
+      ? Math.round((Date.parse(dynDays[dynDays.length - 1].date) - Date.parse(dynDays[0].date)) / 86_400_000) + 1
+      : 0
+    const dynBucket: 'day' | 'week' | 'month' = dynSpan <= 62 ? 'day' : dynSpan <= 400 ? 'week' : 'month'
+    const dd = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+    const bucketOf = (date: string): { key: string; label: string } => {
+      if (dynBucket === 'day') return { key: date, label: dd(date) }
+      if (dynBucket === 'month') return { key: date.slice(0, 7), label: `${date.slice(5, 7)}.${date.slice(0, 4)}` }
+      const dow = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7
+      const monday = new Date(Date.parse(`${date}T00:00:00Z`) - dow * 86_400_000).toISOString().slice(0, 10)
+      const sunday = new Date(Date.parse(`${monday}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10)
+      return { key: monday, label: `${dd(monday)}–${dd(sunday)}` }
+    }
+    const dynBuckets = new Map<string, { date: string; label: string; consumedKg: number; outputKg: number; outputBoxes: number; scrapKg: number }>()
+    for (const day of dynDays) {
+      const { key, label } = bucketOf(day.date)
+      const cur = dynBuckets.get(key) || { date: dynBucket === 'month' ? `${key}-01` : key, label, consumedKg: 0, outputKg: 0, outputBoxes: 0, scrapKg: 0 }
+      cur.consumedKg += day.consumedKg
+      cur.outputKg += day.outputKg
+      cur.outputBoxes += day.outputBoxes
+      cur.scrapKg += day.scrapKg
+      dynBuckets.set(key, cur)
+    }
+    const productionDynamics = Array.from(dynBuckets.values())
       .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-30)
       .map((item) => {
         const yieldPercent = item.consumedKg > 0 ? Math.round((item.outputKg / item.consumedKg) * 1000) / 10 : null
         return {
           date: item.date,
+          label: item.label,
+          bucket: dynBucket,
           consumedKg: Math.round(item.consumedKg * 10) / 10,
           outputKg: Math.round(item.outputKg * 10) / 10,
           outputBoxes: Math.round(item.outputBoxes),

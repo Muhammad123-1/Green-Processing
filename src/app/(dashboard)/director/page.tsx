@@ -2339,15 +2339,8 @@ export default function DirectorPage() {
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.12} />
                     <XAxis
-                      dataKey="date"
-                      tickFormatter={(val) => {
-                        try {
-                          const parts = String(val).split('-')
-                          return parts.length >= 3 ? `${parts[2]}/${parts[1]}` : String(val)
-                        } catch {
-                          return String(val)
-                        }
-                      }}
+                      dataKey="label"
+                      minTickGap={16}
                       tick={{ fontSize: 11 }}
                       stroke="#94a3b8"
                     />
