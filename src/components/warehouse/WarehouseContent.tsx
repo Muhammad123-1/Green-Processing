@@ -639,34 +639,39 @@ export default function WarehouseContent() {
     }
   }
 
-  function handleOpenMacroOrder(m: MacroMaterial) {
-    const match = inventory.find(
-      (p) =>
-        p.name.toLowerCase().includes(m.key) ||
-        p.name.toLowerCase().includes(m.nameUz.toLowerCase().split(' ')[0]) ||
-        m.name.toLowerCase().includes(p.name.toLowerCase())
-    )
+  /** Quantity that brings stock back to twice the minimum; empty (the user types it) when no minimum is set. */
+  function suggestOrderQty(minStock: number, stock: number): string {
+    if (!(minStock > 0)) return ''
+    return String(Math.round(stock < minStock ? Math.max(minStock * 2 - stock, minStock) : minStock))
+  }
 
-    const targetItem: ProductInventory = match || {
-      id: inventory.length > 0 ? inventory[0].id : 1,
-      name: m.nameUz,
-      code: m.key.toUpperCase(),
-      category: m.category,
-      unit: m.unit,
-      minStockLevel: m.minStock,
-      totalQuantity: m.currentStockKg,
-      status: m.status,
-      batches: []
+  function handleOpenMacroOrder(m: MacroMaterial) {
+    // The row's FIFO batches belong to exactly one catalogue product: find it by batch id, not by name.
+    const batchIds = new Set((m.fifo?.batches || []).map((b) => b.id).filter((id): id is number => typeof id === 'number'))
+    const nameKey = m.name.toLowerCase().trim()
+    const match =
+      inventory.find((p) => p.batches.some((b) => batchIds.has(b.id))) ||
+      inventory.find((p) => p.name.toLowerCase().trim() === nameKey)
+    if (!match) {
+      toast.error(
+        formatDual(
+          `"${m.nameUz}" katalogda topilmadi — buyurtmani mahsulot jadvalidan bering`,
+          `«${m.name}» не найден в каталоге — оформите заказ из таблицы товаров`,
+          `"${m.name}" is not in the catalogue — order it from the products table`
+        )
+      )
+      return
     }
 
+    // Show the same stock and status as the row that was clicked.
+    const targetItem: ProductInventory = { ...match, totalQuantity: m.currentStockKg, minStockLevel: m.minStock, status: m.status }
     setOrderingItem(targetItem)
-    const suggestedQty = m.minStock > 0 ? Math.max(m.minStock, 1000) : 500
 
     setOrderForm({
       productId: targetItem.id.toString(),
       productName: m.nameUz,
       supplierId: '',
-      quantity: suggestedQty.toString(),
+      quantity: suggestOrderQty(m.minStock, m.currentStockKg),
       unit: m.unit,
       expectedDate: getTomorrowDateStr(),
       timeRange: '09:00 - 12:00',
@@ -678,17 +683,17 @@ export default function WarehouseContent() {
   function handleOpenSupplierOrder(sup: MacroSupplier) {
     const firstProdName = sup.products[0] || 'Xomashyo'
     const match = inventory.find((p) => p.name.toLowerCase().includes(firstProdName.toLowerCase()))
-    const targetItem: ProductInventory = match || (inventory.length > 0 ? inventory[0] : {
-      id: 1,
-      name: firstProdName,
-      code: 'RAW',
-      category: 'Xomashyo',
-      unit: 'kg',
-      minStockLevel: 1000,
-      totalQuantity: 0,
-      status: 'yellow',
-      batches: []
-    })
+    if (!match) {
+      toast.error(
+        formatDual(
+          `${sup.name}: "${firstProdName}" katalogda topilmadi`,
+          `${sup.name}: «${firstProdName}» не найден в каталоге`,
+          `${sup.name}: "${firstProdName}" is not in the catalogue`
+        )
+      )
+      return
+    }
+    const targetItem = match
 
     const matchingSup = suppliers.find((s) => s.name?.toLowerCase().trim() === sup.name.toLowerCase().trim())
 
@@ -697,8 +702,8 @@ export default function WarehouseContent() {
       productId: targetItem.id.toString(),
       productName: firstProdName,
       supplierId: matchingSup ? matchingSup.id.toString() : '',
-      quantity: '1000',
-      unit: 'kg',
+      quantity: suggestOrderQty(targetItem.minStockLevel, targetItem.totalQuantity),
+      unit: targetItem.unit || 'kg',
       expectedDate: getTomorrowDateStr(),
       timeRange: '09:00 - 12:00',
       notes: `${sup.name} yetkazib beruvchisiga buyurtma. Mas'ul: ${sup.contactPerson}, Tel: ${sup.phone}`
@@ -801,14 +806,6 @@ export default function WarehouseContent() {
 
   function handleOpenOrderModal(item: ProductInventory) {
     setOrderingItem(item)
-    let suggestedQty = 20
-    if (item.minStockLevel > 0) {
-      if (item.minStockLevel > item.totalQuantity) {
-        suggestedQty = Math.max(item.minStockLevel * 2 - item.totalQuantity, item.minStockLevel)
-      } else {
-        suggestedQty = item.minStockLevel
-      }
-    }
 
     const defaultNotes = item.status === 'red'
       ? "Omborda kritik qoldiq tugagan! Zudlik bilan yetkazib berilishi lozim."
@@ -820,7 +817,7 @@ export default function WarehouseContent() {
       productId: item.id.toString(),
       productName: item.name,
       supplierId: '',
-      quantity: suggestedQty.toString(),
+      quantity: suggestOrderQty(item.minStockLevel, item.totalQuantity),
       unit: item.unit || 'kg',
       expectedDate: getTomorrowDateStr(),
       timeRange: '09:00 - 12:00',
@@ -3484,7 +3481,7 @@ export default function WarehouseContent() {
                 >
                   {inventory.map(inv => (
                     <option key={inv.id} value={inv.id} className="text-slate-900 dark:text-white bg-white dark:bg-dark-900">
-                      {inv.name} (Qoldiq: {inv.totalQuantity} {formatUnit(inv.unit)}) {inv.status === 'red' ? ' [Tugagan]' : inv.status === 'yellow' ? ' [Kam]' : ''}
+                      {inv.name} (Qoldiq: {inv.totalQuantity} {formatUnit(inv.unit)}) {inv.totalQuantity <= 0 ? ' [Tugagan]' : inv.status === 'red' ? ' [Kritik]' : inv.status === 'yellow' ? ' [Kam]' : ''}
                     </option>
                   ))}
                 </select>

@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import { matchSyrye12Key, getLatestSyryeClosingBalances, toNum } from './shopReport'
 import { MAIN_PRODUCT_IDS } from './productTier'
@@ -144,7 +145,29 @@ export function taxonomyKeyOf(name: string): string | null {
   return id === 'unknown' || id.startsWith('custom_') ? null : id
 }
 
-export async function syncInventoryBatchesFromDailyBalances() {
+// One sync at a time per process; calls arriving while one runs share a single follow-up run, so the
+// last save is always reflected (auto-save fires every few seconds) without piling up runs.
+let runningSync: Promise<any> | null = null
+let queuedSync: Promise<any> | null = null
+function startSync() {
+  runningSync = runFifoSync().finally(() => {
+    runningSync = null
+  })
+  return runningSync
+}
+export function syncInventoryBatchesFromDailyBalances(): Promise<any> {
+  if (queuedSync) return queuedSync
+  if (runningSync) {
+    queuedSync = runningSync.then(() => {
+      queuedSync = null
+      return startSync()
+    })
+    return queuedSync
+  }
+  return startSync()
+}
+
+async function runFifoSync() {
   try {
     // Guard: under UNIFIED LEDGER MODE, legacy batch overwriting is strictly disabled
     if (process.env.INVENTORY_LEDGER_MODE === 'ledger') {
@@ -225,6 +248,41 @@ export async function syncInventoryBatchesFromDailyBalances() {
     let totalBatchesCreatedOrUpdated = 0
     const activeBatchIds: number[] = []
     const handledProductIds = new Set<number>()
+    const REAL_14_PRODUCT_IDS = new Set<number>(MAIN_PRODUCT_IDS)
+    // Batches allocated to the real products; every other positive batch is zeroed in one statement at the end.
+    const keptBatchIds = new Set<number>()
+
+    // Existing batches, so unchanged ones are not rewritten. Rewriting every batch and zeroing product by
+    // product took ~45 s of round trips; run after an HTTP response it was cut off and left stale FIFO stock.
+    const existingBatches = new Map(
+      (
+        await prisma.inventoryBatch.findMany({
+          select: { id: true, batchNumber: true, quantity: true, qcStatus: true, expirationDate: true },
+        })
+      ).map((b) => [b.batchNumber, b] as const)
+    )
+    const upsertBatch = async (
+      batchNumber: string,
+      quantity: number,
+      expirationDate: Date,
+      create: Prisma.InventoryBatchUncheckedCreateInput
+    ): Promise<number> => {
+      const ex = existingBatches.get(batchNumber)
+      if (
+        ex &&
+        round2(ex.quantity) === round2(quantity) &&
+        ex.qcStatus === 'APPROVED' &&
+        ex.expirationDate?.getTime() === expirationDate.getTime()
+      ) {
+        return ex.id
+      }
+      const b = await prisma.inventoryBatch.upsert({
+        where: { batchNumber },
+        create,
+        update: { quantity, qcStatus: 'APPROVED', expirationDate },
+      })
+      return b.id
+    }
 
     // Helper to allocate targetStock for a primary product from its matching arrivals
     const allocateStockToProductBatches = async (
@@ -235,14 +293,7 @@ export async function syncInventoryBatchesFromDailyBalances() {
       refDateStr: string
     ) => {
       handledProductIds.add(product.id)
-
-      if (targetStock <= 0) {
-        await prisma.inventoryBatch.updateMany({
-          where: { productId: product.id, quantity: { gt: 0 } },
-          data: { quantity: 0 },
-        })
-        return
-      }
+      if (targetStock <= 0) return // its batches are zeroed by the final sweep
 
       let remainingNeeded = round2(targetStock)
       const productBatchIds: number[] = []
@@ -265,26 +316,18 @@ export async function syncInventoryBatchesFromDailyBalances() {
         const supName = String(arr.supplier || '').toLowerCase().trim()
         const supplierId = supplierMap.get(supplierLookupKey(supName)) || null
 
-        const batch = await prisma.inventoryBatch.upsert({
-          where: { batchNumber },
-          create: {
-            productId: product.id,
-            batchNumber,
-            quantity: takeQty,
-            cost: null,
-            receivedAt: validReceivedAt,
-            expirationDate,
-            qcStatus: 'APPROVED',
-            supplierBatchNumber: arr.batch || arr.ttnNumber || null,
-            supplierId,
-            warehouseId: rawWarehouseId,
-          },
-          update: {
-            quantity: takeQty,
-            qcStatus: 'APPROVED',
-            expirationDate,
-          },
-        })
+        const batch = { id: await upsertBatch(batchNumber, takeQty, expirationDate, {
+          productId: product.id,
+          batchNumber,
+          quantity: takeQty,
+          cost: null,
+          receivedAt: validReceivedAt,
+          expirationDate,
+          qcStatus: 'APPROVED',
+          supplierBatchNumber: arr.batch || arr.ttnNumber || null,
+          supplierId,
+          warehouseId: rawWarehouseId,
+        }) }
 
         productBatchIds.push(batch.id)
         activeBatchIds.push(batch.id)
@@ -300,41 +343,24 @@ export async function syncInventoryBatchesFromDailyBalances() {
         const expirationDate = new Date(validReceivedAt.getTime() + shelfLifeDays * 24 * 60 * 60 * 1000)
         const ostBatchNumber = `BATCH-${product.code || product.id}-${baseDateStr.replace(/[^0-9]/g, '')}-OST`
 
-        const batch = await prisma.inventoryBatch.upsert({
-          where: { batchNumber: ostBatchNumber },
-          create: {
-            productId: product.id,
-            batchNumber: ostBatchNumber,
-            quantity: remainingNeeded,
-            cost: null,
-            receivedAt: validReceivedAt,
-            expirationDate,
-            qcStatus: 'APPROVED',
-            supplierBatchNumber: '1',
-            supplierId: null,
-            warehouseId: rawWarehouseId,
-          },
-          update: {
-            quantity: remainingNeeded,
-            qcStatus: 'APPROVED',
-            expirationDate,
-          },
-        })
+        const batch = { id: await upsertBatch(ostBatchNumber, remainingNeeded, expirationDate, {
+          productId: product.id,
+          batchNumber: ostBatchNumber,
+          quantity: remainingNeeded,
+          cost: null,
+          receivedAt: validReceivedAt,
+          expirationDate,
+          qcStatus: 'APPROVED',
+          supplierBatchNumber: '1',
+          supplierId: null,
+          warehouseId: rawWarehouseId,
+        }) }
 
         productBatchIds.push(batch.id)
         activeBatchIds.push(batch.id)
         totalBatchesCreatedOrUpdated++
       }
-
-      // Zero out any other batches of this product not in productBatchIds
-      await prisma.inventoryBatch.updateMany({
-        where: {
-          productId: product.id,
-          id: { notIn: productBatchIds },
-          quantity: { gt: 0 },
-        },
-        data: { quantity: 0 },
-      })
+      if (REAL_14_PRODUCT_IDS.has(product.id)) productBatchIds.forEach((id) => keptBatchIds.add(id))
     }
 
     // =========================================================================
@@ -354,13 +380,7 @@ export async function syncInventoryBatchesFromDailyBalances() {
       const secondaryDuplicates = products.filter(
         (p) => p.id !== product!.id && matchSyrye12Key(p.name) === mat.key
       )
-      for (const dup of secondaryDuplicates) {
-        handledProductIds.add(dup.id)
-        await prisma.inventoryBatch.updateMany({
-          where: { productId: dup.id, quantity: { gt: 0 } },
-          data: { quantity: 0 },
-        })
-      }
+      for (const dup of secondaryDuplicates) handledProductIds.add(dup.id) // zeroed by the final sweep
 
       const baseStock = latestDate ? round2(toNum(endBalances[mat.key])) : 0
 
@@ -441,8 +461,23 @@ export async function syncInventoryBatchesFromDailyBalances() {
     }
 
     // Extract authoritative consumable balances from latest shop expense if present
-    const latestExp = allExpenses.find((e) => e.date === latestDate) || allExpenses[0]
-    const latestConsumables = (latestExp?.balances as any)?.consumables || {}
+    // Box and chlorine closing stock is only written on some daily reports: take the newest report that has
+    // it and roll it forward with the arrivals and expenses dated after it.
+    const consExp = allExpenses.find((e) => (e.balances as any)?.consumables) // allExpenses is newest first
+    const consDate = consExp?.date || ''
+    const consBalances = ((consExp?.balances as any)?.consumables || {}) as Record<string, unknown>
+    const consumableStock = (groupKey: string, field: string): number | undefined => {
+      if (consBalances[field] === undefined) return undefined
+      let stock = toNum(consBalances[field])
+      for (const a of arrivalsByGroup.get(groupKey) || []) if (a.date > consDate) stock += toNum(a.quantity)
+      for (const e of allExpenses) {
+        if (e.date <= consDate || !e.materials) continue
+        for (const [k, v] of Object.entries(e.materials as Record<string, unknown>)) {
+          if (matchNonSyryeGroupKey(k) === groupKey) stock -= toNum(v)
+        }
+      }
+      return Math.max(0, round2(stock))
+    }
 
     // Handle grouped consumables (vinegar, chlorine, sorbate, benzoate, label, box) on their primary product
     const groupedDefs: Array<{ groupKey: string; fallbackId: number; matchFn: (name: string) => boolean; authoritativeStock?: number }> = [
@@ -450,13 +485,13 @@ export async function syncInventoryBatchesFromDailyBalances() {
         groupKey: 'group:box',
         fallbackId: 246,
         matchFn: (s) => (s.includes('короб') || s.includes('кароб') || s.includes('karobka')) && !s.includes('брак'),
-        authoritativeStock: latestConsumables.box !== undefined ? toNum(latestConsumables.box) : 7461,
+        authoritativeStock: consumableStock('group:box', 'box'),
       },
       {
         groupKey: 'group:chlorine',
         fallbackId: 231,
         matchFn: (s) => s.includes('гипохлорит') || s.includes('хлор'),
-        authoritativeStock: latestConsumables.chlorine !== undefined ? toNum(latestConsumables.chlorine) : 513.87,
+        authoritativeStock: consumableStock('group:chlorine', 'chlorine'),
       },
       { groupKey: 'group:vinegar', fallbackId: 241, matchFn: (s) => s.includes('уксус'), authoritativeStock: 0 },
       { groupKey: 'group:sorbate', fallbackId: 237, matchFn: (s) => s.includes('сорбат'), authoritativeStock: 0 },
@@ -501,13 +536,7 @@ export async function syncInventoryBatchesFromDailyBalances() {
       const otherGroupProds = products.filter(
         (p) => p.id !== primaryProd!.id && !handledProductIds.has(p.id) && gDef.matchFn(p.name.toLowerCase())
       )
-      for (const dup of otherGroupProds) {
-        handledProductIds.add(dup.id)
-        await prisma.inventoryBatch.updateMany({
-          where: { productId: dup.id, quantity: { gt: 0 } },
-          data: { quantity: 0 },
-        })
-      }
+      for (const dup of otherGroupProds) handledProductIds.add(dup.id) // zeroed by the final sweep
 
       const gArrivals = (arrivalsByGroup.get(gDef.groupKey) || []).filter(
         (a) => !a.date || a.date >= '2026-01-01'
@@ -528,15 +557,15 @@ export async function syncInventoryBatchesFromDailyBalances() {
       )
     }
 
-    // Zero out all other products and keep only the 14 real products active
-    const REAL_14_PRODUCT_IDS = new Set(MAIN_PRODUCT_IDS)
-    for (const product of products) {
-      if (handledProductIds.has(product.id) && REAL_14_PRODUCT_IDS.has(product.id)) continue
-      await prisma.inventoryBatch.updateMany({
-        where: { productId: product.id, quantity: { gt: 0 } },
-        data: { quantity: 0 },
-      })
-    }
+    // Zero out every batch not allocated to one of the 14 real products, in one statement
+    await prisma.inventoryBatch.updateMany({
+      where: {
+        productId: { in: products.map((p) => p.id) },
+        quantity: { gt: 0 },
+        id: { notIn: Array.from(keptBatchIds) },
+      },
+      data: { quantity: 0 },
+    })
     await prisma.product.updateMany({
       where: { id: { notIn: Array.from(REAL_14_PRODUCT_IDS) }, isActive: true },
       data: { isActive: false },

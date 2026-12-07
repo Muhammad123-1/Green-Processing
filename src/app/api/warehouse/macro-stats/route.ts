@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { matchSyrye12Key, getLatestSyryeClosingBalances } from '@/lib/shopReport'
+import { matchNonSyryeGroupKey } from '@/lib/fifoSync'
 
 const SYRYE_12_KEYS = new Set([
   'iceberg',
@@ -846,13 +847,15 @@ export async function GET(req: NextRequest) {
           }
         }
         balance = Math.max(0, round2(baseStock + postArrival - postExpense))
-      } else if (m.key === 'box') {
-        balance = 7461
-      } else if (m.key === 'chlorine') {
-        balance = 513.87
       } else {
-        // All other products set to 0 as instructed
-        balance = 0
+        // Box and chlorine are not in the daily Сырье table: their stock is what the FIFO sync allocated
+        // (latest reported consumables balance rolled forward with later arrivals and expenses).
+        const groupKey = `group:${m.key}`
+        balance = round2(
+          inventoryBatches
+            .filter((b) => b.product && matchNonSyryeGroupKey(b.product.name) === groupKey)
+            .reduce((sum, b) => sum + (Number(b.quantity) || 0), 0)
+        )
       }
 
       // Check if custom minStock is set by warehouseman
