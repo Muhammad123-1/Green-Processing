@@ -2,13 +2,20 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, BookOpen, ChefHat, ChevronRight, Lightbulb, Lock, X, ZoomIn } from 'lucide-react'
+import { ArrowRight, BookOpen, ChefHat, ChevronRight, Lightbulb, Lock, Warehouse, X, ZoomIn } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
-import { PRODUCTION_GUIDE, type GuideText, type GuideShot } from './productionGuide'
+import type { GuideChapter, GuideShot, GuideText } from './guideTypes'
+import { PRODUCTION_GUIDE } from './productionGuide'
+import { WAREHOUSE_GUIDE } from './warehouseGuide'
 
-/** Modules that will get their own chapter; production is the first one written. */
+/** Written chapters, in menu order. */
+const CHAPTERS: { chapter: GuideChapter; icon: typeof ChefHat }[] = [
+  { chapter: PRODUCTION_GUIDE, icon: ChefHat },
+  { chapter: WAREHOUSE_GUIDE, icon: Warehouse },
+]
+
+/** Modules that will get their own chapter later. */
 const UPCOMING: GuideText[] = [
-  { uz: 'Omborxona', ru: 'Склад', en: 'Warehouse' },
   { uz: "Ta'minot", ru: 'Снабжение', en: 'Supply' },
   { uz: 'Sifat nazorati', ru: 'Контроль качества', en: 'Quality control' },
   { uz: 'Direktor paneli', ru: 'Панель директора', en: 'Director panel' },
@@ -54,15 +61,27 @@ function Shot({ shot, index, tr, onZoom }: { shot: GuideShot; index: number; tr:
   )
 }
 
-export default function GuideContent() {
+export default function GuideContent({ initialChapter }: { initialChapter?: string }) {
   const { formatDual } = useLanguage()
   const tr = (t: GuideText) => formatDual(t.uz, t.ru, t.en)
-  const [active, setActive] = useState(PRODUCTION_GUIDE.topics[0].id)
+  const [chapterId, setChapterId] = useState(
+    CHAPTERS.some((c) => c.chapter.id === initialChapter) ? initialChapter! : CHAPTERS[0].chapter.id
+  )
+  const GUIDE = (CHAPTERS.find((c) => c.chapter.id === chapterId) || CHAPTERS[0]).chapter
+  const [active, setActive] = useState(GUIDE.topics[0].id)
   const [zoom, setZoom] = useState<GuideShot | null>(null)
+
+  const openChapter = (id: string) => {
+    setChapterId(id)
+    const ch = CHAPTERS.find((c) => c.chapter.id === id)?.chapter
+    if (ch) setActive(ch.topics[0].id)
+    window.history.replaceState(null, '', `/guide?ch=${id}`)
+    document.getElementById('guide-top')?.scrollIntoView({ block: 'start' })
+  }
 
   // Highlight the topic currently on screen in the table of contents.
   useEffect(() => {
-    const els = PRODUCTION_GUIDE.topics.map((t) => document.getElementById(t.id)).filter(Boolean) as HTMLElement[]
+    const els = GUIDE.topics.map((t) => document.getElementById(t.id)).filter(Boolean) as HTMLElement[]
     const io = new IntersectionObserver(
       (entries) => {
         const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
@@ -72,7 +91,7 @@ export default function GuideContent() {
     )
     els.forEach((el) => io.observe(el))
     return () => io.disconnect()
-  }, [])
+  }, [GUIDE])
 
   useEffect(() => {
     if (!zoom) return
@@ -84,7 +103,7 @@ export default function GuideContent() {
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div id="guide-top" className="mx-auto max-w-7xl scroll-mt-4 space-y-6 pb-16">
       {/* Title */}
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs dark:border-dark-700 dark:bg-dark-900">
         <div className="flex items-start gap-4">
@@ -105,9 +124,20 @@ export default function GuideContent() {
           </div>
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
-          <span className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white">
-            <ChefHat size={14} /> {tr(PRODUCTION_GUIDE.title)}
-          </span>
+          {CHAPTERS.map(({ chapter, icon: Icon }) => (
+            <button
+              key={chapter.id}
+              type="button"
+              onClick={() => openChapter(chapter.id)}
+              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                chapter.id === GUIDE.id
+                  ? 'bg-blue-600 text-white'
+                  : 'border border-slate-200 text-slate-600 hover:border-blue-300 hover:bg-blue-50 dark:border-dark-700 dark:text-slate-300 dark:hover:bg-dark-800'
+              }`}
+            >
+              <Icon size={14} /> {tr(chapter.title)}
+            </button>
+          ))}
           {UPCOMING.map((m) => (
             <span key={m.en} className="flex items-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-400 dark:border-dark-600">
               <Lock size={12} /> {tr(m)} · {formatDual('tez orada', 'скоро', 'coming soon')}
@@ -120,9 +150,9 @@ export default function GuideContent() {
         {/* Table of contents */}
         <nav className="lg:sticky lg:top-4 lg:self-start">
           <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-dark-700 dark:bg-dark-900">
-            <p className="px-2 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr(PRODUCTION_GUIDE.title)}</p>
+            <p className="px-2 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr(GUIDE.title)}</p>
             <ol className="space-y-0.5">
-              {PRODUCTION_GUIDE.topics.map((t, i) => (
+              {GUIDE.topics.map((t, i) => (
                 <li key={t.id}>
                   <button
                     type="button"
@@ -146,10 +176,10 @@ export default function GuideContent() {
         <div className="min-w-0 space-y-6">
           {/* Daily order of work */}
           <section className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-dark-700 dark:bg-dark-900">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">{tr(PRODUCTION_GUIDE.flowTitle)}</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{tr(PRODUCTION_GUIDE.intro)}</p>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">{tr(GUIDE.flowTitle)}</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{tr(GUIDE.intro)}</p>
             <ol className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {PRODUCTION_GUIDE.flow.map((f, i) => (
+              {GUIDE.flow.map((f, i) => (
                 <li key={i}>
                   <button
                     type="button"
@@ -164,7 +194,7 @@ export default function GuideContent() {
             </ol>
           </section>
 
-          {PRODUCTION_GUIDE.topics.map((t, i) => (
+          {GUIDE.topics.map((t, i) => (
             <section key={t.id} id={t.id} className="scroll-mt-4 rounded-3xl border border-slate-200 bg-white p-6 dark:border-dark-700 dark:bg-dark-900">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>

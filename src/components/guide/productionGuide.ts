@@ -1,29 +1,12 @@
 // User guide, chapter 1: production. Screenshots live in public/guide/production (taken as the PRODUCTION user).
 // Pin x/y are percentages of the screenshot (1440x900), so they stay on the button at any width.
 
-export interface GuideText { uz: string; ru: string; en: string }
-export interface GuidePin { n: number; x: number; y: number; text: GuideText }
-export interface GuideShot { src: string; caption: GuideText; pins: GuidePin[] }
-export interface GuideTopic {
-  id: string
-  href: string
-  title: GuideText
-  where: GuideText
-  intro: GuideText
-  steps: GuideText[]
-  shots: GuideShot[]
-  tips: GuideText[]
-}
+import type { GuideChapter } from './guideTypes'
 
 const img = (name: string) => `/guide/production/${name}.jpg`
 
-export const PRODUCTION_GUIDE: {
-  title: GuideText
-  flowTitle: GuideText
-  intro: GuideText
-  flow: { topic: string; text: GuideText }[]
-  topics: GuideTopic[]
-} = {
+export const PRODUCTION_GUIDE: GuideChapter = {
+  id: 'production',
   title: { uz: 'Ishlab chiqarish', ru: 'Производство', en: 'Production' },
   flowTitle: { uz: 'Ish kuni tartibi', ru: 'Порядок рабочего дня', en: 'The working day, step by step' },
   intro: {
