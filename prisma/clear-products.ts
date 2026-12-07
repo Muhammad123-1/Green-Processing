@@ -15,9 +15,6 @@ async function main() {
   await prisma.specification.deleteMany()
   console.log(`✅ Specification o'chirildi`)
 
-  await prisma.salesOrderItem.deleteMany()
-  console.log(`✅ SalesOrderItem o'chirildi`)
-
   await prisma.purchaseOrderItem.deleteMany()
   console.log(`✅ PurchaseOrderItem o'chirildi`)
 

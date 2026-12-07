@@ -34,7 +34,6 @@ export const DIRECTOR_LANGUAGE_OPTIONS: DirectorLanguageOption[] = [
 
 const translations = {
   uz: {
-    sales: 'Sotuv',
     archive: 'Umumiy Arxiv',
     dashboard: 'Bosh sahifa',
     inspections: 'Akt tarixi',
@@ -217,7 +216,6 @@ const translations = {
     back: 'Orqaga'
   },
   ru: {
-    sales: 'Продажи',
     archive: 'Общий Архив',
     dashboard: 'Главная',
     inspections: 'История актов',
@@ -399,7 +397,6 @@ const translations = {
     back: 'Назад'
   },
   en: {
-    sales: 'Sales',
     archive: 'Global Archive',
     dashboard: 'Dashboard',
     inspections: 'Act History',

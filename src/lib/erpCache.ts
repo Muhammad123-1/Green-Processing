@@ -410,10 +410,6 @@ export function resolveCacheDomainsForPrismaWrite(model: string | undefined, arg
     case 'DigitalDocument':
       return ['supply']
     case 'FinancialTransaction':
-    case 'SalesOrder':
-    case 'SalesOrderItem':
-    case 'SalesReturn':
-    case 'Customer':
       return ['finance']
     case 'AuditLog':
     case 'Log':

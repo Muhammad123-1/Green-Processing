@@ -432,7 +432,7 @@ export default function HrContent() {
                     <option value="Omborxona">Omborxona</option>
                     <option value="Sifat nazorati (Lab)">Sifat nazorati (Lab)</option>
                     <option value="Ma'muriyat (Ofis)">Ma'muriyat (Ofis)</option>
-                    <option value="Sotuv va Ta'minot">Sotuv va Ta'minot</option>
+                    <option value="Ta'minot va Logistika">Ta'minot va Logistika</option>
                   </select>
                 </div>
               </div>

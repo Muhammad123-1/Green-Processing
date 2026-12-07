@@ -771,15 +771,15 @@ test('Accounting display helpers: clean Tashkent timestamps, categories, account
   const formatted = formatAccountingDate('2026-12-03T00:00:00.000Z')
   assert.equal(formatted, '2026-12-03 05:00')
 
-  assert.equal(localizeAccountingCategory('SALES_REVENUE', ruDual), 'Выручка от продаж')
+  assert.equal(localizeAccountingCategory('SALARY', ruDual), 'Зарплата')
   assert.equal(localizeAccountingCategory('RAW_MATERIALS', enDual), 'Raw Materials')
 
   assert.equal(localizeBankAccountName('Asosiy Hisob Raqam (Bank)', ruDual), 'Основной счёт (Банк)')
   assert.equal(localizeBankAccountName('Asosiy Hisob Raqam (Bank)', enDual), 'Main Account (Bank)')
 
   assert.equal(
-    localizeTransactionDescription("INV-2026-0526 schot-faktura bo'yicha to'lov (Silk Road Agro Trade GmbH)", ruDual),
-    'Оплата по счёту INV-2026-0526 (Silk Road Agro Trade GmbH)'
+    localizeTransactionDescription("INV-2026-0001 schot-faktura bo'yicha to'lov (ECO-GROW)", ruDual),
+    'Оплата по счёту INV-2026-0001 (ECO-GROW)'
   )
   assert.equal(
     localizeTransactionDescription("ECO-GROW xomashyo qarzini to'lash", enDual),

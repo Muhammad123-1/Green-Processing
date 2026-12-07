@@ -391,11 +391,7 @@ export default function AccountingContent() {
                         <td className="p-4 text-slate-300">{new Date(inv.issuedDate).toLocaleDateString()}</td>
                         <td className="p-4 text-slate-400">{inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : '-'}</td>
                         <td className="p-4 text-xs font-bold">
-                          {inv.type === 'SALES_INVOICE' ? (
-                            <span className="text-emerald-400">{formatDual("Sotuv", "Продажа", "Sale")}</span>
-                          ) : (
-                            <span className="text-indigo-400">{formatDual("Xarid", "Закупка", "Purchase")}</span>
-                          )}
+                          <span className="text-indigo-400">{formatDual("Xarid", "Закупка", "Purchase")}</span>
                         </td>
                         <td className="p-4 text-right font-mono font-bold text-white">{inv.totalAmount.toLocaleString()} UZS</td>
                         <td className="p-4 text-right font-mono text-emerald-400">{(inv.paidAmount || 0).toLocaleString()} UZS</td>
@@ -474,7 +470,6 @@ export default function AccountingContent() {
                   <option value="RAW_MATERIALS">{formatDual("Xomashyo Xaridi (Ta'minotchi)", "Закупка сырья", "Raw Materials")}</option>
                   <option value="GENERAL">{formatDual("Umumiy", "Общий", "General")}</option>
                   <option value="SALARY">{formatDual("Oylik Maosh", "Зарплата", "Salary")}</option>
-                  <option value="SALES">{formatDual("Mijoz To'lovi", "Оплата от клиента", "Customer Payment")}</option>
                   <option value="UTILITIES">{formatDual("Kommunal va Soliq", "Коммунальные и налоги", "Utilities & Tax")}</option>
                   <option value="LOGISTICS">{formatDual("Yo'l Kira (Logistika)", "Транспорт (Логистика)", "Logistics")}</option>
                 </select>

@@ -82,7 +82,6 @@ export async function GET(request: NextRequest) {
       users,
       stockTransfers,
       products,
-      salesOrders,
       surveys,
       logs,
       defectLogs,
@@ -132,16 +131,6 @@ export async function GET(request: NextRequest) {
           },
         },
         orderBy: { name: 'asc' },
-      }),
-      // 6. Sales — by the order's own date (createdAt is the import time: a batch imported on one day
-      // would put every order, of any month, into that day's revenue)
-      prisma.salesOrder.findMany({
-        where: { orderDate: dateFilter.createdAt },
-        include: {
-          customer: { select: { id: true, name: true } },
-          items: true,
-        },
-        orderBy: { orderDate: 'desc' },
       }),
       // 7. Customer Surveys
       prisma.survey.findMany({
@@ -2021,15 +2010,8 @@ export async function GET(request: NextRequest) {
     })
 
     // -------------------------------------------------------------------------
-    // 8. SALES, STAGE D FINAL QC, SURVEYS & KITCHEN
+    // 8. STAGE D FINAL QC, SURVEYS & KITCHEN
     // -------------------------------------------------------------------------
-    let totalSalesRevenue = 0
-    salesOrders.forEach((so) => {
-      if (so.status !== 'CANCELLED') {
-        totalSalesRevenue += so.totalAmount || 0
-      }
-    })
-
     let totalFinalQcCheckedKg = 0
     let totalFinalQcApprovedKg = 0
     let totalFinalQcRejectedKg = 0
@@ -2164,10 +2146,6 @@ export async function GET(request: NextRequest) {
           rejectedKg: Math.round(totalFinalQcRejectedKg),
           shipmentsCount: shippingLogs.length,
         },
-        sales: {
-          ordersCount: salesOrders.length,
-          revenue: totalSalesRevenue,
-        },
         surveys: {
           responsesCount: totalSurveyResponses,
           avgRating: avgSurveyRating,
@@ -2261,7 +2239,6 @@ export async function GET(request: NextRequest) {
           createdAt: act.createdAt,
         })),
         recentTransfers: stockTransfers.slice(0, 50),
-        recentSalesOrders: salesOrders.slice(0, 50),
         recentDefectLogs: defectLogs.slice(0, 50),
         recentWastageLogs: wastageLogs.slice(0, 50),
         recentShippingLogs: shippingLogs.slice(0, 50),

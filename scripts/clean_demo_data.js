@@ -6,17 +6,6 @@ const DEMO_TAG = '[DEMO_DATA]';
 async function cleanDemoData() {
   console.log('🧹 Cleaning up demo data from database...');
 
-  // 1. Delete Sales Orders & Items
-  const delSales = await prisma.salesOrder.deleteMany({
-    where: {
-      OR: [
-        { orderNumber: { startsWith: 'DEMO-' } },
-        { notes: { contains: DEMO_TAG } },
-      ],
-    },
-  });
-  console.log(`Deleted ${delSales.count} demo sales orders.`);
-
   // 2. Delete Production Orders
   const delProdOrders = await prisma.productionOrder.deleteMany({
     where: {

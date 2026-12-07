@@ -22,7 +22,8 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    // Fetch accounts, recent transactions, unpaid invoices, and real supplier debts from daily checklist/arrivals
+    // Fetch accounts, recent transactions, unpaid purchase invoices, and real supplier debts from daily checklist/arrivals
+    // (the system has no sales: only supplier-side invoices exist)
     const [accounts, transactions, invoices, debtsData] = await Promise.all([
       prisma.bankAccount.findMany({
         orderBy: { id: 'asc' }
@@ -33,9 +34,8 @@ export async function GET(request: NextRequest) {
         include: { bankAccount: true }
       }),
       prisma.invoice.findMany({
-        where: { status: { not: 'PAID' } },
+        where: { status: { not: 'PAID' }, type: 'PURCHASE_INVOICE' },
         orderBy: { issuedDate: 'desc' },
-        include: { customer: true }
       }),
       // a failed calculation is reported as unknown (null), never as "no debt"
       calculateSupplierDebts().catch((err) => {

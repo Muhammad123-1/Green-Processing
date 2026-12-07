@@ -164,7 +164,7 @@ export const MOVEMENT_DEFINITIONS: Record<MovementType, MovementTypeDefinition> 
     isReceipt: true,
     isIssue: false,
     requiresCost: true,
-    sourceDocTypes: ['SalesReturn', 'ShippingLog'],
+    sourceDocTypes: ['ShippingLog'],
     reversalAllowed: true,
     description: 'Mijoz yoki tarqatish omboridan qaytarilgan partiya'
   },

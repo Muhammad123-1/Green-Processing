@@ -358,16 +358,6 @@ export function getPlanningPeriodConfig(periodKey: string): PlanningPeriodConfig
         targetYieldPercent: 76.0,
         unit: 'kg'
       },
-      sales: {
-        code: 'sales',
-        nameUz: 'Savdo va Sotuv',
-        nameRu: 'Продажи и Сбыт',
-        nameEn: 'Sales & Commerce',
-        targetVolumeKg: Math.round(targetOutputKg * 0.95),
-        targetRevenueUzs: 2700000000,
-        avgPricePerKg: 30000,
-        unit: 'so\'m'
-      },
       supply: {
         code: 'supply',
         nameUz: 'Ta\'minot va Xarid',

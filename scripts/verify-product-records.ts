@@ -9,7 +9,7 @@ async function verifyProducts() {
     where: { id: { in: targetIds } },
     include: {
       batches: { select: { id: true, batchNumber: true, quantity: true, cost: true, createdAt: true } },
-      _count: { select: { batches: true, salesOrderItems: true, purchaseOrderItems: true } }
+      _count: { select: { batches: true, purchaseOrderItems: true } }
     },
     orderBy: { id: 'asc' }
   })
@@ -21,7 +21,7 @@ async function verifyProducts() {
     console.log(`Name: "${p.name}" | Code: ${p.code ? `"${p.code}"` : 'null'}`)
     console.log(`Type: ${p.type} | Category: ${p.category ? `"${p.category}"` : 'null'} | Unit: ${p.unit}`)
     console.log(`isActive: ${p.isActive} | MinStock: ${p.minStockLevel} | ShelfLife: ${p.shelfLifeDays} days`)
-    console.log(`Relations: batches=${p._count.batches}, salesOrders=${p._count.salesOrderItems}, purchaseOrders=${p._count.purchaseOrderItems}`)
+    console.log(`Relations: batches=${p._count.batches}, purchaseOrders=${p._count.purchaseOrderItems}`)
     if (p.batches.length > 0) {
       console.log(`Batches:`, p.batches.map(b => `${b.batchNumber} (qty: ${b.quantity}, cost: ${b.cost})`).join(', '))
     }

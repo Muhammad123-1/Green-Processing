@@ -31,7 +31,6 @@
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
-    "db:seed-demo": "node scripts/seed_demo_data.js",
     "db:clean-demo": "node scripts/clean_demo_data.js",
     "bot": "tsx scripts/run-telegram-bot.ts"
   },

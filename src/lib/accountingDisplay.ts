@@ -16,16 +16,12 @@ export function formatAccountingDate(value: string | Date): string {
 
 export function localizeAccountingCategory(category: string | null | undefined, formatDual: DualFn): string {
   switch ((category || '').toUpperCase()) {
-    case 'SALES_REVENUE':
-      return formatDual('Savdodan tushum', 'Выручка от продаж', 'Sales Revenue')
     case 'RAW_MATERIALS':
       return formatDual('Xomashyo xaridi', 'Закупка сырья', 'Raw Materials')
     case 'GENERAL':
       return formatDual('Umumiy', 'Общие', 'General')
     case 'SALARY':
       return formatDual('Oylik maosh', 'Зарплата', 'Salary')
-    case 'SALES':
-      return formatDual("Mijoz to'lovi", 'Оплата от клиента', 'Customer Payment')
     case 'UTILITIES':
       return formatDual('Kommunal va soliq', 'Коммунальные и налоги', 'Utilities & Tax')
     case 'LOGISTICS':

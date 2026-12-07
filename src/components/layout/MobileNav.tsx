@@ -523,35 +523,6 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
           }
         ]
 
-      case 'SALES':
-        return [
-          {
-            label: formatDual('Savdo', 'Продажи', 'Sales'),
-            href: '/sales',
-            icon: ShoppingCart,
-            active: pathname.startsWith('/sales')
-          },
-          {
-            label: formatDual('GP (Tayyor)', 'ГП (Склад)', 'Finished'),
-            href: '/finished-goods',
-            icon: Boxes,
-            active: pathname.startsWith('/finished-goods')
-          },
-          {
-            label: formatDual('Monitoring', 'Мониторинг', 'Monitoring'),
-            href: '/monitoring',
-            icon: BarChart3,
-            active: pathname.startsWith('/monitoring')
-          },
-          {
-            label: formatDual('Chat', 'Чат', 'Chat'),
-            href: '/chat',
-            icon: MessageSquare,
-            active: pathname.startsWith('/chat'),
-            badge: unreadCount > 0 ? unreadCount : undefined
-          }
-        ]
-
       default:
         // ADMIN va boshqa umumiy foydalanuvchilar
         return [

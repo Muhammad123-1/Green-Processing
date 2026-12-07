@@ -333,7 +333,7 @@ export default function DirectorPage() {
 
   // Drill-down modal state
   const [activeModal, setActiveModal] = useState<
-    'arrivals' | 'production' | 'warehouse' | 'sales' | 'surveys' | 'employees' | 'alerts' | 'archive' | 'operations' | null
+    'arrivals' | 'production' | 'warehouse' | 'surveys' | 'employees' | 'alerts' | 'archive' | 'operations' | null
   >(null)
   const [operationsTab, setOperationsTab] = useState<'prixod' | 'rasxod' | 'brak' | 'ombor'>('prixod')
   const [selectedOperationItem, setSelectedOperationItem] = useState<any>(null)
@@ -1290,23 +1290,6 @@ export default function DirectorPage() {
         category: 'transfer_issued',
         user: tr.issuedByName || formatDual("Sex Nazoratchisi", "Инспектор", "Inspector"),
         rawData: tr,
-      })
-    })
-
-    // 6. Sales Orders (Accounting)
-    ;(details.recentSalesOrders || []).forEach((so: any) => {
-      const soDate = new Date(so.orderDate || so.createdAt) // the order date, as the list is filtered by it
-      map.accounting.push({
-        id: `so-${so.id}`,
-        dept: 'accounting',
-        type: formatDual("Sotuv buyurtmasi va hisob-kitob", "Заказ на продажу и расчет", "Sales Order & Invoicing"),
-        date: soDate,
-        dateStr: tashkentDate(soDate),
-        details: `${so.customer?.name || "Mijoz"} — ${so.totalAmount ? Number(so.totalAmount).toLocaleString() + " so'm" : "Buyurtma"} (${so.status || "Tasdiqlangan"})`,
-        badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-        category: 'sales',
-        user: formatDual("Buxgalteriya", "Бухгалтерия", "Accounting"),
-        rawData: so,
       })
     })
 
@@ -4899,8 +4882,8 @@ export default function DirectorPage() {
                 </div>
               )}
 
-              {/* Dynamic Details: Finance / Sales (Buxgalteriya) */}
-              {(selectedAuditAction.category === 'finance' || selectedAuditAction.category === 'sales') && selectedAuditAction.rawData && (
+              {/* Dynamic Details: Finance (Buxgalteriya) */}
+              {selectedAuditAction.category === 'finance' && selectedAuditAction.rawData && (
                 <div className="space-y-4">
                   <h4 className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
                     {formatDual("Buxgalteriya va moliyaviy hisob-kitob parametrlari:", "Параметры финансового учета и расчетов:", "Financial & Invoicing Accounting Parameters:")}
@@ -4909,7 +4892,7 @@ export default function DirectorPage() {
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Kontragent:", "Контрагент:", "Counterparty:")}</span>
                       <span className="text-xs font-bold text-slate-900 dark:text-white">
-                        {selectedAuditAction.rawData.supplierName || selectedAuditAction.rawData.customer?.name || "Kompaniya"}
+                        {selectedAuditAction.rawData.supplierName || formatDual("Kompaniya", "Компания", "Company")}
                       </span>
                     </div>
 

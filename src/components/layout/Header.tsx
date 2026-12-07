@@ -87,10 +87,6 @@ const getPageInfo = (pathname: string, t: any, formatDual: any) => {
       title: t('kitchen'), 
       subtitle: t('kitchenSub') 
     },
-    '/sales': { 
-      title: t('sales'), 
-      subtitle: formatDual('Buyurtmalar savdosi va jo\'natmalar', 'Продажи заказов и отгрузка', 'Sales orders and shipments') 
-    },
     '/monitoring': { 
       title: t('monitoring'), 
       subtitle: t('monitoringSub') 
