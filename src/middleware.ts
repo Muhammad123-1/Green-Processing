@@ -71,7 +71,7 @@ export async function middleware(request: NextRequest) {
     // STRICT PRIVACY & ISOLATION FOR DEGUSTATION ROLE:
     // Degustation/SanPiN department accesses Oshxona brakeraj, First Aid, Drivers Medical, chat, and settings
     if (userRole === 'DEGUSTATION') {
-      const allowedDegustationPrefixes = ['/degustatsiya', '/first-aid', '/drivers-medical', '/medosmotr', '/chat', '/settings']
+      const allowedDegustationPrefixes = ['/degustatsiya', '/first-aid', '/drivers-medical', '/medosmotr', '/chat', '/settings', '/guide']
       const isAllowed = allowedDegustationPrefixes.some(prefix => pathname.startsWith(prefix))
       if (!isAllowed) {
         return NextResponse.redirect(new URL('/degustatsiya', request.url))
@@ -81,7 +81,7 @@ export async function middleware(request: NextRequest) {
     // STRICT PRIVACY & ISOLATION FOR KITCHEN (OSHPAZ) ROLE:
     // Oshpaz faqat /kitchen, /chat va /settings sahifalariga kiradi, ombor yoki kirim-chiqimga kira olmaydi!
     if (userRole === 'KITCHEN') {
-      const allowedKitchenPrefixes = ['/kitchen', '/chat', '/settings']
+      const allowedKitchenPrefixes = ['/kitchen', '/chat', '/settings', '/guide']
       const isAllowed = allowedKitchenPrefixes.some(prefix => pathname.startsWith(prefix))
       if (!isAllowed) {
         return NextResponse.redirect(new URL('/kitchen', request.url))

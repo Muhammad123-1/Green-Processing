@@ -5,6 +5,7 @@ import React, { useMemo, Suspense } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { Archive, 
+  BookOpen,
   LayoutDashboard,
   ClipboardList,
   CalendarCheck,
@@ -704,7 +705,28 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
 
       {/* Pinned Bottom Settings Link (Fixed above user profile, stays visible during scroll) */}
       {settingsConfig && (
-        <div className="px-3 py-2 border-t border-slate-200 dark:border-dark-700 bg-slate-50/70 dark:bg-dark-900/70 backdrop-blur-xs">
+        <div className="px-3 py-2 space-y-1 border-t border-slate-200 dark:border-dark-700 bg-slate-50/70 dark:bg-dark-900/70 backdrop-blur-xs">
+          {/* User guide: screenshots of every page and what each button does (sits above Settings) */}
+          <Link
+            href="/guide"
+            onClick={close}
+            className={`group flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm transition-all duration-150 ${
+              pathname.startsWith('/guide')
+                ? 'active bg-blue-50/90 text-blue-600 font-bold border border-blue-200/80 dark:bg-dark-800 dark:text-white dark:border-transparent shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-dark-800/80 dark:hover:text-white font-medium'
+            }`}
+          >
+            <BookOpen
+              size={18}
+              className={`transition-colors ${
+                pathname.startsWith('/guide')
+                  ? 'text-blue-600 dark:text-blue-400'
+                  : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200'
+              }`}
+            />
+            <span className="flex-1 font-semibold">{formatDual("Qo'llanma", 'Руководство', 'User guide')}</span>
+            {pathname.startsWith('/guide') && <ChevronRight size={14} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />}
+          </Link>
           <Link
             href={settingsConfig.href}
             onClick={close}

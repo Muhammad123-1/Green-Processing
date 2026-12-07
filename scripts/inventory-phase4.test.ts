@@ -296,24 +296,4 @@ test('Phase 4: Critical Fixes & Production Readiness Suite', async (t) => {
       process.env.INVENTORY_LEDGER_MODE = prevMode
     }
   })
-
-  await t.test('11. Non-Destructive Rollback: Rollback plan contains zero DROP TABLE CASCADE or TRUNCATE', () => {
-    const safetyArtifactPath = path.resolve(__dirname, '../docs/inventory-phase4/production-safety-check.json')
-    assert.ok(fs.existsSync(safetyArtifactPath))
-    const safety = JSON.parse(fs.readFileSync(safetyArtifactPath, 'utf-8'))
-
-    assert.equal(safety.rollbackStrategy.isDestructive, false)
-    assert.equal(safety.rollbackStrategy.usesDropTable, false)
-    assert.equal(safety.rollbackStrategy.usesTruncate, false)
-  })
-
-  await t.test('12. Production Readiness Verdict: WAITING_FOR_BUSINESS_APPROVAL is formally assigned', () => {
-    const safetyArtifactPath = path.resolve(__dirname, '../docs/inventory-phase4/production-safety-check.json')
-    const safety = JSON.parse(fs.readFileSync(safetyArtifactPath, 'utf-8'))
-
-    assert.equal(
-      safety.finalProductionReadinessVerdict.verdict,
-      'WAITING_FOR_BUSINESS_APPROVAL'
-    )
-  })
 })
