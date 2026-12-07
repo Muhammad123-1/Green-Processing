@@ -90,7 +90,9 @@ const emptyForm = {
 }
 
 export default function DisinfectionActsContent() {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
+  const donaUnit = formatUnit('dona')
   const activeLang: 'uz' | 'ru' | 'en' = useMemo(() => {
     if (lang === 'ru' || lang === 'ru_en') return 'ru'
     if (lang === 'en') return 'en'
@@ -369,19 +371,19 @@ export default function DisinfectionActsContent() {
               <span className="text-[10px] text-slate-500 dark:text-teal-300 uppercase tracking-wider font-semibold block">
                 {formatDual('Qabul (Hajm)', 'Принято', 'Received')}
               </span>
-              <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">{stats.totalReceivedKg.toLocaleString()} kg</span>
+              <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">{stats.totalReceivedKg.toLocaleString()} {kgUnit}</span>
             </div>
             <div className="bg-slate-50 dark:bg-dark-850 border border-slate-200 dark:border-dark-700 rounded-2xl p-3 text-center">
               <span className="text-[10px] text-slate-500 dark:text-teal-300 uppercase tracking-wider font-semibold block">
                 {formatDual('Sexga berildi', 'Отпущено', 'Issued')}
               </span>
-              <span className="text-lg font-black text-amber-600 dark:text-amber-300 font-mono">{stats.totalReleasedKg.toLocaleString()} kg</span>
+              <span className="text-lg font-black text-amber-600 dark:text-amber-300 font-mono">{stats.totalReleasedKg.toLocaleString()} {kgUnit}</span>
             </div>
             <div className="bg-slate-50 dark:bg-dark-850 border border-slate-200 dark:border-dark-700 rounded-2xl p-3 text-center">
               <span className="text-[10px] text-slate-500 dark:text-teal-300 uppercase tracking-wider font-semibold block">
                 {formatDual('Qoldiq omborda', 'Остаток', 'Balance')}
               </span>
-              <span className="text-lg font-black text-cyan-600 dark:text-cyan-300 font-mono">{(stats.totalReceivedKg - stats.totalReleasedKg).toLocaleString()} kg</span>
+              <span className="text-lg font-black text-cyan-600 dark:text-cyan-300 font-mono">{(stats.totalReceivedKg - stats.totalReleasedKg).toLocaleString()} {kgUnit}</span>
             </div>
           </div>
         </div>
@@ -520,7 +522,7 @@ export default function DisinfectionActsContent() {
                   {formatDual('Faol xlor / %, ppm', 'Активный хлор / %', 'Active chlorine / %')}
                 </th>
                 <th className="py-2.5 px-2 border-r border-slate-300 dark:border-dark-700 min-w-[85px] bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300">
-                  {formatDual('Qabul (kg)', 'Поступило (кг)', 'Received (kg)')}
+                  {formatDual(`Qabul (${kgUnit})`, `Поступило (${kgUnit})`, `Received (${kgUnit})`)}
                 </th>
                 <th className="py-2.5 px-2.5 border-r border-slate-300 dark:border-dark-700 min-w-[95px]">
                   {formatDual('Ishlab chiqarilgan', 'Дата изготовления', 'Manufacture date')}
@@ -535,7 +537,7 @@ export default function DisinfectionActsContent() {
                   {formatDual('Ruxsat', 'Допуск', 'Verdict')}
                 </th>
                 <th className="py-2.5 px-2 border-r border-slate-300 dark:border-dark-700 min-w-[85px] bg-amber-50/50 dark:bg-amber-950/20 text-amber-800 dark:text-amber-300">
-                  {formatDual('Chiqim (kg)', 'Отпущено (кг)', 'Issued (kg)')}
+                  {formatDual(`Chiqim (${kgUnit})`, `Отпущено (${kgUnit})`, `Issued (${kgUnit})`)}
                 </th>
                 <th className="py-2.5 px-2.5 border-r border-slate-300 dark:border-dark-700 min-w-[95px]">
                   {formatDual('Chiqim sanasi', 'Дата отпуска', 'Issue date')}
@@ -666,7 +668,7 @@ export default function DisinfectionActsContent() {
 
                       {/* 9. Поступило (кг) */}
                       <td className="py-2 px-2 text-center font-black border-r border-slate-200 dark:border-dark-700 bg-emerald-50/30 dark:bg-emerald-950/10 text-emerald-700 dark:text-emerald-400">
-                        {act.quantityReceived ? `${act.quantityReceived} ${act.unit || 'кг'}` : '-'}
+                        {act.quantityReceived ? `${act.quantityReceived} ${formatUnit(act.unit || 'kg')}` : '-'}
                       </td>
 
                       {/* 10. Дата изготовления */}
@@ -927,7 +929,7 @@ export default function DisinfectionActsContent() {
                 {/* 17. Цена кг\шт */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Narxi (so'm/kg yoki dona)
+                    {formatDual(`Narxi (so'm/${kgUnit} yoki ${donaUnit})`, `Цена (сум/${kgUnit} или ${donaUnit})`, `Price (UZS/${kgUnit} or ${donaUnit})`)}
                   </label>
                   <input
                     type="number"

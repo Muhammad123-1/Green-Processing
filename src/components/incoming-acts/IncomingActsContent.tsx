@@ -122,7 +122,8 @@ export default function IncomingActsContent({
   userRole?: string
   userName?: string
 }) {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
   const activeLang: 'uz' | 'ru' | 'en' =
     lang === 'ru' || lang.startsWith('ru') ? 'ru' : lang === 'en' || lang.startsWith('en') ? 'en' : 'uz'
 
@@ -2121,7 +2122,7 @@ export default function IncomingActsContent({
                   <span className="text-sm font-bold font-mono text-slate-900 dark:text-white">{formatTemperature(selectedActForView.temperature)}</span>
                 </div>
                 <div className="p-3 bg-white dark:bg-dark-850 rounded-xl border border-slate-200 dark:border-dark-700">
-                  <span className="text-[11px] text-slate-400 block">Ombor (kg)</span>
+                  <span className="text-[11px] text-slate-400 block">{t.kgWarehouse}</span>
                   <span className="text-sm font-bold font-mono text-emerald-700 dark:text-emerald-400">
                     {selectedActForView.warehouseKg ? selectedActForView.warehouseKg.toLocaleString('uz-UZ') : '-'}
                   </span>

@@ -2,7 +2,14 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { Wallet, TrendingUp, TrendingDown, Plus, FileText, Landmark, Loader2, ArrowRight, Truck, MessageSquare } from 'lucide-react'
+import { Wallet, TrendingUp, TrendingDown, Plus, FileText, Landmark, Loader2, ArrowRight, Truck, MessageSquare, Trash2 } from 'lucide-react'
+import {
+  formatAccountingDate,
+  localizeAccountingCategory,
+  localizeBankAccountName,
+  localizeTransactionDescription,
+  localizeInvoiceStatus,
+} from '@/lib/accountingDisplay'
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { TableSkeleton } from '@/components/common/Skeleton'
@@ -82,6 +89,30 @@ export default function AccountingContent() {
       toast.error("Tarmoq xatosi")
     } finally {
       savingTxRef.current = false
+      setSavingTx(false)
+    }
+  }
+
+  async function handleDeleteTx(id: number) {
+    const confirmMsg = formatDual(
+      "Ushbu tranzaksiyani o'chirmoqchimisiz? Hisob balansi qayta hisoblanadi.",
+      'Удалить эту транзакцию? Баланс счёта будет пересчитан.',
+      'Delete this transaction? Account balance will be recalculated.'
+    )
+    if (!window.confirm(confirmMsg)) return
+    setSavingTx(true)
+    try {
+      const res = await fetch(`/api/finance/transaction/${id}`, { method: 'DELETE' })
+      if (res.ok) {
+        await loadData()
+      } else {
+        const d = await res.json().catch(() => ({}))
+        alert(d.error || formatDual('Xatolik yuz berdi', 'Произошла ошибка', 'An error occurred'))
+      }
+    } catch (err) {
+      console.error(err)
+      alert(formatDual('Xatolik yuz berdi', 'Произошла ошибка', 'An error occurred'))
+    } finally {
       setSavingTx(false)
     }
   }
@@ -238,7 +269,7 @@ export default function AccountingContent() {
                     <Landmark size={24} />
                   </div>
                   <div>
-                    <h3 className="font-bold text-white text-lg">{a.name}</h3>
+                    <h3 className="font-bold text-white text-lg">{localizeBankAccountName(a.name, formatDual)}</h3>
                     <p className="text-xs text-slate-400 font-mono">{a.accountNumber || formatDual("Naqd kassa", "Наличная касса", "Cash desk")}</p>
                   </div>
                 </div>
@@ -267,18 +298,19 @@ export default function AccountingContent() {
                   <th className="p-4">{formatDual("Kassa/Hisob", "Касса/Счет", "Cash/Account")}</th>
                   <th className="p-4 text-right">{formatDual("Summa", "Сумма", "Amount")}</th>
                   <th className="p-4">{formatDual("Izoh", "Примечание", "Notes")}</th>
+                  <th className="p-4 text-center">{formatDual("Amal", "Действие", "Action")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-dark-700/50 text-sm">
                 {transactions.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-10 text-center text-slate-500">
+                    <td colSpan={7} className="p-10 text-center text-slate-500">
                       {formatDual("Tranzaksiyalar yo'q. 'Yangi Tranzaksiya' tugmasi orqali kirim yoki chiqim qo'shing.", "Нет транзакций", "No transactions yet")}
                     </td>
                   </tr>
                 ) : transactions.map(tx => (
                   <tr key={tx.id} className="hover:bg-dark-800/50">
-                    <td className="p-4 text-slate-300 whitespace-nowrap">{new Date(tx.date).toLocaleString()}</td>
+                    <td className="p-4 text-slate-300 whitespace-nowrap font-mono text-xs">{formatAccountingDate(tx.date)}</td>
                     <td className="p-4 whitespace-nowrap">
                       {tx.type === 'INCOME' ? (
                         <span className="px-2 py-1 text-xs rounded-full bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30 inline-flex items-center gap-1">
@@ -290,12 +322,23 @@ export default function AccountingContent() {
                         </span>
                       )}
                     </td>
-                    <td className="p-4 text-slate-300">{tx.category}</td>
-                    <td className="p-4 text-slate-300">{tx.bankAccount?.name}</td>
+                    <td className="p-4 text-slate-300">{localizeAccountingCategory(tx.category, formatDual)}</td>
+                    <td className="p-4 text-slate-300">{localizeBankAccountName(tx.bankAccount?.name, formatDual)}</td>
                     <td className={`p-4 font-bold text-right font-mono ${tx.type === 'INCOME' ? 'text-emerald-400' : 'text-red-400'}`}>
                       {tx.type === 'INCOME' ? '+' : '-'}{tx.amount.toLocaleString()} UZS
                     </td>
-                    <td className="p-4 text-slate-400">{tx.description || '-'}</td>
+                    <td className="p-4 text-slate-400">{localizeTransactionDescription(tx.description, formatDual)}</td>
+                    <td className="p-4 text-center">
+                      <button
+                        type="button"
+                        disabled={savingTx}
+                        onClick={() => handleDeleteTx(tx.id)}
+                        title={formatDual("O'chirish", 'Удалить', 'Delete')}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors disabled:opacity-50"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -327,8 +370,8 @@ export default function AccountingContent() {
                       <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
                         {formatDual(
                           "Barcha xomashyo yetkazib berish hisob-kitoblari kunlik kirim jurnali (ShopArrival) orqali «Ta'minotchilar Qarzdorligi» bo'limida avtomatik hisoblanmoqda.",
-                          "Все расчеты по поставкам сырья ведутся через журнал прихода в разделе «Долги перед поставщиками».",
-                          "All raw material delivery liabilities are tracked in the «Supplier Payables» tab."
+                          'Все расчёты по поставкам сырья автоматически ведутся через журнал прихода в разделе «Долги поставщикам».',
+                          'All raw material supply settlements are automatically tracked via the incoming log under Supplier Payables.'
                         )}
                       </p>
                       <button
@@ -349,9 +392,9 @@ export default function AccountingContent() {
                         <td className="p-4 text-slate-400">{inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : '-'}</td>
                         <td className="p-4 text-xs font-bold">
                           {inv.type === 'SALES_INVOICE' ? (
-                            <span className="text-emerald-400">Sotuv</span>
+                            <span className="text-emerald-400">{formatDual("Sotuv", "Продажа", "Sale")}</span>
                           ) : (
-                            <span className="text-indigo-400">Xarid</span>
+                            <span className="text-indigo-400">{formatDual("Xarid", "Закупка", "Purchase")}</span>
                           )}
                         </td>
                         <td className="p-4 text-right font-mono font-bold text-white">{inv.totalAmount.toLocaleString()} UZS</td>
@@ -361,7 +404,7 @@ export default function AccountingContent() {
                           <span className={`px-2 py-1 text-xs rounded-full font-bold ${
                             inv.status === 'PAID' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'
                           }`}>
-                            {inv.status}
+                            {localizeInvoiceStatus(inv.status, formatDual)}
                           </span>
                         </td>
                       </tr>
@@ -404,7 +447,9 @@ export default function AccountingContent() {
                 >
                   <option value="">{formatDual("-- Hisobni tanlang --", "-- Выберите счет --", "-- Select account --")}</option>
                   {accounts.map(a => (
-                    <option key={a.id} value={a.id}>{a.name} (Qoldiq: {(a.balance || 0).toLocaleString()} UZS)</option>
+                    <option key={a.id} value={a.id}>
+                      {localizeBankAccountName(a.name, formatDual)} ({formatDual('Qoldiq:', 'Остаток:', 'Balance:')} {(a.balance || 0).toLocaleString()} UZS)
+                    </option>
                   ))}
                 </select>
               </div>

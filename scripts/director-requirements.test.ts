@@ -57,6 +57,14 @@ import {
   resolveCacheDomainsForPrismaWrite,
   WEEKLY_CACHE_TTL_MS,
 } from '../src/lib/erpCache'
+import { localizeUnit } from '../src/lib/units'
+import {
+  formatAccountingDate,
+  localizeAccountingCategory,
+  localizeBankAccountName,
+  localizeInvoiceStatus,
+  localizeTransactionDescription,
+} from '../src/lib/accountingDisplay'
 
 // ---------------------------------------------------------------------------
 // 1. SANA FILTRLARI & INTRA-MONTH WEEKS (TASK 1)
@@ -693,4 +701,96 @@ test('Production Row Defect Metrics: computes real loss % and respects explicit 
   // IN_PROGRESS batch stays 0% until completed
   const active = computeRowDefectMetrics({ rawKg: 500, finishedKg: 0, status: 'IN_PROGRESS' })
   assert.equal(active.brakPercent, 0)
+})
+
+test('Measurement Unit Localization: translates kg, dona, tn, litr, g across uz/ru/en', () => {
+  // kg
+  assert.equal(localizeUnit('kg', 'uz'), 'kg')
+  assert.equal(localizeUnit('kg', 'ru'), 'кг')
+  assert.equal(localizeUnit('kg', 'en'), 'kg')
+  assert.equal(localizeUnit('кг', 'en'), 'kg')
+
+  // dona
+  assert.equal(localizeUnit('dona', 'uz'), 'dona')
+  assert.equal(localizeUnit('dona', 'ru'), 'шт')
+  assert.equal(localizeUnit('dona', 'en'), 'pcs')
+  assert.equal(localizeUnit('шт', 'en'), 'pcs')
+  assert.equal(localizeUnit('pcs', 'uz'), 'dona')
+  assert.equal(localizeUnit('pcs', 'ru'), 'шт')
+
+  // tn
+  assert.equal(localizeUnit('tn', 'uz'), 'tn')
+  assert.equal(localizeUnit('tn', 'ru'), 'т')
+  assert.equal(localizeUnit('tn', 'en'), 't')
+  assert.equal(localizeUnit('тн', 'en'), 't')
+
+  // litr
+  assert.equal(localizeUnit('litr', 'uz'), 'litr')
+  assert.equal(localizeUnit('litr', 'ru'), 'л')
+  assert.equal(localizeUnit('litr', 'en'), 'L')
+
+  // g
+  assert.equal(localizeUnit('g', 'uz'), 'g')
+  assert.equal(localizeUnit('g', 'ru'), 'г')
+  assert.equal(localizeUnit('g', 'en'), 'g')
+})
+
+test('Defects Level 2: unbatched ShopExpense daily acts stay separated without >100% distortion', () => {
+  const analytics = buildDefectAnalytics({
+    wastageLogs: [],
+    defectLogs: [],
+    inspections: [],
+    incomingActs: [],
+    shopArrivals: [],
+    shopExpenses: [
+      { id: 101, date: '2026-12-03', materials: { 'Томат': 1000 }, outputs: { 'Томат': 800 } },
+      { id: 102, date: '2026-12-04', materials: { 'Томат': 2000 }, outputs: { 'Томат': 1500 } },
+    ],
+    todayStr: '2026-12-07',
+  })
+
+  const tomato = analytics.products.find((p) => p.canonicalId === 'prod_tomato')!
+  assert.ok(tomato)
+  assert.equal(tomato.batches.length, 2)
+  assert.equal(tomato.batches.every((b) => b.hasBatchNumber === false), true)
+  const day1 = tomato.batches.find((b) => b.receiptDate === '2026-12-03')!
+  const day2 = tomato.batches.find((b) => b.receiptDate === '2026-12-04')!
+  assert.equal(day1.batchTotalQty, 1000)
+  assert.equal(day1.totalDefectQty, 200)
+  assert.equal(day1.defectRatePercent, 20)
+  assert.equal(day2.batchTotalQty, 2000)
+  assert.equal(day2.totalDefectQty, 500)
+  assert.equal(day2.defectRatePercent, 25)
+})
+
+test('Accounting display helpers: clean Tashkent timestamps, categories, accounts, notes & invoice status across UZ/RU/EN', () => {
+  const uzDual = (uz: string) => uz
+  const ruDual = (_uz: string, ru: string) => ru
+  const enDual = (_uz: string, ru: string, en?: string) => en || ru
+
+  const formatted = formatAccountingDate('2026-12-03T00:00:00.000Z')
+  assert.equal(formatted, '2026-12-03 05:00')
+
+  assert.equal(localizeAccountingCategory('SALES_REVENUE', ruDual), 'Выручка от продаж')
+  assert.equal(localizeAccountingCategory('RAW_MATERIALS', enDual), 'Raw Materials')
+
+  assert.equal(localizeBankAccountName('Asosiy Hisob Raqam (Bank)', ruDual), 'Основной счёт (Банк)')
+  assert.equal(localizeBankAccountName('Asosiy Hisob Raqam (Bank)', enDual), 'Main Account (Bank)')
+
+  assert.equal(
+    localizeTransactionDescription("INV-2026-0526 schot-faktura bo'yicha to'lov (Silk Road Agro Trade GmbH)", ruDual),
+    'Оплата по счёту INV-2026-0526 (Silk Road Agro Trade GmbH)'
+  )
+  assert.equal(
+    localizeTransactionDescription("ECO-GROW xomashyo qarzini to'lash", enDual),
+    'Raw material debt payment (ECO-GROW)'
+  )
+  assert.equal(
+    localizeTransactionDescription("ECO-GROW xomashyo qarzini to'lash", uzDual),
+    "ECO-GROW — xomashyo qarzi to'lovi"
+  )
+
+  assert.equal(localizeInvoiceStatus('UNPAID', ruDual), 'Не оплачено')
+  assert.equal(localizeInvoiceStatus('UNPAID', enDual), 'Unpaid')
+  assert.equal(localizeInvoiceStatus('PAID', uzDual), "To'langan")
 })

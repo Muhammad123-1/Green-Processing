@@ -62,7 +62,10 @@ const emptyForm = {
 }
 
 export default function SuppliersPage() {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
+  const donaUnit = formatUnit('dona')
+  const tnUnit = formatUnit('tn')
   const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState<'catalog' | 'accounts'>('catalog')
 
@@ -336,10 +339,10 @@ export default function SuppliersPage() {
             </div>
           </div>
           <div className="text-lg sm:text-2xl md:text-3xl font-black text-emerald-600 dark:text-emerald-400">
-            {stats.totalArrivalTonnes} tn
+            {stats.totalArrivalTonnes} {tnUnit}
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            {stats.totalArrivalKg.toLocaleString()} kg {formatDual("sof xomashyo", "сырья", "raw material")}
+            {stats.totalArrivalKg.toLocaleString()} {kgUnit} {formatDual("sof xomashyo", "сырья", "raw material")}
           </p>
         </div>
 
@@ -354,7 +357,7 @@ export default function SuppliersPage() {
             </div>
           </div>
           <div className="text-lg sm:text-2xl md:text-3xl font-black text-amber-600 dark:text-amber-400">
-            {stats.totalArrivalDona.toLocaleString()} dona
+            {stats.totalArrivalDona.toLocaleString()} {donaUnit}
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
             {formatDual("Qutilar, idishlar va paketlar", "Коробки, мешки, пакеты", "Boxes, bags and packages")}
@@ -550,12 +553,12 @@ export default function SuppliersPage() {
                       <div className="font-black text-slate-900 dark:text-white text-xs mt-0.5 space-y-0.5">
                         {s.totalKg && s.totalKg > 0 ? (
                           <div>
-                            {(s.totalTonnes || 0) >= 1 ? `${s.totalTonnes} tn` : `${(s.totalKg || 0).toLocaleString()} kg`}
+                            {(s.totalTonnes || 0) >= 1 ? `${s.totalTonnes} ${tnUnit}` : `${(s.totalKg || 0).toLocaleString()} ${kgUnit}`}
                           </div>
                         ) : null}
                         {s.totalDona && s.totalDona > 0 ? (
                           <div className="text-amber-600 dark:text-amber-300 font-bold text-[11px]">
-                            {s.totalDona.toLocaleString()} dona
+                            {s.totalDona.toLocaleString()} {donaUnit}
                           </div>
                         ) : null}
                         {!s.totalKg && !s.totalDona ? (
@@ -689,10 +692,10 @@ export default function SuppliersPage() {
                         {s.totalKg && s.totalKg > 0 ? (
                           <div>
                             <div className="font-black text-slate-900 dark:text-white text-base">
-                              {(s.totalTonnes || 0) >= 1 ? `${s.totalTonnes} tn` : `${(s.totalKg || 0).toLocaleString()} kg`}
+                              {(s.totalTonnes || 0) >= 1 ? `${s.totalTonnes} ${tnUnit}` : `${(s.totalKg || 0).toLocaleString()} ${kgUnit}`}
                             </div>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-                              {(s.totalKg || 0).toLocaleString()} kg
+                              {(s.totalKg || 0).toLocaleString()} {kgUnit}
                             </div>
                           </div>
                         ) : null}
@@ -701,7 +704,7 @@ export default function SuppliersPage() {
                           <div className={s.totalKg && s.totalKg > 0 ? 'mt-1.5' : ''}>
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 font-bold text-xs shadow-xs">
                               <Boxes size={12} />
-                              <span>{s.totalDona.toLocaleString()} dona</span>
+                              <span>{s.totalDona.toLocaleString()} {donaUnit}</span>
                             </span>
                           </div>
                         ) : null}
@@ -1019,10 +1022,10 @@ export default function SuppliersPage() {
                 </div>
                 <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-1 space-y-0.5">
                   {viewProductsSupplier.totalKg && viewProductsSupplier.totalKg > 0 ? (
-                    <div>{(viewProductsSupplier.totalKg).toLocaleString()} kg</div>
+                    <div>{(viewProductsSupplier.totalKg).toLocaleString()} {kgUnit}</div>
                   ) : null}
                   {viewProductsSupplier.totalDona && viewProductsSupplier.totalDona > 0 ? (
-                    <div>{(viewProductsSupplier.totalDona).toLocaleString()} dona</div>
+                    <div>{(viewProductsSupplier.totalDona).toLocaleString()} {donaUnit}</div>
                   ) : null}
                   {!viewProductsSupplier.totalKg && !viewProductsSupplier.totalDona && <div>0</div>}
                 </div>
@@ -1083,11 +1086,11 @@ export default function SuppliersPage() {
                                   ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300'
                                   : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
                               }`}>
-                                {item.unit || '-'}
+                                {item.unit ? formatUnit(item.unit) : '-'}
                               </span>
                             </td>
                             <td className="py-3 px-4 text-right font-black text-slate-900 dark:text-white font-mono text-xs sm:text-sm">
-                              {item.qty > 0 ? item.qty.toLocaleString() : '-'} {item.unit}
+                              {item.qty > 0 ? item.qty.toLocaleString() : '-'} {item.unit ? formatUnit(item.unit) : ''}
                             </td>
                             <td className="py-3 px-4 text-center">
                               <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${

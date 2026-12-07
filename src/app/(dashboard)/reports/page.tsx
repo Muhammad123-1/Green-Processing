@@ -119,9 +119,20 @@ interface YearlyStats {
   rejectionReasons: { reason: string; count: number }[]
 }
 
+function localizeInspectorName(name: string, formatDual: (uz: string, ru: string, en?: string) => string): string {
+  const n = (name || '').trim()
+  if (n === 'Sifat Nazorati (QC)') return formatDual('Sifat Nazorati (QC)', 'Контроль качества (QC)', 'Quality Control (QC)')
+  if (n === 'Sifat Nazorati') return formatDual('Sifat Nazorati', 'Контроль качества', 'Quality Control')
+  if (n === 'Sifat Nazoratchisi') return formatDual('Sifat Nazoratchisi', 'Контролер качества', 'QC Inspector')
+  return n
+}
+
 export default function ReportsPage() {
+
   const now = new Date()
-  const { formatDual, lang } = useLanguage()
+  const { formatDual, formatUnit, lang } = useLanguage()
+  const kgUnit = formatUnit('kg')
+  const tnUnit = formatUnit('tn')
   const [viewType, setViewType] = useState<'monthly' | 'yearly'>('monthly')
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth() + 1)
@@ -291,7 +302,9 @@ function MonthlyReport({
   month: number
   onPreviewImage: (url: string) => void
 }) {
-  const { formatDual, lang } = useLanguage()
+  const { formatDual, formatUnit, lang } = useLanguage()
+  const kgUnit = formatUnit('kg')
+  const tnUnit = formatUnit('tn')
   const acceptRate = data.acceptRate
 
   const statusPieData = [
@@ -308,7 +321,7 @@ function MonthlyReport({
           icon={<BarChart3 className="text-blue-500" size={20} />}
           label={formatDual("Jami aktlar", "Всего актов", "Total acts")}
           value={`${data.total} ${formatDual('ta', 'шт', 'pcs')}`}
-          subtext={`${(data.totalQuantity / 1000).toFixed(1)} tn ${formatDual("xomashyo", "сырья", "raw material")}`}
+          subtext={`${(data.totalQuantity / 1000).toFixed(1)} ${tnUnit} ${formatDual("xomashyo", "сырья", "raw material")}`}
           color="blue"
         />
         <StatCard
@@ -353,9 +366,9 @@ function MonthlyReport({
               />
             </div>
             <div className="flex justify-between mt-2 text-xs font-semibold text-slate-400">
-              <span>0% (To'liq rad)</span>
+              <span>0% ({formatDual("To'liq rad", 'Полный отказ', 'Fully rejected')})</span>
               <span>50%</span>
-              <span>100% (Benuqson qabul)</span>
+              <span>100% ({formatDual('Benuqson qabul', 'Принято без замечаний', 'Accepted without issues')})</span>
             </div>
           </div>
 
@@ -442,8 +455,10 @@ function MonthlyReport({
             <div key={idx} className="p-4 rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50/50 dark:bg-dark-800/50 hover:shadow-xs transition-all">
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div className="min-w-0">
-                  <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">{ins.name}</h4>
-                  <span className="text-[10px] text-slate-400">{ins.total} ta akt rasmiylashtirgan</span>
+                  <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">{localizeInspectorName(ins.name, formatDual)}</h4>
+                  <span className="text-[10px] text-slate-400">
+                    {ins.total} {formatDual('ta akt rasmiylashtirgan', 'актов оформлено', 'acts documented')}
+                  </span>
                 </div>
                 <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 rounded-md">
                   {ins.acceptRate}%
@@ -455,9 +470,9 @@ function MonthlyReport({
               </div>
 
               <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-200 dark:border-dark-700">
-                <span className="text-emerald-600">Qabul: {ins.accepted}</span>
-                <span className="text-red-500">Rad: {ins.rejected}</span>
-                {ins.conditional > 0 && <span className="text-amber-500">Shartli: {ins.conditional}</span>}
+                <span className="text-emerald-600">{formatDual('Qabul:', 'Принято:', 'Accepted:')} {ins.accepted}</span>
+                <span className="text-red-500">{formatDual('Rad:', 'Отклонено:', 'Rejected:')} {ins.rejected}</span>
+                {ins.conditional > 0 && <span className="text-amber-500">{formatDual('Shartli:', 'Условно:', 'Cond.:')} {ins.conditional}</span>}
               </div>
             </div>
           ))}
@@ -624,7 +639,7 @@ function MonthlyReport({
                       {translateProductName(p.name, lang)}
                     </span>
                     <span className="text-slate-500 ml-2">
-                      {p.count} {formatDual('ta', 'шт', 'pcs')} ({Number(p.totalQuantity).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} kg)
+                      {p.count} {formatDual('ta', 'шт', 'pcs')} ({Number(p.totalQuantity).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} {kgUnit})
                     </span>
                   </div>
                   <div className="w-full bg-slate-100 dark:bg-dark-800 rounded-full h-2 overflow-hidden">
@@ -652,7 +667,7 @@ function MonthlyReport({
                   <div className="flex justify-between text-xs font-semibold mb-1">
                     <span className="text-slate-800 dark:text-slate-200 truncate flex-1">{s.name}</span>
                     <span className="text-slate-500 ml-2">
-                      {s.count} {formatDual('ta', 'шт', 'pcs')}{s.totalQuantity ? ` (${Number(s.totalQuantity).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} kg)` : ''}
+                      {s.count} {formatDual('ta', 'шт', 'pcs')}{s.totalQuantity ? ` (${Number(s.totalQuantity).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} ${kgUnit})` : ''}
                     </span>
                   </div>
                   <div className="w-full bg-slate-100 dark:bg-dark-800 rounded-full h-2 overflow-hidden">
@@ -675,7 +690,9 @@ function YearlyReport({
   data: YearlyStats
   onPreviewImage: (url: string) => void
 }) {
-  const { formatDual, lang } = useLanguage()
+  const { formatDual, formatUnit, lang } = useLanguage()
+  const kgUnit = formatUnit('kg')
+  const tnUnit = formatUnit('tn')
   const summary = data.yearlySummary || {
     total: data.monthlyData.reduce((s, m) => s + m.total, 0),
     accepted: data.monthlyData.reduce((s, m) => s + m.accepted, 0),
@@ -694,7 +711,7 @@ function YearlyReport({
           icon={<BarChart3 className="text-blue-500" size={20} />}
           label={formatDual("Yillik Jami Aktlar", "Всего актов за год", "Total Annual Acts")}
           value={`${summary.total} ta`}
-          subtext={`${(summary.totalQuantity / 1000).toFixed(1)} tn ${formatDual("kirim", "приход", "received")}`}
+          subtext={`${(summary.totalQuantity / 1000).toFixed(1)} ${formatUnit('tn')} ${formatDual("kirim", "приход", "received")}`}
           color="blue"
         />
         <StatCard
@@ -763,14 +780,16 @@ function YearlyReport({
                 {formatDual("Yillik: Kim tomonidan qabul qilindi", "За год: Кем принималось", "Annual: Inspector Acceptance Stats")}
               </h3>
             </div>
-            <span className="text-xs font-bold text-slate-500">{data.byInspector.length} nafar xodim</span>
+            <span className="text-xs font-bold text-slate-500">
+              {data.byInspector.length} {formatDual('nafar xodim', 'сотрудников', 'staff')}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {data.byInspector.map((ins, idx) => (
               <div key={idx} className="p-4 rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50/50 dark:bg-dark-800/50">
                 <div className="flex items-start justify-between gap-1 mb-2">
-                  <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">{ins.name}</h4>
+                  <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">{localizeInspectorName(ins.name, formatDual)}</h4>
                   <span className="text-xs font-black text-emerald-600 bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 rounded-md">
                     {ins.acceptRate}%
                   </span>
@@ -779,9 +798,9 @@ function YearlyReport({
                   <div className="h-full bg-emerald-500" style={{ width: `${ins.acceptRate}%` }} />
                 </div>
                 <div className="flex justify-between text-[11px] text-slate-500 font-semibold">
-                  <span>Jami: {ins.total} ta</span>
-                  <span className="text-emerald-600">Qabul: {ins.accepted}</span>
-                  <span className="text-red-500">Rad: {ins.rejected}</span>
+                  <span>{formatDual('Jami:', 'Всего:', 'Total:')} {ins.total} {formatDual('ta', 'шт', 'acts')}</span>
+                  <span className="text-emerald-600">{formatDual('Qabul:', 'Принято:', 'Accepted:')} {ins.accepted}</span>
+                  <span className="text-red-500">{formatDual('Rad:', 'Отклонено:', 'Rejected:')} {ins.rejected}</span>
                 </div>
               </div>
             ))}

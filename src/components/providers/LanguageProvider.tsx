@@ -1,6 +1,7 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect } from 'react'
+import { localizeUnit } from '@/lib/units'
 
 export type Language = 'uz_ru' | 'uz_en' | 'ru_en' | 'uz' | 'ru' | 'en'
 export type DirectorLanguage = 'uz' | 'ru' | 'en'
@@ -593,6 +594,7 @@ interface LanguageContextType {
   tDirector: (key: TranslationKey | string, fallback?: string) => string
   formatDual: (uz: string, ru: string, en?: string) => string
   formatDirector: (uz: string, ru: string, en?: string) => string
+  formatUnit: (unit?: string | null) => string
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined)
@@ -726,9 +728,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const formatDirector = formatDual
   const tDirector = t
+  const formatUnit = (unit?: string | null) => localizeUnit(unit, lang)
 
   return (
-    <LanguageContext.Provider value={{ lang, setLang: handleSetLang, directorLang, setDirectorLang, t, tDirector, formatDual, formatDirector }}>
+    <LanguageContext.Provider value={{ lang, setLang: handleSetLang, directorLang, setDirectorLang, t, tDirector, formatDual, formatDirector, formatUnit }}>
       {children}
     </LanguageContext.Provider>
   )

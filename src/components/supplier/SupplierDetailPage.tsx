@@ -95,7 +95,8 @@ interface SupplierDetailProps {
 }
 
 export default function SupplierDetailPage({ supplierId, currentUserRole = '' }: SupplierDetailProps) {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
   const canAccessChat = currentUserRole === 'SUPPLY' || currentUserRole === 'ADMIN'
 
   const [loading, setLoading] = useState(true)
@@ -596,7 +597,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
             <Boxes size={14} className="text-teal-500" />
           </div>
           <div className="text-2xl font-black text-teal-600 dark:text-teal-400 mt-1">
-            {stats.totalDeliveredKg.toLocaleString()} kg
+            {stats.totalDeliveredKg.toLocaleString()} {kgUnit}
           </div>
         </div>
       </div>
@@ -725,13 +726,13 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                         <span className="text-[10px] text-slate-500">{ord.product?.category}</span>
                       </td>
                       <td className="py-3.5 px-4 text-center font-mono font-bold text-slate-900 dark:text-white">
-                        {ord.quantity.toLocaleString()} {ord.unit}
+                        {ord.quantity.toLocaleString()} {formatUnit(ord.unit)}
                       </td>
                       <td className="py-3.5 px-4 text-center font-mono font-semibold text-slate-700 dark:text-slate-300">
-                        {ord.deliveredQuantity !== null ? `${ord.deliveredQuantity.toLocaleString()} ${ord.unit}` : '—'}
+                        {ord.deliveredQuantity !== null ? `${ord.deliveredQuantity.toLocaleString()} ${formatUnit(ord.unit)}` : '—'}
                       </td>
                       <td className="py-3.5 px-4 text-center font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        {ord.acceptedQuantity !== null ? `${ord.acceptedQuantity.toLocaleString()} ${ord.unit}` : '—'}
+                        {ord.acceptedQuantity !== null ? `${ord.acceptedQuantity.toLocaleString()} ${formatUnit(ord.unit)}` : '—'}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
@@ -780,7 +781,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                 <tr className="bg-slate-50 dark:bg-dark-800/80 border-b border-slate-200 dark:border-dark-750 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider">
                   <th className="py-3.5 px-4">{formatDual("SANA", "ДАТА", "DATE")}</th>
                   <th className="py-3.5 px-4">{formatDual("XOMASHYO NOMI", "НАИМЕНОВАНИЕ", "NOMENCLATURE")}</th>
-                  <th className="py-3.5 px-4 text-center">{formatDual("MIQDOR (KG)", "КОЛИЧЕСТВО", "QUANTITY")}</th>
+                  <th className="py-3.5 px-4 text-center">{formatDual(`MIQDOR (${kgUnit.toUpperCase()})`, `КОЛИЧЕСТВО (${kgUnit.toUpperCase()})`, `QUANTITY (${kgUnit.toUpperCase()})`)}</th>
                   <th className="py-3.5 px-4">{formatDual("PARTIYA RAQAMI", "ПАРТИЯ", "BATCH")}</th>
                 </tr>
               </thead>
@@ -802,7 +803,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                         {arr.nomenclature}
                       </td>
                       <td className="py-3.5 px-4 text-center font-mono font-black text-emerald-600 dark:text-emerald-400 text-sm">
-                        {Number(arr.quantity).toLocaleString()} kg
+                        {Number(arr.quantity).toLocaleString()} {kgUnit}
                       </td>
                       <td className="py-3.5 px-4 font-mono text-slate-500">
                         {arr.batch || `#${arr.id}`}
@@ -1049,7 +1050,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                   <option value="">{formatDual("-- Mahsulotni tanlang --", "-- Выберите товар --", "-- Select product --")}</option>
                   {productsList.map(p => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.unit || 'kg'})
+                      {p.name} ({formatUnit(p.unit || 'kg')})
                     </option>
                   ))}
                 </select>

@@ -287,7 +287,7 @@ export default function Header() {
           <input 
             name="q"
             type="text" 
-            placeholder="Kuzatuv: Partiya, QR, Buyruq..." 
+            placeholder={formatDual("Kuzatuv: Partiya, QR, Buyruq...", "Поиск: партия, QR, приказ...", "Trace: batch, QR, order...")} 
             className="w-full bg-dark-800 border border-dark-600 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all"
           />
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />

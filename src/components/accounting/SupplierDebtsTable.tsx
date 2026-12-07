@@ -31,7 +31,9 @@ export default function SupplierDebtsTable({
   onOpenPaymentModal,
   initialStatusFilter = 'ALL',
 }: SupplierDebtsTableProps) {
-  const { formatDual } = useLanguage()
+  const { formatDual, formatUnit } = useLanguage()
+  const som = formatDual("so'm", 'сум', 'UZS')
+  const kgUnit = formatUnit('kg')
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -95,7 +97,7 @@ export default function SupplierDebtsTable({
             </div>
           </div>
           <div className="text-xl font-black text-red-600 dark:text-red-400 font-mono">
-            {summary.totalOutstandingDebtUzs.toLocaleString()} <span className="text-xs font-semibold text-slate-500">so'm</span>
+            {summary.totalOutstandingDebtUzs.toLocaleString()} <span className="text-xs font-semibold text-slate-500">{som}</span>
           </div>
           <span className="text-[10px] text-slate-400 mt-1 block">
             {summary.suppliersWithDebtCount} {formatDual("ta ta'minotchi oldida", "поставщиков", "suppliers")}
@@ -113,7 +115,7 @@ export default function SupplierDebtsTable({
             </div>
           </div>
           <div className="text-xl font-black text-slate-900 dark:text-white font-mono">
-            {summary.totalPurchasesUzs.toLocaleString()} <span className="text-xs font-semibold text-slate-500">so'm</span>
+            {summary.totalPurchasesUzs.toLocaleString()} <span className="text-xs font-semibold text-slate-500">{som}</span>
           </div>
           <span className="text-[10px] text-slate-400 mt-1 block">
             {formatDual("Tasdiqlangan kirim aktlari bo'yicha", "По актам приемки", "Per verified inbound acts")}
@@ -131,7 +133,7 @@ export default function SupplierDebtsTable({
             </div>
           </div>
           <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-            {summary.totalConfirmedPaymentsUzs.toLocaleString()} <span className="text-xs font-semibold text-slate-500">so'm</span>
+            {summary.totalConfirmedPaymentsUzs.toLocaleString()} <span className="text-xs font-semibold text-slate-500">{som}</span>
           </div>
           <span className="text-[10px] text-slate-400 mt-1 block">
             {formatDual("Buxgalteriya tasdiqlagan", "Подтверждено бухгалтерией", "Accounting verified")}
@@ -149,7 +151,7 @@ export default function SupplierDebtsTable({
             </div>
           </div>
           <div className="text-xl font-black text-amber-600 dark:text-amber-400 font-mono">
-            {summary.totalOverdueDebtUzs.toLocaleString()} <span className="text-xs font-semibold text-slate-500">so'm</span>
+            {summary.totalOverdueDebtUzs.toLocaleString()} <span className="text-xs font-semibold text-slate-500">{som}</span>
           </div>
           <span className="text-[10px] text-slate-400 mt-1 block">
             {formatDual("Muddati yetib kelgan to'lovlar", "Срок оплаты истек", "Due date passed")}
@@ -261,20 +263,20 @@ export default function SupplierDebtsTable({
                         <span>{sup.name}</span>
                       </div>
                       <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
-                        {sup.inn !== '-' ? `INN: ${sup.inn}` : sup.phone !== '-' ? `Tel: ${sup.phone}` : "Rasmiy ta'minotchi"}
+                        {sup.inn !== '-' ? `INN: ${sup.inn}` : sup.phone !== '-' ? `Tel: ${sup.phone}` : formatDual("Rasmiy ta'minotchi", 'Официальный поставщик', 'Registered supplier')}
                       </span>
                     </td>
                     <td className="p-3 text-center font-mono font-semibold text-slate-700 dark:text-slate-300">
                       {sup.actsCount} {formatDual("ta akt", "акта", "acts")}
                     </td>
                     <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
-                      {sup.totalPurchasedUzs.toLocaleString()} <span className="text-[10px] text-slate-400">so'm</span>
+                      {sup.totalPurchasedUzs.toLocaleString()} <span className="text-[10px] text-slate-400">{som}</span>
                     </td>
                     <td className="p-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {sup.totalPaidUzs > 0 ? `${sup.totalPaidUzs.toLocaleString()} so'm` : '-'}
+                      {sup.totalPaidUzs > 0 ? `${sup.totalPaidUzs.toLocaleString()} ${som}` : '-'}
                     </td>
                     <td className="p-3 text-right font-mono font-black text-red-600 dark:text-red-400 bg-red-50/20 dark:bg-red-950/10">
-                      {sup.remainingDebtUzs > 0 ? `${sup.remainingDebtUzs.toLocaleString()} so'm` : '0 so\'m'}
+                      {sup.remainingDebtUzs > 0 ? `${sup.remainingDebtUzs.toLocaleString()} ${som}` : `0 ${som}`}
                     </td>
                     <td className="p-3 text-center font-mono text-slate-500 whitespace-nowrap">
                       {sup.lastDeliveryDate || '-'}
@@ -372,19 +374,19 @@ export default function SupplierDebtsTable({
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">{formatDual("Jami Xarid", "Всего закупка", "Total Invoiced")}</span>
                   <span className="text-base font-black text-slate-900 dark:text-white font-mono mt-0.5 block">
-                    {selectedSupplier.totalPurchasedUzs.toLocaleString()} so'm
+                    {selectedSupplier.totalPurchasedUzs.toLocaleString()} {som}
                   </span>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">{formatDual("To'langan", "Оплачено", "Total Paid")}</span>
                   <span className="text-base font-black text-emerald-600 dark:text-emerald-400 font-mono mt-0.5 block">
-                    {selectedSupplier.totalPaidUzs.toLocaleString()} so'm
+                    {selectedSupplier.totalPaidUzs.toLocaleString()} {som}
                   </span>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">{formatDual("Qoldiq Qarz", "Остаток долга", "Remaining Debt")}</span>
                   <span className="text-base font-black text-red-600 dark:text-red-400 font-mono mt-0.5 block">
-                    {selectedSupplier.remainingDebtUzs.toLocaleString()} so'm
+                    {selectedSupplier.remainingDebtUzs.toLocaleString()} {som}
                   </span>
                 </div>
                 <div>
@@ -408,8 +410,8 @@ export default function SupplierDebtsTable({
                         <th className="p-2.5">Akt №</th>
                         <th className="p-2.5">Sana</th>
                         <th className="p-2.5">Xomashyo</th>
-                        <th className="p-2.5 text-center">Miqdor (kg)</th>
-                        <th className="p-2.5 text-right">Narx / kg</th>
+                        <th className="p-2.5 text-center">{formatDual(`Miqdor (${kgUnit})`, `Кол-во (${kgUnit})`, `Qty (${kgUnit})`)}</th>
+                        <th className="p-2.5 text-right">{formatDual(`Narx / ${kgUnit}`, `Цена / ${kgUnit}`, `Price / ${kgUnit}`)}</th>
                         <th className="p-2.5 text-right font-black text-slate-900 dark:text-white">Jami Summa</th>
                         <th className="p-2.5">Tekshiruvchi</th>
                       </tr>
@@ -429,9 +431,9 @@ export default function SupplierDebtsTable({
                             </td>
                             <td className="p-2.5 text-slate-500 font-mono">{act.date}</td>
                             <td className="p-2.5 font-bold text-slate-900 dark:text-white">{act.product}</td>
-                            <td className="p-2.5 text-center font-mono font-bold">{act.quantityKg.toLocaleString()} kg</td>
+                            <td className="p-2.5 text-center font-mono font-bold">{act.quantityKg.toLocaleString()} {kgUnit}</td>
                             <td className="p-2.5 text-right font-mono text-slate-600 dark:text-slate-300">
-                              {act.pricePerKg != null ? `${act.pricePerKg.toLocaleString()} so'm` : (
+                              {act.pricePerKg != null ? `${act.pricePerKg.toLocaleString()} ${som}` : (
                                 <span
                                   className="text-amber-600 dark:text-amber-400 font-sans font-semibold"
                                   title={formatDual(
@@ -445,7 +447,7 @@ export default function SupplierDebtsTable({
                               )}
                             </td>
                             <td className="p-2.5 text-right font-mono font-black text-slate-900 dark:text-white">
-                              {act.totalAmount != null ? `${act.totalAmount.toLocaleString()} so'm` : '—'}
+                              {act.totalAmount != null ? `${act.totalAmount.toLocaleString()} ${som}` : '—'}
                             </td>
                             <td className="p-2.5 text-slate-500">{act.inspector}</td>
                           </tr>
@@ -478,7 +480,7 @@ export default function SupplierDebtsTable({
                           <tr key={p.id || pIdx}>
                             <td className="p-2.5 font-mono text-slate-500">{p.date}</td>
                             <td className="p-2.5 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
-                              {p.amount.toLocaleString()} so'm
+                              {p.amount.toLocaleString()} {som}
                             </td>
                             <td className="p-2.5 text-slate-700 dark:text-slate-300">{p.accountName}</td>
                             <td className="p-2.5 text-slate-500">{p.category}</td>

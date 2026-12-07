@@ -5,6 +5,7 @@ import { Calendar, CheckCircle2, Edit3, Loader2, Play, Plus, Save, Trash2, X } f
 import { toast } from 'sonner'
 import { tashkentDate } from '@/lib/reportPeriod'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
+import { localizeUnit } from '@/lib/units'
 
 interface ProductOption {
   id: number
@@ -201,7 +202,7 @@ export default function ProductionPlanManager({ products, lang, canEdit, onStart
                 <option value="">— {t('Tanlang', 'Выберите', 'Select')} —</option>
                 {finishedOrSelectable.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {resolveLocalizedProductName({ productId: p.id, rawName: p.name, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, lang })} ({p.unit})
+                    {resolveLocalizedProductName({ productId: p.id, rawName: p.name, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, lang })} ({localizeUnit(p.unit, lang)})
                   </option>
                 ))}
               </select>
@@ -224,9 +225,9 @@ export default function ProductionPlanManager({ products, lang, canEdit, onStart
                   onChange={(e) => setUnit(e.target.value)}
                   className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-2 py-2 font-bold text-slate-900 dark:text-white"
                 >
-                  <option value="kg">kg</option>
-                  <option value="dona">dona</option>
-                  <option value="quti">quti</option>
+                  <option value="kg">{localizeUnit('kg', lang)}</option>
+                  <option value="dona">{localizeUnit('dona', lang)}</option>
+                  <option value="quti">{t('quti', 'кор', 'box')}</option>
                 </select>
               </div>
             </div>
@@ -306,7 +307,7 @@ export default function ProductionPlanManager({ products, lang, canEdit, onStart
                       {resolveLocalizedProductName({ productId: p.productId, rawName: p.productName, lang })}
                     </td>
                     <td className="p-3.5 text-right font-mono font-black text-indigo-600 dark:text-indigo-400">
-                      {p.plannedQuantity.toLocaleString()} {p.unit}
+                      {p.plannedQuantity.toLocaleString()} {localizeUnit(p.unit, lang)}
                     </td>
                     <td className="p-3.5 text-center">
                       {inProg ? (
@@ -316,7 +317,7 @@ export default function ProductionPlanManager({ products, lang, canEdit, onStart
                         </span>
                       ) : completedQty > 0 ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
-                          {t('Chiqarilgan', 'Выпущено', 'Completed')} ({completedQty.toLocaleString()} {p.unit})
+                          {t('Chiqarilgan', 'Выпущено', 'Completed')} ({completedQty.toLocaleString()} {localizeUnit(p.unit, lang)})
                           {allAutoSaved ? ` · ${t('Avto', 'Авто', 'Auto')}` : ''}
                         </span>
                       ) : (

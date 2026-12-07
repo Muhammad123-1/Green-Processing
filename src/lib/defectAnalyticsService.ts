@@ -638,14 +638,19 @@ export function buildDefectAnalytics(params: {
         productionDefectQty = dec(productionDefectQty).plus(r.quantity).toNumber()
       }
 
-      const bKey = r.batchNumber ? r.batchNumber.trim() : '__NO_BATCH__'
+      const cleanBatch = r.batchNumber ? r.batchNumber.trim() : ''
+      // Do NOT merge batchless records into a giant artificial '__NO_BATCH__' bucket: each batchless
+      // act (a shop report day, a waste act) is its own row with its own base and act number; the brak and
+      // the tech waste of the same act stay together.
+      const bKey = cleanBatch || `__NO_BATCH__::${r.actNumber || `${r.date}::${r.sourceTable}:${r.sourceId}`}`
       const bArr = batchGroups.get(bKey) || []
       bArr.push(r)
       batchGroups.set(bKey, bArr)
     }
 
     const batches: DefectLevel2Batch[] = [...batchGroups.entries()].map(([bKey, bRecs]) => {
-      const hasBatch = bKey !== '__NO_BATCH__'
+      const hasBatch = !bKey.startsWith('__NO_BATCH__::')
+      const batchDisplay = hasBatch ? bKey : null
       const info = hasBatch ? batchInfoMap.get(`${canonicalId}::${bKey.toLowerCase()}`) : undefined
       let bIn = 0
       let bStor = 0
@@ -694,7 +699,20 @@ export function buildDefectAnalytics(params: {
         })
 
       const totalBatchDefect = dec(bIn).plus(bStor).plus(bProd).toNumber()
-      const batchTotalQty = info?.totalQty ?? bRecs.find((r) => r.baseQuantity != null)?.baseQuantity ?? null
+      const summedActBase = (() => {
+        const baseByDoc = new Map<string, number>()
+        for (const r of bRecs) {
+          if (r.baseQuantity != null && r.baseQuantity > 0) {
+            const docKey = `${r.date}::${r.sourceTable}::${r.sourceId}`
+            if (!baseByDoc.has(docKey)) {
+              baseByDoc.set(docKey, r.baseQuantity)
+            }
+          }
+        }
+        if (baseByDoc.size === 0) return null
+        return [...baseByDoc.values()].reduce((acc, v) => dec(acc).plus(v).toNumber(), 0)
+      })()
+      const batchTotalQty = info?.totalQty ?? summedActBase ?? null
       const defectRatePercent =
         batchTotalQty && batchTotalQty > 0
           ? roundTo(dec(totalBatchDefect).div(dec(batchTotalQty)).times(100).toNumber(), 2)
@@ -702,7 +720,7 @@ export function buildDefectAnalytics(params: {
 
       return {
         batchKey: bKey,
-        batchNumber: hasBatch ? bKey : null,
+        batchNumber: batchDisplay,
         hasBatchNumber: hasBatch,
         receiptDate: info?.receiptDate || bRecs[0]?.date || null,
         actNumbers: [...actNumbers],

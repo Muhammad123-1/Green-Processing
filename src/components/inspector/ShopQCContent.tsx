@@ -316,7 +316,8 @@ function getDualDict(lang: string) {
 }
 
 export default function ShopQCContent({ userRole = 'OPERATOR', userName = '', isArchive = false }: { userRole?: string, userName?: string, isArchive?: boolean }) {
-  const { lang } = useLanguage()
+  const { lang, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
   const d = getDualDict(lang)
 
   const renderArchiveInfo = (createdAt: string, responsible: string) => {
@@ -1473,7 +1474,7 @@ export default function ShopQCContent({ userRole = 'OPERATOR', userName = '', is
                               <div className="font-bold text-slate-900 dark:text-white text-xs">{l.productName}</div>
                               <div className="text-[11px] font-mono font-bold text-amber-600 dark:text-amber-400">{l.batchNumber}</div>
                             </td>
-                            <td className="p-3.5 text-center font-mono font-bold text-xs text-slate-900 dark:text-white">{l.quantityKg} kg</td>
+                            <td className="p-3.5 text-center font-mono font-bold text-xs text-slate-900 dark:text-white">{l.quantityKg} {kgUnit}</td>
                             <td className="p-3.5 text-center text-xs font-bold">{l.vehicleCleanOk ? <span className="text-emerald-600 dark:text-emerald-400">OK</span> : <span className="text-red-600 dark:text-red-400">X</span>}</td>
                             <td className="p-3.5 text-center font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">{l.cargoTemp !== null ? `${l.cargoTemp}°C` : '—'}</td>
                             <td className="p-3.5 text-center text-xs font-bold">{l.hasLabCertificate ? <span className="text-emerald-600 dark:text-emerald-400">OK</span> : <span className="text-red-600 dark:text-red-400">X</span>}</td>

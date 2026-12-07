@@ -33,6 +33,7 @@ import {
 } from '@/lib/productTaxonomy'
 import { ScrollSentinel } from '@/components/common/InfiniteScroll'
 import { toUzLatin } from '@/lib/cyrillicToUz'
+import { localizeUnit } from '@/lib/units'
 
 export interface IncomingItem {
   id: string
@@ -130,6 +131,17 @@ export function isNoBatch(val?: string, raw?: string): boolean {
   return false
 }
 
+function formatBatchPrefix(rawCode: string, lang: string): string {
+  const cleaned = rawCode
+    .trim()
+    .replace(/^(?:partiya|партия|batch)\s*[#№]?\s*/i, '')
+    .trim()
+  if (!cleaned) return rawCode.trim()
+  if (lang === 'ru') return `Партия №${cleaned}`
+  if (lang === 'en') return `Batch #${cleaned}`
+  return `Partiya #${cleaned}`
+}
+
 export function formatBatchNumber(
   val?: string,
   raw?: string,
@@ -137,29 +149,27 @@ export function formatBatchNumber(
 ): { text: string; isMissing: boolean } {
   if (isNoBatch(val, raw)) {
     return {
-      text: lang === 'ru' ? 'Партия не указана' : 'Partiya yozilmagan',
+      text: lang === 'ru' ? 'Партия не указана' : lang === 'en' ? 'Batch not specified' : 'Partiya yozilmagan',
       isMissing: true,
     }
   }
 
   if (raw && raw.trim()) {
-    const r = raw.trim()
     return {
-      text: r.toLowerCase().startsWith('partiya') ? r : `Partiya #${r}`,
+      text: formatBatchPrefix(raw, lang),
       isMissing: false,
     }
   }
 
   if (val && val.trim()) {
-    const v = val.trim()
     return {
-      text: v.toLowerCase().startsWith('partiya') ? v : `Partiya #${v}`,
+      text: formatBatchPrefix(val, lang),
       isMissing: false,
     }
   }
 
   return {
-    text: lang === 'ru' ? 'Партия не указана' : 'Partiya yozilmagan',
+    text: lang === 'ru' ? 'Партия не указана' : lang === 'en' ? 'Batch not specified' : 'Partiya yozilmagan',
     isMissing: true,
   }
 }
@@ -496,10 +506,11 @@ export default function IncomingMaterialsAnalysis({
   }, [filteredRecords, page])
 
   const formatQty = (val: number, unit = 'kg') => {
+    const u = localizeUnit(unit, lang)
     if (unit === 'dona') {
-      return `${Math.round(val).toLocaleString('uz-UZ')} dona`
+      return `${Math.round(val).toLocaleString('uz-UZ')} ${u}`
     }
-    return `${val.toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} kg`
+    return `${val.toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} ${u}`
   }
 
   const formatKgOnly = (val: number) =>
@@ -512,39 +523,39 @@ export default function IncomingMaterialsAnalysis({
         {/* Card 1: Xomashyo kirimi (KG) */}
         <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
           <div className="flex justify-between items-center text-[11px] font-bold text-slate-500">
-            <span>{lang === 'ru' ? 'Вес (Сырье)' : 'Vazn (Xomashyo)'}</span>
+            <span>{lang === 'ru' ? 'Вес (Сырье)' : lang === 'en' ? 'Weight (Raw)' : 'Vazn (Xomashyo)'}</span>
             <div className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
               <Scale size={14} />
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-            {formatKgOnly(totalKg)} kg
+            {formatKgOnly(totalKg)} {localizeUnit('kg', lang)}
           </div>
         </div>
 
         {/* Card 2: Qadoq va idishlar kirimi (DONA) */}
         <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
           <div className="flex justify-between items-center text-[11px] font-bold text-slate-500">
-            <span>{lang === 'ru' ? 'Штучные материалы' : 'Dona (Qadoq va tara)'}</span>
+            <span>{lang === 'ru' ? 'Штучные материалы' : lang === 'en' ? 'Unit Items (Pcs)' : 'Dona (Qadoq va tara)'}</span>
             <div className="w-6 h-6 rounded-lg bg-indigo-500/10 text-indigo-600 flex items-center justify-center">
               <Boxes size={14} />
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
-            {Math.round(totalDona).toLocaleString('uz-UZ')} dona
+            {Math.round(totalDona).toLocaleString('uz-UZ')} {localizeUnit('dona', lang)}
           </div>
         </div>
 
-        {/* Card 3: Jami kirim partiyalari (1,576 ta partiya, 50 ta unikal mahsulot) */}
+        {/* Card 3: Jami kirim partiyalari */}
         <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
           <div className="flex justify-between items-center text-[11px] font-bold text-slate-500">
-            <span>{lang === 'ru' ? 'Партии прихода' : 'Jami kirim partiyalari'}</span>
+            <span>{lang === 'ru' ? 'Партии прихода' : lang === 'en' ? 'Incoming batches' : 'Jami kirim partiyalari'}</span>
             <div className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
               <FileText size={14} />
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-slate-900 dark:text-white font-mono">
-            {effectiveItems.length.toLocaleString('uz-UZ')} {lang === 'ru' ? 'партий' : 'ta'}
+            {effectiveItems.length.toLocaleString('uz-UZ')} {lang === 'ru' ? 'партий' : lang === 'en' ? 'batches' : 'ta'}
           </div>
         </div>
 
@@ -552,11 +563,11 @@ export default function IncomingMaterialsAnalysis({
         <div
           onClick={() => setShowSuppliersModal(true)}
           className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs hover:border-emerald-500 dark:hover:border-emerald-500/50 hover:shadow-md transition-all cursor-pointer group"
-          title={lang === 'ru' ? 'Нажмите, чтобы открыть список поставщиков' : "Ta'minotchilar to'liq ro'yxatini ko'rish uchun bosing"}
+          title={lang === 'ru' ? 'Нажмите, чтобы открыть список поставщиков' : lang === 'en' ? 'Click to view full suppliers list' : "Ta'minotchilar to'liq ro'yxatini ko'rish uchun bosing"}
         >
           <div className="flex justify-between items-center text-[11px] font-bold text-slate-500">
             <span className="group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-              {lang === 'ru' ? 'Поставщики' : 'Yetkazib beruvchilar'}
+              {lang === 'ru' ? 'Поставщики' : lang === 'en' ? 'Suppliers' : 'Yetkazib beruvchilar'}
             </span>
             <div className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
               <Truck size={14} />
@@ -565,7 +576,7 @@ export default function IncomingMaterialsAnalysis({
           <div className="mt-2 text-xl font-black text-slate-900 dark:text-white font-mono flex items-center gap-2">
             <span>{suppliersDetailedList.length}</span>
             <span className="text-xs font-normal text-slate-400">
-              {lang === 'ru' ? 'поставщиков' : 'ta ta’minotchi'}
+              {lang === 'ru' ? 'поставщиков' : lang === 'en' ? 'suppliers' : 'ta ta’minotchi'}
             </span>
           </div>
           <p className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold truncate flex items-center gap-1 group-hover:underline">
@@ -587,7 +598,7 @@ export default function IncomingMaterialsAnalysis({
               }}
               className="px-3.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center gap-1.5 shadow-xs"
             >
-              &larr; {lang === 'ru' ? 'Все продукты' : 'Barcha mahsulotlar'}
+              &larr; {lang === 'ru' ? 'Все продукты' : lang === 'en' ? 'All products' : 'Barcha mahsulotlar'}
             </button>
           ) : (
             /* Category and Unit Filters */
@@ -600,7 +611,7 @@ export default function IncomingMaterialsAnalysis({
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                {lang === 'ru' ? 'Все позиции' : 'Barchasi'} ({allProductsSummary.length})
+                {lang === 'ru' ? 'Все позиции' : lang === 'en' ? 'All' : 'Barchasi'} ({allProductsSummary.length})
               </button>
               <button
                 onClick={() => setCategoryFilter('PRIMARY')}
@@ -611,7 +622,7 @@ export default function IncomingMaterialsAnalysis({
                 }`}
               >
                 <Sparkles size={13} />
-                <span>{lang === 'ru' ? 'Основное сырье' : 'Asosiy xomashyo'}</span>
+                <span>{lang === 'ru' ? 'Основное сырье' : lang === 'en' ? 'Primary raw' : 'Asosiy xomashyo'}</span>
                 <span className="opacity-80 text-[11px]">
                   ({allProductsSummary.filter((p) => p.category === 'PRIMARY').length})
                 </span>
@@ -625,7 +636,7 @@ export default function IncomingMaterialsAnalysis({
                 }`}
               >
                 <Boxes size={13} />
-                <span>{lang === 'ru' ? 'Вторичные материалы / тара' : 'Ikkilamchi mahsulotlar'}</span>
+                <span>{lang === 'ru' ? 'Вторичные материалы / тара' : lang === 'en' ? 'Secondary / packaging' : 'Ikkilamchi mahsulotlar'}</span>
                 <span className="opacity-80 text-[11px]">
                   ({allProductsSummary.filter((p) => p.category === 'SECONDARY').length})
                 </span>
@@ -639,7 +650,7 @@ export default function IncomingMaterialsAnalysis({
                 }`}
               >
                 <Scale size={12} />
-                <span>kg</span>
+                <span>{localizeUnit('kg', lang)}</span>
               </button>
               <button
                 onClick={() => setCategoryFilter('dona')}
@@ -650,7 +661,7 @@ export default function IncomingMaterialsAnalysis({
                 }`}
               >
                 <Boxes size={12} />
-                <span>dona</span>
+                <span>{localizeUnit('dona', lang)}</span>
               </button>
             </div>
           )}
@@ -673,6 +684,8 @@ export default function IncomingMaterialsAnalysis({
                 placeholder={
                   lang === 'ru'
                     ? 'Поиск по партии / поставщику...'
+                    : lang === 'en'
+                    ? 'Search by batch / supplier...'
                     : 'Partiya / ta’minotchi bo‘yicha qidirish...'
                 }
                 value={search}
@@ -689,7 +702,13 @@ export default function IncomingMaterialsAnalysis({
             <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
             <input
               type="text"
-              placeholder={lang === 'ru' ? 'Поиск продукта (UZ / RU / EN)...' : 'Mahsulotni qidirish (UZ / RU / EN)...'}
+              placeholder={
+                lang === 'ru'
+                  ? 'Поиск продукта (UZ / RU / EN)...'
+                  : lang === 'en'
+                  ? 'Search product (UZ / RU / EN)...'
+                  : 'Mahsulotni qidirish (UZ / RU / EN)...'
+              }
               value={productSearch}
               onChange={(e) => setProductSearch(e.target.value)}
               className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 w-48 sm:w-64"
@@ -706,17 +725,17 @@ export default function IncomingMaterialsAnalysis({
               <h3 className="font-black text-slate-900 dark:text-white text-sm flex items-center gap-2">
                 <span>
                   {categoryFilter === 'PRIMARY'
-                    ? lang === 'ru' ? 'Основное сырье и овощи' : 'Asosiy xomashyo va sabzavotlar'
+                    ? lang === 'ru' ? 'Основное сырье и овощи' : lang === 'en' ? 'Primary raw materials & vegetables' : 'Asosiy xomashyo va sabzavotlar'
                     : categoryFilter === 'SECONDARY'
-                    ? lang === 'ru' ? 'Вторичные материалы, тара и упаковка' : 'Ikkilamchi mahsulotlar, qadoq va taralar'
+                    ? lang === 'ru' ? 'Вторичные материалы, тара и упаковка' : lang === 'en' ? 'Secondary materials & packaging' : 'Ikkilamchi mahsulotlar, qadoq va taralar'
                     : categoryFilter === 'kg'
-                    ? lang === 'ru' ? 'Весовое сырье' : 'Vazndagi xomashyolar'
+                    ? lang === 'ru' ? 'Весовое сырье' : lang === 'en' ? 'Weighted raw materials' : 'Vazndagi xomashyolar'
                     : categoryFilter === 'dona'
-                    ? lang === 'ru' ? 'Штучные материалы' : 'Donabay vositalar va taralar'
-                    : lang === 'ru' ? 'Все поступившие материалы (Унифицированные)' : 'Qabul qilingan barcha mahsulotlar (Birlashtirilgan)'}
+                    ? lang === 'ru' ? 'Штучные материалы' : lang === 'en' ? 'Unit items & packaging' : 'Donabay vositalar va taralar'
+                    : lang === 'ru' ? 'Все поступившие материалы (Унифицированные)' : lang === 'en' ? 'All received materials (Unified)' : 'Qabul qilingan barcha mahsulotlar (Birlashtirilgan)'}
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                  {visibleProductsSummary.length} {lang === 'ru' ? 'позиций' : 'ta mahsulot'}
+                  {visibleProductsSummary.length} {lang === 'ru' ? 'позиций' : lang === 'en' ? 'items' : 'ta mahsulot'}
                 </span>
               </h3>
             </div>
@@ -740,7 +759,7 @@ export default function IncomingMaterialsAnalysis({
                 </div>
 
                 <div className="flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-                  <span>{lang === 'ru' ? 'Подробнее' : 'Batafsil'}</span>
+                  <span>{lang === 'ru' ? 'Подробнее' : lang === 'en' ? 'Details' : 'Batafsil'}</span>
                   <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform" />
                 </div>
               </button>
@@ -752,10 +771,12 @@ export default function IncomingMaterialsAnalysis({
               {loading ? (
                 <div className="flex flex-col items-center gap-2">
                   <Loader2 className="animate-spin text-emerald-600" size={24} />
-                  <span>Kirim ma’lumotlari yuklanmoqda...</span>
+                  <span>{lang === 'ru' ? 'Загрузка данных прихода...' : lang === 'en' ? 'Loading incoming data...' : 'Kirim ma’lumotlari yuklanmoqda...'}</span>
                 </div>
               ) : lang === 'ru' ? (
                 'Данные прихода не найдены.'
+              ) : lang === 'en' ? (
+                'No incoming data found.'
               ) : (
                 'Kirim ma’lumotlari topilmadi.'
               )}
@@ -791,48 +812,50 @@ export default function IncomingMaterialsAnalysis({
                     : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
                 }`}
               >
-                {selectedProductSummary?.unit === 'dona' ? (lang === 'ru' ? 'ШТ' : 'DONA') : (lang === 'ru' ? 'ВЕС' : 'VAZN')}
+                {selectedProductSummary?.unit === 'dona'
+                  ? (lang === 'ru' ? 'ШТ' : lang === 'en' ? 'PCS' : 'DONA')
+                  : (lang === 'ru' ? 'ВЕС' : lang === 'en' ? 'WEIGHT' : 'VAZN')}
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
                 <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Общий объем' : 'Jami qabul miqdori'}
+                  {lang === 'ru' ? 'Общий объем' : lang === 'en' ? 'Total volume' : 'Jami qabul miqdori'}
                 </span>
                 <div className="mt-1 text-lg sm:text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">
                   {formatQty(selectedProductSummary?.totalQty || 0, selectedProductSummary?.unit)}
                 </div>
                 {selectedProductSummary?.unit === 'kg' && (
                   <span className="text-[10px] text-slate-400 font-medium">
-                    {((selectedProductSummary?.totalQty || 0) / 1000).toFixed(2)} tn
+                    {((selectedProductSummary?.totalQty || 0) / 1000).toFixed(2)} {localizeUnit('tn', lang)}
                   </span>
                 )}
               </div>
 
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
                 <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Партий' : 'Partiyalar soni'}
+                  {lang === 'ru' ? 'Партий' : lang === 'en' ? 'Batches' : 'Partiyalar soni'}
                 </span>
                 <div className="mt-1 text-lg sm:text-xl font-black font-mono text-slate-900 dark:text-white">
-                  {selectedProductSummary?.count || 0} ta partiya
+                  {selectedProductSummary?.count || 0} {lang === 'ru' ? 'партий' : lang === 'en' ? 'batches' : 'ta partiya'}
                 </div>
                 <span className="text-[10px] text-slate-400 font-medium">
-                  {lang === 'ru' ? 'Поступлений' : 'Birlashtirilgan partiyalar'}
+                  {lang === 'ru' ? 'Поступлений' : lang === 'en' ? 'Consolidated batches' : 'Birlashtirilgan partiyalar'}
                 </span>
               </div>
 
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
                 <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Поставщики' : 'Yetkazib beruvchilar'}
+                  {lang === 'ru' ? 'Поставщики' : lang === 'en' ? 'Suppliers' : 'Yetkazib beruvchilar'}
                 </span>
                 <div className="mt-1 text-lg sm:text-xl font-black font-mono text-slate-900 dark:text-white">
-                  {selectedProductSummary?.suppliers.size || 0} ta
+                  {selectedProductSummary?.suppliers.size || 0} {lang === 'ru' ? 'шт' : lang === 'en' ? '' : 'ta'}
                 </div>
                 <span className="text-[10px] text-slate-400 font-medium truncate block">
                   {selectedProductSummary?.suppliers.size
                     ? Array.from(selectedProductSummary.suppliers).slice(0, 3).join(', ')
-                    : 'Ombor'}
+                    : (lang === 'ru' ? 'Склад' : lang === 'en' ? 'Warehouse' : 'Ombor')}
                 </span>
               </div>
             </div>
@@ -842,7 +865,7 @@ export default function IncomingMaterialsAnalysis({
           <div className="overflow-x-auto rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 shadow-2xs">
             <div className="p-3 bg-slate-50/70 dark:bg-dark-800/50 border-b border-slate-100 dark:border-dark-800 flex items-center justify-between text-xs">
               <span className="font-bold text-slate-600 dark:text-slate-300">
-                {lang === 'ru' ? 'Журнал партий прихода' : 'Kirim partiyalari jurnali'}
+                {lang === 'ru' ? 'Журнал партий прихода' : lang === 'en' ? 'Incoming batches log' : 'Kirim partiyalari jurnali'}
               </span>
             </div>
 
@@ -854,20 +877,20 @@ export default function IncomingMaterialsAnalysis({
                     onClick={() => setSortOrder((p) => (p === 'asc' ? 'desc' : 'asc'))}
                   >
                     <div className="flex items-center gap-1">
-                      <span>{lang === 'ru' ? 'Дата' : 'Sana'}</span>
+                      <span>{lang === 'ru' ? 'Дата' : lang === 'en' ? 'Date' : 'Sana'}</span>
                       <ArrowUpDown size={12} />
                     </div>
                   </th>
-                  <th className="p-3.5">{lang === 'ru' ? 'Наименование' : 'Nomi'}</th>
-                  <th className="p-3.5">{lang === 'ru' ? 'Поставщик' : 'Ta’minotchi'}</th>
-                  <th className="p-3.5 text-right">{lang === 'ru' ? 'Количество / Вес' : 'Miqdor / Vazn'}</th>
-                  <th className="p-3.5">{lang === 'ru' ? 'Принял / Инспектор' : 'Qabul qiluvchi / Inspektor'}</th>
+                  <th className="p-3.5">{lang === 'ru' ? 'Наименование' : lang === 'en' ? 'Product' : 'Nomi'}</th>
+                  <th className="p-3.5">{lang === 'ru' ? 'Поставщик' : lang === 'en' ? 'Supplier' : 'Ta’minotchi'}</th>
+                  <th className="p-3.5 text-right">{lang === 'ru' ? 'Количество / Вес' : lang === 'en' ? 'Quantity / Weight' : 'Miqdor / Vazn'}</th>
+                  <th className="p-3.5">{lang === 'ru' ? 'Принял / Инспектор' : lang === 'en' ? 'Receiver / Inspector' : 'Qabul qiluvchi / Inspektor'}</th>
                   <th
                     className="p-3.5 cursor-pointer hover:text-slate-900 dark:hover:text-white transition-colors"
                     onClick={() => setSortOrder((p) => (p === 'asc' ? 'desc' : 'asc'))}
                   >
                     <div className="flex items-center gap-1">
-                      <span>{lang === 'ru' ? 'Номер партии' : 'Partiya raqami'}</span>
+                      <span>{lang === 'ru' ? 'Номер партии' : lang === 'en' ? 'Batch No.' : 'Partiya raqami'}</span>
                       <ArrowUpDown size={12} />
                     </div>
                   </th>
@@ -894,13 +917,13 @@ export default function IncomingMaterialsAnalysis({
                       </div>
                     </td>
                     <td className="p-3.5 text-slate-700 dark:text-slate-300 font-medium">
-                      <span>{item.supplierName || 'Yetkazib beruvchi'}</span>
+                      <span>{item.supplierName || (lang === 'ru' ? 'Поставщик' : lang === 'en' ? 'Supplier' : 'Yetkazib beruvchi')}</span>
                     </td>
                     <td className="p-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
                       {formatQty(item.quantityKg, item.unit)}
                     </td>
                     <td className="p-3.5 text-slate-500">
-                      {item.receivedBy || 'Omborchi / Sifat nazorati'}
+                      {item.receivedBy || (lang === 'ru' ? 'Кладовщик / Контроль качества' : lang === 'en' ? 'Storekeeper / QC' : 'Omborchi / Sifat nazorati')}
                     </td>
                     <td className="p-3.5 font-mono">
                       {(() => {
@@ -923,19 +946,19 @@ export default function IncomingMaterialsAnalysis({
 
             {!paginatedRecords.length && (
               <div className="p-12 text-center text-sm text-slate-400">
-                {lang === 'ru' ? 'Записи не найдены.' : 'Partiyalar topilmadi.'}
+                {lang === 'ru' ? 'Записи не найдены.' : lang === 'en' ? 'No records found.' : 'Partiyalar topilmadi.'}
               </div>
             )}
 
-            <ScrollSentinel hasMore={page < totalPages} onMore={() => setPage((p) => Math.min(totalPages, p + 1))} shown={paginatedRecords.length} total={filteredRecords.length} label={lang === 'ru' ? 'Всего партий' : 'Jami partiya'} />
+            <ScrollSentinel hasMore={page < totalPages} onMore={() => setPage((p) => Math.min(totalPages, p + 1))} shown={paginatedRecords.length} total={filteredRecords.length} label={lang === 'ru' ? 'Всего партий' : lang === 'en' ? 'Total batches' : 'Jami partiya'} />
           </div>
         </div>
       )}
 
       {/* 5. Detail Drawer Modal for an Individual Batch */}
-      {selectedItem && (
+      {selectedItem && mounted && createPortal(
         <div
-          className="fixed inset-0 z-50 bg-black/60 p-4 flex justify-end backdrop-blur-sm"
+          className="fixed inset-0 z-[130] bg-black/60 p-4 flex justify-end backdrop-blur-sm"
           onClick={() => setSelectedItem(null)}
         >
           <aside
@@ -945,7 +968,7 @@ export default function IncomingMaterialsAnalysis({
             <div className="flex justify-between items-center border-b pb-3 border-slate-200 dark:border-dark-750">
               <div>
                 <p className="text-[11px] font-black tracking-wider text-emerald-600 uppercase">
-                  {lang === 'ru' ? 'Сведения о партии' : 'Qabul partiyasi tafsilotlari'}
+                  {lang === 'ru' ? 'Сведения о партии' : lang === 'en' ? 'Batch details' : 'Qabul partiyasi tafsilotlari'}
                 </p>
                 <h3 className="font-mono font-black text-xl text-slate-900 dark:text-white">
                   {formatBatchNumber(selectedItem.batchNumber, selectedItem.rawBatch, lang).text}
@@ -961,29 +984,29 @@ export default function IncomingMaterialsAnalysis({
 
             <div className="grid grid-cols-2 gap-4 py-4 text-xs">
               <Detail
-                label={lang === 'ru' ? 'Продукт' : 'Mahsulot'}
-                value={`${getLocalizedName(selectedItem.productName, lang)} (${selectedItem.productName})`}
+                label={lang === 'ru' ? 'Продукт' : lang === 'en' ? 'Product' : 'Mahsulot'}
+                value={getLocalizedName(selectedItem.productName, lang)}
               />
               <Detail
-                label={lang === 'ru' ? 'Номер партии' : 'Partiya raqami'}
+                label={lang === 'ru' ? 'Номер партии' : lang === 'en' ? 'Batch No.' : 'Partiya raqami'}
                 value={formatBatchNumber(selectedItem.batchNumber, selectedItem.rawBatch, lang).text}
               />
               <Detail
-                label={lang === 'ru' ? 'Поставщик' : 'Yetkazib beruvchi'}
-                value={selectedItem.supplierName || (lang === 'ru' ? 'Не указан' : 'Ko‘rsatilmagan')}
+                label={lang === 'ru' ? 'Поставщик' : lang === 'en' ? 'Supplier' : 'Yetkazib beruvchi'}
+                value={selectedItem.supplierName || (lang === 'ru' ? 'Не указан' : lang === 'en' ? 'Not specified' : 'Ko‘rsatilmagan')}
               />
               <Detail
-                label={lang === 'ru' ? 'Принял ответственный' : "Qabul qilgan mas'ul"}
-                value={selectedItem.receivedBy || (lang === 'ru' ? 'Не указан' : 'Ko‘rsatilmagan')}
+                label={lang === 'ru' ? 'Принял ответственный' : lang === 'en' ? 'Received by' : "Qabul qilgan mas'ul"}
+                value={selectedItem.receivedBy || (lang === 'ru' ? 'Не указан' : lang === 'en' ? 'Not specified' : 'Ko‘rsatilmagan')}
               />
-              <Detail label={lang === 'ru' ? 'Дата' : 'Sana'} value={selectedItem.date} />
+              <Detail label={lang === 'ru' ? 'Дата' : lang === 'en' ? 'Date' : 'Sana'} value={selectedItem.date} />
               <Detail
-                label={lang === 'ru' ? 'Количество / Вес' : 'Miqdori / Vazni'}
+                label={lang === 'ru' ? 'Количество / Вес' : lang === 'en' ? 'Quantity / Weight' : 'Miqdori / Vazni'}
                 value={formatQty(selectedItem.quantityKg, selectedItem.unit)}
               />
               <Detail
-                label={lang === 'ru' ? 'Статус' : 'Holati'}
-                value={selectedItem.status || (lang === 'ru' ? 'Принято' : 'Qabul qilingan')}
+                label={lang === 'ru' ? 'Статус' : lang === 'en' ? 'Status' : 'Holati'}
+                value={selectedItem.status || (lang === 'ru' ? 'Принято' : lang === 'en' ? 'Accepted' : 'Qabul qilingan')}
               />
             </div>
 
@@ -992,11 +1015,16 @@ export default function IncomingMaterialsAnalysis({
                 href="/shop-report"
                 className="inline-flex text-xs font-bold text-emerald-600 hover:underline"
               >
-                Kirim va chiqim hisoboti jurnaliga o‘tish &rarr;
+                {lang === 'ru'
+                  ? 'Перейти в журнал прихода и расхода →'
+                  : lang === 'en'
+                  ? 'Go to incoming and outgoing report log →'
+                  : 'Kirim va chiqim hisoboti jurnaliga o‘tish →'}
               </a>
             </div>
           </aside>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 6. SUPPLIERS MODAL (Requirement 5: Yetkazib beruvchilar oynasi) */}
@@ -1018,15 +1046,21 @@ export default function IncomingMaterialsAnalysis({
                 <div>
                   <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                     <span>
-                      {lang === 'ru' ? 'Анализ поставщиков сырья и материалов' : "Yetkazib beruvchilar tahlili"}
+                      {lang === 'ru'
+                        ? 'Анализ поставщиков сырья и материалов'
+                        : lang === 'en'
+                        ? 'Suppliers & raw materials analysis'
+                        : "Yetkazib beruvchilar tahlili"}
                     </span>
                     <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                      {suppliersDetailedList.length} ta ta'minotchi
+                      {suppliersDetailedList.length} {lang === 'ru' ? 'поставщиков' : lang === 'en' ? 'suppliers' : "ta ta'minotchi"}
                     </span>
                   </h3>
                   <p className="text-xs text-slate-400 font-medium">
                     {lang === 'ru'
                       ? 'Полный реестр контрагентов, объем поставок, перечень сырья и даты'
+                      : lang === 'en'
+                      ? 'Full list of suppliers, supplied volumes, materials and latest dates'
                       : "Barcha ta'minotchilar ro'yxati, yetkazilgan xomashyo hajmi va oxirgi partiyalar"}
                   </p>
                 </div>
@@ -1049,6 +1083,8 @@ export default function IncomingMaterialsAnalysis({
                   placeholder={
                     lang === 'ru'
                       ? 'Поиск поставщика или поставляемого сырья...'
+                      : lang === 'en'
+                      ? 'Search supplier or supplied material...'
                       : "Ta'minotchi nomi yoki mahsulot bo'yicha qidirish..."
                   }
                   value={supplierSearch}
@@ -1066,7 +1102,7 @@ export default function IncomingMaterialsAnalysis({
                     Array.from(s.products).some((p) => p.toLowerCase().includes(q))
                   )
                 }).length}{' '}
-                ta topildi
+                {lang === 'ru' ? 'найдено' : lang === 'en' ? 'found' : 'ta topildi'}
               </span>
             </div>
 
@@ -1076,11 +1112,11 @@ export default function IncomingMaterialsAnalysis({
                 <thead className="bg-slate-100/90 dark:bg-dark-800 text-slate-500 font-bold uppercase text-[10px] tracking-wider sticky top-0 z-10 backdrop-blur-xs">
                   <tr>
                     <th className="p-3.5">#</th>
-                    <th className="p-3.5">{lang === 'ru' ? 'Поставщик (Компания)' : "Ta'minotchi nomi"}</th>
-                    <th className="p-3.5">{lang === 'ru' ? 'Поставляемая продукция' : 'Yetkazib berilgan mahsulotlar'}</th>
-                    <th className="p-3.5 text-center">{lang === 'ru' ? 'Партий' : 'Partiyalar soni'}</th>
-                    <th className="p-3.5 text-right">{lang === 'ru' ? 'Общий объем' : 'Jami yetkazilgan hajm'}</th>
-                    <th className="p-3.5 text-right">{lang === 'ru' ? 'Посл. дата' : 'Oxirgi sana'}</th>
+                    <th className="p-3.5">{lang === 'ru' ? 'Поставщик (Компания)' : lang === 'en' ? 'Supplier' : "Ta'minotchi nomi"}</th>
+                    <th className="p-3.5">{lang === 'ru' ? 'Поставляемая продукция' : lang === 'en' ? 'Supplied products' : 'Yetkazib berilgan mahsulotlar'}</th>
+                    <th className="p-3.5 text-center">{lang === 'ru' ? 'Партий' : lang === 'en' ? 'Batches' : 'Partiyalar soni'}</th>
+                    <th className="p-3.5 text-right">{lang === 'ru' ? 'Общий объем' : lang === 'en' ? 'Total volume' : 'Jami yetkazilgan hajm'}</th>
+                    <th className="p-3.5 text-right">{lang === 'ru' ? 'Посл. дата' : lang === 'en' ? 'Latest date' : 'Oxirgi sana'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
@@ -1128,10 +1164,10 @@ export default function IncomingMaterialsAnalysis({
                           </span>
                         </td>
                         <td className="p-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                          {supplier.totalKg > 0 && <div>{supplier.totalKg.toLocaleString('uz-UZ')} kg</div>}
+                          {supplier.totalKg > 0 && <div>{supplier.totalKg.toLocaleString('uz-UZ')} {localizeUnit('kg', lang)}</div>}
                           {supplier.totalDona > 0 && (
                             <div className="text-indigo-600 dark:text-indigo-400 text-[11px]">
-                              {supplier.totalDona.toLocaleString('uz-UZ')} dona
+                              {supplier.totalDona.toLocaleString('uz-UZ')} {localizeUnit('dona', lang)}
                             </div>
                           )}
                         </td>
@@ -1146,12 +1182,18 @@ export default function IncomingMaterialsAnalysis({
 
             {/* Modal Footer */}
             <div className="pt-3 border-t border-slate-100 dark:border-dark-800 flex items-center justify-between text-xs text-slate-400">
-              <span>Green Processing • Ta’minot zanjiri va yetkazib beruvchilar auditi</span>
+              <span>
+                {lang === 'ru'
+                  ? 'Green Processing • Цепочка поставок и аудит поставщиков'
+                  : lang === 'en'
+                  ? 'Green Processing • Supply chain & supplier audit'
+                  : 'Green Processing • Ta’minot zanjiri va yetkazib beruvchilar auditi'}
+              </span>
               <button
                 onClick={() => setShowSuppliersModal(false)}
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-700 text-slate-800 dark:text-slate-200 transition-colors"
               >
-                Yopish
+                {lang === 'ru' ? 'Закрыть' : lang === 'en' ? 'Close' : 'Yopish'}
               </button>
             </div>
           </div>

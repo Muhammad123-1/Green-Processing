@@ -9,6 +9,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Briefcase, Phone, Search, Users } from 'lucide-react'
 import { tenureBetween } from '@/lib/staffAccess'
 import { ScrollSentinel, useVisibleCount } from '@/components/common/InfiniteScroll'
+import { useLanguage } from '@/components/providers/LanguageProvider'
 
 interface StaffRow {
   id: number
@@ -24,11 +25,41 @@ interface StaffRow {
   status?: string
 }
 
+// Job titles are typed in Uzbek in HR; the common ones are shown in the chosen language.
+const POSITIONS: Record<string, [string, string]> = {
+  "bosh direktor": ["Генеральный директор", "General Director"],
+  "direktor": ["Директор", "Director"],
+  "bosh buxgalter": ["Главный бухгалтер", "Chief Accountant"],
+  "buxgalter": ["Бухгалтер", "Accountant"],
+  "bosh texnolog": ["Главный технолог", "Chief Technologist"],
+  "texnolog": ["Технолог", "Technologist"],
+  "bosh sifat nazoratchisi": ["Главный контролёр качества", "Head of Quality Control"],
+  "sifat nazoratchisi": ["Контролёр качества", "Quality Inspector"],
+  "sex boshlig'i": ["Начальник цеха", "Shop Manager"],
+  "ta'minot boshlig'i": ["Начальник снабжения", "Head of Supply"],
+  "katta omborchi": ["Старший кладовщик", "Senior Storekeeper"],
+  "omborchi": ["Кладовщик", "Storekeeper"],
+  "logistika menejeri": ["Менеджер по логистике", "Logistics Manager"],
+  "kadrlar menejeri": ["Менеджер по персоналу", "HR Manager"],
+  "bosh oshpaz": ["Шеф-повар", "Head Chef"],
+  "oshpaz": ["Повар", "Cook"],
+  "degustatsiya mutaxassisi": ["Специалист по дегустации", "Tasting Specialist"],
+  "qo'riqlash xizmati": ["Служба охраны", "Security"],
+  "tizim administratori": ["Системный администратор", "System Administrator"],
+}
+const positionKey = (p: string) => p.trim().toLowerCase().replace(/[‘’ʻʼ`]/g, "'").replace(/\s+/g, " ")
+
 const todayTashkent = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date())
 const dmy = (v: string) => String(v || '').slice(0, 10).split('-').reverse().join('.')
 
-export default function StaffDirectory({ lang = 'uz' }: { lang?: string }) {
+export default function StaffDirectory({ lang: propLang }: { lang?: string }) {
+  const { directorLang, lang: ctxLang } = useLanguage()
+  const lang = propLang || directorLang || ctxLang || 'uz'
   const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
+  const position = (p: string | null | undefined) => {
+    const hit = p ? POSITIONS[positionKey(p)] : undefined
+    return hit ? t(p as string, hit[0], hit[1]) : p || '—'
+  }
   const [rows, setRows] = useState<StaffRow[] | null>(null)
   const [allowed, setAllowed] = useState(true)
   const [query, setQuery] = useState('')
@@ -113,13 +144,13 @@ export default function StaffDirectory({ lang = 'uz' }: { lang?: string }) {
                       <tr key={r.id} className="border-t border-slate-100 dark:border-dark-800 hover:bg-slate-50/70 dark:hover:bg-dark-850">
                         <td className="p-3 font-semibold text-slate-900 dark:text-white">{r.firstName} {r.lastName}</td>
                         <td className="p-3 text-slate-600 dark:text-slate-300">
-                          <span className="inline-flex items-center gap-1.5"><Briefcase size={13} className="text-slate-400" />{r.position}</span>
+                          <span className="inline-flex items-center gap-1.5"><Briefcase size={13} className="text-slate-400" />{position(r.position)}</span>
                         </td>
                         <td className="p-3 font-mono text-slate-700 dark:text-slate-300">
                           {r.phone ? <span className="inline-flex items-center gap-1.5"><Phone size={13} className="text-slate-400" />{r.phone}</span> : <span className="text-slate-400">—</span>}
                         </td>
                         <td className="p-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">{Number(r.baseSalary || 0).toLocaleString('uz-UZ')}</td>
-                        <td className="p-3 text-center">{r.payDay ? `${r.payDay}-${t('sana', 'число', 'th')}` : <span className="text-slate-400">—</span>}</td>
+                        <td className="p-3 text-center">{r.payDay ? t(`${r.payDay}-sana`, `${r.payDay}-е число`, `day ${r.payDay}`) : <span className="text-slate-400">—</span>}</td>
                         <td className="p-3 text-center font-mono">{dmy(r.hireDate)}</td>
                         <td className="p-3 text-center text-slate-600 dark:text-slate-300">{tenure(r.hireDate)}</td>
                       </tr>

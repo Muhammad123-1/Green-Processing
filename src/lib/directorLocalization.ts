@@ -152,10 +152,11 @@ export function translateProductName(name?: string | null, lang: string = 'uz'):
 export function translateUnit(unit?: string | null, lang: string = 'uz'): string {
   if (!unit) return ''
   const u = unit.toLowerCase().trim()
-  if (u === 'кг' || u === 'kg' || u === 'килограмм') return lang === 'ru' ? 'кг' : 'kg'
-  if (u === 'шт' || u === 'dona' || u === 'штук' || u === 'pcs') return lang === 'ru' ? 'шт' : lang === 'en' ? 'pcs' : 'dona'
-  if (u === 'литр' || u === 'litr' || u === 'л' || u === 'l') return lang === 'ru' ? 'л' : 'litr'
-  if (u === 'сум' || u === "so'm" || u === 'uzs') return lang === 'ru' ? 'сум' : "so'm"
+  if (u === 'кг' || u === 'kg' || u === 'килограмм' || u === 'kilogram') return lang === 'ru' ? 'кг' : 'kg'
+  if (u === 'шт' || u === 'шт.' || u === 'dona' || u === 'штук' || u === 'pcs' || u === 'pc') return lang === 'ru' ? 'шт' : lang === 'en' ? 'pcs' : 'dona'
+  if (u === 'т' || u === 'тн' || u === 'tn' || u === 't' || u === 'тонна' || u === 'tonna') return lang === 'ru' ? 'т' : lang === 'en' ? 't' : 'tn'
+  if (u === 'литр' || u === 'litr' || u === 'л' || u === 'l') return lang === 'ru' ? 'л' : lang === 'en' ? 'L' : 'litr'
+  if (u === 'сум' || u === "so'm" || u === 'uzs') return lang === 'ru' ? 'сум' : lang === 'en' ? 'UZS' : "so'm"
   if (u === '%') return '%'
   return unit
 }
@@ -250,4 +251,20 @@ export function translateNoteText(note?: string | null, lang: string = 'uz'): st
     .replace(/\s+сум/gi, " so'm")
     .replace(/\s+шт/gi, " dona")
     .replace(/\s+кг/gi, " kg")
+}
+
+/**
+ * Defect reasons the server writes in Uzbek ("Kunlik brak: xomashyo 2.6 kg − tayyor mahsulot 1.6 kg = 38.5% (me'yor 30%)",
+ * "Sabab ko‘rsatilmagan") shown in the chosen language. Reasons typed by people are returned as they are.
+ */
+export function localizeDefectReason(reason?: string | null, lang: string = 'uz'): string {
+  const r = (reason || '').trim()
+  const notGiven = lang === 'ru' ? 'Причина не указана' : lang === 'en' ? 'Not specified' : 'Sabab ko‘rsatilmagan'
+  if (!r || /^sabab ko['‘’ʻ`]?rsatilmagan$/i.test(r)) return notGiven
+  if (lang === 'uz') return r
+  const m = r.match(/^Kunlik brak: xomashyo ([\d.,]+) kg − tayyor mahsulot ([\d.,]+) kg = ([\d.,-]+)%(?: \(me['‘’ʻ`]?yor ([\d.,]+)%\))?$/)
+  if (!m) return r
+  const [, raw, out, pct, norm] = m
+  if (lang === 'ru') return `Дневной брак: сырьё ${raw} кг − готовая продукция ${out} кг = ${pct}%${norm ? ` (норма ${norm}%)` : ''}`
+  return `Daily defect: raw ${raw} kg − finished ${out} kg = ${pct}%${norm ? ` (norm ${norm}%)` : ''}`
 }

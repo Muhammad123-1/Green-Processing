@@ -376,8 +376,11 @@ const initialForm: ChecklistForm = {
 
 export default function DailyChecklistContent() {
   const router = useRouter()
-  const { lang: currentLang } = useLanguage()
+  const { lang: currentLang, formatUnit, formatDual } = useLanguage()
   const lang = (currentLang === 'ru' ? 'ru' : currentLang === 'en' ? 'en' : 'uz') as 'uz' | 'ru' | 'en'
+  const kgUnit = formatUnit('kg')
+  const donaUnit = formatUnit('dona')
+  const boxUnit = formatDual('quti', 'кор', 'box')
 
   const [view, setView] = useState<'form' | 'archive'>('form')
   const [activeSection, setActiveSection] = useState<'all' | 'packaging' | 'process' | 'signoff'>('all')
@@ -1044,7 +1047,7 @@ export default function DailyChecklistContent() {
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 pl-2.5 pr-8 py-1.5 rounded-lg text-xs font-black font-mono text-rose-600 outline-none focus:border-rose-500"
                   />
                   <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">
-                    kg
+                    {kgUnit}
                   </span>
                 </div>
               </div>
@@ -2070,7 +2073,7 @@ export default function DailyChecklistContent() {
                             onChange={(e) => handleChange('weightLemon', e.target.value)}
                             className="w-8 text-center font-bold text-xs bg-transparent text-slate-900 dark:text-white outline-none"
                           />
-                          <span className="text-[10px] font-semibold text-slate-400 ml-1">dona</span>
+                          <span className="text-[10px] font-semibold text-slate-400 ml-1">{donaUnit}</span>
                         </div>
 
                         {/* 1 kg */}
@@ -2733,7 +2736,7 @@ export default function DailyChecklistContent() {
                       <th className="px-5 py-3.5">Sana / Smena</th>
                       <th className="px-5 py-3.5">Liniya / Partiya №</th>
                       <th className="px-5 py-3.5">Umumiy chiqish</th>
-                      <th className="px-5 py-3.5">Brak (kg)</th>
+                      <th className="px-5 py-3.5">{formatDual(`Brak (${kgUnit})`, `Брак (${kgUnit})`, `Defect (${kgUnit})`)}</th>
                       <th className="px-5 py-3.5">Mas'ullar</th>
                       <th className="px-5 py-3.5 text-center">Holat</th>
                       <th className="px-5 py-3.5 text-right">Harakat</th>
@@ -2756,10 +2759,10 @@ export default function DailyChecklistContent() {
                           <div className="text-[11px] font-mono text-slate-400">Partiya: {doc.batchNumber || '—'}</div>
                         </td>
                         <td className="px-5 py-3.5 text-emerald-600 dark:text-emerald-400 font-bold font-mono">
-                          {doc.totalOutputBox ? `${doc.totalOutputBox} quti` : '—'}
+                          {doc.totalOutputBox ? `${doc.totalOutputBox} ${boxUnit}` : '—'}
                         </td>
                         <td className="px-5 py-3.5 text-red-500 font-bold font-mono">
-                          {doc.rejectedKg ? `${doc.rejectedKg} kg` : '—'}
+                          {doc.rejectedKg ? `${doc.rejectedKg} ${kgUnit}` : '—'}
                         </td>
                         <td className="px-5 py-3.5 text-slate-600 dark:text-slate-400">
                           <div className="text-[11px]">

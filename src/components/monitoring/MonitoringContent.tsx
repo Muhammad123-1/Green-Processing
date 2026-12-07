@@ -20,7 +20,10 @@ import {
 import { useLanguage } from '@/components/providers/LanguageProvider'
 
 export default function MonitoringContent() {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
+  const donaUnit = formatUnit('dona')
+  const boxUnit = formatDual("quti", "кор", "box")
   const [period, setPeriod] = useState<'day' | 'week' | 'month' | 'year'>('day')
   const [selectedDate, setSelectedDate] = useState<string>('')
   const [selectedMonth, setSelectedMonth] = useState<string>('')
@@ -274,7 +277,7 @@ export default function MonitoringContent() {
             </div>
           </div>
           <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
-            {totalKg.toLocaleString()} <span className="text-sm font-semibold text-slate-500">kg</span>
+            {totalKg.toLocaleString()} <span className="text-sm font-semibold text-slate-500">{kgUnit}</span>
           </div>
           <span className="text-[10px] text-slate-400 mt-1 block">
             {filteredProducts.length} {formatDual("xil mahsulot turi", "видов продукции", "SKU varieties")}
@@ -327,7 +330,7 @@ export default function MonitoringContent() {
             </div>
           </div>
           <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-            {totalArrivalsKg.toLocaleString()} <span className="text-sm font-semibold text-slate-500">kg</span>
+            {totalArrivalsKg.toLocaleString()} <span className="text-sm font-semibold text-slate-500">{kgUnit}</span>
           </div>
           <span className="text-[10px] text-slate-400 mt-1 block">
             {filteredArrivals.length} {formatDual("xil xomashyo kirimi", "приемок сырья", "inbound lots")}
@@ -377,7 +380,7 @@ export default function MonitoringContent() {
                     </span>
                   </div>
                   <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400 font-mono">
-                    {totalKg.toLocaleString()} kg
+                    {totalKg.toLocaleString()} {kgUnit}
                   </div>
                 </div>
 
@@ -420,13 +423,13 @@ export default function MonitoringContent() {
                                 {item.product}
                               </td>
                               <td className="p-3 text-center font-mono border-r border-slate-200 dark:border-dark-750 text-slate-700 dark:text-slate-300">
-                                {item.boxes > 0 ? `${item.boxes.toLocaleString()} quti` : '-'}
+                                {item.boxes > 0 ? `${item.boxes.toLocaleString()} ${boxUnit}` : '-'}
                               </td>
                               <td className="p-3 text-center font-mono border-r border-slate-200 dark:border-dark-750 text-slate-700 dark:text-slate-300">
-                                {item.packs > 0 ? `${item.packs.toLocaleString()} dona` : '-'}
+                                {item.packs > 0 ? `${item.packs.toLocaleString()} ${donaUnit}` : '-'}
                               </td>
                               <td className="p-3 text-center font-mono font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50/30 dark:bg-indigo-900/10">
-                                {item.total.toLocaleString()} kg
+                                {item.total.toLocaleString()} {kgUnit}
                               </td>
                               <td className="p-3 text-center font-mono text-slate-500 font-semibold">
                                 {pct}%
@@ -443,13 +446,13 @@ export default function MonitoringContent() {
                             {formatDual('Umumiy yakuniy chiqish:', 'ИТОГО ВЫПУСК:', 'TOTAL OUTPUT:')}
                           </td>
                           <td className="p-3 text-center font-mono font-bold text-slate-900 dark:text-white">
-                            {totalBoxes > 0 ? `${totalBoxes.toLocaleString()} quti` : '-'}
+                            {totalBoxes > 0 ? `${totalBoxes.toLocaleString()} ${boxUnit}` : '-'}
                           </td>
                           <td className="p-3 text-center font-mono font-bold text-slate-900 dark:text-white">
-                            {totalPacks > 0 ? `${totalPacks.toLocaleString()} dona` : '-'}
+                            {totalPacks > 0 ? `${totalPacks.toLocaleString()} ${donaUnit}` : '-'}
                           </td>
                           <td className="p-3 text-center font-mono font-black text-indigo-700 dark:text-indigo-400 bg-indigo-100/50 dark:bg-indigo-900/30">
-                            {totalKg.toLocaleString()} kg
+                            {totalKg.toLocaleString()} {kgUnit}
                           </td>
                           <td className="p-3 text-center font-mono font-bold text-slate-700 dark:text-slate-300">
                             100%
@@ -474,7 +477,7 @@ export default function MonitoringContent() {
                       </h2>
                     </div>
                     <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                      {totalArrivalsKg.toLocaleString()} kg xomashyo
+                      {totalArrivalsKg.toLocaleString()} {kgUnit} {formatDual("xomashyo", "сырья", "raw material")}
                     </div>
                   </div>
 
@@ -526,7 +529,7 @@ export default function MonitoringContent() {
                                 </td>
                               )}
                               <td className="p-3 text-center font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-900/10">
-                                {(arr.quantity || 0).toLocaleString()} kg
+                                {(arr.quantity || 0).toLocaleString()} {kgUnit}
                               </td>
                             </tr>
                           ))
@@ -539,7 +542,7 @@ export default function MonitoringContent() {
                               {formatDual('Umumiy xomashyo kirimi:', 'ИТОГО ПРИХОД СЫРЬЯ:', 'TOTAL INBOUND ARRIVALS:')}
                             </td>
                             <td className="p-3 text-center font-mono font-black text-emerald-700 dark:text-emerald-400 bg-emerald-100/50 dark:bg-emerald-900/30">
-                              {totalArrivalsKg.toLocaleString()} kg
+                              {totalArrivalsKg.toLocaleString()} {kgUnit}
                             </td>
                           </tr>
                         </tfoot>

@@ -35,6 +35,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import { localizeUnit } from '@/lib/units'
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
 import ProductionPlanManager from '@/components/production/ProductionPlanManager'
 import ProductionWasteEntry from '@/components/production/ProductionWasteEntry'
@@ -185,8 +186,14 @@ interface FactoryProductionContentProps {
   userName?: string
 }
 
+/** "2026-12-04" -> "04.12.2026" */
+const dmyDate = (v?: string | null) => (v ? String(v).slice(0, 10).split('-').reverse().join('.') : '—')
+
 export default function FactoryProductionContent({ userRole, userName }: FactoryProductionContentProps = {}) {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
+  const tnUnit = formatUnit('tn')
+  const donaUnit = formatUnit('dona')
   const isDirector = (userRole || '').toUpperCase() === 'DIRECTOR'
   
   const l = {} as typeof tBase.uz;
@@ -729,9 +736,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
         toast.success(
           saved.brakKg != null
             ? formatDual(
-                `Saqlandi. Brak: ${saved.brakKg} kg (${saved.brakPercent}%)${saved.normKnown ? `, tabiiy chiqindi: ${saved.naturalLossKg} kg` : ''}`,
-                `Сохранено. Брак: ${saved.brakKg} кг (${saved.brakPercent}%)${saved.normKnown ? `, естественные отходы: ${saved.naturalLossKg} кг` : ''}`,
-                `Saved. Defect: ${saved.brakKg} kg (${saved.brakPercent}%)${saved.normKnown ? `, natural loss: ${saved.naturalLossKg} kg` : ''}`
+                `Saqlandi. Brak: ${saved.brakKg} ${kgUnit} (${saved.brakPercent}%)${saved.normKnown ? `, tabiiy chiqindi: ${saved.naturalLossKg} ${kgUnit}` : ''}`,
+                `Сохранено. Брак: ${saved.brakKg} ${kgUnit} (${saved.brakPercent}%)${saved.normKnown ? `, естественные отходы: ${saved.naturalLossKg} ${kgUnit}` : ''}`,
+                `Saved. Defect: ${saved.brakKg} ${kgUnit} (${saved.brakPercent}%)${saved.normKnown ? `, natural loss: ${saved.naturalLossKg} ${kgUnit}` : ''}`
               )
             : formatDual(
                 "Saqlandi. Brakni hisoblash uchun sarflangan xomashyoni kiriting.",
@@ -906,7 +913,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
-                    {`${scopedKpiTotals.finishedTonnes} tn`}
+                    {`${scopedKpiTotals.finishedTonnes} ${tnUnit}`}
                   </span>
                   {ordersLoading && <Loader2 size={14} className="animate-spin text-indigo-500" />}
                 </div>
@@ -924,7 +931,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
-                    {`${scopedKpiTotals.rawTonnes} tn`}
+                    {`${scopedKpiTotals.rawTonnes} ${tnUnit}`}
                   </span>
                   {ordersLoading && <Loader2 size={14} className="animate-spin text-indigo-500" />}
                 </div>
@@ -953,7 +960,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     {scopedKpiTotals.lossPercent == null ? '—' : `${scopedKpiTotals.lossPercent}%`}
                   </span>
                   <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
-                    ({`${scopedKpiTotals.lossTonnes} tn`})
+                    ({`${scopedKpiTotals.lossTonnes} ${tnUnit}`})
                   </span>
                   {ordersLoading && <Loader2 size={14} className="animate-spin text-indigo-500" />}
                 </div>
@@ -961,12 +968,12 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <div className="flex flex-wrap items-center gap-1.5 mt-2">
                     {scopedKpiTotals.confirmedDefectKg > 0 && (
                       <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30">
-                        {formatDual("Brak:", "Брак:", "Defect:")} {scopedKpiTotals.confirmedDefectKg} kg ({scopedKpiTotals.confirmedDefectPercent == null ? '—' : `${scopedKpiTotals.confirmedDefectPercent}%`})
+                        {formatDual("Brak:", "Брак:", "Defect:")} {scopedKpiTotals.confirmedDefectKg} {kgUnit} ({scopedKpiTotals.confirmedDefectPercent == null ? '—' : `${scopedKpiTotals.confirmedDefectPercent}%`})
                       </span>
                     )}
                     {scopedKpiTotals.packagingDefectDona > 0 && (
                       <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
-                        {formatDual("Qadoq braki:", "Брак тары:", "Pkg defect:")} {scopedKpiTotals.packagingDefectDona.toLocaleString()} dona
+                        {formatDual("Qadoq braki:", "Брак тары:", "Pkg defect:")} {scopedKpiTotals.packagingDefectDona.toLocaleString()} {donaUnit}
                       </span>
                     )}
                   </div>
@@ -985,7 +992,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     {selectedFilterDisplay.name}
                   </span>
                   <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
-                    {selectedFilterDisplay.totalTonnes} tn ({selectedFilterDisplay.percent}%)
+                    {selectedFilterDisplay.totalTonnes} {tnUnit} ({selectedFilterDisplay.percent}%)
                   </span>
                 </div>
 
@@ -1031,7 +1038,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                           ? 'bg-indigo-900/70 text-indigo-200'
                           : 'bg-slate-200 dark:bg-dark-750 text-slate-600 dark:text-slate-400'
                       }`}>
-                        {cat.totalTonnes} tn
+                        {cat.totalTonnes} {tnUnit}
                       </span>
                     </button>
                   )
@@ -1197,11 +1204,10 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                           >
                             {/* Sana */}
                             <td className="p-4 font-mono font-bold text-slate-900 dark:text-white text-xs">
-                              <div>{o.date || (o.createdAt ? o.createdAt.slice(0, 10) : '—')}</div>
-                              {o.isLiveOrder && (
-                                <div className="text-[10px] text-indigo-500 font-semibold mt-0.5">
-                                  {o.orderNumber}
-                                </div>
+                              <div>{dmyDate(o.date || (o.createdAt ? o.createdAt.slice(0, 10) : ''))}</div>
+                              {/* an order number that is only the date written as YYYYMMDD says nothing new */}
+                              {o.isLiveOrder && o.orderNumber && !/^\d{8}$/.test(String(o.orderNumber)) && (
+                                <div className="text-[10px] text-indigo-500 font-semibold mt-0.5">{o.orderNumber}</div>
                               )}
                             </td>
 
@@ -1218,8 +1224,8 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                                 {relevantQty == null
                                   ? '—'
                                   : relevantQty >= 1000
-                                    ? `${(relevantQty / 1000).toFixed(2)} tn`
-                                    : `${Math.round(relevantQty * 10) / 10} kg`}
+                                    ? `${(relevantQty / 1000).toFixed(2)} ${tnUnit}`
+                                    : `${Math.round(relevantQty * 10) / 10} ${kgUnit}`}
                               </span>
                             </td>
 
@@ -1249,7 +1255,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                                   </span>
                                   {rowDefect.brakKg > 0 && (
                                     <span className="text-[10px] font-mono text-slate-400">
-                                      {rowDefect.brakKg.toLocaleString()} kg
+                                      {rowDefect.brakKg.toLocaleString()} {kgUnit}
                                     </span>
                                   )}
                                 </div>
@@ -1415,7 +1421,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   </div>
                   <div className="font-mono text-xs">
                     <span className="font-black text-emerald-600 dark:text-emerald-400">
-                      {productionSummary?.totalFinishedGoodsTonnes !== undefined ? `${productionSummary.totalFinishedGoodsTonnes} tn` : '—'}
+                      {productionSummary?.totalFinishedGoodsTonnes !== undefined ? `${productionSummary.totalFinishedGoodsTonnes} ${tnUnit}` : '—'}
                     </span>
                     <span className="text-slate-400 dark:text-slate-500 ml-2">(100%)</span>
                   </div>
@@ -1452,7 +1458,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                             <span className="font-bold text-xs text-slate-900 dark:text-white">{getLocalizedCatName(cat)}</span>
                           </div>
                           <div className="font-mono text-xs">
-                            <span className="font-black text-indigo-600 dark:text-indigo-300">{cat.totalTonnes} tn</span>
+                            <span className="font-black text-indigo-600 dark:text-indigo-300">{cat.totalTonnes} {tnUnit}</span>
                             <span className="text-slate-400 dark:text-slate-500 ml-1.5 text-[11px]">({cat.percent}%)</span>
                           </div>
                         </button>
@@ -1495,8 +1501,8 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                             <span className="font-medium text-xs text-slate-800 dark:text-slate-200">{pDisplay}</span>
                           </div>
                           <div className="font-mono text-xs">
-                            <span className="font-bold text-emerald-400">{p.totalTonnes} tn</span>
-                            <span className="text-slate-500 ml-2 text-[11px]">({p.totalKg.toLocaleString()} kg)</span>
+                            <span className="font-bold text-emerald-400">{p.totalTonnes} {tnUnit}</span>
+                            <span className="text-slate-500 ml-2 text-[11px]">({p.totalKg.toLocaleString()} {kgUnit})</span>
                           </div>
                         </button>
                       )
@@ -1580,7 +1586,11 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-black text-slate-900 dark:text-white font-mono">{selectedOrderModal.orderNumber}</h2>
+                    <h2 className="text-lg font-black text-slate-900 dark:text-white font-mono">
+                      {/^\d{8}$/.test(String(selectedOrderModal.orderNumber || ''))
+                        ? `${String(selectedOrderModal.orderNumber).slice(6, 8)}.${String(selectedOrderModal.orderNumber).slice(4, 6)}.${String(selectedOrderModal.orderNumber).slice(0, 4)}`
+                        : selectedOrderModal.orderNumber}
+                    </h2>
                     {selectedOrderModal.status === 'IN_PROGRESS' ? (
                       <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 px-2.5 py-0.5 rounded-full text-xs font-bold animate-pulse">
                         <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
@@ -1605,9 +1615,6 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {formatDual("Sana:", "Дата:", "Date:")} {selectedOrderModal.date}
-                  </p>
                 </div>
               </div>
               <button
@@ -1635,33 +1642,33 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       )}
                       {selectedOrderModal.rawIssuedKg != null && (
                         <div className="mt-1 font-semibold">
-                          {formatDual('Berilgan xomashyo', 'Выдано сырья', 'Raw issued')}: {selectedOrderModal.rawIssuedKg} kg
+                          {formatDual('Berilgan xomashyo', 'Выдано сырья', 'Raw issued')}: {selectedOrderModal.rawIssuedKg} {kgUnit}
                         </div>
                       )}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="text-[11px] font-bold text-blue-900 dark:text-blue-200">
-                      {formatDual('Haqiqiy chiqim, kg', 'Факт выпуск, кг', 'Real output, kg')}
+                      {formatDual(`Haqiqiy chiqim, ${kgUnit}`, `Факт выпуск, ${kgUnit}`, `Real output, ${kgUnit}`)}
                       <input
                         type="number"
                         min="0.1"
                         step="0.1"
                         value={manualCompleteQty}
                         onChange={(e) => setManualCompleteQty(e.target.value)}
-                        placeholder="kg"
+                        placeholder={kgUnit}
                         className="mt-1 block w-28 rounded-xl border border-blue-200 dark:border-blue-700 bg-white dark:bg-dark-900 px-3 py-2 font-mono font-bold text-sm text-slate-900 dark:text-white"
                       />
                     </label>
                     <label className="text-[11px] font-bold text-blue-900 dark:text-blue-200">
-                      {formatDual('Sarflangan xomashyo, kg', 'Расход сырья, кг', 'Raw used, kg')}
+                      {formatDual(`Sarflangan xomashyo, ${kgUnit}`, `Расход сырья, ${kgUnit}`, `Raw used, ${kgUnit}`)}
                       <input
                         type="number"
                         min="0.1"
                         step="0.1"
                         value={manualCompleteRaw}
                         onChange={(e) => setManualCompleteRaw(e.target.value)}
-                        placeholder={selectedOrderModal.rawIssuedKg != null ? String(selectedOrderModal.rawIssuedKg) : 'kg'}
+                        placeholder={selectedOrderModal.rawIssuedKg != null ? String(selectedOrderModal.rawIssuedKg) : kgUnit}
                         className="mt-1 block w-28 rounded-xl border border-blue-200 dark:border-blue-700 bg-white dark:bg-dark-900 px-3 py-2 font-mono font-bold text-sm text-slate-900 dark:text-white"
                       />
                     </label>
@@ -1686,7 +1693,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       : formatDual("Umumiy Chiqish", "Общий Выпуск", "Total Output")}
                   </span>
                   <span className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                    {modalTotalOutputKg != null ? `${modalTotalOutputKg.toLocaleString()} kg` : '—'}
+                    {modalTotalOutputKg != null ? `${modalTotalOutputKg.toLocaleString()} ${kgUnit}` : '—'}
                   </span>
                 </div>
                 <div className="bg-slate-50 dark:bg-dark-850 p-3 rounded-2xl border border-slate-200 dark:border-dark-750">
@@ -1694,7 +1701,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     {formatDual("Sarflangan Xomashyo", "Расход сырья", "Raw Consumed")}
                   </span>
                   <span className="text-lg sm:text-xl font-black text-amber-600 dark:text-amber-400 font-mono">
-                    {modalTotalRawKg.toLocaleString()} kg
+                    {modalTotalRawKg.toLocaleString()} {kgUnit}
                   </span>
                 </div>
                 <div className="bg-slate-50 dark:bg-dark-850 p-3 rounded-2xl border border-slate-200 dark:border-dark-750">
@@ -1720,7 +1727,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       {modalDefect.brakPercent}%
                     </span>
                     <span className="text-[11px] font-mono text-slate-400">
-                      ({modalDefect.brakKg.toLocaleString()} kg)
+                      ({modalDefect.brakKg.toLocaleString()} {kgUnit})
                     </span>
                   </div>
                 </div>
@@ -1734,12 +1741,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     <span>
                       {formatDual("Tayyor Mahsulotlar", "Готовая продукция", "Finished Products")}
                     </span>
-                    <span className="text-[11px] text-slate-400 font-mono">
-                      ({modalOutputs.length} {formatDual("xil", "видов", "types")})
-                    </span>
                   </span>
                   <span className="text-xs font-mono font-black text-emerald-600 dark:text-emerald-400">
-                    {modalTotalOutputKg != null ? `${modalTotalOutputKg.toLocaleString()} kg` : '—'}
+                    {modalTotalOutputKg != null ? `${modalTotalOutputKg.toLocaleString()} ${kgUnit}` : '—'}
                   </span>
                 </div>
 
@@ -1767,15 +1771,10 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                               <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
                                 {outLabel}
                               </div>
-                              {Number(out.korobki) > 0 && (
-                                <div className="text-[10px] text-slate-500 font-mono">
-                                  {Number(out.korobki).toLocaleString()} {formatDual("karobka", "коробок", "boxes")}
-                                </div>
-                              )}
                             </div>
                           </div>
                           <span className="font-mono font-black text-xs text-emerald-700 dark:text-emerald-300 bg-white dark:bg-dark-900 px-2.5 py-1 rounded-xl border border-emerald-200 dark:border-emerald-800/50 whitespace-nowrap">
-                            {Number(out.quantityKg || 0).toLocaleString()} kg
+                            {Number(out.quantityKg || 0).toLocaleString()} {kgUnit}
                           </span>
                         </div>
                       )
@@ -1792,12 +1791,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                     <span>
                       {formatDual("Ishlatilgan Xomashyo va FIFO Partiyalar", "Использованное сырье и партии FIFO", "Raw Materials & FIFO Batch Allocations")}
                     </span>
-                    <span className="text-[11px] text-slate-400 font-mono">
-                      ({modalRawMaterials.length} {formatDual("xil", "видов", "types")})
-                    </span>
                   </span>
                   <span className="text-xs font-mono font-black text-amber-600 dark:text-amber-400">
-                    {modalTotalRawKg.toLocaleString()} kg
+                    {modalTotalRawKg.toLocaleString()} {kgUnit}
                   </span>
                 </div>
 
@@ -1823,7 +1819,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                               </span>
                             </div>
                             <span className="font-mono font-black text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-1 rounded-xl whitespace-nowrap">
-                              {formatDual("Jami:", "Всего:", "Total:")} {Number(mat.quantityKg || 0).toLocaleString()} kg
+                              {formatDual("Jami:", "Всего:", "Total:")} {Number(mat.quantityKg || 0).toLocaleString()} {kgUnit}
                             </span>
                           </div>
 
@@ -1849,17 +1845,17 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                                     </span>
                                     {alloc.supplier && (
                                       <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[180px]">
-                                        · {alloc.supplier}
+                                        · {alloc.supplier === 'Oldingi qoldiq' ? formatDual('Oldingi qoldiq', 'Остаток прошлого дня', 'Carried over') : alloc.supplier}
                                       </span>
                                     )}
                                   </div>
                                   <div className="flex items-center gap-1.5 font-mono text-xs whitespace-nowrap">
                                     <span className="font-black text-indigo-700 dark:text-indigo-300">
-                                      {Number(alloc.allocatedKg || 0).toLocaleString()} kg
+                                      {Number(alloc.allocatedKg || 0).toLocaleString()} {kgUnit}
                                     </span>
                                     {!alloc.isOpeningBalance && Number(alloc.lotTotalKg) > 0 && (
                                       <span className="text-[10px] text-slate-400">
-                                        / {Number(alloc.lotTotalKg).toLocaleString()} kg {formatDual("partiyadan", "из партии", "of lot")}
+                                        / {Number(alloc.lotTotalKg).toLocaleString()} {kgUnit} {formatDual("partiyadan", "из партии", "of lot")}
                                       </span>
                                     )}
                                   </div>
@@ -1884,7 +1880,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                             #{inp.batchNumber}
                           </span>
                           <span className="font-mono font-bold text-amber-700 dark:text-amber-300">
-                            {Number(inp.quantityKg || 0).toLocaleString()} kg
+                            {Number(inp.quantityKg || 0).toLocaleString()} {kgUnit}
                           </span>
                         </div>
                       </div>
@@ -1961,7 +1957,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                               : 'bg-white dark:bg-dark-900 text-slate-700 dark:text-slate-200 border-indigo-200 dark:border-indigo-800/50 hover:border-indigo-400'
                           }`}
                         >
-                          {resolveLocalizedProductName({ productId: pl.productId, rawName: pl.productName, lang })} ({pl.plannedQuantity} {pl.unit})
+                          {resolveLocalizedProductName({ productId: pl.productId, rawName: pl.productName, lang })} ({pl.plannedQuantity} {localizeUnit(pl.unit, lang)})
                         </button>
                       )
                     })}
@@ -1990,7 +1986,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                   <option value="">{l.select}</option>
                   {products.map((p: any) => (
                     <option key={p.id} value={p.id}>
-                      {resolveLocalizedProductName({ productId: p.id, rawName: p.name, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, lang })} ({p.unit})
+                      {resolveLocalizedProductName({ productId: p.id, rawName: p.name, nameUz: p.nameUz, nameRu: p.nameRu, nameEn: p.nameEn, lang })} ({localizeUnit(p.unit, lang)})
                     </option>
                   ))}
                 </select>
@@ -1998,7 +1994,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">{l.planQty} (kg) <span className="text-indigo-600 dark:text-indigo-400">*</span></label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">{l.planQty} ({kgUnit}) <span className="text-indigo-600 dark:text-indigo-400">*</span></label>
                   <input 
                     type="number" 
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-lg font-black text-indigo-600 dark:text-indigo-400 focus:ring-2 focus:ring-indigo-500 outline-none text-center font-mono"
@@ -2034,7 +2030,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 return (
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
-                      {formatDual('Liniyaga berilgan xomashyo (kg)', 'Выдано сырья на линию (кг)', 'Raw material issued (kg)')}
+                      {formatDual(`Liniyaga berilgan xomashyo (${kgUnit})`, `Выдано сырья на линию (${kgUnit})`, `Raw material issued (${kgUnit})`)}
                     </label>
                     <div className="flex gap-2">
                       <input
@@ -2042,7 +2038,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                         min="0.1"
                         step="0.1"
                         className="flex-1 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-base font-bold text-slate-900 dark:text-white font-mono"
-                        placeholder={suggested != null ? String(suggested) : 'kg'}
+                        placeholder={suggested != null ? String(suggested) : kgUnit}
                         value={prodForm.rawIssuedKg}
                         onChange={(e) => setProdForm((prev) => ({ ...prev, rawIssuedKg: e.target.value }))}
                       />
@@ -2125,9 +2121,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       <input type="text" placeholder="Reagent nomi" className="flex-1 bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-2 py-1.5 text-xs text-slate-900 dark:text-white" value={r.reagentName} onChange={e => { const newArr = [...prodForm.reagentUsages]; newArr[idx].reagentName = e.target.value; setProdForm(p => ({...p, reagentUsages: newArr})) }} />
                       <input type="number" placeholder="Miqdor" className="w-20 bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-2 py-1.5 text-xs text-slate-900 dark:text-white" value={r.quantityUsed} onChange={e => { const newArr = [...prodForm.reagentUsages]; newArr[idx].quantityUsed = e.target.value; setProdForm(p => ({...p, reagentUsages: newArr})) }} />
                       <select className="bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-2 py-1.5 text-xs text-slate-900 dark:text-white" value={r.unit} onChange={e => { const newArr = [...prodForm.reagentUsages]; newArr[idx].unit = e.target.value; setProdForm(p => ({...p, reagentUsages: newArr})) }}>
-                        <option value="g">g</option>
-                        <option value="ml">ml</option>
-                        <option value="kg">kg</option>
+                        <option value="g">{formatUnit('g')}</option>
+                        <option value="ml">{formatDual('ml', 'мл', 'ml')}</option>
+                        <option value="kg">{kgUnit}</option>
                       </select>
                       <button type="button" onClick={() => setProdForm(p => ({...p, reagentUsages: p.reagentUsages.filter((_, i) => i !== idx)}))} className="text-red-500 hover:text-red-700 dark:hover:text-red-300 p-1"><X size={14} /></button>
                     </div>
@@ -2317,7 +2313,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 const pct = Math.round((out / totalRaw) * 1000) / 10
                 return (
                   <p className={`text-sm font-semibold ${pct > 100 ? 'text-rose-600' : 'text-slate-700 dark:text-slate-300'}`}>
-                    {formatDual('Chiqish normasi', 'Норма выхода', 'Yield norm')}: {out} kg / {Math.round(totalRaw * 100) / 100} kg = {pct}%
+                    {formatDual('Chiqish normasi', 'Норма выхода', 'Yield norm')}: {out} {kgUnit} / {Math.round(totalRaw * 100) / 100} {kgUnit} = {pct}%
                     {pct > 100 && ' — ' + formatDual("chiqim xomashyodan ko'p bo'lishi mumkin emas", 'выход больше сырья', 'output exceeds raw')}
                   </p>
                 )

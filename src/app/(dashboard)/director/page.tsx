@@ -92,7 +92,7 @@ import DateHierarchyFilter, {
   getDateHierarchyEffectiveRange,
 } from '@/components/director/DateHierarchyFilter'
 import { tashkentDate, resolveReportPeriod } from '@/lib/reportPeriod'
-import { translateProductName } from '@/lib/directorLocalization'
+import { localizeDefectReason, translateProductName } from '@/lib/directorLocalization'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
 import { formatDailyConsumption } from '@/lib/warehouseStockMetrics'
 import {
@@ -234,8 +234,16 @@ const getTodayDateInfo = () => {
 }
 
 export default function DirectorPage() {
-  const { directorLang, setDirectorLang, formatDirector } = useLanguage()
+  const { directorLang, setDirectorLang, formatDirector, formatUnit } = useLanguage()
   const formatDual = formatDirector
+  // generic responsible labels come from the API in Uzbek; real people's names are shown as they are
+  const personLabel = (p: string | null | undefined) =>
+    p === 'Ombor xodimi' ? formatDual('Ombor xodimi', 'Сотрудник склада', 'Warehouse staff')
+      : p === "Ombor / Ta'minot" ? formatDual("Ombor / Ta'minot", 'Склад / Снабжение', 'Warehouse / Supply')
+      : p || '—'
+  const kgUnit = formatUnit('kg')
+  const donaUnit = formatUnit('dona')
+  const tnUnit = formatUnit('tn')
   const dateLocale: string = directorLang === 'ru' ? 'ru-RU' : directorLang === 'en' ? 'en-US' : 'uz-UZ'
 
   // Period state
@@ -1225,7 +1233,7 @@ export default function DirectorPage() {
         type: formatDual("Sexga xomashyo qabuli", "Прием сырья в цех", "Workshop Raw Material Arrival"),
         date: saDate,
         dateStr: sa.date || (sa.createdAt ? tashkentDate(new Date(sa.createdAt)) : ''),
-        details: `${pName} — ${sa.quantity ? Number(sa.quantity).toLocaleString() + " kg" : "Qabul"} (Partiya #${sa.batch || "-"}) • Manba: ${sa.supplier || (directorLang === 'ru' ? 'Склад' : "Ombor")}`,
+        details: `${pName} — ${sa.quantity ? Number(sa.quantity).toLocaleString() + " " + kgUnit : formatDual("Qabul", "Прием", "Received")} (${formatDual("Partiya #", "Партия №", "Batch #")}${sa.batch || "-"}) • ${formatDual("Manba:", "Источник:", "Source:")} ${sa.supplier || formatDual("Ombor", "Склад", "Warehouse")}`,
         badge: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300",
         category: 'transfer_received',
         user: formatDual("Sex Nazoratchisi", "Инспектор цеха", "Workshop Inspector"),
@@ -1239,7 +1247,7 @@ export default function DirectorPage() {
         type: formatDual("Liniyaga xomashyo uzatilishi", "Подача сырья на линию", "Raw Material Line Feeding"),
         date: saDate,
         dateStr: sa.date || (sa.createdAt ? tashkentDate(new Date(sa.createdAt)) : ''),
-        details: `${pName} — ${sa.quantity ? Number(sa.quantity).toLocaleString() + " kg" : ""} ishlab chiqarish liniyasiga topshirildi`,
+        details: `${pName} — ${sa.quantity ? Number(sa.quantity).toLocaleString() + " " + kgUnit + " " : ""}${formatDual("ishlab chiqarish liniyasiga topshirildi", "передано на производственную линию", "delivered to production line")}`,
         badge: "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300",
         category: 'transfer_received',
         user: formatDual("Ishlab Chiqarish", "Производство", "Production"),
@@ -1947,7 +1955,7 @@ export default function DirectorPage() {
                     {loc.description}
                   </p>
                   <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 dark:border-dark-800 text-[10px]">
-                    <span className="text-slate-400">{formatDual("Mas'ul:", "Ответственный:", "Responsible:")} <b className="text-slate-700 dark:text-slate-300">{alert.responsiblePerson}</b></span>
+                    <span className="text-slate-400">{formatDual("Mas'ul:", "Ответственный:", "Responsible:")} <b className="text-slate-700 dark:text-slate-300">{personLabel(alert.responsiblePerson)}</b></span>
                     <span className="font-bold text-amber-600">{alert.value}</span>
                   </div>
                 </div>
@@ -2022,7 +2030,9 @@ export default function DirectorPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold text-slate-500">{lo.orderNumber} · {lo.date}</span>
+                    <span className="font-mono text-[10px] font-bold text-slate-500">{/^\d{8}$/.test(String(lo.orderNumber || ''))
+                      ? String(lo.date || '').slice(0, 10).split('-').reverse().join('.') || `${String(lo.orderNumber).slice(6, 8)}.${String(lo.orderNumber).slice(4, 6)}.${String(lo.orderNumber).slice(0, 4)}`
+                      : `${lo.orderNumber} · ${String(lo.date || '').slice(0, 10).split('-').reverse().join('.')}`}</span>
                     {isProg ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 animate-pulse">
                         <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
@@ -2043,12 +2053,12 @@ export default function DirectorPage() {
                     <span className="text-slate-500">
                       {formatDual("Reja:", "План:", "Plan:")}{' '}
                       <b className="font-mono text-slate-800 dark:text-slate-200">
-                        {Number(lo.plannedOutput || 0).toLocaleString()} {lo.unit || 'kg'}
+                        {Number(lo.plannedOutput || 0).toLocaleString()} {formatUnit(lo.unit || 'kg')}
                       </b>
                     </span>
                     {!isProg && (
                       <span className="text-emerald-600 dark:text-emerald-400 font-bold font-mono">
-                        {formatDual("Chiqdi:", "Выход:", "Actual:")} {lo.actualOutput != null ? `${Number(lo.actualOutput).toLocaleString()} ${lo.unit || 'kg'}` : '—'}
+                        {formatDual("Chiqdi:", "Выход:", "Actual:")} {lo.actualOutput != null ? `${Number(lo.actualOutput).toLocaleString()} ${formatUnit(lo.unit || 'kg')}` : '—'}
                       </span>
                     )}
                   </div>
@@ -2360,7 +2370,7 @@ export default function DirectorPage() {
                       itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
                       labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
                       formatter={(val: any, name: any) => [
-                        `${Number(val).toLocaleString()} kg`,
+                        `${Number(val).toLocaleString()} ${kgUnit}`,
                         name === 'consumedKg'
                           ? formatDual("Sarflangan xomashyo", "Расход сырья", "Raw consumed")
                           : formatDual("Tayyor mahsulot", "Выпуск", "Finished output"),
@@ -2482,7 +2492,7 @@ export default function DirectorPage() {
                       itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
                       labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
                       formatter={(val: any, name: any) => [
-                        `${Number(val).toLocaleString()} kg`,
+                        `${Number(val).toLocaleString()} ${kgUnit}`,
                         name === 'incomingKg'
                           ? formatDual("Qabul jarayonida", "При приеме", "Incoming")
                           : name === 'processingKg'
@@ -2714,7 +2724,7 @@ export default function DirectorPage() {
                       itemStyle={{ color: '#f8fafc', fontWeight: 600 }}
                       labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
                       formatter={(val: any, name: any, item: any) => [
-                        `${Number(val).toLocaleString()} kg ${
+                        `${Number(val).toLocaleString()} ${kgUnit} ${
                           name === 'acceptedKg' && item?.payload?.qualityRatePercent
                             ? `(${item.payload.qualityRatePercent}% ${formatDual("sifat", "качество", "quality")})`
                             : ''
@@ -2939,7 +2949,7 @@ export default function DirectorPage() {
                   <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
                   <input
                     type="text"
-                    placeholder="Qidirish..."
+                    placeholder={formatDual("Qidirish...", "Поиск...", "Search...")}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 w-44"
@@ -2976,12 +2986,12 @@ export default function DirectorPage() {
                         </span>
                         <div className="text-xl font-black text-slate-900 dark:text-white mt-1 font-mono">
                           {kpis?.warehouse?.primaryByUnit?.kg?.knownCount > 0
-                            ? `${(kpis.warehouse.primaryByUnit.kg.partialKnownQty / 1000).toFixed(1)} tn`
+                            ? `${(kpis.warehouse.primaryByUnit.kg.partialKnownQty / 1000).toFixed(1)} ${tnUnit}`
                             : kpis?.warehouse?.totalInventoryKg != null
-                              ? `${(kpis.warehouse.totalInventoryKg / 1000).toFixed(1)} tn`
+                              ? `${(kpis.warehouse.totalInventoryKg / 1000).toFixed(1)} ${tnUnit}`
                               : '—'}
                           <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-2 font-sans">
-                            ({(kpis?.warehouse?.primaryByUnit?.kg?.partialKnownQty ?? kpis?.warehouse?.totalInventoryKg)?.toLocaleString() ?? '—'} kg)
+                            ({(kpis?.warehouse?.primaryByUnit?.kg?.partialKnownQty ?? kpis?.warehouse?.totalInventoryKg)?.toLocaleString() ?? '—'} {kgUnit})
                           </span>
                         </div>
                         {kpis?.warehouse?.primaryByUnit?.kg?.isPartial && (
@@ -3000,9 +3010,9 @@ export default function DirectorPage() {
                         </span>
                         <div className="text-xl font-black text-blue-700 dark:text-blue-300 mt-1 font-mono">
                           {kpis?.warehouse?.secondaryByUnit?.dona?.knownCount > 0
-                            ? `${kpis.warehouse.secondaryByUnit.dona.partialKnownQty.toLocaleString()} dona`
+                            ? `${kpis.warehouse.secondaryByUnit.dona.partialKnownQty.toLocaleString()} ${donaUnit}`
                             : kpis?.warehouse?.totalInventoryDona != null
-                              ? `${kpis.warehouse.totalInventoryDona.toLocaleString()} dona`
+                              ? `${kpis.warehouse.totalInventoryDona.toLocaleString()} ${donaUnit}`
                               : '—'}
                         </div>
                         {kpis?.warehouse?.secondaryByUnit?.dona?.unknownCount > 0 && (
@@ -3263,7 +3273,7 @@ export default function DirectorPage() {
                       <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1 font-mono">
                         {filteredChecklists.reduce((sum: number, c: any) => sum + (c.totalOutputBox || 0), 0).toLocaleString()} {formatDual("quti", "кор.", "boxes")}
                         <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-2">
-                          ({filteredChecklists.some((c: any) => c.totalOutputKg == null) ? '—' : filteredChecklists.reduce((sum: number, c: any) => sum + c.totalOutputKg, 0).toLocaleString()} kg)
+                          ({filteredChecklists.some((c: any) => c.totalOutputKg == null) ? '—' : filteredChecklists.reduce((sum: number, c: any) => sum + c.totalOutputKg, 0).toLocaleString()} {kgUnit})
                         </span>
                       </div>
                     </div>
@@ -3272,7 +3282,7 @@ export default function DirectorPage() {
                         {formatDual("Chiqindi va brak", "Брак и отходы", "Rejection & Scrap")}
                       </span>
                       <div className="text-xl font-black text-rose-600 dark:text-rose-400 mt-1 font-mono">
-                        {filteredChecklists.reduce((sum: number, c: any) => sum + (c.rejectedKg || 0), 0).toFixed(1)} kg
+                        {filteredChecklists.reduce((sum: number, c: any) => sum + (c.rejectedKg || 0), 0).toFixed(1)} {kgUnit}
                       </div>
                     </div>
                   </div>
@@ -3333,12 +3343,12 @@ export default function DirectorPage() {
                                 {(c.totalOutputBox || 0).toLocaleString()}
                               </td>
                               <td className="p-3.5 text-center font-black text-indigo-600 dark:text-indigo-400 font-mono text-sm">
-                                {c.totalOutputKg?.toLocaleString() ?? '—'} kg
+                                {c.totalOutputKg?.toLocaleString() ?? '—'} {kgUnit}
                               </td>
                               <td className={`p-3.5 text-center font-bold font-mono ${
                                 (c.rejectedKg || 0) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
                               }`}>
-                                {c.rejectedKg ? `${c.rejectedKg} kg` : "0 kg"}
+                                {c.rejectedKg ? `${c.rejectedKg} ${kgUnit}` : `0 ${kgUnit}`}
                               </td>
                             </tr>
                           ))}
@@ -3434,9 +3444,9 @@ export default function DirectorPage() {
                         {formatDual("Jami qabul qilingan", "Всего принято", "Total Accepted")}
                       </span>
                       <div className="text-xl font-black text-slate-900 dark:text-white mt-1 font-mono">
-                        {kpis?.arrivals?.acceptedKg ? `${(kpis.arrivals.acceptedKg / 1000).toFixed(1)} tn` : '-'}
+                        {kpis?.arrivals?.acceptedKg ? `${(kpis.arrivals.acceptedKg / 1000).toFixed(1)} ${tnUnit}` : '-'}
                         <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-2 font-sans">
-                          ({kpis?.arrivals?.acceptedKg ? kpis.arrivals.acceptedKg.toLocaleString() : 0} kg)
+                          ({kpis?.arrivals?.acceptedKg ? kpis.arrivals.acceptedKg.toLocaleString() : 0} {kgUnit})
                         </span>
                       </div>
                     </div>
@@ -3453,7 +3463,7 @@ export default function DirectorPage() {
                         {formatDual("Rad etilgan brak", "Отклоненный брак", "Rejected Waste")}
                       </span>
                       <div className="text-xl font-black text-rose-600 dark:text-rose-400 mt-1 font-mono">
-                        {kpis?.arrivals?.rejectedKg ? `${kpis.arrivals.rejectedKg} kg` : '0 kg'}
+                        {kpis?.arrivals?.rejectedKg ? `${kpis.arrivals.rejectedKg} ${kgUnit}` : `0 ${kgUnit}`}
                       </div>
                     </div>
                   </div>
@@ -3531,7 +3541,7 @@ export default function DirectorPage() {
                                   <td className="p-3 text-slate-700 dark:text-slate-300 text-xs">{insp.supplier || "-"}</td>
                                   <td className="p-3 text-indigo-600 dark:text-indigo-400 font-bold text-xs">{insp.inspectorName || formatDual("Nazoratchi", "Инспектор", "Inspector")}</td>
                                   <td className="p-3 text-center font-black text-slate-900 dark:text-white text-xs whitespace-nowrap">
-                                    {typeof insp.quantity === 'number' ? insp.quantity.toLocaleString() : insp.quantity} {insp.unit || (isDona ? 'dona' : 'kg')}
+                                    {typeof insp.quantity === 'number' ? insp.quantity.toLocaleString() : insp.quantity} {formatUnit(insp.unit || (isDona ? 'dona' : 'kg'))}
                                   </td>
                                   <td className="p-3 text-center font-mono">
                                     {insp.batch && insp.batch !== '-' ? (
@@ -3539,7 +3549,7 @@ export default function DirectorPage() {
                                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                         {String(insp.batch).startsWith('#') || String(insp.batch).toLowerCase().startsWith('partiya')
                                           ? insp.batch
-                                          : `Partiya #${insp.batch}`}
+                                          : `${formatDual("Partiya #", "Партия №", "Batch #")}${insp.batch}`}
                                       </span>
                                     ) : (
                                       <span className="inline-block px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-400 bg-slate-100 dark:bg-dark-800">
@@ -4129,7 +4139,7 @@ export default function DirectorPage() {
                             </p>
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-dark-700 text-[11px]">
                               <span className="text-slate-500">
-                                {formatDual("Mas'ul shaxs:", "Ответственный:", "Responsible:")} <b className="text-slate-800 dark:text-slate-200">{al.responsiblePerson}</b>
+                                {formatDual("Mas'ul shaxs:", "Ответственный:", "Responsible:")} <b className="text-slate-800 dark:text-slate-200">{personLabel(al.responsiblePerson)}</b>
                               </span>
                               <span className={loc.isCritical ? 'text-red-600 dark:text-red-400 font-bold' : 'text-amber-600 dark:text-amber-400 font-bold'}>
                                 {formatDual("Amalda:", "Факт:", "Actual:")} {al.value} ({formatDual("Mezon chegarasi:", "Порог:", "Threshold:")} {al.threshold})
@@ -4312,9 +4322,9 @@ export default function DirectorPage() {
                           operationsTab === 'rasxod' ? 'text-blue-600 dark:text-blue-400' :
                           operationsTab === 'brak' ? 'text-rose-600 dark:text-rose-400' : 'text-indigo-600 dark:text-indigo-400'
                         }`}>
-                          {operationsTab === 'prixod' && `${(operationsSummary?.prixod?.totalKg || 0).toLocaleString()} kg`}
+                          {operationsTab === 'prixod' && `${(operationsSummary?.prixod?.totalKg || 0).toLocaleString()} ${kgUnit}`}
                           {/* null = outflow not fully known for the period: show '—', not a fake 0 */}
-                          {operationsTab === 'rasxod' && (operationsSummary?.rasxod?.totalKg == null ? '— kg' : `${operationsSummary.rasxod.totalKg.toLocaleString()} kg`)}
+                          {operationsTab === 'rasxod' && (operationsSummary?.rasxod?.totalKg == null ? `— ${kgUnit}` : `${operationsSummary.rasxod.totalKg.toLocaleString()} ${kgUnit}`)}
                           {operationsTab === 'brak' && `${(
                             (operationsSummary?.brak?.totalKg && operationsSummary.brak.totalKg > 0)
                               ? operationsSummary.brak.totalKg
@@ -4324,8 +4334,8 @@ export default function DirectorPage() {
                                     return u === 'kg' || (!u.includes('dona') && !u.includes('шт'))
                                   })
                                   .reduce((s: number, b: any) => s + (Number(b.quantityKg) || 0), 0)
-                          ).toLocaleString()} kg`}
-                          {operationsTab === 'ombor' && `${operationsSummary?.ombor?.totalKg?.toLocaleString() ?? '—'} kg`}
+                          ).toLocaleString()} ${kgUnit}`}
+                          {operationsTab === 'ombor' && `${operationsSummary?.ombor?.totalKg?.toLocaleString() ?? '—'} ${kgUnit}`}
                         </span>
                       </div>
 
@@ -4339,8 +4349,8 @@ export default function DirectorPage() {
                         <span className={`text-base font-black font-mono ${
                           operationsTab === 'brak' ? 'text-purple-600 dark:text-purple-400' : 'text-indigo-600 dark:text-indigo-400'
                         }`}>
-                          {operationsTab === 'prixod' && `${(operationsSummary?.prixod?.totalDona || 0).toLocaleString()} dona`}
-                          {operationsTab === 'rasxod' && `${(operationsSummary?.rasxod?.totalDona || 0).toLocaleString()} dona`}
+                          {operationsTab === 'prixod' && `${(operationsSummary?.prixod?.totalDona || 0).toLocaleString()} ${donaUnit}`}
+                          {operationsTab === 'rasxod' && `${(operationsSummary?.rasxod?.totalDona || 0).toLocaleString()} ${donaUnit}`}
                           {operationsTab === 'brak' && `${(
                             (operationsSummary?.brak?.totalDona && operationsSummary.brak.totalDona > 0)
                               ? operationsSummary.brak.totalDona
@@ -4350,8 +4360,8 @@ export default function DirectorPage() {
                                     return u === 'dona' || u.includes('dona') || u.includes('шт')
                                   })
                                   .reduce((s: number, b: any) => s + (Number(b.quantityKg) || 0), 0)
-                          ).toLocaleString()} dona`}
-                          {operationsTab === 'ombor' && `${(operationsSummary?.ombor?.totalDona ?? '—').toLocaleString()} dona`}
+                          ).toLocaleString()} ${donaUnit}`}
+                          {operationsTab === 'ombor' && `${(operationsSummary?.ombor?.totalDona ?? '—').toLocaleString()} ${donaUnit}`}
                         </span>
                       </div>
                     </div>
@@ -4668,21 +4678,21 @@ export default function DirectorPage() {
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Umumiy miqdor:", "Общий объем:", "Total quantity:")}</span>
                       <span className="text-xs font-bold font-mono text-slate-900 dark:text-white">
-                        {(selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg) != null ? `${selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg} kg` : '-'}
+                        {(selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg) != null ? `${selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg} ${kgUnit}` : '-'}
                       </span>
                     </div>
 
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Qabul qilingan:", "Принято:", "Accepted:")}</span>
                       <span className="text-xs font-bold font-mono text-emerald-600">
-                        {(selectedAuditAction.rawData.acceptedQuantity ?? selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg) != null ? `${selectedAuditAction.rawData.acceptedQuantity ?? selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg} kg` : '-'}
+                        {(selectedAuditAction.rawData.acceptedQuantity ?? selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg) != null ? `${selectedAuditAction.rawData.acceptedQuantity ?? selectedAuditAction.rawData.quantity ?? selectedAuditAction.rawData.warehouseKg} ${kgUnit}` : '-'}
                       </span>
                     </div>
 
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Rad etilgan (Brak):", "Брак / Отклонено:", "Rejected:")}</span>
                       <span className={`text-xs font-bold font-mono ${selectedAuditAction.rawData.rejectedQuantity > 0 ? 'text-red-600' : 'text-slate-500'}`}>
-                        {selectedAuditAction.rawData.rejectedQuantity != null ? `${selectedAuditAction.rawData.rejectedQuantity} kg` : '—'}
+                        {selectedAuditAction.rawData.rejectedQuantity != null ? `${selectedAuditAction.rawData.rejectedQuantity} ${kgUnit}` : '—'}
                       </span>
                     </div>
 
@@ -4751,23 +4761,16 @@ export default function DirectorPage() {
                     </div>
 
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
-                      <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Chiqarilgan qutilar:", "Выпущено коробок:", "Boxes output:")}</span>
-                      <span className="text-xs font-bold text-emerald-600 font-mono">
-                        {selectedAuditAction.rawData.totalOutputBox || 0} {formatDual("quti", "кор.", "boxes")}
-                      </span>
-                    </div>
-
-                    <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Brak miqdori:", "Количество брака:", "Reject weight:")}</span>
                       <span className={`text-xs font-bold font-mono ${selectedAuditAction.rawData.rejectedKg > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
-                        {selectedAuditAction.rawData.rejectedKg || 0} kg
+                        {selectedAuditAction.rawData.rejectedKg || 0} {kgUnit}
                       </span>
                     </div>
 
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Xomashyo sarfi:", "Расход сырья:", "Raw consumption:")}</span>
                       <span className="text-xs font-bold text-slate-900 dark:text-white font-mono">
-                        {selectedAuditAction.rawData.totalRawKg ? `${selectedAuditAction.rawData.totalRawKg} kg` : '-'}
+                        {selectedAuditAction.rawData.totalRawKg ? `${selectedAuditAction.rawData.totalRawKg} ${kgUnit}` : '-'}
                       </span>
                     </div>
 
@@ -4821,21 +4824,21 @@ export default function DirectorPage() {
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Chiqarilgan miqdor:", "Отпущено со склада:", "Issued quantity:")}</span>
                       <span className="text-xs font-bold font-mono text-slate-900 dark:text-white">
-                        {selectedAuditAction.rawData.issuedQuantity} {selectedAuditAction.rawData.issuedUnit || 'kg'}
+                        {selectedAuditAction.rawData.issuedQuantity} {formatUnit(selectedAuditAction.rawData.issuedUnit || 'kg')}
                       </span>
                     </div>
 
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Qabul qilingan:", "Принято в цеху:", "Received in workshop:")}</span>
                       <span className="text-xs font-bold font-mono text-emerald-600">
-                        {selectedAuditAction.rawData.receivedQuantity !== null ? `${selectedAuditAction.rawData.receivedQuantity} ${selectedAuditAction.rawData.issuedUnit || 'kg'}` : formatDual("Kutilmoqda", "Ожидается", "Pending")}
+                        {selectedAuditAction.rawData.receivedQuantity !== null ? `${selectedAuditAction.rawData.receivedQuantity} ${formatUnit(selectedAuditAction.rawData.issuedUnit || 'kg')}` : formatDual("Kutilmoqda", "Ожидается", "Pending")}
                       </span>
                     </div>
 
                     <div className="bg-slate-50 dark:bg-dark-800 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
                       <span className="text-[10px] text-slate-500 block font-semibold">{formatDual("Farq / Yo'qotish:", "Разница / Потери:", "Discrepancy:")}</span>
                       <span className={`text-xs font-bold font-mono ${selectedAuditAction.rawData.discrepancy > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
-                        {selectedAuditAction.rawData.discrepancy ? `-${selectedAuditAction.rawData.discrepancy} ${selectedAuditAction.rawData.issuedUnit || 'kg'}` : '0 (Farqsiz)'}
+                        {selectedAuditAction.rawData.discrepancy ? `-${selectedAuditAction.rawData.discrepancy} ${formatUnit(selectedAuditAction.rawData.issuedUnit || 'kg')}` : formatDual('0 (Farqsiz)', '0 (Без расхождений)', '0 (No diff)')}
                       </span>
                     </div>
 
@@ -4873,7 +4876,7 @@ export default function DirectorPage() {
                         {Object.entries(selectedAuditAction.rawData.materials || {}).slice(0, 6).map(([mat, qty]: any) => (
                           <div key={mat} className="flex items-center justify-between font-mono">
                             <span className="text-slate-700 dark:text-slate-300 font-sans">{translateProductName(mat, directorLang)}:</span>
-                            <span className="font-bold text-amber-600">{Number(qty).toLocaleString()} kg</span>
+                            <span className="font-bold text-amber-600">{Number(qty).toLocaleString()} {kgUnit}</span>
                           </div>
                         ))}
                       </div>
@@ -4887,7 +4890,7 @@ export default function DirectorPage() {
                         {Object.entries(selectedAuditAction.rawData.outputs || {}).slice(0, 6).map(([out, val]: any) => (
                           <div key={out} className="flex items-center justify-between font-mono">
                             <span className="text-slate-700 dark:text-slate-300 font-sans">{translateProductName(out, directorLang)}:</span>
-                            <span className="font-bold text-emerald-600">{val?.kg ? Number(val.kg).toLocaleString() + ' kg' : (val?.boxes ? val.boxes + ' quti' : JSON.stringify(val))}</span>
+                            <span className="font-bold text-emerald-600">{val?.kg ? `${Number(val.kg).toLocaleString()} ${kgUnit}` : (val?.boxes ? `${val.boxes} ${formatDual('quti', 'кор.', 'boxes')}` : JSON.stringify(val))}</span>
                           </div>
                         ))}
                       </div>
@@ -5072,7 +5075,7 @@ export default function DirectorPage() {
                         {formatDual("Sarflangan xomashyo", "Расход сырья", "Raw Consumed")}
                       </span>
                       <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                        {Number(chartDrillModal.data.consumedKg || 0).toLocaleString()} kg
+                        {Number(chartDrillModal.data.consumedKg || 0).toLocaleString()} {kgUnit}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
@@ -5080,7 +5083,7 @@ export default function DirectorPage() {
                         {formatDual("Tayyor mahsulot (kg)", "Выпуск (кг)", "Finished Output (kg)")}
                       </span>
                       <span className="text-lg font-black text-indigo-600 dark:text-indigo-400 font-mono">
-                        {Number(chartDrillModal.data.outputKg || 0).toLocaleString()} kg
+                        {Number(chartDrillModal.data.outputKg || 0).toLocaleString()} {kgUnit}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
@@ -5088,7 +5091,7 @@ export default function DirectorPage() {
                         {formatDual("Tayyor qutilar", "Выпуск (коробки)", "Finished Boxes")}
                       </span>
                       <span className="text-lg font-black text-slate-900 dark:text-white font-mono">
-                        {Number(chartDrillModal.data.outputBoxes || 0).toLocaleString()} quti
+                        {Number(chartDrillModal.data.outputBoxes || 0).toLocaleString()} {formatDual('quti', 'кор.', 'boxes')}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
@@ -5109,9 +5112,9 @@ export default function DirectorPage() {
                     </div>
                     <p className="text-slate-600 dark:text-slate-300">
                       {formatDual(
-                        `Ushbu kunda (${chartDrillModal.data.date}) qayta ishlash sexida ${Number(chartDrillModal.data.consumedKg).toLocaleString()} kg xomashyo sarflanib, ${Number(chartDrillModal.data.outputKg).toLocaleString()} kg tayyor mahsulot (${chartDrillModal.data.outputBoxes} quti) qadoqlangan. Tabiiy tozalash va ajratish chiqindisi: ${chartDrillModal.data.scrapKg} kg.`,
-                        `В этот день (${chartDrillModal.data.date}) в цехе переработано ${Number(chartDrillModal.data.consumedKg).toLocaleString()} кг сырья, выпущено ${Number(chartDrillModal.data.outputKg).toLocaleString()} кг готовой продукции (${chartDrillModal.data.outputBoxes} коробок).`,
-                        `On ${chartDrillModal.data.date}, ${Number(chartDrillModal.data.consumedKg).toLocaleString()} kg raw material was consumed, producing ${Number(chartDrillModal.data.outputKg).toLocaleString()} kg finished output (${chartDrillModal.data.outputBoxes} boxes).`
+                        `Ushbu kunda (${chartDrillModal.data.date}) qayta ishlash sexida ${Number(chartDrillModal.data.consumedKg).toLocaleString()} kg xomashyo sarflanib, ${Number(chartDrillModal.data.outputKg).toLocaleString()} kg tayyor mahsulot qadoqlangan. Tabiiy tozalash va ajratish chiqindisi: ${chartDrillModal.data.scrapKg} kg.`,
+                        `В этот день (${chartDrillModal.data.date}) в цехе переработано ${Number(chartDrillModal.data.consumedKg).toLocaleString()} кг сырья, выпущено ${Number(chartDrillModal.data.outputKg).toLocaleString()} кг готовой продукции.`,
+                        `On ${chartDrillModal.data.date}, ${Number(chartDrillModal.data.consumedKg).toLocaleString()} kg raw material was consumed, producing ${Number(chartDrillModal.data.outputKg).toLocaleString()} kg finished output.`
                       )}
                     </p>
                   </div>
@@ -5128,7 +5131,7 @@ export default function DirectorPage() {
                         {formatDual("Jami haqiqiy brak", "Всего брака", "Total Actual Defect")}
                       </span>
                       <span className="text-lg font-black text-rose-600 font-mono">
-                        {chartDrillModal.data.totalDefectKg} kg
+                        {chartDrillModal.data.totalDefectKg} {kgUnit}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
@@ -5136,7 +5139,7 @@ export default function DirectorPage() {
                         {formatDual("Qabul jarayonida", "При приеме", "Incoming")}
                       </span>
                       <span className="text-lg font-black text-slate-900 dark:text-white font-mono">
-                        {chartDrillModal.data.incomingKg} kg
+                        {chartDrillModal.data.incomingKg} {kgUnit}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
@@ -5144,7 +5147,7 @@ export default function DirectorPage() {
                         {formatDual("Ishlov berishda", "В переработке", "Processing")}
                       </span>
                       <span className="text-lg font-black text-amber-500 font-mono">
-                        {chartDrillModal.data.processingKg} kg
+                        {chartDrillModal.data.processingKg} {kgUnit}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
@@ -5152,7 +5155,7 @@ export default function DirectorPage() {
                         {formatDual("Ombor saqlashda", "При хранении", "Storage")}
                       </span>
                       <span className="text-lg font-black text-violet-500 font-mono">
-                        {chartDrillModal.data.storageKg} kg
+                        {chartDrillModal.data.storageKg} {kgUnit}
                       </span>
                     </div>
                   </div>
@@ -5192,10 +5195,10 @@ export default function DirectorPage() {
                                 </td>
                                 <td className="p-3 text-slate-500">{act.date}</td>
                                 <td className="p-3 text-right font-mono font-bold text-rose-600">
-                                  {act.quantityKg != null ? `${act.quantityKg} kg` : '—'}
+                                  {act.quantityKg != null ? `${act.quantityKg} ${kgUnit}` : '—'}
                                 </td>
-                                <td className="p-3 text-slate-600 dark:text-slate-300 max-w-xs truncate" title={act.reason}>
-                                  {act.reason}
+                                <td className="p-3 text-slate-600 dark:text-slate-300 max-w-xs truncate" title={localizeDefectReason(act.reason, directorLang)}>
+                                  {localizeDefectReason(act.reason, directorLang)}
                                 </td>
                                 <td className="p-3 text-slate-500">
                                   {act.responsible || act.inspector}
@@ -5222,7 +5225,7 @@ export default function DirectorPage() {
                         {formatDual("Joriy ombor qoldig'i", "Текущий остаток", "Current Usable Stock")}
                       </span>
                       <span className="text-lg font-black text-slate-900 dark:text-white font-mono">
-                        {chartDrillModal.data.currentStock != null ? `${Number(chartDrillModal.data.currentStock).toLocaleString()} ${chartDrillModal.data.unit || 'kg'}` : '—'}
+                        {chartDrillModal.data.currentStock != null ? `${Number(chartDrillModal.data.currentStock).toLocaleString()} ${formatUnit(chartDrillModal.data.unit || 'kg')}` : '—'}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
@@ -5271,19 +5274,19 @@ export default function DirectorPage() {
                       <div>
                         <span className="text-slate-400 block mb-1">{formatDual("Tavsiya etilgan maksimal zaxira:", "Макс. рекомендованный запас:", "Max Recommended Inventory:")}</span>
                         <span className="font-mono font-bold text-slate-900 dark:text-white">
-                          {chartDrillModal.data.maxRecommendedStockKg ? `${chartDrillModal.data.maxRecommendedStockKg} kg` : "Hisoblanmagan"}
+                          {chartDrillModal.data.maxRecommendedStockKg ? `${chartDrillModal.data.maxRecommendedStockKg} ${kgUnit}` : formatDual("Hisoblanmagan", "Не рассчитано", "Not calculated")}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block mb-1">{formatDual("Jami ombor kirimi:", "Всего приход:", "Total Inbound Arrivals:")}</span>
                         <span className="font-mono font-bold text-slate-900 dark:text-white">
-                          {Number(chartDrillModal.data.totalInKg || 0).toLocaleString()} kg
+                          {Number(chartDrillModal.data.totalInKg || 0).toLocaleString()} {kgUnit}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block mb-1">{formatDual("Jami sexlarga chiqim:", "Всего расход в цеха:", "Total Shop Expenses:")}</span>
                         <span className="font-mono font-bold text-slate-900 dark:text-white">
-                          {Number(chartDrillModal.data.totalOutKg || 0).toLocaleString()} kg
+                          {Number(chartDrillModal.data.totalOutKg || 0).toLocaleString()} {kgUnit}
                         </span>
                       </div>
                     </div>
@@ -5359,7 +5362,7 @@ export default function DirectorPage() {
                                 <td className="p-3 text-slate-500">{inv.date}</td>
                                 <td className="p-3 text-slate-500 font-mono">{inv.dueDate}</td>
                                 <td className="p-3 font-semibold text-slate-800 dark:text-slate-200">{inv.productName}</td>
-                                <td className="p-3 text-right font-mono">{Number(inv.warehouseKg).toLocaleString()} kg</td>
+                                <td className="p-3 text-right font-mono">{Number(inv.warehouseKg).toLocaleString()} {kgUnit}</td>
                                 <td className="p-3 text-right font-mono text-slate-500">{Number(inv.pricePerKg).toLocaleString()}</td>
                                 <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
                                   {Number(inv.amountUzs).toLocaleString()} UZS
@@ -5394,15 +5397,7 @@ export default function DirectorPage() {
                         {formatDual("Haqiqiy mahsulot (kg)", "Фактический выпуск (кг)", "Actual Output (kg)")}
                       </span>
                       <span className="text-lg font-black text-indigo-600 font-mono">
-                        {Number(chartDrillModal.data.actualKg || 0).toLocaleString()} kg
-                      </span>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
-                      <span className="text-[11px] font-semibold text-slate-500 block mb-1">
-                        {formatDual("Tayyor qutilar soni", "Количество коробок", "Output Boxes")}
-                      </span>
-                      <span className="text-lg font-black text-slate-900 dark:text-white font-mono">
-                        {Number(chartDrillModal.data.actualBoxes || 0).toLocaleString()} quti
+                        {Number(chartDrillModal.data.actualKg || 0).toLocaleString()} {kgUnit}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-500/20">
@@ -5444,7 +5439,7 @@ export default function DirectorPage() {
                         {formatDual("Qabul qilingan", "Принято (кг)", "Accepted (kg)")}
                       </span>
                       <span className="text-lg font-black text-emerald-600 font-mono">
-                        {Number(chartDrillModal.data.acceptedKg || 0).toLocaleString()} kg
+                        {Number(chartDrillModal.data.acceptedKg || 0).toLocaleString()} {kgUnit}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-500/20">
@@ -5452,7 +5447,7 @@ export default function DirectorPage() {
                         {formatDual("Rad etilgan (Brak)", "Брак (кг)", "Rejected (kg)")}
                       </span>
                       <span className="text-lg font-black text-rose-600 font-mono">
-                        {Number(chartDrillModal.data.rejectedKg || 0).toLocaleString()} kg
+                        {Number(chartDrillModal.data.rejectedKg || 0).toLocaleString()} {kgUnit}
                       </span>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-100 dark:border-dark-700">
@@ -5488,8 +5483,8 @@ export default function DirectorPage() {
                                 <td className="p-3 font-mono font-bold text-rose-600">{rej.rejectionActNumber}</td>
                                 <td className="p-3 text-slate-500">{rej.date}</td>
                                 <td className="p-3 font-semibold text-slate-800 dark:text-slate-200">{rej.product}</td>
-                                <td className="p-3 text-right font-mono font-bold text-rose-600">{rej.quantityKg} kg</td>
-                                <td className="p-3 text-slate-600 dark:text-slate-300">{rej.reason}</td>
+                                <td className="p-3 text-right font-mono font-bold text-rose-600">{rej.quantityKg} {kgUnit}</td>
+                                <td className="p-3 text-slate-600 dark:text-slate-300">{localizeDefectReason(rej.reason, directorLang)}</td>
                               </tr>
                             ))}
                           </tbody>

@@ -22,6 +22,7 @@ import {
   FileText
 } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import { localizeUnit } from '@/lib/units'
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
 import { getProductName } from '@/lib/productTranslation'
 import { matchesMultilingualSearch, resolveLocalizedProductName } from '@/lib/productI18n'
@@ -66,18 +67,18 @@ const STOCK_SOURCE_LABEL: Record<NonNullable<Product['stockSource']>, { uz: stri
   NO_DATA: { uz: "Ma'lumot yo'q", ru: 'Нет данных', en: 'No data' },
 }
 
-const formatQty = (n: number, unit: string) => `${n.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ${unit}`
+const formatQty = (n: number, unit: string, lang: string) => `${n.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ${localizeUnit(unit, lang)}`
 
 /** Trusted remaining stock, or the computed figure marked as unreliable (⚠), or nothing. */
-function stockView(p: Product): { text: string; flagged: boolean } | null {
-  if (p.stockQuantity !== null && p.stockQuantity !== undefined) return { text: formatQty(p.stockQuantity, p.unit), flagged: false }
-  if (p.stockEstimate !== null && p.stockEstimate !== undefined) return { text: formatQty(p.stockEstimate, p.unit), flagged: true }
+function stockView(p: Product, lang: string): { text: string; flagged: boolean } | null {
+  if (p.stockQuantity !== null && p.stockQuantity !== undefined) return { text: formatQty(p.stockQuantity, p.unit, lang), flagged: false }
+  if (p.stockEstimate !== null && p.stockEstimate !== undefined) return { text: formatQty(p.stockEstimate, p.unit, lang), flagged: true }
   return null
 }
 
 function StockCell({ p, size }: { p: Product; size: 'sm' | 'xs' }) {
-  const { formatDual } = useLanguage()
-  const v = stockView(p)
+  const { lang, formatDual } = useLanguage()
+  const v = stockView(p, lang)
   const label = p.stockSource ? STOCK_SOURCE_LABEL[p.stockSource] : null
   const reason = label ? formatDual(label.uz, label.ru, label.en) : ''
   const hint = v?.flagged
@@ -565,7 +566,7 @@ export default function ProductsPage() {
                       </div>
                     </div>
                     <span className="px-2 py-0.5 rounded-md bg-dark-800 text-[10px] font-bold text-emerald-400 border border-dark-700 shrink-0 font-mono">
-                      {p.unit}
+                      {localizeUnit(p.unit, lang)}
                     </span>
                   </div>
 
@@ -677,7 +678,7 @@ export default function ProductsPage() {
 
                       {/* Unit */}
                       <td className="py-4 px-5 text-center font-mono font-bold text-xs text-slate-300 whitespace-nowrap min-w-[90px]">
-                        {p.unit}
+                        {localizeUnit(p.unit, lang)}
                       </td>
 
                       {/* Remaining stock: daily-report method (start + приход − расход) */}
@@ -819,10 +820,10 @@ export default function ProductsPage() {
                     value={form.unit}
                     onChange={(e) => setForm(f => ({ ...f, unit: e.target.value }))}
                   >
-                    <option value="kg">kg</option>
-                    <option value="dona">dona</option>
-                    <option value="litr">litr</option>
-                    <option value="quti">quti</option>
+                    <option value="kg">{localizeUnit('kg', lang)}</option>
+                    <option value="dona">{localizeUnit('dona', lang)}</option>
+                    <option value="litr">{localizeUnit('litr', lang)}</option>
+                    <option value="quti">{formatDual('quti', 'кор', 'box')}</option>
                   </select>
                 </div>
                 <div>

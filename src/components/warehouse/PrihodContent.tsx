@@ -38,7 +38,8 @@ interface PrihodContentProps {
 const todayStr = () => getTodayTashkent()
 
 export default function PrihodContent({ userRole, userName }: PrihodContentProps) {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
   const signature = useWarehouseSignature()
   const isAdmin = userRole === 'ADMIN'
   const normRole = (userRole || '').toUpperCase().trim()
@@ -605,7 +606,7 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
     if (modifiedExisting.length > 0 || after17) {
       const summary = rows
         .slice(0, 5)
-        .map((r) => `${r.nomenclature || 'Mahsulot'} (${r.quantity} kg, ${r.date})`)
+        .map((r) => `${r.nomenclature || 'Mahsulot'} (${r.quantity} ${kgUnit}, ${r.date})`)
       if (rows.length > 5) {
         summary.push(`... va yana ${rows.length - 5} ta qator`)
       }
@@ -906,7 +907,7 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
                   {lang === 'ru' ? 'НОМЕНКЛАТУРА' : 'NOMENKLATURA'}
                 </th>
                 <th className="p-3 border-r border-amber-600 text-right min-w-[120px]">
-                  {lang === 'ru' ? 'КОЛИЧЕСТВО (КГ)' : 'MIQDOR (KG)'}
+                  {formatDual(`MIQDOR (${kgUnit.toUpperCase()})`, `КОЛИЧЕСТВО (${kgUnit.toUpperCase()})`, `QUANTITY (${kgUnit.toUpperCase()})`)}
                 </th>
                 <th className="p-3 border-r border-amber-600 min-w-[180px]">
                   {lang === 'ru' ? 'ПОСТАВЩИК' : 'YETKAZIB BERUVCHI'}
@@ -1305,9 +1306,9 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
                     onChange={(e) => setNewProductUnit(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 outline-none text-slate-900 dark:text-white"
                   >
-                    <option value="kg">kg (Kilogramm)</option>
-                    <option value="dona">dona (Шт)</option>
-                    <option value="litr">litr (L)</option>
+                    <option value="kg">{formatUnit('kg')} ({formatDual('Kilogramm', 'Килограмм', 'Kilogram')})</option>
+                    <option value="dona">{formatUnit('dona')} ({formatDual('Dona', 'Штук', 'Pieces')})</option>
+                    <option value="litr">{formatUnit('litr')} ({formatDual('Litr', 'Литр', 'Liter')})</option>
                   </select>
                 </div>
 

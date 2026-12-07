@@ -167,7 +167,7 @@ const QUICK_INGREDIENTS = [
 ]
 
 export default function KitchenContent({ userRole, userName }: KitchenContentProps = {}) {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
   const activeLang: 'uz' | 'ru' | 'en' = lang.includes('ru') ? 'ru' : lang.includes('en') ? 'en' : 'uz'
 
   const isDirector = userRole === 'DIRECTOR'
@@ -1018,7 +1018,7 @@ export default function KitchenContent({ userRole, userName }: KitchenContentPro
                                 key={idx}
                                 className="text-[11px] font-medium px-2 py-0.5 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-md text-slate-800 dark:text-slate-200 shadow-2xs"
                               >
-                                <span className="font-bold">{item.name}</span>: {item.qty} {item.unit || 'kg'}
+                                <span className="font-bold">{item.name}</span>: {item.qty} {formatUnit(item.unit || 'kg')}
                               </span>
                             ))}
                           </div>
@@ -1242,7 +1242,7 @@ export default function KitchenContent({ userRole, userName }: KitchenContentPro
                             <div key={idx} className="bg-slate-50 dark:bg-dark-800 p-1.5 rounded-lg border border-slate-200 dark:border-dark-700 flex justify-between">
                               <span className="text-slate-700 dark:text-slate-300 font-medium truncate mr-1">{it.name}</span>
                               <span className="font-bold text-orange-700 dark:text-orange-400 shrink-0 font-mono">
-                                {it.qty} {it.unit}
+                                {it.qty} {formatUnit(it.unit)}
                               </span>
                             </div>
                           ))}
@@ -1690,11 +1690,11 @@ export default function KitchenContent({ userRole, userName }: KitchenContentPro
                           onChange={e => updateIngredient(item.id, 'unit', e.target.value)}
                           className="w-20 p-2 bg-white dark:bg-dark-900 border border-slate-300 dark:border-dark-700 rounded-xl font-bold text-slate-900 dark:text-white"
                         >
-                          <option value="kg">kg</option>
-                          <option value="litr">litr</option>
-                          <option value="dona">dona</option>
-                          <option value="gramm">gramm</option>
-                          <option value="bog'">bog'</option>
+                          <option value="kg">{formatUnit('kg')}</option>
+                          <option value="litr">{formatUnit('litr')}</option>
+                          <option value="dona">{formatUnit('dona')}</option>
+                          <option value="gramm">{formatUnit('g')}</option>
+                          <option value="bog'">{formatDual("bog'", "пучок", "bunch")}</option>
                         </select>
                         <button
                           type="button"

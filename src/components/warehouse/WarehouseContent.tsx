@@ -379,7 +379,9 @@ function formatShortBatch(batchNum?: string | null): string | null {
 
 export default function WarehouseContent() {
   const router = useRouter()
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
+  const tnUnit = formatUnit('tn')
   const warehouseSig = useWarehouseSignature()
   
   const l = {} as typeof tBase.uz;
@@ -668,7 +670,7 @@ export default function WarehouseContent() {
       unit: m.unit,
       expectedDate: getTomorrowDateStr(),
       timeRange: '09:00 - 12:00',
-      notes: `${m.nameUz} uchun zaxirani to'ldirish buyurtmasi. Ombordagi joriy qoldiq: ${m.currentStockKg.toLocaleString()} ${m.unit}. Asosiy ta'minotchi: ${m.topSupplier}.`
+      notes: `${m.nameUz} uchun zaxirani to'ldirish buyurtmasi. Ombordagi joriy qoldiq: ${m.currentStockKg.toLocaleString()} ${formatUnit(m.unit)}. Asosiy ta'minotchi: ${m.topSupplier}.`
     })
     setShowOrderModal(true)
   }
@@ -1442,12 +1444,12 @@ export default function WarehouseContent() {
                     {macroLoading ? (
                       <span className="text-slate-400 text-sm">...</span>
                     ) : (
-                      <AnimatedNumber value={macroData?.summary.currentStockTonnes || 0} decimals={1} suffix=" tn" />
+                      <AnimatedNumber value={macroData?.summary.currentStockTonnes || 0} decimals={1} suffix={` ${tnUnit}`} />
                     )}
                   </div>
                   <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-1 sm:gap-1.5">
                     <span className="font-semibold text-slate-700 dark:text-slate-300">
-                      <AnimatedNumber value={macroData?.summary.currentStockKg || 0} suffix=" kg" />
+                      <AnimatedNumber value={macroData?.summary.currentStockKg || 0} suffix={` ${kgUnit}`} />
                     </span>
                     <span className="hidden sm:inline">·</span>
                     <span className="text-slate-500 text-[10px] sm:text-xs">
@@ -1702,7 +1704,7 @@ export default function WarehouseContent() {
                             }`}>
                               {m.currentStockKg <= 0 ? 0 : m.currentStockKg.toLocaleString()}
                             </span>
-                            <span className="text-[10px] text-slate-500 font-bold">{m.unit}</span>
+                            <span className="text-[10px] text-slate-500 font-bold">{formatUnit(m.unit)}</span>
                           </div>
                         </div>
                         <div className="text-right">
@@ -1711,7 +1713,7 @@ export default function WarehouseContent() {
                           </span>
                           {formatShortBatch(m.fifo?.activeBatchNumber) ? (
                             <span className="font-mono text-xs font-black text-emerald-600 dark:text-emerald-400 truncate block mt-0.5">
-                              Partiya #{formatShortBatch(m.fifo?.activeBatchNumber)}
+                              {formatDual('Partiya #', 'Партия №', 'Batch #')}{formatShortBatch(m.fifo?.activeBatchNumber)}
                             </span>
                           ) : (
                             <span className="text-[10px] text-slate-400 italic block mt-0.5">—</span>
@@ -1732,7 +1734,7 @@ export default function WarehouseContent() {
                               title={formatDual("Minimal me'yorni o'zgartirish", "Изменить мин. норму", "Change min level")}
                             >
                               <span className="text-slate-500 dark:text-slate-400 font-sans">min:</span>
-                              <span className="font-bold text-slate-800 dark:text-slate-200">{m.minStock.toLocaleString()} {m.unit}</span>
+                              <span className="font-bold text-slate-800 dark:text-slate-200">{m.minStock.toLocaleString()} {formatUnit(m.unit)}</span>
                               <Edit2 size={10} className="text-slate-400 dark:text-slate-400 group-hover:text-emerald-500 transition-colors" />
                             </button>
                           </div>
@@ -1823,13 +1825,13 @@ export default function WarehouseContent() {
                                 : 'bg-yellow-50 dark:bg-yellow-500/15 border-yellow-200 dark:border-yellow-500/30 text-yellow-700 dark:text-yellow-300'
                             }`}>
                               {m.currentStockKg <= 0 ? (
-                                <span>0 {m.unit}</span>
+                                <span>0 {formatUnit(m.unit)}</span>
                               ) : m.unit === 'kg' ? (
                                 m.currentStockKg >= 1000
-                                  ? `${(m.currentStockKg / 1000).toFixed(2)} tn`
-                                  : `${m.currentStockKg.toLocaleString()} kg`
+                                  ? `${(m.currentStockKg / 1000).toFixed(2)} ${tnUnit}`
+                                  : `${m.currentStockKg.toLocaleString()} ${kgUnit}`
                               ) : (
-                                `${m.currentStockKg.toLocaleString()} ${m.unit}`
+                                `${m.currentStockKg.toLocaleString()} ${formatUnit(m.unit)}`
                               )}
                             </div>
                           </td>
@@ -1842,7 +1844,7 @@ export default function WarehouseContent() {
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 font-black text-emerald-700 dark:text-emerald-300 text-xs shadow-xs"
                               >
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                <span>Partiya #{formatShortBatch(m.fifo?.activeBatchNumber)}</span>
+                                <span>{formatDual('Partiya #', 'Партия №', 'Batch #')}{formatShortBatch(m.fifo?.activeBatchNumber)}</span>
                               </span>
                             ) : (
                               <span className="text-xs text-slate-400 italic">—</span>
@@ -1860,7 +1862,7 @@ export default function WarehouseContent() {
                                 title={formatDual("Minimal me'yorni o'zgartirish", "Изменить мин. норму", "Change min level")}
                               >
                                 <span className="text-slate-500 dark:text-slate-400 font-sans">min:</span>
-                                <span className="font-bold text-slate-800 dark:text-slate-200">{m.minStock.toLocaleString()} {m.unit}</span>
+                                <span className="font-bold text-slate-800 dark:text-slate-200">{m.minStock.toLocaleString()} {formatUnit(m.unit)}</span>
                                 <Edit2 size={10} className="text-slate-400 dark:text-slate-400 group-hover:text-emerald-500 transition-colors" />
                               </button>
                             </div>
@@ -2027,7 +2029,7 @@ export default function WarehouseContent() {
                         </div>
                         <div className="text-right flex-shrink-0">
                           <span className="text-sm font-black text-amber-600 dark:text-amber-400">{b.quantity.toLocaleString()}</span>
-                          <span className="text-[10px] text-slate-400 dark:text-slate-500 block">{b.unit}</span>
+                          <span className="text-[10px] text-slate-400 dark:text-slate-500 block">{formatUnit(b.unit)}</span>
                         </div>
                       </div>
                     </div>
@@ -2074,7 +2076,7 @@ export default function WarehouseContent() {
                             {formatDual(getProductName(b.nomenclature, 'uz'), b.nomenclature, getProductName(b.nomenclature, 'en'))}
                           </td>
                           <td className="p-4 text-center font-black text-amber-600 dark:text-amber-400">
-                            {b.quantity.toLocaleString()} {b.unit}
+                            {b.quantity.toLocaleString()} {formatUnit(b.unit)}
                           </td>
                           <td className="p-4 text-slate-700 dark:text-slate-300 font-semibold text-xs">
                             {b.supplier}
@@ -2264,7 +2266,7 @@ export default function WarehouseContent() {
                         <div className="text-right flex-shrink-0">
                           <div className="inline-flex items-baseline gap-1 bg-slate-100 dark:bg-dark-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-dark-700">
                             <span className="font-black text-sm text-slate-900 dark:text-white">{item.totalQuantity}</span>
-                            <span className="text-[10px] font-bold text-slate-500">{item.unit}</span>
+                            <span className="text-[10px] font-bold text-slate-500">{formatUnit(item.unit)}</span>
                           </div>
                           <div className="text-[10px] mt-0.5 font-bold">
                             {item.status === 'red' && <span className="inline-flex items-center gap-1 text-red-500"><span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>Kritik</span>}
@@ -2338,7 +2340,7 @@ export default function WarehouseContent() {
 
                                   <div className="flex items-center gap-1.5 flex-shrink-0">
                                     <span className="font-mono font-black text-xs text-slate-900 dark:text-white">
-                                      {b.quantity} {item.unit}
+                                      {b.quantity} {formatUnit(item.unit)}
                                     </span>
                                     {isActive ? (
                                       <span className="text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-md flex items-center gap-1 shadow-xs">
@@ -2441,14 +2443,14 @@ export default function WarehouseContent() {
                           </div>
                         </td>
                         <td className="p-5 font-mono text-sm text-slate-700 dark:text-slate-300 font-bold">
-                          {item.minStockLevel} {item.unit}
+                          {item.minStockLevel} {formatUnit(item.unit)}
                         </td>
                         <td className="p-5">
                           <div className="flex items-baseline gap-1.5">
                             <span className="font-black text-2xl text-slate-900 dark:text-white leading-none">
                               {item.totalQuantity}
                             </span>
-                            <span className="text-sm font-bold text-slate-500 dark:text-slate-400">{item.unit}</span>
+                            <span className="text-sm font-bold text-slate-500 dark:text-slate-400">{formatUnit(item.unit)}</span>
                           </div>
                         </td>
                         <td className="p-5">
@@ -2480,7 +2482,7 @@ export default function WarehouseContent() {
                                     <button onClick={() => handlePrintQR(b.id)} className="text-slate-400 hover:text-slate-900 dark:hover:text-white p-0.5" title="Print QR">
                                       <QrCode size={12} />
                                     </button>
-                                    <span className="font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-1.5 rounded">{b.quantity} {item.unit}</span>
+                                    <span className="font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-1.5 rounded">{b.quantity} {formatUnit(item.unit)}</span>
                                   </div>
                                 </div>
                               ))}
@@ -2624,7 +2626,7 @@ export default function WarehouseContent() {
                   <option value="">{formatDual("Mahsulotni tanlang...", "Выберите продукт...", "Select product...")}</option>
                   {inventory.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} (Qoldiq: {p.totalQuantity} {p.unit})
+                      {p.name} (Qoldiq: {p.totalQuantity} {formatUnit(p.unit)})
                     </option>
                   ))}
                 </select>
@@ -2679,7 +2681,7 @@ export default function WarehouseContent() {
                       <span>FEFO Partiyalar Nazorati ({selectedTransferProduct.batches.length})</span>
                     </span>
                     <span className="text-[11px] text-slate-500">
-                      Jami: <strong className="text-slate-900 dark:text-white">{selectedTransferProduct.totalQuantity} {selectedTransferProduct.unit}</strong>
+                      Jami: <strong className="text-slate-900 dark:text-white">{selectedTransferProduct.totalQuantity} {formatUnit(selectedTransferProduct.unit)}</strong>
                     </span>
                   </div>
 
@@ -2712,7 +2714,7 @@ export default function WarehouseContent() {
                               </span>
                               <div className="truncate">
                                 <span className="font-mono font-bold text-slate-800 dark:text-white">
-                                  Partiya #{b.batchNumber}
+                                  {formatDual('Partiya #', 'Партия №', 'Batch #')}{b.batchNumber}
                                 </span>
                                 {b.expirationDate && (
                                   <span className="text-[10px] text-slate-500 dark:text-slate-400 ml-2">
@@ -2737,7 +2739,7 @@ export default function WarehouseContent() {
 
                             <div className="flex items-center gap-1.5 flex-shrink-0">
                               <span className="font-mono font-black text-xs text-slate-900 dark:text-white">
-                                {b.quantity} {selectedTransferProduct.unit}
+                                {b.quantity} {formatUnit(selectedTransferProduct.unit)}
                               </span>
                               {isActive ? (
                                 <span className="text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-md flex items-center gap-1 shadow-xs">
@@ -2777,14 +2779,20 @@ export default function WarehouseContent() {
                           className="rounded border-amber-500 text-amber-600 focus:ring-amber-500"
                         />
                         <ShieldCheck size={14} className="text-amber-400" />
-                        <span>Sifat Nazorati (QC) ruxsati bilan muqobil partiyani tanlash (FIFO Istisnosi)</span>
+                        <span>
+                          {formatDual(
+                            'Sifat Nazorati (QC) ruxsati bilan muqobil partiyani tanlash (FIFO Istisnosi)',
+                            'Выбор альтернативной партии с разрешения ОКК (Исключение FIFO)',
+                            'Select alternative batch with QC approval (FIFO Exception)'
+                          )}
+                        </span>
                       </label>
 
                       {transferForm.isFifoException && (
                         <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
                           <div>
                             <label className="block text-[11px] font-bold text-amber-300 uppercase mb-1">
-                              Tanlangan Muqobil Partiya *
+                              {formatDual('Tanlangan Muqobil Partiya *', 'Выбранная альтернативная партия *', 'Selected Alternative Batch *')}
                             </label>
                             <select
                               value={transferForm.batchId}
@@ -2793,7 +2801,7 @@ export default function WarehouseContent() {
                             >
                               {selectedTransferProduct.batches.map((b, idx) => (
                                 <option key={b.id} value={b.id}>
-                                  #{idx + 1} — Partiya #{b.batchNumber} ({b.quantity} {selectedTransferProduct.unit})
+                                  #{idx + 1} — {formatDual('Partiya #', 'Партия №', 'Batch #')}{b.batchNumber} ({b.quantity} {formatUnit(selectedTransferProduct.unit)})
                                 </option>
                               ))}
                             </select>
@@ -2802,7 +2810,7 @@ export default function WarehouseContent() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <div>
                               <label className="block text-[11px] font-bold text-amber-300 uppercase mb-1">
-                                Tasdiqlagan QC Nazoratchi (F.I.Sh.) *
+                                {formatDual('Tasdiqlagan QC Nazoratchi (F.I.Sh.) *', 'Утвердивший инспектор ОКК (ФИО) *', 'Approving QC Inspector *')}
                               </label>
                               <input
                                 type="text"
@@ -2838,7 +2846,7 @@ export default function WarehouseContent() {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase">
-                    {formatDual("Chiqariladigan Miqdor", "Отпускаемое количество", "Issue Quantity")} ({transferForm.issuedUnit}) <span className="text-red-400">*</span>
+                    {formatDual("Chiqariladigan Miqdor", "Отпускаемое количество", "Issue Quantity")} ({formatUnit(transferForm.issuedUnit)}) <span className="text-red-400">*</span>
                   </label>
                   {selectedTransferProduct?.batches?.[0] && (
                     <button
@@ -2851,7 +2859,7 @@ export default function WarehouseContent() {
                       }
                       className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                     >
-                      1-partiyani to'liq berish ({selectedTransferProduct.batches[0].quantity} {selectedTransferProduct.unit})
+                      1-partiyani to'liq berish ({selectedTransferProduct.batches[0].quantity} {formatUnit(selectedTransferProduct.unit)})
                     </button>
                   )}
                 </div>
@@ -2899,7 +2907,7 @@ export default function WarehouseContent() {
                         <span>FIFO Ketma-ket Partiyalar Taqsimoti:</span>
                       </span>
                       <span className="font-mono text-[11px] text-slate-500">
-                        So'ralgan: {fifoAllocation.totalRequested} {selectedTransferProduct?.unit}
+                        So'ralgan: {fifoAllocation.totalRequested} {formatUnit(selectedTransferProduct?.unit)}
                       </span>
                     </div>
 
@@ -2922,24 +2930,24 @@ export default function WarehouseContent() {
                               #{step.orderIdx}
                             </span>
                             <span className="font-mono font-bold">
-                              Partiya #{step.batchNumber}
+                              {formatDual('Partiya #', 'Партия №', 'Batch #')}{step.batchNumber}
                             </span>
                             <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-                              (Mavjud: {step.available} {selectedTransferProduct?.unit})
+                              ({formatDual('Mavjud:', 'Доступно:', 'Available:')} {step.available} {formatUnit(selectedTransferProduct?.unit)})
                             </span>
                           </div>
 
                           <div className="flex items-center gap-2 text-right">
                             <span className="font-mono font-extrabold text-xs">
-                              -{step.take} {selectedTransferProduct?.unit}
+                              -{step.take} {formatUnit(selectedTransferProduct?.unit)}
                             </span>
                             {step.isClosed ? (
                               <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-rose-600 text-white shadow-xs">
-                                YOPILDI (0 kg)
+                                {formatDual('YOPILDI', 'ЗАКРЫТА', 'CLOSED')} (0 {kgUnit})
                               </span>
                             ) : (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-600 text-white shadow-xs">
-                                {step.remaining} {selectedTransferProduct?.unit} qoldi
+                                {step.remaining} {formatUnit(selectedTransferProduct?.unit)} qoldi
                               </span>
                             )}
                           </div>
@@ -2950,7 +2958,7 @@ export default function WarehouseContent() {
                     {fifoAllocation.isExceeded && (
                       <div className="p-2.5 rounded-xl bg-rose-100 dark:bg-rose-500/20 border border-rose-300 dark:border-rose-500/40 text-rose-800 dark:text-rose-300 text-xs font-bold flex items-center gap-2">
                         <AlertTriangle size={15} className="text-rose-600 dark:text-rose-400 flex-shrink-0" />
-                        <span>Omborda yetarli qoldiq yo'q! Yana {fifoAllocation.remExceeded} {selectedTransferProduct?.unit} yetishmaydi.</span>
+                        <span>Omborda yetarli qoldiq yo'q! Yana {fifoAllocation.remExceeded} {formatUnit(selectedTransferProduct?.unit)} yetishmaydi.</span>
                       </div>
                     )}
                   </div>
@@ -3097,7 +3105,7 @@ export default function WarehouseContent() {
                     <option value="" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">{formatDual("Mahsulotni tanlang...", "Выберите продукт...", "Select product...")}</option>
                     {inventory.map(item => (
                       <option key={item.id} value={item.id} className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">
-                        {formatDual(item.nameUz || getProductName(item.name, 'uz'), item.name, item.nameEn || getProductName(item.name, 'en'))} {item.code ? `(${item.code})` : ''} - Joriy: {item.totalQuantity} {item.unit}
+                        {formatDual(item.nameUz || getProductName(item.name, 'uz'), item.name, item.nameEn || getProductName(item.name, 'en'))} {item.code ? `(${item.code})` : ''} - Joriy: {item.totalQuantity} {formatUnit(item.unit)}
                       </option>
                     ))}
                   </select>
@@ -3139,13 +3147,13 @@ export default function WarehouseContent() {
                         onChange={(e) => setReceiveForm({ ...receiveForm, unit: e.target.value })}
                         className="w-full bg-white dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500"
                       >
-                        <option value="kg" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">kg (Kilogramm)</option>
-                        <option value="dona" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">dona (Штук)</option>
-                        <option value="litr" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">litr (Литр)</option>
-                        <option value="gramm" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">gramm (Грамм)</option>
-                        <option value="qop" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">qop (Мешок)</option>
-                        <option value="karobka" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">karobka (Коробка)</option>
-                        <option value="metr" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">metr (Метр)</option>
+                        <option value="kg" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">{formatUnit('kg')} ({formatDual('Kilogramm', 'Килограмм', 'Kilogram')})</option>
+                        <option value="dona" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">{formatUnit('dona')} ({formatDual('Dona', 'Штук', 'Pieces')})</option>
+                        <option value="litr" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">{formatUnit('litr')} ({formatDual('Litr', 'Литр', 'Liter')})</option>
+                        <option value="gramm" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">{formatUnit('g')} ({formatDual('Gramm', 'Грамм', 'Gram')})</option>
+                        <option value="qop" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">{formatDual('qop', 'мешок', 'bag')}</option>
+                        <option value="karobka" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">{formatDual('karobka', 'коробка', 'box')}</option>
+                        <option value="metr" className="text-slate-900 dark:text-white bg-white dark:bg-dark-800">{formatDual('metr', 'метр', 'meter')}</option>
                       </select>
                     </div>
                   </div>
@@ -3156,7 +3164,7 @@ export default function WarehouseContent() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-1">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
-                    {formatDual("Kirim Miqdori", "Количество", "Quantity")} ({receiveForm.unit}) <span className="text-red-500">*</span>
+                    {formatDual("Kirim Miqdori", "Количество", "Quantity")} ({formatUnit(receiveForm.unit)}) <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="number"
@@ -3462,7 +3470,7 @@ export default function WarehouseContent() {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Mahsulotni tanlash</span>
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${orderingItem.totalQuantity === 0 ? 'bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30' : 'bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30'}`}>
-                    Qoldiq: {orderingItem.totalQuantity} {orderingItem.unit}
+                    Qoldiq: {orderingItem.totalQuantity} {formatUnit(orderingItem.unit)}
                   </span>
                 </div>
 
@@ -3476,21 +3484,21 @@ export default function WarehouseContent() {
                 >
                   {inventory.map(inv => (
                     <option key={inv.id} value={inv.id} className="text-slate-900 dark:text-white bg-white dark:bg-dark-900">
-                      {inv.name} (Qoldiq: {inv.totalQuantity} {inv.unit}) {inv.status === 'red' ? ' [Tugagan]' : inv.status === 'yellow' ? ' [Kam]' : ''}
+                      {inv.name} (Qoldiq: {inv.totalQuantity} {formatUnit(inv.unit)}) {inv.status === 'red' ? ' [Tugagan]' : inv.status === 'yellow' ? ' [Kam]' : ''}
                     </option>
                   ))}
                 </select>
 
                 <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200 dark:border-dark-700">
                   <span>Kategoriya: <b className="text-slate-800 dark:text-slate-200">{orderingItem.category || 'Xomashyo'}</b></span>
-                  <span>Min. me'yor: <b className="text-slate-800 dark:text-slate-200">{orderingItem.minStockLevel} {orderingItem.unit}</b></span>
+                  <span>Min. me'yor: <b className="text-slate-800 dark:text-slate-200">{orderingItem.minStockLevel} {formatUnit(orderingItem.unit)}</b></span>
                 </div>
               </div>
 
               {/* Quantity to Order */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
-                  {formatDual("Kerakli Buyurtma Miqdori", "Необходимое количество", "Required Quantity")} ({orderForm.unit}) <span className="text-red-500">*</span>
+                  {formatDual("Kerakli Buyurtma Miqdori", "Необходимое количество", "Required Quantity")} ({formatUnit(orderForm.unit)}) <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -3503,7 +3511,7 @@ export default function WarehouseContent() {
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl pl-4 pr-16 py-3 text-slate-900 dark:text-white text-lg font-mono font-bold focus:outline-none focus:border-amber-500 focus:bg-white shadow-xs"
                   />
                   <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500 dark:text-slate-400">
-                    {orderForm.unit}
+                    {formatUnit(orderForm.unit)}
                   </span>
                 </div>
               </div>
@@ -3637,7 +3645,7 @@ export default function WarehouseContent() {
                       {formatDual("Ombordagi joriy qoldiq", "Текущий остаток на складе", "Current warehouse stock")}
                     </span>
                     <span className="text-lg font-black text-slate-900 dark:text-white">
-                      {mat.currentStockKg.toLocaleString()} {mat.unit}
+                      {mat.currentStockKg.toLocaleString()} {formatUnit(mat.unit)}
                     </span>
                   </div>
                   <span className={`px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wider flex items-center gap-1.5 ${
@@ -3656,9 +3664,9 @@ export default function WarehouseContent() {
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                     {formatDual(
-                      `Yangi minimal me'yor (${mat.unit}):`,
-                      `Новая минимальная норма (${mat.unit}):`,
-                      `New minimum stock (${mat.unit}):`
+                      `Yangi minimal me'yor (${formatUnit(mat.unit)}):`,
+                      `Новая минимальная норма (${formatUnit(mat.unit)}):`,
+                      `New minimum stock (${formatUnit(mat.unit)}):`
                     )}
                   </label>
                   <div className="relative">
@@ -3673,7 +3681,7 @@ export default function WarehouseContent() {
                       autoFocus
                     />
                     <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 dark:text-slate-500">
-                      {mat.unit}
+                      {formatUnit(mat.unit)}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
@@ -3708,21 +3716,21 @@ export default function WarehouseContent() {
                         <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                         {formatDual("Kritik", "Критично", "Critical")}
                       </span>
-                      <span>≤ {Math.round(parsedMin * 0.5).toLocaleString()} {mat.unit}</span>
+                      <span>≤ {Math.round(parsedMin * 0.5).toLocaleString()} {formatUnit(mat.unit)}</span>
                     </div>
                     <div className="p-1.5 rounded-lg bg-amber-50/80 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300">
                       <span className="font-bold flex items-center justify-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                         {formatDual("Kamaygan", "Мало", "Low")}
                       </span>
-                      <span>≤ {Math.round(parsedMin * 1.3).toLocaleString()} {mat.unit}</span>
+                      <span>≤ {Math.round(parsedMin * 1.3).toLocaleString()} {formatUnit(mat.unit)}</span>
                     </div>
                     <div className="p-1.5 rounded-lg bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
                       <span className="font-bold flex items-center justify-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         {formatDual("Yetarli", "В норме", "Sufficient")}
                       </span>
-                      <span>&gt; {Math.round(parsedMin * 1.3).toLocaleString()} {mat.unit}</span>
+                      <span>&gt; {Math.round(parsedMin * 1.3).toLocaleString()} {formatUnit(mat.unit)}</span>
                     </div>
                   </div>
 

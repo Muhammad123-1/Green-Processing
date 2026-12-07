@@ -27,6 +27,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import { localizeUnit } from '@/lib/units'
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
 import ShopReportDayForm from './ShopReportDayForm'
 import {
@@ -69,7 +70,12 @@ const formatMonthLabel = (ym: string, lang: string) => {
     '05': 'Май', '06': 'Июнь', '07': 'Июль', '08': 'Август',
     '09': 'Сентябрь', '10': 'Октябрь', '11': 'Ноябрь', '12': 'Декабрь'
   }
-  const name = (lang === 'ru' ? ruMonths[month] : uzMonths[month]) || month
+  const enMonths: Record<string, string> = {
+    '01': 'January', '02': 'February', '03': 'March', '04': 'April',
+    '05': 'May', '06': 'June', '07': 'July', '08': 'August',
+    '09': 'September', '10': 'October', '11': 'November', '12': 'December'
+  }
+  const name = (lang === 'ru' ? ruMonths[month] : lang === 'en' ? enMonths[month] : uzMonths[month]) || month
   return `${name} ${year}`
 }
 
@@ -80,7 +86,8 @@ export default function ShopReportContent({
   userRole?: string
   userName?: string
 }) {
-  const { lang } = useLanguage()
+  const { lang, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
   const [isLoading, setIsLoading] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
@@ -357,15 +364,15 @@ export default function ShopReportContent({
 
   const handleDeleteExistingArrival = async (id: number) => {
     if (!isAdmin) {
-      toast.error(lang === 'ru' ? 'Удаление разрешено только Администратору' : "O'chirish faqat Administratorga ruxsat etilgan!")
+      toast.error(lang === 'ru' ? 'Удаление разрешено только Администратору' : lang === 'en' ? 'Only an administrator can delete' : "O'chirish faqat Administratorga ruxsat etilgan!")
       return
     }
-    if (!confirm(lang === 'ru' ? 'Вы уверены, что хотите удалить эту запись?' : "Haqiqatan ham ushbu yozuvni o'chirmoqchimisiz?")) return
+    if (!confirm(lang === 'ru' ? 'Вы уверены, что хотите удалить эту запись?' : lang === 'en' ? 'Are you sure you want to delete this record?' : "Haqiqatan ham ushbu yozuvni o'chirmoqchimisiz?")) return
     try {
       const res = await fetch(`/api/shop-report/arrivals?id=${id}`, { method: 'DELETE' })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error || "O'chirishda xatolik")
-      toast.success(lang === 'ru' ? 'Запись успешно удалена' : "Yozuv o'chirildi")
+      toast.success(lang === 'ru' ? 'Запись успешно удалена' : lang === 'en' ? 'Record deleted' : "Yozuv o'chirildi")
       await loadData()
     } catch (e: any) {
       toast.error(e?.message || "O'chirishda xatolik")
@@ -374,15 +381,15 @@ export default function ShopReportContent({
 
   const handleDeleteExistingExpense = async (date: string) => {
     if (!isAdmin) {
-      toast.error(lang === 'ru' ? 'Удаление разрешено только Администратору' : "O'chirish faqat Administratorga ruxsat etilgan!")
+      toast.error(lang === 'ru' ? 'Удаление разрешено только Администратору' : lang === 'en' ? 'Only an administrator can delete' : "O'chirish faqat Administratorga ruxsat etilgan!")
       return
     }
-    if (!confirm(lang === 'ru' ? `Удалить расход за ${date}?` : `${date} sanadagi chiqimni o'chirmoqchimisiz?`)) return
+    if (!confirm(lang === 'ru' ? `Удалить расход за ${date}?` : lang === 'en' ? `Delete the outgoing entry for ${date}?` : `${date} sanadagi chiqimni o'chirmoqchimisiz?`)) return
     try {
       const res = await fetch(`/api/shop-report/expenses?date=${encodeURIComponent(date)}`, { method: 'DELETE' })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error || "O'chirishda xatolik")
-      toast.success(lang === 'ru' ? 'Расход удален' : "Chiqim o'chirildi")
+      toast.success(lang === 'ru' ? 'Расход удален' : lang === 'en' ? 'Outgoing entry deleted' : "Chiqim o'chirildi")
       await loadData()
     } catch (e: any) {
       toast.error(e?.message || "O'chirishda xatolik")
@@ -391,15 +398,15 @@ export default function ShopReportContent({
 
   const handleDeleteExistingGP = async (date: string) => {
     if (!isAdmin) {
-      toast.error(lang === 'ru' ? 'Удаление разрешено только Администратору' : "O'chirish faqat Administratorga ruxsat etilgan!")
+      toast.error(lang === 'ru' ? 'Удаление разрешено только Администратору' : lang === 'en' ? 'Only an administrator can delete' : "O'chirish faqat Administratorga ruxsat etilgan!")
       return
     }
-    if (!confirm(lang === 'ru' ? `Удалить ГП за ${date}?` : `${date} sanadagi tayyor mahsulotni o'chirmoqchimisiz?`)) return
+    if (!confirm(lang === 'ru' ? `Удалить ГП за ${date}?` : lang === 'en' ? `Delete the finished goods entry for ${date}?` : `${date} sanadagi tayyor mahsulotni o'chirmoqchimisiz?`)) return
     try {
       const res = await fetch(`/api/shop-report/gp?date=${encodeURIComponent(date)}`, { method: 'DELETE' })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error || "O'chirishda xatolik")
-      toast.success(lang === 'ru' ? 'ГП удален' : "Tayyor mahsulot (ГП) o'chirildi")
+      toast.success(lang === 'ru' ? 'ГП удален' : lang === 'en' ? 'Finished goods record deleted' : "Tayyor mahsulot (GP) o'chirildi")
       await loadData()
     } catch (e: any) {
       toast.error(e?.message || "O'chirishda xatolik")
@@ -458,14 +465,14 @@ export default function ShopReportContent({
       _autoBatch: true,
     })
     setActiveDropdownIdx(null)
-    toast.info(`${prodName} — ${lang === 'ru' ? 'Партия' : 'Partiya'}: #${autoB}`)
+    toast.info(`${prodName} — ${lang === 'ru' ? 'Партия' : lang === 'en' ? 'Batch' : 'Partiya'}: #${autoB}`)
   }
 
   const handleSaveNewProduct = async (e: React.FormEvent) => {
     e.preventDefault()
     const trimmed = newProductName.trim()
     if (!trimmed) {
-      toast.error(lang === 'ru' ? 'Введите название продукта' : 'Mahsulot nomini kiriting')
+      toast.error(lang === 'ru' ? 'Введите название продукта' : lang === 'en' ? 'Enter the product name' : 'Mahsulot nomini kiriting')
       return
     }
 
@@ -501,7 +508,7 @@ export default function ShopReportContent({
         toast.success(
           lang === 'ru'
             ? `«${trimmed}» добавлен и присвоена партия #${autoB}!`
-            : `«${trimmed}» qo'shildi va avtomatik Partiya #${autoB} berildi!`
+            : lang === 'en' ? `«${trimmed}» added and assigned batch #${autoB}!` : `«${trimmed}» qo'shildi va avtomatik Partiya #${autoB} berildi!`
         )
       } else {
         // If opened from top header without targeting a row, create a new row with this product!
@@ -523,7 +530,7 @@ export default function ShopReportContent({
         toast.success(
           lang === 'ru'
             ? `«${trimmed}» добавлен в список с партией #${autoB}!`
-            : `«${trimmed}» qo'shildi va qatorga Partiya #${autoB} bilan kiritildi!`
+            : lang === 'en' ? `«${trimmed}» added to the list with batch #${autoB}!` : `«${trimmed}» qo'shildi va qatorga Partiya #${autoB} bilan kiritildi!`
         )
       }
 
@@ -591,7 +598,7 @@ export default function ShopReportContent({
       // Must prompt for edit reason!
       const summary = modifiedExisting
         .slice(0, 5)
-        .map((r) => `${r.nomenclature || 'Mahsulot'} (${r.quantity} kg, ${r.date})`)
+        .map((r) => `${r.nomenclature || 'Mahsulot'} (${r.quantity} ${kgUnit}, ${r.date})`)
       if (modifiedExisting.length > 5) {
         summary.push(`... va yana ${modifiedExisting.length - 5} ta qator`)
       }
@@ -811,7 +818,7 @@ export default function ShopReportContent({
         const msg =
           lang === 'ru'
             ? `Успешно импортировано: +${data.arrivalsCount} новых приходов, обновлено: ${data.updatedArrivalsCount || 0}, дней расхода/ГП: ${data.importedDaysCount + data.updatedDaysCount}`
-            : `Muvaffaqiyatli import qilindi: +${data.arrivalsCount} ta yangi kirim, ${data.updatedArrivalsCount || 0} ta yangilandi, ${data.importedDaysCount + data.updatedDaysCount} kunlik chiqim/GP saqlandi!`
+            : lang === 'en' ? `Imported: +${data.arrivalsCount} new arrivals, ${data.updatedArrivalsCount || 0} updated, ${data.importedDaysCount + data.updatedDaysCount} days of outgoing/FG saved` : `Muvaffaqiyatli import qilindi: +${data.arrivalsCount} ta yangi kirim, ${data.updatedArrivalsCount || 0} ta yangilandi, ${data.importedDaysCount + data.updatedDaysCount} kunlik chiqim/GP saqlandi!`
         toast.success(msg)
         await loadData()
       } else {
@@ -907,7 +914,7 @@ export default function ShopReportContent({
             type="button"
             onClick={() => onChange(shiftDate(value || todayStr(), -1))}
             className="p-1 sm:p-1.5 rounded-lg hover:bg-white dark:hover:bg-dark-700 text-slate-700 dark:text-slate-200 transition-colors"
-            title={lang === 'ru' ? 'Предыдущий день' : 'Oldingi kun'}
+            title={lang === 'ru' ? 'Предыдущий день' : lang === 'en' ? 'Previous day' : 'Oldingi kun'}
           >
             <ChevronLeft size={14} />
           </button>
@@ -921,14 +928,14 @@ export default function ShopReportContent({
                 : 'text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-dark-700'
             }`}
           >
-            {lang === 'ru' ? 'Сегодня' : 'Bugun'}
+            {lang === 'ru' ? 'Сегодня' : lang === 'en' ? 'Today' : 'Bugun'}
           </button>
 
           <button
             type="button"
             onClick={() => onChange(shiftDate(value || todayStr(), 1))}
             className="p-1 sm:p-1.5 rounded-lg hover:bg-white dark:hover:bg-dark-700 text-slate-700 dark:text-slate-200 transition-colors"
-            title={lang === 'ru' ? 'Следующий день' : 'Keyingi kun'}
+            title={lang === 'ru' ? 'Следующий день' : lang === 'en' ? 'Next day' : 'Keyingi kun'}
           >
             <ChevronRight size={14} />
           </button>
@@ -940,7 +947,7 @@ export default function ShopReportContent({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="bg-white dark:bg-dark-800 border border-amber-300 dark:border-amber-900 px-1.5 sm:px-2 py-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white outline-none shadow-xs"
-          title={lang === 'ru' ? 'Выбрать точный день' : "Aniq kunni tanlash"}
+          title={lang === 'ru' ? 'Выбрать точный день' : lang === 'en' ? 'Pick an exact day' : "Aniq kunni tanlash"}
         />
 
         {/* Oylar bo'yicha filter */}
@@ -951,9 +958,9 @@ export default function ShopReportContent({
             onChange('')
           }}
           className="bg-white dark:bg-dark-800 border border-slate-300 dark:border-dark-700 px-1.5 sm:px-2 py-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-800 dark:text-slate-200 outline-none hover:border-amber-400 dark:hover:border-amber-500 transition-colors shadow-xs cursor-pointer max-w-[95px] sm:max-w-none truncate"
-          title={lang === 'ru' ? 'Выбрать месяц' : "Oyni tanlash"}
+          title={lang === 'ru' ? 'Выбрать месяц' : lang === 'en' ? 'Pick a month' : "Oyni tanlash"}
         >
-          <option value="">{lang === 'ru' ? '📅 Все' : '📅 Oylar'}</option>
+          <option value="">{lang === 'ru' ? '📅 Все' : lang === 'en' ? '📅 All' : '📅 Oylar'}</option>
           {availableMonths.map((m) => (
             <option key={m} value={m}>
               {formatMonthLabel(m, lang)}
@@ -970,7 +977,7 @@ export default function ShopReportContent({
               setSelectedMonth('')
             }}
             className="p-1 sm:p-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/50 transition-colors shadow-xs"
-            title={lang === 'ru' ? 'Сбросить фильтры (все дни)' : "Barcha kunlarni ko'rish"}
+            title={lang === 'ru' ? 'Сбросить фильтры (все дни)' : lang === 'en' ? 'Reset filters (all days)' : "Barcha kunlarni ko'rish"}
           >
             <X size={13} />
           </button>
@@ -987,7 +994,7 @@ export default function ShopReportContent({
       className="flex items-center gap-1.5 text-xs font-bold bg-amber-600 text-white px-4 py-1.5 rounded-lg hover:bg-amber-500 shadow-md shadow-amber-600/20 disabled:opacity-40 disabled:shadow-none"
     >
       {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-      Saqlash{count > 0 ? ` (${count})` : ''}
+      {lang === 'ru' ? 'Сохранить' : lang === 'en' ? 'Save' : 'Saqlash'}{count > 0 ? ` (${count})` : ''}
     </button>
   )
 
@@ -1002,7 +1009,7 @@ export default function ShopReportContent({
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-0.5 flex-wrap">
               <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider border border-amber-300 dark:border-amber-500/30">
-                {lang === 'ru' ? 'Ежедневный журнал' : 'Kunlik jurnal'}
+                {lang === 'ru' ? 'Ежедневный журнал' : lang === 'en' ? 'Daily log' : 'Kunlik jurnal'}
               </span>
             </div>
             <h1 className="text-sm sm:text-lg md:text-xl lg:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
@@ -1020,7 +1027,7 @@ export default function ShopReportContent({
               className="flex items-center gap-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-500/10 dark:text-blue-400 dark:hover:bg-blue-500/20 border border-blue-200 dark:border-blue-500/30 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl font-bold text-[11px] sm:text-xs transition-colors shadow-sm disabled:opacity-50"
             >
               {isLoading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-              <span>{lang === 'ru' ? 'Импорт Excel (Админ)' : 'Excel Import (Admin)'}</span>
+              <span>{lang === 'ru' ? 'Импорт Excel (Админ)' : lang === 'en' ? 'Excel import (Admin)' : 'Excel Import (Admin)'}</span>
             </button>
           )}
           <button
@@ -1028,7 +1035,7 @@ export default function ShopReportContent({
             className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl font-bold text-[11px] sm:text-xs transition-colors shadow-sm"
           >
             <Download size={14} />
-            <span>{lang === 'ru' ? 'Экспорт Excel' : 'Excel Export'}</span>
+            <span>{lang === 'ru' ? 'Экспорт Excel' : lang === 'en' ? 'Excel export' : 'Excel Export'}</span>
           </button>
           <button
             onClick={() => {
@@ -1045,12 +1052,12 @@ export default function ShopReportContent({
             }`}
             title={
               dateFormatMode === 'short'
-                ? (lang === 'ru' ? 'Переключить на словесный формат (с названием месяца)' : "Matnli sana formatiga o'tish (oy nomi bilan)")
-                : (lang === 'ru' ? 'Переключить на числовой формат (ДД.ММ.ГГГГ)' : "Raqamli formatga o'tish (DD.MM.YYYY)")
+                ? (lang === 'ru' ? 'Переключить на словесный формат (с названием месяца)' : lang === 'en' ? 'Switch to text format (with month name)' : "Matnli sana formatiga o'tish (oy nomi bilan)")
+                : (lang === 'ru' ? 'Переключить на числовой формат (ДД.ММ.ГГГГ)' : lang === 'en' ? 'Switch to numeric format (DD.MM.YYYY)' : "Raqamli formatga o'tish (DD.MM.YYYY)")
             }
           >
             <Calendar size={14} />
-            <span className="hidden xs:inline">{lang === 'ru' ? 'Формат:' : "Format:"}</span>
+            <span className="hidden xs:inline">{lang === 'ru' ? 'Формат:' : lang === 'en' ? 'Format:' : "Format:"}</span>
             <span
               className={`px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-extrabold ${
                 dateFormatMode === 'long'
@@ -1059,8 +1066,8 @@ export default function ShopReportContent({
               }`}
             >
               {dateFormatMode === 'short'
-                ? (lang === 'ru' ? 'ДД.ММ' : 'KUN.OY')
-                : (lang === 'ru' ? 'Текст' : 'Matnli')}
+                ? (lang === 'ru' ? 'ДД.ММ' : lang === 'en' ? 'DD.MM' : 'KUN.OY')
+                : (lang === 'ru' ? 'Текст' : lang === 'en' ? 'Text' : 'Matnli')}
             </span>
           </button>
         </div>
@@ -1072,31 +1079,31 @@ export default function ShopReportContent({
           onClick={() => setActiveTab('arrival')}
           className={`flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${activeTab === 'arrival' ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400 font-black shadow-xs' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-dark-800'}`}
         >
-          <ArrowDownToLine size={14} /> 1. Kirim
+          <ArrowDownToLine size={14} /> {lang === 'ru' ? '1. Приход' : lang === 'en' ? '1. Incoming' : '1. Kirim'}
         </button>
         <button
           onClick={() => setActiveTab('expense')}
           className={`flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${activeTab === 'expense' ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400 font-black shadow-xs' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-dark-800'}`}
         >
-          <ArrowUpFromLine size={14} /> 2. Chiqim
+          <ArrowUpFromLine size={14} /> {lang === 'ru' ? '2. Расход' : lang === 'en' ? '2. Outgoing' : '2. Chiqim'}
         </button>
         <button
           onClick={() => setActiveTab('gp')}
           className={`flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${activeTab === 'gp' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 font-black shadow-xs' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-dark-800'}`}
         >
-          <Package size={14} /> 3. GP (Tayyor)
+          <Package size={14} /> {lang === 'ru' ? '3. ГП (Готовая)' : lang === 'en' ? '3. Finished (FG)' : '3. GP (Tayyor)'}
         </button>
         <button
           onClick={() => setActiveTab('report')}
           className={`flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${activeTab === 'report' ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400 font-black shadow-xs' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-dark-800'}`}
         >
-          <Calculator size={14} /> 4. Sex Hisoboti
+          <Calculator size={14} /> {lang === 'ru' ? '4. Отчёт цеха' : lang === 'en' ? '4. Shop Report' : '4. Sex Hisoboti'}
         </button>
         <button
           onClick={() => setActiveTab('history')}
           className={`flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${activeTab === 'history' ? 'bg-slate-800 text-white dark:bg-dark-700 font-black shadow-xs' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-dark-800'}`}
         >
-          <FileSpreadsheet size={14} /> 5. Arxiv
+          <FileSpreadsheet size={14} /> {lang === 'ru' ? '5. Архив' : lang === 'en' ? '5. Archive' : '5. Arxiv'}
         </button>
       </div>
 
@@ -1105,7 +1112,7 @@ export default function ShopReportContent({
         <div className="flex-1 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl md:rounded-3xl shadow-sm dark:shadow-xl overflow-hidden flex flex-col">
           <div className="p-2.5 sm:p-4 border-b border-slate-200 dark:border-dark-750 flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-amber-500/10">
             <h2 className="text-xs sm:text-sm font-black text-amber-600 uppercase tracking-tight">
-              Kirim (Приход)
+              {lang === 'ru' ? 'Приход' : lang === 'en' ? 'Incoming' : 'Kirim'}
             </h2>
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               {dateFilterInput(arrFilter, setArrFilter)}
@@ -1113,7 +1120,7 @@ export default function ShopReportContent({
                 onClick={addArrival}
                 className="text-xs font-bold bg-white dark:bg-dark-800 text-amber-600 border border-amber-200 dark:border-amber-900 px-2.5 py-1.5 rounded-lg hover:bg-amber-50"
               >
-                + Qo&apos;shish
+                {lang === 'ru' ? '+ Добавить' : lang === 'en' ? '+ Add' : "+ Qo'shish"}
               </button>}
               {!isReadOnly && <button
                 type="button"
@@ -1123,10 +1130,10 @@ export default function ShopReportContent({
                   setNewProductModalOpen(true)
                 }}
                 className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 shadow-xs"
-                title={lang === 'ru' ? 'Добавить новый продукт в каталог' : "Yangi mahsulotni katalogga qo'shish"}
+                title={lang === 'ru' ? 'Добавить новый продукт в каталог' : lang === 'en' ? 'Add a new product to the catalog' : "Yangi mahsulotni katalogga qo'shish"}
               >
                 <Plus size={13} />
-                <span>{lang === 'ru' ? 'Новый продукт' : 'Yangi mahsulot'}</span>
+                <span>{lang === 'ru' ? 'Новый продукт' : lang === 'en' ? 'New product' : 'Yangi mahsulot'}</span>
               </button>}
               {saveButton(dirtyArrivals, savingArrivals, saveArrivals)}
             </div>
@@ -1137,14 +1144,20 @@ export default function ShopReportContent({
                 <tr>
                   <th className="relative md:sticky md:left-0 md:z-20 bg-amber-600 p-2 sm:p-3 border-r border-amber-700 w-[96px] min-w-[96px] sm:min-w-[130px]">
                     {dateFormatMode === 'long'
-                      ? (lang === 'ru' ? 'Дата (мес.)' : 'Sana (oy)')
-                      : (lang === 'ru' ? 'Дата' : 'Sana')}
+                      ? (lang === 'ru' ? 'Дата (мес.)' : lang === 'en' ? 'Date (mo.)' : 'Sana (oy)')
+                      : (lang === 'ru' ? 'Дата' : lang === 'en' ? 'Date' : 'Sana')}
                   </th>
-                  <th className="p-2 sm:p-3 border-r border-amber-600 min-w-[160px] sm:min-w-[220px]">Номенклатура</th>
-                  <th className="p-2 sm:p-3 border-r border-amber-600 text-right min-w-[90px] sm:min-w-[115px]">Количество</th>
-                  <th className="p-2 sm:p-3 border-r border-amber-600 min-w-[140px] sm:min-w-[180px]">Поставщик</th>
+                  <th className="p-2 sm:p-3 border-r border-amber-600 min-w-[160px] sm:min-w-[220px]">
+                    {lang === 'ru' ? 'Номенклатура' : lang === 'en' ? 'Product' : 'Nomenklatura'}
+                  </th>
+                  <th className="p-2 sm:p-3 border-r border-amber-600 text-right min-w-[90px] sm:min-w-[115px]">
+                    {lang === 'ru' ? 'Количество' : lang === 'en' ? 'Quantity' : 'Miqdor'}
+                  </th>
+                  <th className="p-2 sm:p-3 border-r border-amber-600 min-w-[140px] sm:min-w-[180px]">
+                    {lang === 'ru' ? 'Поставщик' : lang === 'en' ? 'Supplier' : "Ta'minotchi"}
+                  </th>
                   <th className="p-2 sm:p-3 border-r border-amber-600 min-w-[105px] sm:min-w-[140px]">
-                    <span>{lang === 'ru' ? 'Партия' : 'Partiya'}</span>
+                    <span>{lang === 'ru' ? 'Партия' : lang === 'en' ? 'Batch' : 'Partiya'}</span>
                   </th>
                   <th className="p-2 sm:p-3 w-10"></th>
                 </tr>
@@ -1156,10 +1169,10 @@ export default function ShopReportContent({
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Loader2 className="animate-spin text-amber-500" size={32} />
                         <span className="font-bold text-slate-500 text-sm">
-                          {lang === 'ru' ? 'Загрузка данных прихода...' : "Kirim ma'lumotlari yuklanmoqda..."}
+                          {lang === 'ru' ? 'Загрузка данных прихода...' : lang === 'en' ? 'Loading incoming data...' : "Kirim ma'lumotlari yuklanmoqda..."}
                         </span>
                         <span className="text-xs text-slate-400">
-                          {lang === 'ru' ? 'Пожалуйста, подождите...' : "Iltimos, kuting..."}
+                          {lang === 'ru' ? 'Пожалуйста, подождите...' : lang === 'en' ? 'Please wait...' : "Iltimos, kuting..."}
                         </span>
                       </div>
                     </td>
@@ -1202,7 +1215,7 @@ export default function ShopReportContent({
                             {isRowEditable ? (
                               <label
                                 className="relative cursor-pointer p-1 rounded hover:bg-amber-200/60 text-slate-500 hover:text-amber-700 transition-colors"
-                                title={lang === 'ru' ? 'Изменить дату' : "Sanani o'zgartirish"}
+                                title={lang === 'ru' ? 'Изменить дату' : lang === 'en' ? 'Change date' : "Sanani o'zgartirish"}
                               >
                                 <Calendar size={12} />
                                 <input
@@ -1217,8 +1230,8 @@ export default function ShopReportContent({
                                 className="p-0.5 text-slate-400 cursor-help"
                                 title={
                                   perm.isAfter24h
-                                    ? (lang === 'ru' ? 'Прошло более 24 часов. Изменение только Администратору.' : "24 soatdan oshgan. Faqat Administrator o'zgartira oladi.")
-                                    : (lang === 'ru' ? 'Редактирование разрешено только с 17:00 до 09:00.' : "Tahrirlash faqat 17:00 dan 09:00 gacha ruxsat etiladi.")
+                                    ? (lang === 'ru' ? 'Прошло более 24 часов. Изменение только Администратору.' : lang === 'en' ? 'More than 24 hours passed. Only an administrator can change it.' : "24 soatdan oshgan. Faqat Administrator o'zgartira oladi.")
+                                    : (lang === 'ru' ? 'Редактирование разрешено только с 17:00 до 09:00.' : lang === 'en' ? 'Editing is allowed only from 17:00 to 09:00.' : "Tahrirlash faqat 17:00 dan 09:00 gacha ruxsat etiladi.")
                                 }
                               >
                                 <Lock size={12} className="text-amber-500 inline" />
@@ -1233,7 +1246,7 @@ export default function ShopReportContent({
                             type="text"
                             readOnly={!isRowEditable}
                             disabled={!isRowEditable}
-                            placeholder={lang === 'ru' ? 'Томат, Айсберг...' : 'Aysberg, Pomidor...'}
+                            placeholder={lang === 'ru' ? 'Томат, Айсберг...' : lang === 'en' ? 'Tomato, Iceberg...' : 'Aysberg, Pomidor...'}
                             value={row.nomenclature || ''}
                             onFocus={() => { if (isRowEditable) setActiveDropdownIdx(idx) }}
                             onClick={() => {
@@ -1258,7 +1271,7 @@ export default function ShopReportContent({
                                 setNewProductModalOpen(true)
                                 setActiveDropdownIdx(null)
                               }}
-                              title={lang === 'ru' ? 'Добавить новый продукт' : "Yangi mahsulot qo'shish"}
+                              title={lang === 'ru' ? 'Добавить новый продукт' : lang === 'en' ? 'Add a new product' : "Yangi mahsulot qo'shish"}
                               className="absolute right-1 text-slate-400 hover:text-amber-600 hover:bg-amber-100 p-0.5 rounded transition-colors"
                             >
                               <Plus size={13} />
@@ -1285,11 +1298,11 @@ export default function ShopReportContent({
                                 className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500 text-white hover:bg-amber-600 transition-colors shadow-xs mb-1.5"
                               >
                                 <Plus size={14} className="shrink-0" />
-                                <span>{lang === 'ru' ? '+ Добавить новый продукт' : '+ Yangi mahsulot qo‘shish'}</span>
+                                <span>{lang === 'ru' ? '+ Добавить новый продукт' : lang === 'en' ? '+ Add a new product' : '+ Yangi mahsulot qo‘shish'}</span>
                               </button>
 
                               <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-                                <span>{lang === 'ru' ? 'Часто используемые' : 'Mavjud mahsulotlar (Ko‘pdan kamga)'}</span>
+                                <span>{lang === 'ru' ? 'Часто используемые' : lang === 'en' ? 'Frequently used' : 'Mavjud mahsulotlar (Ko‘pdan kamga)'}</span>
                                 <span className="text-amber-600 font-mono text-[10px]">
                                   {filteredProductsList(row.nomenclature).length}
                                 </span>
@@ -1310,7 +1323,7 @@ export default function ShopReportContent({
                                     <span className="truncate">{p.name}</span>
                                     {p.count > 0 && (
                                       <span className="text-[10px] text-slate-400 font-mono ml-2 shrink-0">
-                                        {p.count} {lang === 'ru' ? 'раз' : 'ta'}
+                                        {p.count} {lang === 'ru' ? 'раз' : lang === 'en' ? 'times' : 'ta'}
                                       </span>
                                     )}
                                   </button>
@@ -1334,7 +1347,7 @@ export default function ShopReportContent({
                                       <span className="truncate">
                                         {lang === 'ru'
                                           ? `Создать «${row.nomenclature.trim()}» как новый`
-                                          : `«${row.nomenclature.trim()}» ni yangi mahsulot qilib ochish`}
+                                          : lang === 'en' ? `Create «${row.nomenclature.trim()}» as a new product` : `«${row.nomenclature.trim()}» ni yangi mahsulot qilib ochish`}
                                       </span>
                                     </button>
                                   )}
@@ -1351,7 +1364,7 @@ export default function ShopReportContent({
                               title={`O'zgartirilgan yozuv:\nSabab: ${row.editReason || 'Kiritilmagan'}\nKim tomonidan: ${row.editedBy || 'Noma\'lum'}\nVaqt: ${row.editedAt ? new Date(row.editedAt).toLocaleString('uz-UZ') : '—'}`}
                             >
                               <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-                              {lang === 'ru' ? 'Изменено' : "O'zgartirilgan"}
+                              {lang === 'ru' ? 'Изменено' : lang === 'en' ? 'Edited' : "O'zgartirilgan"}
                             </span>
                             {row.editReason && (
                               <span
@@ -1429,9 +1442,9 @@ export default function ShopReportContent({
                               onClick={() => {
                                 const nextB = computeNextBatch(arrivals, row.nomenclature, row.date)
                                 updateArrival(idx, { batch: nextB })
-                                toast.info(lang === 'ru' ? `Партия: #${nextB}` : `Partiya: #${nextB}`)
+                                toast.info(lang === 'ru' ? `Партия: #${nextB}` : lang === 'en' ? `Batch: #${nextB}` : `Partiya: #${nextB}`)
                               }}
-                              title={lang === 'ru' ? "Пересчитать партию (с 1 в начале месяца)" : "Partiyani hisoblash (har oy boshidan 1)"}
+                              title={lang === 'ru' ? "Пересчитать партию (с 1 в начале месяца)" : lang === 'en' ? 'Recalculate batch (restarts at 1 each month)' : "Partiyani hisoblash (har oy boshidan 1)"}
                               className="absolute right-1 text-amber-500 hover:text-amber-700 hover:bg-amber-100 p-0.5 rounded transition-colors text-[10px] font-bold"
                             >
                               ⚡
@@ -1452,7 +1465,7 @@ export default function ShopReportContent({
                           <button
                             onClick={() => handleDeleteExistingArrival(row.id)}
                             className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                            title={lang === 'ru' ? 'Удалить запись (только Администратор)' : "Yozuvni o'chirish (faqat Administrator)"}
+                            title={lang === 'ru' ? 'Удалить запись (только Администратор)' : lang === 'en' ? 'Delete record (administrator only)' : "Yozuvni o'chirish (faqat Administrator)"}
                           >
                             <Trash2 size={13} />
                           </button>
@@ -1466,7 +1479,7 @@ export default function ShopReportContent({
                         ) : (
                           <span
                             className="p-1 text-slate-300 dark:text-slate-600 cursor-help flex items-center justify-center opacity-60"
-                            title={lang === 'ru' ? 'Удаление запрещено (только Администратор)' : "O'chirish taqiqlangan (faqat Administrator)"}
+                            title={lang === 'ru' ? 'Удаление запрещено (только Администратор)' : lang === 'en' ? 'Deleting is not allowed (administrator only)' : "O'chirish taqiqlangan (faqat Administrator)"}
                           >
                             <Lock size={11} />
                           </span>
@@ -1498,7 +1511,7 @@ export default function ShopReportContent({
         <div className="flex-1 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl md:rounded-3xl shadow-sm dark:shadow-xl overflow-hidden flex flex-col">
           <div className="p-2.5 sm:p-4 border-b border-slate-200 dark:border-dark-750 flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-amber-500/10">
             <h2 className="text-xs sm:text-sm font-black text-rose-600 dark:text-rose-400 uppercase tracking-tight">
-              Chiqim (Расход)
+              {lang === 'ru' ? 'Расход' : lang === 'en' ? 'Outgoing' : 'Chiqim'}
             </h2>
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               {dateFilterInput(expFilter, setExpFilter)}
@@ -1506,7 +1519,7 @@ export default function ShopReportContent({
                 onClick={addExpense}
                 className="text-xs font-bold bg-white dark:bg-dark-800 text-amber-600 border border-amber-200 dark:border-amber-900 px-2.5 py-1.5 rounded-lg hover:bg-amber-50"
               >
-                + Qo&apos;shish
+                {lang === 'ru' ? '+ Добавить' : lang === 'en' ? '+ Add' : "+ Qo'shish"}
               </button>}
               {saveButton(dirtyExpenses, savingExpenses, saveExpenses)}
             </div>
@@ -1517,8 +1530,8 @@ export default function ShopReportContent({
                 <tr>
                   <th className="relative md:sticky md:left-0 md:z-20 p-2 border-r border-amber-300 shadow-[inset_-1px_0_0_#fcd34d] w-[92px] min-w-[92px] sm:min-w-[125px] bg-amber-200 text-slate-900">
                     {dateFormatMode === 'long'
-                      ? (lang === 'ru' ? 'Число (мес.)' : 'Sana (oy)')
-                      : (lang === 'ru' ? 'Число' : 'Sana')}
+                      ? (lang === 'ru' ? 'Число (мес.)' : lang === 'en' ? 'Day (month)' : 'Sana (oy)')
+                      : (lang === 'ru' ? 'Число' : lang === 'en' ? 'Day' : 'Sana')}
                   </th>
                   {EXPENSE_FIELDS.map((f) => (
                     <th
@@ -1527,7 +1540,7 @@ export default function ShopReportContent({
                     >
                       {f.label}
                       <br />
-                      <span className="font-normal text-[8px]">{f.unit}</span>
+                      <span className="font-normal text-[8px]">{formatUnit(f.unit)}</span>
                     </th>
                   ))}
                   <th className="p-2 w-10"></th>
@@ -1540,10 +1553,10 @@ export default function ShopReportContent({
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Loader2 className="animate-spin text-amber-500" size={32} />
                         <span className="font-bold text-slate-500 text-sm">
-                          {lang === 'ru' ? 'Загрузка данных расхода...' : "Chiqim ma'lumotlari yuklanmoqda..."}
+                          {lang === 'ru' ? 'Загрузка данных расхода...' : lang === 'en' ? 'Loading outgoing data...' : "Chiqim ma'lumotlari yuklanmoqda..."}
                         </span>
                         <span className="text-xs text-slate-400">
-                          {lang === 'ru' ? 'Пожалуйста, подождите...' : "Iltimos, kuting..."}
+                          {lang === 'ru' ? 'Пожалуйста, подождите...' : lang === 'en' ? 'Please wait...' : "Iltimos, kuting..."}
                         </span>
                       </div>
                     </td>
@@ -1600,7 +1613,7 @@ export default function ShopReportContent({
                               title={`Tahrirlangan:\nSabab: ${row.editReason || '—'}\nKim: ${row.editedBy || '—'}\nVaqt: ${row.editedAt ? new Date(row.editedAt).toLocaleString('uz-UZ') : '—'}`}
                             >
                               <span className="w-1 h-1 rounded-full bg-white animate-ping" />
-                              {lang === 'ru' ? 'Изменено' : "O'zgartirilgan"}
+                              {lang === 'ru' ? 'Изменено' : lang === 'en' ? 'Edited' : "O'zgartirilgan"}
                             </span>
                           </div>
                         )}
@@ -1646,7 +1659,7 @@ export default function ShopReportContent({
                           <button
                             onClick={() => handleDeleteExistingExpense(row.date)}
                             className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                            title={lang === 'ru' ? 'Удалить запись (только Администратор)' : "Yozuvni o'chirish (faqat Administrator)"}
+                            title={lang === 'ru' ? 'Удалить запись (только Администратор)' : lang === 'en' ? 'Delete record (administrator only)' : "Yozuvni o'chirish (faqat Administrator)"}
                           >
                             <Trash2 size={13} />
                           </button>
@@ -1660,7 +1673,7 @@ export default function ShopReportContent({
                         ) : (
                           <span
                             className="p-1 text-slate-300 dark:text-slate-600 cursor-help flex items-center justify-center opacity-60"
-                            title={lang === 'ru' ? 'Удаление запрещено (только Администратор)' : "O'chirish taqiqlangan (faqat Administrator)"}
+                            title={lang === 'ru' ? 'Удаление запрещено (только Администратор)' : lang === 'en' ? 'Deleting is not allowed (administrator only)' : "O'chirish taqiqlangan (faqat Administrator)"}
                           >
                             <Lock size={11} />
                           </span>
@@ -1693,7 +1706,7 @@ export default function ShopReportContent({
           <div className="p-2.5 sm:p-4 border-b border-slate-200 dark:border-dark-750 flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-emerald-500/10">
             <h2 className="text-xs sm:text-sm font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-tight flex items-center gap-1.5">
               <Package size={16} />
-              <span>Tayyor Mahsulot (ГП)</span>
+              <span>{lang === 'ru' ? 'Готовая продукция (ГП)' : lang === 'en' ? 'Finished Goods (FG)' : 'Tayyor mahsulot (GP)'}</span>
             </h2>
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               {dateFilterInput(gpFilter, setGpFilter)}
@@ -1701,7 +1714,7 @@ export default function ShopReportContent({
                 onClick={addGP}
                 className="text-xs font-bold bg-white dark:bg-dark-800 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50"
               >
-                + Qo&apos;shish
+                {lang === 'ru' ? '+ Добавить' : lang === 'en' ? '+ Add' : "+ Qo'shish"}
               </button>}
               {saveButton(dirtyGP, savingGP, saveGP)}
             </div>
@@ -1712,17 +1725,19 @@ export default function ShopReportContent({
                 <tr>
                   <th className="relative md:sticky md:left-0 md:z-20 p-2 border-r border-emerald-600 w-[92px] min-w-[92px] sm:min-w-[125px] bg-[#548235] text-white">
                     {dateFormatMode === 'long'
-                      ? (lang === 'ru' ? 'Дата (мес.)' : 'Sana (oy)')
-                      : (lang === 'ru' ? 'Дата' : 'Sana')}
+                      ? (lang === 'ru' ? 'Дата (мес.)' : lang === 'en' ? 'Date (month)' : 'Sana (oy)')
+                      : (lang === 'ru' ? 'Дата' : lang === 'en' ? 'Date' : 'Sana')}
                   </th>
                   {GP_FIELDS.map((f) => (
                     <th key={f.field} className="p-1.5 sm:p-2 border-r border-emerald-600/80 text-center min-w-[82px] sm:min-w-[95px] leading-tight">
                       {f.label}
                       <br />
-                      <span className="font-normal text-[8px]">({f.unit})</span>
+                      <span className="font-normal text-[8px]">({formatUnit(f.unit)})</span>
                     </th>
                   ))}
-                  <th className="p-2 border-r border-emerald-600/80 text-center min-w-[78px] bg-[#548235] text-white">ИТОГО</th>
+                  <th className="p-2 border-r border-emerald-600/80 text-center min-w-[78px] bg-[#548235] text-white">
+                    {lang === 'ru' ? 'ИТОГО' : lang === 'en' ? 'TOTAL' : 'JAMI'}
+                  </th>
                   <th className="p-2 w-10"></th>
                 </tr>
               </thead>
@@ -1733,10 +1748,10 @@ export default function ShopReportContent({
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Loader2 className="animate-spin text-emerald-500" size={32} />
                         <span className="font-bold text-slate-500 text-sm">
-                          {lang === 'ru' ? 'Загрузка данных выпуска ГП...' : "ГП (tayyor mahsulot) ma'lumotlari yuklanmoqda..."}
+                          {lang === 'ru' ? 'Загрузка данных выпуска ГП...' : lang === 'en' ? 'Loading finished goods data...' : "ГП (tayyor mahsulot) ma'lumotlari yuklanmoqda..."}
                         </span>
                         <span className="text-xs text-slate-400">
-                          {lang === 'ru' ? 'Пожалуйста, подождите...' : "Iltimos, kuting..."}
+                          {lang === 'ru' ? 'Пожалуйста, подождите...' : lang === 'en' ? 'Please wait...' : "Iltimos, kuting..."}
                         </span>
                       </div>
                     </td>
@@ -1794,7 +1809,7 @@ export default function ShopReportContent({
                               title={`Tahrirlangan:\nSabab: ${row.editReason || '—'}\nKim: ${row.editedBy || '—'}\nVaqt: ${row.editedAt ? new Date(row.editedAt).toLocaleString('uz-UZ') : '—'}`}
                             >
                               <span className="w-1 h-1 rounded-full bg-white animate-ping" />
-                              {lang === 'ru' ? 'Изменено' : "O'zgartirilgan"}
+                              {lang === 'ru' ? 'Изменено' : lang === 'en' ? 'Edited' : "O'zgartirilgan"}
                             </span>
                           </div>
                         )}
@@ -1835,7 +1850,7 @@ export default function ShopReportContent({
                           <button
                             onClick={() => handleDeleteExistingGP(row.date)}
                             className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                            title={lang === 'ru' ? 'Удалить запись (только Администратор)' : "Yozuvni o'chirish (faqat Administrator)"}
+                            title={lang === 'ru' ? 'Удалить запись (только Администратор)' : lang === 'en' ? 'Delete record (administrator only)' : "Yozuvni o'chirish (faqat Administrator)"}
                           >
                             <Trash2 size={13} />
                           </button>
@@ -1849,7 +1864,7 @@ export default function ShopReportContent({
                         ) : (
                           <span
                             className="p-1 text-slate-300 dark:text-slate-600 cursor-help flex items-center justify-center opacity-60"
-                            title={lang === 'ru' ? 'Удаление запрещено (только Администратор)' : "O'chirish taqiqlangan (faqat Administrator)"}
+                            title={lang === 'ru' ? 'Удаление запрещено (только Администратор)' : lang === 'en' ? 'Deleting is not allowed (administrator only)' : "O'chirish taqiqlangan (faqat Administrator)"}
                           >
                             <Lock size={11} />
                           </span>
@@ -1894,25 +1909,27 @@ export default function ShopReportContent({
         <div className="flex-1 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl md:rounded-3xl shadow-sm dark:shadow-xl overflow-hidden flex flex-col p-3 sm:p-4 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 dark:border-dark-750 pb-3 gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight mr-4">Saqlangan Arxivlar</h2>
+              <h2 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight mr-4">
+                {lang === 'ru' ? 'Сохранённые архивы' : lang === 'en' ? 'Saved Archives' : 'Saqlangan Arxivlar'}
+              </h2>
               <div className="flex overflow-x-auto max-w-full bg-slate-100 dark:bg-dark-800 rounded-xl p-1">
                 <button
                   onClick={() => setHistoryType('arrival')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${historyType === 'arrival' ? 'bg-white dark:bg-dark-700 text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                 >
-                  Приход (Kirim)
+                  {lang === 'ru' ? 'Приход' : lang === 'en' ? 'Incoming' : 'Kirim (Приход)'}
                 </button>
                 <button
                   onClick={() => setHistoryType('expense')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${historyType === 'expense' ? 'bg-white dark:bg-dark-700 text-rose-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                 >
-                  Расход (Chiqim)
+                  {lang === 'ru' ? 'Расход' : lang === 'en' ? 'Outgoing' : 'Chiqim (Расход)'}
                 </button>
                 <button
                   onClick={() => setHistoryType('report')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${historyType === 'report' ? 'bg-white dark:bg-dark-700 text-amber-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                 >
-                  Отчет ЦЕХ (Hisobot)
+                  {lang === 'ru' ? 'Отчёт цеха' : lang === 'en' ? 'Workshop Report' : 'Sex Hisoboti'}
                 </button>
               </div>
             </div>
@@ -1964,10 +1981,10 @@ export default function ShopReportContent({
                 <div className="col-span-full py-16 flex flex-col items-center justify-center gap-2 text-slate-400">
                   <Loader2 className="animate-spin text-amber-500" size={36} />
                   <span className="font-bold text-slate-300 text-sm">
-                    {lang === 'ru' ? 'Загрузка архива...' : "Arxiv ma'lumotlari yuklanmoqda..."}
+                    {lang === 'ru' ? 'Загрузка архива...' : lang === 'en' ? 'Loading archive...' : "Arxiv ma'lumotlari yuklanmoqda..."}
                   </span>
                   <span className="text-xs text-slate-400">
-                    {lang === 'ru' ? 'Пожалуйста, подождите...' : "Iltimos, kuting..."}
+                    {lang === 'ru' ? 'Пожалуйста, подождите...' : lang === 'en' ? 'Please wait...' : "Iltimos, kuting..."}
                   </span>
                 </div>
               ) : historyPagination.displayedItems.length === 0 ? (
@@ -2021,15 +2038,15 @@ export default function ShopReportContent({
 
                     <div className="space-y-2 text-sm text-slate-600 dark:text-slate-400 mb-4 border-t border-slate-200 dark:border-dark-750 pt-3">
                       <div className="flex justify-between">
-                        <span>Aysberg miqdori:</span>
-                        <span className="font-mono font-bold text-slate-900 dark:text-white">{h.totalIceberg} кг</span>
+                        <span>{lang === 'ru' ? 'Айсберг:' : lang === 'en' ? 'Iceberg:' : 'Aysberg miqdori:'}</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white">{h.totalIceberg} {formatUnit('kg')}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>Tomat miqdori:</span>
-                        <span className="font-mono font-bold text-slate-900 dark:text-white">{h.totalTomatoes} кг</span>
+                        <span>{lang === 'ru' ? 'Томаты:' : lang === 'en' ? 'Tomatoes:' : 'Tomat miqdori:'}</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white">{h.totalTomatoes} {formatUnit('kg')}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>Kirituvchi xodim:</span>
+                        <span>{lang === 'ru' ? 'Сотрудник:' : lang === 'en' ? 'Entered by:' : 'Kirituvchi xodim:'}</span>
                         <span className="font-bold">{h.createdBy}</span>
                       </div>
                     </div>
@@ -2038,7 +2055,7 @@ export default function ShopReportContent({
                       onClick={() => viewReport(h.date, h.type)}
                       className="w-full py-2 bg-slate-100 dark:bg-dark-700 hover:bg-amber-100 dark:hover:bg-amber-900/30 text-amber-700 dark:text-amber-400 font-bold rounded-lg transition-colors flex justify-center items-center gap-2"
                     >
-                      <span>Ko'rish</span>
+                      <span>{lang === 'ru' ? 'Открыть' : lang === 'en' ? 'View' : "Ko'rish"}</span>
                       <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
                     </button>
                   </div>
@@ -2078,12 +2095,12 @@ export default function ShopReportContent({
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                    {lang === 'ru' ? 'Добавить новый продукт' : 'Yangi mahsulot qo‘shish'}
+                    {lang === 'ru' ? 'Добавить новый продукт' : lang === 'en' ? 'Add a new product' : 'Yangi mahsulot qo‘shish'}
                   </h3>
                   <p className="text-xs text-slate-400">
                     {lang === 'ru'
                       ? 'Продукт добавится в каталог и выберется в приход'
-                      : 'Mahsulot katalogga saqlanadi va partiya avto biriktiriladi'}
+                      : lang === 'en' ? 'The product is added to the catalog and selected for the arrival' : 'Mahsulot katalogga saqlanadi va partiya avto biriktiriladi'}
                   </p>
                 </div>
               </div>
@@ -2099,13 +2116,13 @@ export default function ShopReportContent({
             <form onSubmit={handleSaveNewProduct} className="space-y-4 pt-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  {lang === 'ru' ? 'Название продукта' : 'Mahsulot nomi'} <span className="text-red-500">*</span>
+                  {lang === 'ru' ? 'Название продукта' : lang === 'en' ? 'Product name' : 'Mahsulot nomi'} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   autoFocus
-                  placeholder={lang === 'ru' ? 'Например: Томаты черри, Брокколи...' : 'Masalan: Pomidor cherri, Brokkoli...'}
+                  placeholder={lang === 'ru' ? 'Например: Томаты черри, Брокколи...' : lang === 'en' ? 'For example: cherry tomatoes, broccoli...' : 'Masalan: Pomidor cherri, Brokkoli...'}
                   value={newProductName}
                   onChange={(e) => setNewProductName(e.target.value)}
                   className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
@@ -2115,33 +2132,33 @@ export default function ShopReportContent({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    {lang === 'ru' ? 'Единица измерения' : 'O‘lchov birligi'}
+                    {lang === 'ru' ? 'Единица измерения' : lang === 'en' ? 'Unit' : 'O‘lchov birligi'}
                   </label>
                   <select
                     value={newProductUnit}
                     onChange={(e) => setNewProductUnit(e.target.value)}
                     className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                   >
-                    <option value="kg">kg (Kilogramm)</option>
-                    <option value="dona">dona (Shtuka)</option>
-                    <option value="litr">litr (Litr)</option>
-                    <option value="qop">qop (Qop)</option>
+                    <option value="kg">{formatUnit('kg')} ({lang === 'ru' ? 'Килограмм' : lang === 'en' ? 'Kilogram' : 'Kilogramm'})</option>
+                    <option value="dona">{formatUnit('dona')} ({lang === 'ru' ? 'Штук' : lang === 'en' ? 'Pieces' : 'Dona'})</option>
+                    <option value="litr">{formatUnit('litr')} ({lang === 'ru' ? 'Литр' : lang === 'en' ? 'Liter' : 'Litr'})</option>
+                    <option value="qop">{lang === 'ru' ? 'qop (Мешок)' : lang === 'en' ? 'bag' : 'qop (Qop)'}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    {lang === 'ru' ? 'Категория' : 'Kategoriya'}
+                    {lang === 'ru' ? 'Категория' : lang === 'en' ? 'Category' : 'Kategoriya'}
                   </label>
                   <select
                     value={newProductCategory}
                     onChange={(e) => setNewProductCategory(e.target.value)}
                     className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                   >
-                    <option value="Xomashyo">Xomashyo (Sabzavot)</option>
-                    <option value="Qadoq">Qadoq / Idish</option>
-                    <option value="Yarim tayyor">Yarim tayyor mahsulot</option>
-                    <option value="Tayyor mahsulot">Tayyor mahsulot (ГП)</option>
+                    <option value="Xomashyo">{lang === 'ru' ? 'Сырьё (овощи)' : lang === 'en' ? 'Raw (vegetables)' : 'Xomashyo (Sabzavot)'}</option>
+                    <option value="Qadoq">{lang === 'ru' ? 'Упаковка / тара' : lang === 'en' ? 'Packaging' : 'Qadoq / Idish'}</option>
+                    <option value="Yarim tayyor">{lang === 'ru' ? 'Полуфабрикат' : lang === 'en' ? 'Semi-finished' : 'Yarim tayyor mahsulot'}</option>
+                    <option value="Tayyor mahsulot">{lang === 'ru' ? 'Готовая продукция (ГП)' : lang === 'en' ? 'Finished goods' : 'Tayyor mahsulot (GP)'}</option>
                   </select>
                 </div>
               </div>
@@ -2152,7 +2169,7 @@ export default function ShopReportContent({
                   onClick={() => setNewProductModalOpen(false)}
                   className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-800 rounded-xl transition-colors"
                 >
-                  {lang === 'ru' ? 'Отмена' : 'Bekor qilish'}
+                  {lang === 'ru' ? 'Отмена' : lang === 'en' ? 'Cancel' : 'Bekor qilish'}
                 </button>
                 <button
                   type="submit"
@@ -2164,7 +2181,7 @@ export default function ShopReportContent({
                   ) : (
                     <CheckCircle2 size={14} />
                   )}
-                  <span>{lang === 'ru' ? 'Сохранить и выбрать' : 'Saqlash va Tanlash'}</span>
+                  <span>{lang === 'ru' ? 'Сохранить и выбрать' : lang === 'en' ? 'Save and select' : 'Saqlash va Tanlash'}</span>
                 </button>
               </div>
             </form>
@@ -2189,12 +2206,12 @@ export default function ShopReportContent({
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900 dark:text-white">
-                    {lang === 'ru' ? 'Подтверждение изменения данных' : "O'zgartirish sababini tasdiqlash"}
+                    {lang === 'ru' ? 'Подтверждение изменения данных' : lang === 'en' ? 'Confirm data change' : "O'zgartirish sababini tasdiqlash"}
                   </h3>
                   <p className="text-[11px] text-slate-500">
                     {lang === 'ru'
                       ? 'Регламент завода Green Processing: обязательный аудит изменений'
-                      : 'Green Processing zavod reglamenti: majburiy audit'}
+                      : lang === 'en' ? 'Green Processing plant rule: every change is audited' : 'Green Processing zavod reglamenti: majburiy audit'}
                   </p>
                 </div>
               </div>
@@ -2212,7 +2229,7 @@ export default function ShopReportContent({
                 <span>
                   {lang === 'ru'
                     ? `Вы изменяете ранее сохраненные записи (${editReasonModal.dirtyItemsCount} шт.)`
-                    : `Siz ilgari saqlangan ${editReasonModal.dirtyItemsCount} ta yozuvni o'zgartirmoqdasiz`}
+                    : lang === 'en' ? `You are changing previously saved records (${editReasonModal.dirtyItemsCount})` : `Siz ilgari saqlangan ${editReasonModal.dirtyItemsCount} ta yozuvni o'zgartirmoqdasiz`}
                 </span>
               </p>
               <div className="text-[11px] text-slate-600 dark:text-slate-400 pl-5 space-y-0.5 max-h-24 overflow-y-auto custom-scrollbar">
@@ -2224,7 +2241,7 @@ export default function ShopReportContent({
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                {lang === 'ru' ? 'Причина изменения (обязательно):' : "O'zgartirish sababi (majburiy):"} <span className="text-rose-500">*</span>
+                {lang === 'ru' ? 'Причина изменения (обязательно):' : lang === 'en' ? 'Reason for the change (required):' : "O'zgartirish sababi (majburiy):"} <span className="text-rose-500">*</span>
               </label>
               <textarea
                 rows={3}
@@ -2233,14 +2250,14 @@ export default function ShopReportContent({
                 placeholder={
                   lang === 'ru'
                     ? 'Например: Ошибка при взвешивании на приеме, уточнен номер партии, опечатка оператора...'
-                    : 'Masalan: Qabulda tarozida xato kiritilgan, partiya raqami aniqlashtirildi, omborchi xatosi...'
+                    : lang === 'en' ? 'For example: weighing error at intake, batch number corrected, operator typo...' : 'Masalan: Qabulda tarozida xato kiritilgan, partiya raqami aniqlashtirildi, omborchi xatosi...'
                 }
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-dark-700 bg-white dark:bg-dark-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none font-medium"
               />
               <span className="text-[10px] text-slate-400 block mt-1">
                 {lang === 'ru'
                   ? 'Эта причина будет отображаться в списке красным бейджем и сохранена в журнале аудита.'
-                  : "Ushbu sabab ro'yxatda qizil belgi bilan ko'rinadi va audit jurnalida saqlanadi."}
+                  : lang === 'en' ? 'This reason is shown in the list as a red badge and saved in the audit log.' : "Ushbu sabab ro'yxatda qizil belgi bilan ko'rinadi va audit jurnalida saqlanadi."}
               </span>
             </div>
 
@@ -2250,14 +2267,14 @@ export default function ShopReportContent({
                 onClick={() => setEditReasonModal((prev) => ({ ...prev, open: false }))}
                 className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-800 rounded-xl transition-colors"
               >
-                {lang === 'ru' ? 'Отмена' : 'Bekor qilish'}
+                {lang === 'ru' ? 'Отмена' : lang === 'en' ? 'Cancel' : 'Bekor qilish'}
               </button>
               <button
                 type="button"
                 disabled={!editReasonModal.reason.trim()}
                 onClick={() => {
                   if (!editReasonModal.reason.trim()) {
-                    toast.error(lang === 'ru' ? 'Укажите причину изменения' : "O'zgartirish sababini yozing")
+                    toast.error(lang === 'ru' ? 'Укажите причину изменения' : lang === 'en' ? 'Enter the reason for the change' : "O'zgartirish sababini yozing")
                     return
                   }
                   if (editReasonModal.onConfirm) {
@@ -2267,7 +2284,7 @@ export default function ShopReportContent({
                 className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-colors shadow-sm flex items-center gap-1.5"
               >
                 <Save size={14} />
-                <span>{lang === 'ru' ? 'Сохранить с причиной' : 'Sabab bilan saqlash'}</span>
+                <span>{lang === 'ru' ? 'Сохранить с причиной' : lang === 'en' ? 'Save with reason' : 'Sabab bilan saqlash'}</span>
               </button>
             </div>
           </div>

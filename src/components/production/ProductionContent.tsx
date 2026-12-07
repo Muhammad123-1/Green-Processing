@@ -31,7 +31,8 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
 
 export default function ProductionContent({ isKitchen = true }: { isKitchen?: boolean } = {}) {
-  const { lang } = useLanguage()
+  const { lang, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
   const [activeTab, setActiveTab] = useState<'handshake' | 'multistock' | 'zagotovka' | 'cooking' | 'recipes' | 'history'>('handshake')
 
   const [loading, setLoading] = useState(true)
@@ -407,7 +408,7 @@ export default function ProductionContent({ isKitchen = true }: { isKitchen?: bo
             <AlertTriangle size={18} />
           </div>
           <div className="text-3xl font-bold text-rose-400">
-            {dashboardData.kpis?.totalDiscrepancyKg || 0} <span className="text-sm font-normal text-slate-400">kg</span>
+            {dashboardData.kpis?.totalDiscrepancyKg || 0} <span className="text-sm font-normal text-slate-400">{kgUnit}</span>
           </div>
           <div className="text-xs text-slate-400 mt-1">{dashboardData.kpis?.discrepancyCount || 0} ta holatda farq aniqlangan</div>
         </div>
@@ -709,17 +710,17 @@ export default function ProductionContent({ isKitchen = true }: { isKitchen?: bo
                           {item.category || 'Xomashyo'}
                         </td>
                         <td className="py-3.5 px-4 text-center font-mono font-bold text-blue-400">
-                          {item.locations.warehouse} {item.unit}
+                          {item.locations.warehouse} {formatUnit(item.unit)}
                         </td>
                         <td className="py-3.5 px-4 text-center font-mono font-bold text-amber-400">
-                          {item.locations.zagotovka} {item.unit}
+                          {item.locations.zagotovka} {formatUnit(item.unit)}
                         </td>
                         <td className="py-3.5 px-4 text-center font-mono font-bold text-emerald-400">
-                          {item.locations.oshxona} {item.unit}
+                          {item.locations.oshxona} {formatUnit(item.unit)}
                         </td>
                         <td className="py-3.5 px-4 text-center font-mono font-bold text-white bg-dark-800/60">
                           <span className="px-2.5 py-1 rounded-lg bg-dark-700 border border-dark-600">
-                            {item.totalQuantity} {item.unit}
+                            {item.totalQuantity} {formatUnit(item.unit)}
                           </span>
                         </td>
                       </tr>
@@ -766,7 +767,7 @@ export default function ProductionContent({ isKitchen = true }: { isKitchen?: bo
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="text-lg font-bold text-white">{rec.outputProduct?.name}</h3>
-                    <p className="text-xs text-slate-400">Chiqish normasi: {rec.baseYieldQty} {rec.outputProduct?.unit || 'porsiya'}</p>
+                    <p className="text-xs text-slate-400">Chiqish normasi: {rec.baseYieldQty} {rec.outputProduct?.unit ? formatUnit(rec.outputProduct.unit) : 'porsiya'}</p>
                   </div>
                   <button
                     onClick={() => {
@@ -786,7 +787,7 @@ export default function ProductionContent({ isKitchen = true }: { isKitchen?: bo
                     {rec.ingredients?.map((ing: any) => (
                       <div key={ing.id} className="flex items-center justify-between text-xs text-slate-300 bg-dark-800/70 px-3 py-1.5 rounded-lg">
                         <span>{ing.inputProduct?.name}</span>
-                        <span className="font-mono font-bold text-amber-400">{ing.requiredQty} {ing.inputProduct?.unit || 'kg'}</span>
+                        <span className="font-mono font-bold text-amber-400">{ing.requiredQty} {formatUnit(ing.inputProduct?.unit || 'kg')}</span>
                       </div>
                     ))}
                   </div>
@@ -831,7 +832,7 @@ export default function ProductionContent({ isKitchen = true }: { isKitchen?: bo
                           {order.recipe?.outputProduct?.name}
                         </td>
                         <td className="py-3.5 px-4 text-center font-mono font-bold text-emerald-400">
-                          {order.plannedOutput} {order.recipe?.outputProduct?.unit || 'porsiya'}
+                          {order.plannedOutput} {order.recipe?.outputProduct?.unit ? formatUnit(order.recipe.outputProduct.unit) : 'porsiya'}
                         </td>
                         <td className="py-3.5 px-4 text-center">
                           <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
@@ -900,7 +901,7 @@ export default function ProductionContent({ isKitchen = true }: { isKitchen?: bo
                 <div>
                   <span className="text-slate-500 block">Ombor chiqargan vazn:</span>
                   <span className="font-bold text-amber-400 text-sm font-mono">
-                    {selectedTransfer.issuedQuantity} {selectedTransfer.issuedUnit}
+                    {selectedTransfer.issuedQuantity} {formatUnit(selectedTransfer.issuedUnit)}
                   </span>
                 </div>
               </div>
@@ -908,7 +909,7 @@ export default function ProductionContent({ isKitchen = true }: { isKitchen?: bo
               {/* Weighed Quantity Input */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase mb-1.5">
-                  Haqiqatda Tortilgan Miqdor ({selectedTransfer.issuedUnit}) <span className="text-red-400">*</span>
+                  Haqiqatda Tortilgan Miqdor ({formatUnit(selectedTransfer.issuedUnit)}) <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="number"
@@ -934,8 +935,8 @@ export default function ProductionContent({ isKitchen = true }: { isKitchen?: bo
                     <span className="font-semibold">Tortishdagi Farq / Yo'qotish:</span>
                     <span className="font-black font-mono text-sm">
                       {Math.abs(diff) > 0.001 
-                        ? `-${diff.toFixed(2)} ${selectedTransfer.issuedUnit} (Nomuvofiqlik)`
-                        : '0.00 kg (100% Mos keldi)'}
+                        ? `-${diff.toFixed(2)} ${formatUnit(selectedTransfer.issuedUnit)} (Nomuvofiqlik)`
+                        : `0.00 ${kgUnit} (100% Mos keldi)`}
                     </span>
                   </div>
                 )
@@ -1041,7 +1042,7 @@ export default function ProductionContent({ isKitchen = true }: { isKitchen?: bo
             <div className="space-y-4 pt-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase mb-1.5">
-                  Rejalashtirilgan Chiqish Miqdori ({selectedRecipe.outputProduct?.unit || 'porsiya'})
+                  Rejalashtirilgan Chiqish Miqdori ({selectedRecipe.outputProduct?.unit ? formatUnit(selectedRecipe.outputProduct.unit) : 'porsiya'})
                 </label>
                 <input
                   type="number"
@@ -1130,7 +1131,7 @@ export default function ProductionContent({ isKitchen = true }: { isKitchen?: bo
                 >
                   <option value="">Tanlang...</option>
                   {products.map((p) => (
-                    <option key={p.id} value={p.id}>{p.name} ({p.unit || 'kg'})</option>
+                    <option key={p.id} value={p.id}>{p.name} ({formatUnit(p.unit || 'kg')})</option>
                   ))}
                 </select>
               </div>

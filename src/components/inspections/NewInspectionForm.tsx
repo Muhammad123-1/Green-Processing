@@ -31,6 +31,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import QCInspectorGuideModal from '@/components/inspector/QCInspectorGuideModal'
 import { validateInspectionQuantity } from '@/lib/qcValidation'
+import { useLanguage } from '@/components/providers/LanguageProvider'
 
 interface Product {
   id: number
@@ -105,6 +106,7 @@ const defaultForm: FormData = {
 import { SHEET_CONFIGS } from '@/lib/sheetConfigs'
 
 export default function NewInspectionForm({ initialData }: { initialData?: Partial<FormData> & { id?: number; actNumber?: string } }) {
+  const { formatDual, formatUnit } = useLanguage()
   const router = useRouter()
   const [products, setProducts] = useState<Product[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -532,13 +534,13 @@ export default function NewInspectionForm({ initialData }: { initialData?: Parti
                 value={form.quantityUnit}
                 onChange={(e) => handleChange('quantityUnit', e.target.value)}
               >
-                <option value="kg">kg</option>
-                <option value="g">g</option>
-                <option value="litr">litr</option>
-                <option value="dona">dona</option>
-                <option value="qop">qop</option>
-                <option value="kanistra">kan.</option>
-                <option value="t">t</option>
+                <option value="kg">{formatUnit('kg')}</option>
+                <option value="g">{formatUnit('g')}</option>
+                <option value="litr">{formatUnit('litr')}</option>
+                <option value="dona">{formatUnit('dona')}</option>
+                <option value="qop">{formatDual('qop', 'меш.', 'bag')}</option>
+                <option value="kanistra">{formatDual('kan.', 'кан.', 'can.')}</option>
+                <option value="t">{formatUnit('tn')}</option>
               </select>
             </div>
 

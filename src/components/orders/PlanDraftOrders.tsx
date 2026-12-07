@@ -10,8 +10,9 @@ import { CalendarClock, CheckCircle2, Loader2, PackagePlus, X } from 'lucide-rea
 import { toast } from 'sonner'
 import { getLocalizedName } from '@/lib/productTaxonomy'
 import { tashkentDate } from '@/lib/reportPeriod'
+import { useLanguage } from '@/components/providers/LanguageProvider'
+import { localizeUnit } from '@/lib/units'
 
-const q = (n: number | null | undefined, unit = 'kg') => (n == null ? '—' : `${(Math.round(n * 10) / 10).toLocaleString('uz-UZ')} ${unit}`)
 const dmy = (v: unknown) => String(v || '').slice(0, 10).split('-').reverse().join('.')
 const input =
   'w-full rounded-xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500'
@@ -23,6 +24,8 @@ function shift(ymd: string, days: number) {
 }
 
 function DraftRow({ d, suppliers, canOrder, onDone }: { d: any; suppliers: any[]; canOrder: boolean; onDone: () => void }) {
+  const { lang, formatUnit } = useLanguage()
+  const q = (n: number | null | undefined, unit = 'kg') => (n == null ? '—' : `${(Math.round(n * 10) / 10).toLocaleString('uz-UZ')} ${localizeUnit(unit, lang)}`)
   const today = tashkentDate()
   // the delivery should arrive the day before production needs it (not in the past)
   const defaultDate = (() => {
@@ -89,7 +92,7 @@ function DraftRow({ d, suppliers, canOrder, onDone }: { d: any; suppliers: any[]
               {supplierId === 'other' && <input placeholder="Ta'minotchi nomi" value={supplierName} onChange={(e) => setSupplierName(e.target.value)} className={`${input} mt-1`} />}
             </label>
             <label className="text-xs text-slate-500">
-              Narx (so'm / {d.unit})
+              Narx ({lang === 'ru' ? 'сум' : lang === 'en' ? 'UZS' : "so'm"} / {formatUnit(d.unit)})
               <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} className={input} />
             </label>
             <label className="text-xs text-slate-500">
@@ -103,7 +106,7 @@ function DraftRow({ d, suppliers, canOrder, onDone }: { d: any; suppliers: any[]
           </div>
           <div className="flex flex-wrap items-end justify-between gap-2">
             <label className="text-xs text-slate-500">
-              Miqdor ({d.unit})
+              Miqdor ({formatUnit(d.unit)})
               <input inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} className={`${input} w-32`} />
             </label>
             <div className="flex gap-2">
@@ -146,6 +149,8 @@ function DraftRow({ d, suppliers, canOrder, onDone }: { d: any; suppliers: any[]
 }
 
 export default function PlanDraftOrders() {
+  const { lang } = useLanguage()
+  const q = (n: number | null | undefined, unit = 'kg') => (n == null ? '—' : `${(Math.round(n * 10) / 10).toLocaleString('uz-UZ')} ${localizeUnit(unit, lang)}`)
   const [data, setData] = useState<any>(null)
   const load = useCallback(async () => {
     try {

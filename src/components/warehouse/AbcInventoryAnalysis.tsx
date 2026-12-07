@@ -51,8 +51,9 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import { AbcProductItem } from '@/app/api/warehouse/abc-analysis/route'
 
 export default function AbcInventoryAnalysis() {
-  const { lang, formatDirector } = useLanguage()
+  const { lang, formatDirector, formatUnit } = useLanguage()
   const formatDual = formatDirector
+  const kgUnit = formatUnit('kg')
 
   // Period & Filter State
   const [period, setPeriod] = useState<'today' | 'week' | 'month' | 'year' | 'all' | 'custom'>('all')
@@ -170,8 +171,9 @@ export default function AbcInventoryAnalysis() {
   }
 
   const fmtQty = (val: number | null | undefined, unit = 'kg') => {
-    if (val === null || val === undefined || isNaN(val)) return `0 ${unit}`
-    return `${val.toLocaleString()} ${unit}`
+    const u = formatUnit(unit)
+    if (val === null || val === undefined || isNaN(val)) return `0 ${u}`
+    return `${val.toLocaleString()} ${u}`
   }
 
   const getCategoryBadge = (cat: 'A' | 'B' | 'C' | 'U') => {
@@ -656,7 +658,7 @@ export default function AbcInventoryAnalysis() {
                             <p className="font-extrabold text-emerald-400">{it.name}</p>
                             <p>Toifa: <span className="font-bold text-amber-400">{it.category}</span></p>
                             <p>Sarf: <span className="font-bold">{fmtSum(it.consumptionValue)}</span></p>
-                            <p>Birlik narxi: <span className="font-bold">{fmtSum(it.unitCost)} / kg</span></p>
+                            <p>Birlik narxi: <span className="font-bold">{fmtSum(it.unitCost)} / {kgUnit}</span></p>
                             <p>Kumulyativ ulush: <span className="font-bold text-rose-400">{it.cumulativePercent}%</span></p>
                           </div>
                         )
@@ -899,7 +901,7 @@ export default function AbcInventoryAnalysis() {
                         {p.nameUz}
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        {p.nameRu} • {p.unit}
+                        {p.nameRu} • {formatUnit(p.unit)}
                       </div>
                     </td>
                     <td className="py-3 px-3 text-center">{getCategoryBadge(p.abcCategory)}</td>
@@ -945,7 +947,7 @@ export default function AbcInventoryAnalysis() {
                       {fmtQty(p.availableStock, p.unit)}
                       {p.blockedStock > 0 && (
                         <span className="block text-[10px] text-rose-500 font-bold">
-                          +{p.blockedStock} {p.unit} bloklangan
+                          +{p.blockedStock} {formatUnit(p.unit)} {formatDual("bloklangan", "заблок.", "blocked")}
                         </span>
                       )}
                     </td>
@@ -1086,7 +1088,7 @@ export default function AbcInventoryAnalysis() {
                       <div>
                         <span className="text-slate-400">O'rtacha Haftalik Sarf:</span>
                         <p className="font-extrabold text-slate-900 dark:text-white text-sm">
-                          {selectedProduct.avgWeeklyConsumption ? `${selectedProduct.avgWeeklyConsumption} ${selectedProduct.unit}/hafta` : '—'}
+                          {selectedProduct.avgWeeklyConsumption ? `${selectedProduct.avgWeeklyConsumption} ${formatUnit(selectedProduct.unit)}/${formatDual("hafta", "нед", "wk")}` : '—'}
                         </p>
                       </div>
                       <div>
@@ -1106,7 +1108,7 @@ export default function AbcInventoryAnalysis() {
                         <span>Muzlatilgan Aylanma Mablag' Ogohlantirishi</span>
                       </div>
                       <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                        Ushbu mahsulot omborda tavsiya etilgan maksimal normadan {selectedProduct.excessStockQty.toLocaleString()} {selectedProduct.unit} ortiqcha saqlanmoqda. Muzlatilgan kapital: <span className="font-extrabold">{fmtSum(selectedProduct.excessFinancialExposure)}</span>.
+                        Ushbu mahsulot omborda tavsiya etilgan maksimal normadan {selectedProduct.excessStockQty.toLocaleString()} {formatUnit(selectedProduct.unit)} ortiqcha saqlanmoqda. Muzlatilgan kapital: <span className="font-extrabold">{fmtSum(selectedProduct.excessFinancialExposure)}</span>.
                       </p>
                     </div>
                   )}
@@ -1149,7 +1151,7 @@ export default function AbcInventoryAnalysis() {
                                 {act.supplierName}
                               </td>
                               <td className="p-2.5 text-right font-bold">
-                                {act.warehouseKg.toLocaleString()} {selectedProduct.unit}
+                                {act.warehouseKg.toLocaleString()} {formatUnit(selectedProduct.unit)}
                               </td>
                               <td className="p-2.5 text-right font-medium">
                                 {act.pricePerKg ? fmtSum(act.pricePerKg) : '—'}
@@ -1205,7 +1207,7 @@ export default function AbcInventoryAnalysis() {
                                 #{b.batchNumber}
                               </td>
                               <td className="p-2.5 text-right font-black">
-                                {b.quantity.toLocaleString()} {selectedProduct.unit}
+                                {b.quantity.toLocaleString()} {formatUnit(selectedProduct.unit)}
                               </td>
                               <td className="p-2.5 text-center">
                                 <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${

@@ -53,7 +53,8 @@ interface RashodContentProps {
 const todayStr = () => getTodayTashkent()
 
 export default function RashodContent({ userRole, userName }: RashodContentProps) {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
   const signature = useWarehouseSignature()
   const isAdmin = userRole === 'ADMIN'
   const normRole = (userRole || '').toUpperCase().trim()
@@ -927,7 +928,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                     >
                       {f.label}
                       <br />
-                      <span className="font-normal text-[8px] opacity-80">({f.unit})</span>
+                      <span className="font-normal text-[8px] opacity-80">({formatUnit(f.unit)})</span>
                     </th>
                   )
                 })}
@@ -1139,7 +1140,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                     >
                       <span className="font-bold">{formatted}</span>
                       <span className="text-[9px] text-slate-600 dark:text-slate-400 font-semibold ml-0.5">
-                        {f.unit}
+                        {formatUnit(f.unit)}
                       </span>
                     </td>
                   )
@@ -1331,14 +1332,14 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                       >
                         <div className="flex flex-col items-end">
                           <span className="font-bold text-[10px]">{lang === 'ru' ? f.label : f.labelUz}</span>
-                          <span className="text-[9px] text-amber-100 font-medium">({f.unit})</span>
+                          <span className="text-[9px] text-amber-100 font-medium">({formatUnit(f.unit)})</span>
                         </div>
                       </th>
                     ))}
                     <th className="p-2 border-r border-amber-600 text-right min-w-[95px] bg-amber-600/70 text-white font-black">
                       <div className="flex flex-col items-end">
                         <span>{lang === 'ru' ? 'ИТОГО' : 'JAMI'}</span>
-                        <span className="text-[9px] text-amber-100 font-medium">(кг)</span>
+                        <span className="text-[9px] text-amber-100 font-medium">({kgUnit})</span>
                       </div>
                     </th>
                     <th className="p-2 border-r border-amber-600 text-center min-w-[130px]">
@@ -1477,7 +1478,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                           {/* TOTAL FOR THIS DAY */}
                           <td className="p-1 border-r border-amber-200/80 text-right bg-amber-50/50 dark:bg-amber-950/20">
                             <span className="font-mono font-black text-xs text-amber-700 dark:text-amber-400 px-1">
-                              {Number(row.total || 0).toLocaleString()} <span className="text-[10px] font-normal text-slate-500">kg</span>
+                              {Number(row.total || 0).toLocaleString()} <span className="text-[10px] font-normal text-slate-500">{kgUnit}</span>
                             </span>
                           </td>
 
@@ -1539,14 +1540,14 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                         >
                           <span className="font-bold">{formatted}</span>
                           <span className="text-[9px] text-slate-600 dark:text-slate-400 font-semibold ml-0.5">
-                            {f.unit}
+                            {formatUnit(f.unit)}
                           </span>
                         </td>
                       )
                     })}
                     <td className="p-1.5 border-r border-amber-300/80 text-right font-mono text-xs text-amber-800 dark:text-amber-300 font-black whitespace-nowrap bg-amber-200/80">
                       <span>{(Math.round((kitchenColumnTotals.total || 0) * 10) / 10).toLocaleString()}</span>
-                      <span className="text-[10px] ml-0.5">kg</span>
+                      <span className="text-[10px] ml-0.5">{kgUnit}</span>
                     </td>
                     <td className="p-1 border-r border-amber-300/80"></td>
                     <td className="p-1"></td>
@@ -1648,7 +1649,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                   <option value="">-- {formatDual("Mahsulotni tanlang", "Выберите продукт", "Select product")} --</option>
                   {inventoryProducts.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {formatDual(getProductName(p.name, 'uz'), p.name, getProductName(p.name, 'en'))} ({formatDual("Qoldiq", "Остаток", "Stock")}: {p.totalQuantity || 0} {p.unit || 'kg'})
+                      {formatDual(getProductName(p.name, 'uz'), p.name, getProductName(p.name, 'en'))} ({formatDual("Qoldiq", "Остаток", "Stock")}: {p.totalQuantity || 0} {formatUnit(p.unit || 'kg')})
                     </option>
                   ))}
                 </select>
@@ -1661,7 +1662,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                   </label>
                   {kitchenForm.productId && (
                     <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                      Omborda mavjud: {inventoryProducts.find((p) => p.id === Number(kitchenForm.productId))?.totalQuantity || 0} {kitchenForm.issuedUnit}
+                      {formatDual("Omborda mavjud:", "В наличии на складе:", "In stock:")} {inventoryProducts.find((p) => p.id === Number(kitchenForm.productId))?.totalQuantity || 0} {formatUnit(kitchenForm.issuedUnit)}
                     </span>
                   )}
                 </div>
@@ -1677,7 +1678,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                     className="w-full px-3 py-2 pr-12 rounded-xl text-sm font-bold font-mono bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                   />
                   <span className="absolute right-3 top-2.5 text-xs font-bold text-slate-400">
-                    {kitchenForm.issuedUnit || 'kg'}
+                    {formatUnit(kitchenForm.issuedUnit || 'kg')}
                   </span>
                 </div>
               </div>

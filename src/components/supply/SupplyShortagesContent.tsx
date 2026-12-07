@@ -114,7 +114,7 @@ interface SupplierOption {
  * The surrounding Supply page owns the tab ("view").
  */
 export default function SupplyShortagesContent({ view, onViewChange }: { view: SupplyShortagesView; onViewChange: (v: SupplyShortagesView) => void }) {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
 
   // Helper to round floating point numbers (e.g. 11.700000000045 -> 11.7)
   const formatQty = (val: number | string | null | undefined): string => {
@@ -225,7 +225,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
 
   /** Stock text: trusted number, or ⚠ computed figure, or — */
   const stockText = (stock: number | null | undefined, estimate: number | null | undefined, unit: string | null | undefined) => {
-    const u = unit || 'kg'
+    const u = formatUnit(unit || 'kg')
     if (stock !== null && stock !== undefined) return { text: `${formatQty(stock)} ${u}`, flagged: false }
     if (estimate !== null && estimate !== undefined) return { text: `⚠ ${formatQty(estimate)} ${u}`, flagged: true }
     return { text: '—', flagged: false }
@@ -684,7 +684,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
                             <span className="text-slate-500 dark:text-slate-400">Ombor so'ragan miqdor:</span>
                             <span className="font-bold text-slate-900 dark:text-white">
-                              {formatQty(item.quantity)} {item.unit || 'kg'}
+                              {formatQty(item.quantity)} {formatUnit(item.unit || 'kg')}
                             </span>
                           </div>
 
@@ -854,7 +854,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">{formatDual("Minimal me'yor:", 'Мин. норма:', 'Minimum:')}</span>
-                      <span className="font-medium text-slate-700 dark:text-slate-300">{prod.minStockLevel && prod.minStockLevel > 0 ? `${formatQty(prod.minStockLevel)} ${prod.unit}` : formatDual('Kiritilmagan', 'Не задан', 'Not set')}</span>
+                      <span className="font-medium text-slate-700 dark:text-slate-300">{prod.minStockLevel && prod.minStockLevel > 0 ? `${formatQty(prod.minStockLevel)} ${formatUnit(prod.unit)}` : formatDual('Kiritilmagan', 'Не задан', 'Not set')}</span>
                     </div>
                     {prod.topSupplierName && (
                       <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-dark-700">
@@ -926,7 +926,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                 <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-1">
                   <span>Ombordagi qoldiq: <b className="text-slate-900 dark:text-white">{stockText(dispatchModalItem.currentStock, dispatchModalItem.currentStockEstimate, dispatchModalItem.unit).text}</b></span>
                   <span>•</span>
-                  <span>Talab qilingan: <b className="text-slate-900 dark:text-white">{formatQty(dispatchModalItem.quantity)} {dispatchModalItem.unit}</b></span>
+                  <span>Talab qilingan: <b className="text-slate-900 dark:text-white">{formatQty(dispatchModalItem.quantity)} {formatUnit(dispatchModalItem.unit)}</b></span>
                 </div>
 
                 {/* Omborchi Izohi */}
@@ -965,7 +965,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
               {/* 2. Order Quantity */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
-                  {formatDual("Tasdiqlangan Buyurtma Miqdori", "Количество заказа", "Order Quantity")} ({dispatchModalItem.unit || 'kg'}) <span className="text-rose-500">*</span>
+                  {formatDual("Tasdiqlangan Buyurtma Miqdori", "Количество заказа", "Order Quantity")} ({formatUnit(dispatchModalItem.unit || 'kg')}) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
@@ -1013,7 +1013,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
-                    {formatDual("Kelishilgan Narx (Ixtiyoriy)", "Договорная цена", "Agreed Price")} (so'm/{dispatchModalItem.unit || 'kg'})
+                    {formatDual("Kelishilgan Narx (Ixtiyoriy)", "Договорная цена", "Agreed Price")} ({formatDual("so'm", "сум", "UZS")}/{formatUnit(dispatchModalItem.unit || 'kg')})
                   </label>
                   <input
                     type="number"
@@ -1147,7 +1147,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
-                  {formatDual("Buyurtma Miqdori", "Количество", "Quantity")} ({directOrderItem.unit}) <span className="text-rose-500">*</span>
+                  {formatDual("Buyurtma Miqdori", "Количество", "Quantity")} ({formatUnit(directOrderItem.unit)}) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
@@ -1192,7 +1192,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
-                    {formatDual("Kelishilgan Narx (Ixtiyoriy)", "Договорная цена", "Agreed Price")} (so'm/{directOrderItem.unit})
+                    {formatDual("Kelishilgan Narx (Ixtiyoriy)", "Договорная цена", "Agreed Price")} ({formatDual("so'm", "сум", "UZS")}/{formatUnit(directOrderItem.unit)})
                   </label>
                   <input
                     type="number"

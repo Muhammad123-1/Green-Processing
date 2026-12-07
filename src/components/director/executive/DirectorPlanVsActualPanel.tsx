@@ -29,6 +29,7 @@ import DateHierarchyFilter, {
 import { getMonthName } from '@/lib/calendarWeeks'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
 import { shiftDate, tashkentDate } from '@/lib/reportPeriod'
+import { localizeUnit } from '@/lib/units'
 
 // Frontend-only visual preview (real DB va backend API ga ta'sir qilmaydi).
 // Real DBga ulash uchun FRONTEND_PREVIEW_MODE = false qilib belgilang yoki preview blokini o'chiring.
@@ -437,21 +438,21 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
           {/* KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
             <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750">
-              <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Jami reja (kg)', 'Общий план (кг)', 'Total Plan (kg)')}</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Jami reja', 'Общий план', 'Total Plan')} ({localizeUnit('kg', lang)})</span>
               <span className="text-lg font-black font-mono text-slate-900 dark:text-white mt-1 block">
-                {kgKpi ? `${kgKpi.totalPlan.toLocaleString()} kg` : '—'}
+                {kgKpi ? `${kgKpi.totalPlan.toLocaleString()} ${localizeUnit('kg', lang)}` : '—'}
               </span>
               {kgKpi && kgKpi.comparablePlanToDate !== kgKpi.totalPlan && (
                 <span className="text-[10px] text-slate-400 block">
-                  {t('Bugungacha:', 'На сегодня:', 'To date:')} {kgKpi.comparablePlanToDate.toLocaleString()} kg
+                  {t('Bugungacha:', 'На сегодня:', 'To date:')} {kgKpi.comparablePlanToDate.toLocaleString()} {localizeUnit('kg', lang)}
                 </span>
               )}
             </div>
 
             <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750">
-              <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Haqiqiy natija (kg)', 'Факт (кг)', 'Actual Output (kg)')}</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Haqiqiy natija', 'Факт', 'Actual Output')} ({localizeUnit('kg', lang)})</span>
               <span className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1 block">
-                {kgKpi?.actualOutput != null ? `${kgKpi.actualOutput.toLocaleString()} kg` : '—'}
+                {kgKpi?.actualOutput != null ? `${kgKpi.actualOutput.toLocaleString()} ${localizeUnit('kg', lang)}` : '—'}
               </span>
             </div>
 
@@ -469,14 +470,14 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
                   (kgKpi?.variance ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'
                 }`}
               >
-                {kgKpi?.variance != null ? `${kgKpi.variance > 0 ? '+' : ''}${kgKpi.variance.toLocaleString()} kg` : '—'}
+                {kgKpi?.variance != null ? `${kgKpi.variance > 0 ? '+' : ''}${kgKpi.variance.toLocaleString()} ${localizeUnit('kg', lang)}` : '—'}
               </span>
             </div>
 
             <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750">
               <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Qolgan reja', 'Остаток плана', 'Remaining')}</span>
               <span className="text-lg font-black font-mono text-amber-600 dark:text-amber-400 mt-1 block">
-                {kgKpi ? `${kgKpi.remainingPlan.toLocaleString()} kg` : '—'}
+                {kgKpi ? `${kgKpi.remainingPlan.toLocaleString()} ${localizeUnit('kg', lang)}` : '—'}
               </span>
             </div>
 
@@ -487,7 +488,7 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
               </span>
               {donaKpi && (
                 <span className="text-[10px] text-slate-400 block">
-                  {t('Dona reja:', 'План (шт):', 'Pcs plan:')} {donaKpi.totalPlan.toLocaleString()} dona
+                  {t('Dona reja:', 'План (шт):', 'Pcs plan:')} {donaKpi.totalPlan.toLocaleString()} {localizeUnit('dona', lang)}
                 </span>
               )}
             </div>
@@ -574,13 +575,13 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
                           })}
                         </td>
                         <td className="p-3.5 text-right font-mono">
-                          {r.plannedQty > 0 ? `${r.plannedQty.toLocaleString()} ${r.unit}` : '—'}
+                          {r.plannedQty > 0 ? `${r.plannedQty.toLocaleString()} ${localizeUnit(r.unit, lang)}` : '—'}
                         </td>
                         <td className="p-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                          {r.actualQty != null ? `${r.actualQty.toLocaleString()} ${r.unit}` : '—'}
+                          {r.actualQty != null ? `${r.actualQty.toLocaleString()} ${localizeUnit(r.unit, lang)}` : '—'}
                         </td>
                         <td className="p-3.5 text-right font-mono">
-                          {r.variance != null ? `${r.variance > 0 ? '+' : ''}${r.variance.toLocaleString()} ${r.unit}` : '—'}
+                          {r.variance != null ? `${r.variance > 0 ? '+' : ''}${r.variance.toLocaleString()} ${localizeUnit(r.unit, lang)}` : '—'}
                         </td>
                         <td className="p-3.5 text-right font-mono font-black">
                           {r.achievementPercent != null ? `${r.achievementPercent}%` : '—'}

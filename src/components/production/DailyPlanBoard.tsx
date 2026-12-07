@@ -14,8 +14,9 @@ import { AlertTriangle, CalendarDays, CheckCircle2, FileUp, Loader2, Lock, Send,
 import { toast } from 'sonner'
 import { getLocalizedName } from '@/lib/productTaxonomy'
 import { needsReason } from '@/lib/dailyPlan'
+import { useLanguage } from '@/components/providers/LanguageProvider'
+import { localizeUnit } from '@/lib/units'
 
-const q = (n: number | null | undefined, unit = 'kg') => (n == null ? '—' : `${(Math.round(n * 10) / 10).toLocaleString('uz-UZ')} ${unit}`)
 const dmy = (v: unknown) => String(v || '').slice(0, 10).split('-').reverse().join('.')
 const name = (n: string) => getLocalizedName(n, 'uz')
 const input =
@@ -53,6 +54,8 @@ function YieldNote({ l }: { l: any }) {
 }
 
 function PlanTable({ lines }: { lines: any[] }) {
+  const { lang } = useLanguage()
+  const q = (n: number | null | undefined, unit = 'kg') => (n == null ? '—' : `${(Math.round(n * 10) / 10).toLocaleString('uz-UZ')} ${localizeUnit(unit, lang)}`)
   const totalPlan = lines.reduce((n, l) => n + l.plannedQty, 0)
   const known = lines.filter((l) => l.plannedRawQty != null)
   const totalRaw = known.reduce((n, l) => n + l.plannedRawQty, 0)
@@ -117,6 +120,8 @@ function PlanTable({ lines }: { lines: any[] }) {
 
 /** Warehouse stock against all upcoming plans: per day need, how many days it covers, what to order. */
 function Coverage({ coverage }: { coverage: { planDates: string[]; rows: any[] } }) {
+  const { lang } = useLanguage()
+  const q = (n: number | null | undefined, unit = 'kg') => (n == null ? '—' : `${(Math.round(n * 10) / 10).toLocaleString('uz-UZ')} ${localizeUnit(unit, lang)}`)
   if (!coverage?.rows?.length) return <p className="text-sm text-slate-500">Ochiq reja yo'q yoki xomashyo talabini hisoblab bo'lmadi (foiz yo'q).</p>
   const dates: string[] = coverage.planDates
   return (
@@ -182,6 +187,8 @@ const STATUS_UI: Record<string, { label: string; cls: string }> = {
 }
 
 function RequestItemRow({ req, item, canEdit, onSave }: { req: any; item: any; canEdit: boolean; onSave: (body: Record<string, unknown>) => Promise<boolean> }) {
+  const { lang } = useLanguage()
+  const q = (n: number | null | undefined, unit = 'kg') => (n == null ? '—' : `${(Math.round(n * 10) / 10).toLocaleString('uz-UZ')} ${localizeUnit(unit, lang)}`)
   const [status, setStatus] = useState<string>(item.status)
   const [covered, setCovered] = useState<string>(item.coveredKg != null ? String(item.coveredKg) : '')
   const [note, setNote] = useState<string>(item.note || '')
@@ -232,6 +239,9 @@ function RequestItemRow({ req, item, canEdit, onSave }: { req: any; item: any; c
 }
 
 export default function DailyPlanBoard() {
+  const { lang, formatUnit } = useLanguage()
+  const q = (n: number | null | undefined, unit = 'kg') => (n == null ? '—' : `${(Math.round(n * 10) / 10).toLocaleString('uz-UZ')} ${localizeUnit(unit, lang)}`)
+  const kgUnit = formatUnit('kg')
   const [date, setDate] = useState<string>('')
   const [data, setData] = useState<any>(null)
   const [history, setHistory] = useState<any[]>([])
@@ -683,11 +693,11 @@ export default function DailyPlanBoard() {
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <label className="text-xs text-slate-500">
-                    Haqiqiy chiqdi ({l.unit})
+                    Haqiqiy chiqdi ({formatUnit(l.unit)})
                     <input inputMode="decimal" value={f.actualQty} onChange={(e) => set('actualQty', e.target.value)} className={input} />
                   </label>
                   <label className="text-xs text-slate-500">
-                    Skladdan olindi (kg)
+                    Skladdan olindi ({kgUnit})
                     <input inputMode="decimal" value={f.rawUsedQty} onChange={(e) => set('rawUsedQty', e.target.value)} className={input} />
                   </label>
                 </div>

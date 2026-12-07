@@ -256,31 +256,33 @@ export default function ShopReportDayForm({ date, onDateChange, record, prevEnd,
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-sm sm:text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
-              {lang === 'ru' ? 'Производственный отчет ЦЕХ' : 'Sex Hisoboti (100% Avtomatik Jurnal)'}
+              {lang === 'ru' ? 'Производственный отчет ЦЕХ' : lang === 'en' ? 'Workshop Report (Auto Journal)' : 'Sex Hisoboti (100% Avtomatik Jurnal)'}
             </h2>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-              AVTO-ARXIV
+              {lang === 'ru' ? 'АВТО-АРХИВ' : lang === 'en' ? 'AUTO-ARCHIVE' : 'AVTO-ARXIV'}
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {lang === 'ru'
               ? 'Приход сырья, расход цеха/кухни и остатки продукции рассчитываются и архивируются системой автоматически.'
+              : lang === 'en'
+              ? 'Raw material receipts, workshop/kitchen consumption and balances are calculated and archived automatically.'
               : "Xomashyo kirimi, sex/oshxona chiqimlari va ortib qolgan qoldiqlar tizim tomonidan avtomatik yuritiladi va arxivlanadi."}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] sm:text-xs">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-              <CheckCircle2 size={13} /> {lang === 'ru' ? 'Автоматически рассчитано и заархивировано' : 'Avtomatik hisoblangan va arxivga saqlangan'}
+              <CheckCircle2 size={13} /> {lang === 'ru' ? 'Автоматически рассчитано и заархивировано' : lang === 'en' ? 'Calculated & archived automatically' : 'Avtomatik hisoblangan va arxivga saqlangan'}
             </span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <span className="text-xs sm:text-sm font-bold text-slate-500">Sana:</span>
+          <span className="text-xs sm:text-sm font-bold text-slate-500">{lang === 'ru' ? 'Дата:' : lang === 'en' ? 'Date:' : 'Sana:'}</span>
           <button
             type="button"
             onClick={() => changeDate(shiftDate(date, -1))}
             className="p-1.5 sm:p-2 rounded-lg bg-slate-100 dark:bg-dark-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-dark-700"
-            title="Oldingi kun"
+            title={lang === 'ru' ? 'Предыдущий день' : lang === 'en' ? 'Previous day' : 'Oldingi kun'}
           >
             <ChevronLeft size={16} />
           </button>
@@ -311,7 +313,7 @@ export default function ShopReportDayForm({ date, onDateChange, record, prevEnd,
             title="Qayta sinxronlash va arxivlash"
           >
             {saving ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}
-            <span>{lang === 'ru' ? 'Синхронизировать' : 'Sinxronlash'}</span>
+            <span>{lang === 'ru' ? 'Синхронизировать' : lang === 'en' ? 'Sync' : 'Sinxronlash'}</span>
           </button>
         </div>
       </div>
@@ -407,7 +409,7 @@ export default function ShopReportDayForm({ date, onDateChange, record, prevEnd,
                   onClick={fillStartFromPrev}
                   className="normal-case text-[10px] font-bold text-blue-600 hover:underline px-2"
                 >
-                  Oldingi kun qoldig&apos;ini olish
+                  {lang === 'ru' ? 'Взять остаток прошлого дня' : lang === 'en' ? 'Take previous day balance' : "Oldingi kun qoldig'ini olish"}
                 </button>
               )}
             </div>
@@ -449,7 +451,11 @@ export default function ShopReportDayForm({ date, onDateChange, record, prevEnd,
               </table>
             </div>
             <p className="px-2 py-1.5 text-[10px] text-slate-500 bg-slate-50 border-t border-slate-200">
-              Kun oxiridagi qoldiq avtomatik hisoblanadi: boshlang'ich qoldiq + kirim − chiqim
+              {lang === 'ru'
+                ? 'Конечный остаток рассчитывается автоматически: начальный остаток + приход − расход'
+                : lang === 'en'
+                ? 'Closing balance is auto-calculated: opening + incoming − outgoing'
+                : "Kun oxiridagi qoldiq avtomatik hisoblanadi: boshlang'ich qoldiq + kirim − chiqim"}
             </p>
           </div>
         </div>
@@ -492,7 +498,11 @@ export default function ShopReportDayForm({ date, onDateChange, record, prevEnd,
             </table>
           </div>
           <p className="px-2 py-1.5 text-[10px] text-slate-500 bg-slate-50 border-t border-slate-200">
-            Avtomatik hisoblanadi: (xomashyo sarfi − tayyor mahsulot kg) / xomashyo sarfi × 100. Norma oshsa qizil rangda ko&apos;rinadi.
+            {lang === 'ru'
+              ? 'Считается автоматически: (расход сырья − готовая продукция, кг) / расход сырья × 100. Превышение нормы выделяется красным.'
+              : lang === 'en'
+                ? 'Calculated automatically: (raw used − finished output kg) / raw used × 100. Above-norm values are shown in red.'
+                : "Avtomatik hisoblanadi: (xomashyo sarfi − tayyor mahsulot kg) / xomashyo sarfi × 100. Norma oshsa qizil rangda ko'rinadi."}
           </p>
         </div>
       </div>

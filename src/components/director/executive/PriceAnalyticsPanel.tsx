@@ -24,6 +24,7 @@ import {
 import { toast } from 'sonner'
 import { getMonthName, getMonthWeeks } from '@/lib/calendarWeeks'
 import { tashkentDate } from '@/lib/reportPeriod'
+import { localizeUnit } from '@/lib/units'
 
 interface Props {
   lang: string
@@ -107,7 +108,7 @@ export default function PriceAnalyticsPanel({ lang }: Props) {
           </div>
           <div>
             <span className="text-slate-500">{t('Jami xarid miqdori:', 'Всего закуплено:', 'Total qty:')}</span>{' '}
-            <b className="font-mono">{pt.totalAcceptedQty.toLocaleString()} {data?.selectedProduct?.unit || 'kg'}</b>
+            <b className="font-mono">{pt.totalAcceptedQty.toLocaleString()} {localizeUnit(data?.selectedProduct?.unit || 'kg', lang)}</b>
           </div>
           <div>
             <span className="text-slate-500">{t('Tasdiqlangan summa:', 'Подтв. сумма:', 'Verified value:')}</span>{' '}
@@ -282,7 +283,7 @@ export default function PriceAnalyticsPanel({ lang }: Props) {
             <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750">
               <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Jami xarid miqdori', 'Объем закупок', 'Total Purchased')}</span>
               <span className="text-base font-black font-mono text-slate-900 dark:text-white mt-1 block">
-                {kpis?.totalAcceptedQty != null ? `${kpis.totalAcceptedQty.toLocaleString()} ${data?.selectedProduct?.unit || 'kg'}` : '—'}
+                {kpis?.totalAcceptedQty != null ? `${kpis.totalAcceptedQty.toLocaleString()} ${localizeUnit(data?.selectedProduct?.unit || 'kg', lang)}` : '—'}
               </span>
             </div>
 

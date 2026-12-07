@@ -335,13 +335,8 @@ export default function DateHierarchyFilter({
         </div>
       )}
 
-      {/* Explicit scope badge */}
-      <div className="flex min-h-[24px] flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] dark:border-dark-800">
-        <div className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-          <Clock size={12} className="text-indigo-500" />
-          <span>{lang === 'ru' ? effective.labelRu : lang === 'en' ? effective.labelEn : effective.labelUz}</span>
-        </div>
-        {effective.isFuture && (
+      {effective.isFuture && (
+        <div className="flex min-h-[24px] flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-2 text-[11px] dark:border-dark-800">
           <span className="flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
             <AlertCircle size={12} />
             {t(
@@ -350,8 +345,8 @@ export default function DateHierarchyFilter({
               'Future date selected — no actual operations have occurred yet.'
             )}
           </span>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

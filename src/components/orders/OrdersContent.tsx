@@ -59,7 +59,7 @@ function getProductPriority(item: any): number {
 }
 
 export default function OrdersContent() {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
   const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'debts'>('inventory')
 
@@ -239,7 +239,7 @@ export default function OrdersContent() {
       expectedDate: tomorrowStr,
       timeRange: '09:00 - 12:00',
       price: '',
-      notes: `${formatDual("Ombor real qoldig'i", "Реальный остаток", "Real stock")}: ${item.totalQuantity} ${item.unit}. ${formatDual("Minimal norma", "Мин. норма", "Min norm")}: ${item.minStockLevel} ${item.unit}`
+      notes: `${formatDual("Ombor real qoldig'i", "Реальный остаток", "Real stock")}: ${item.totalQuantity} ${formatUnit(item.unit)}. ${formatDual("Minimal norma", "Мин. норма", "Min norm")}: ${item.minStockLevel} ${formatUnit(item.unit)}`
     })
     setShowOrderModal(true)
   }
@@ -849,13 +849,13 @@ export default function OrdersContent() {
                         <div>
                           <span className="text-slate-500 dark:text-slate-400 text-[10px] block">{formatDual("Ombor Qoldig'i:", "Остаток на складе:", "Warehouse stock:")}</span>
                           <span className="text-base font-extrabold text-slate-900 dark:text-white font-mono">
-                            {item.totalQuantity.toLocaleString()} {item.unit}
+                            {item.totalQuantity.toLocaleString()} {formatUnit(item.unit)}
                           </span>
                         </div>
                         <div>
                           <span className="text-slate-500 dark:text-slate-400 text-[10px] block">{formatDual("Minimal norma:", "Мин. норма:", "Min norm:")}</span>
                           <span className="text-sm font-bold text-slate-700 dark:text-slate-300 font-mono">
-                            {item.minStockLevel > 0 ? `${item.minStockLevel.toLocaleString()} ${item.unit}` : '-'}
+                            {item.minStockLevel > 0 ? `${item.minStockLevel.toLocaleString()} ${formatUnit(item.unit)}` : '-'}
                           </span>
                         </div>
                       </div>
@@ -882,7 +882,7 @@ export default function OrdersContent() {
                         <div>
                           {item.neededQuantity > 0 ? (
                             <span className="text-red-700 dark:text-red-300 font-bold bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded text-[11px] border border-red-200 dark:border-red-500/20">
-                              +{item.neededQuantity.toLocaleString()} {item.unit} {formatDual("kerak", "нужно", "needed")}
+                              +{item.neededQuantity.toLocaleString()} {formatUnit(item.unit)} {formatDual("kerak", "нужно", "needed")}
                             </span>
                           ) : (
                             <span className="text-slate-400 dark:text-slate-500 text-[11px]">{formatDual("Yetarli zaxira", "Запас в норме", "Sufficient")}</span>
@@ -946,12 +946,12 @@ export default function OrdersContent() {
 
                           <td className="py-4 px-4 text-center font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
                             <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                              {item.totalQuantity.toLocaleString()} {item.unit}
+                              {item.totalQuantity.toLocaleString()} {formatUnit(item.unit)}
                             </span>
                           </td>
 
                           <td className="py-4 px-4 text-center font-mono text-slate-600 dark:text-slate-400 text-xs font-semibold whitespace-nowrap">
-                            {item.minStockLevel > 0 ? `${item.minStockLevel.toLocaleString()} ${item.unit}` : '-'}
+                            {item.minStockLevel > 0 ? `${item.minStockLevel.toLocaleString()} ${formatUnit(item.unit)}` : '-'}
                           </td>
 
                           <td className="py-4 px-4 text-center whitespace-nowrap">
@@ -975,7 +975,7 @@ export default function OrdersContent() {
                           <td className="py-4 px-4 text-center font-mono font-bold whitespace-nowrap">
                             {item.neededQuantity > 0 ? (
                               <span className="text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 px-2.5 py-1 rounded-lg text-xs font-mono font-bold whitespace-nowrap">
-                                +{item.neededQuantity.toLocaleString()} {item.unit}
+                                +{item.neededQuantity.toLocaleString()} {formatUnit(item.unit)}
                               </span>
                             ) : (
                               <span className="text-slate-400 dark:text-slate-500 text-xs">-</span>
@@ -1180,13 +1180,13 @@ export default function OrdersContent() {
                         <div>
                           <span className="text-slate-500 dark:text-slate-400 text-[10px] block font-sans">{formatDual("Buyurtma qilingan:", "Заказано:", "Ordered:")}</span>
                           <span className="font-extrabold text-slate-900 dark:text-white text-sm">
-                            {order.quantity.toLocaleString()} {order.unit}
+                            {order.quantity.toLocaleString()} {formatUnit(order.unit)}
                           </span>
                         </div>
                         <div>
                           <span className="text-slate-500 dark:text-slate-400 text-[10px] block font-sans">{formatDual("Kelgan miqdor:", "Привезено:", "Delivered:")}</span>
                           <span className={`font-bold text-sm ${order.deliveredQuantity !== null ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
-                            {order.deliveredQuantity !== null ? `${order.deliveredQuantity.toLocaleString()} ${order.unit}` : '-'}
+                            {order.deliveredQuantity !== null ? `${order.deliveredQuantity.toLocaleString()} ${formatUnit(order.unit)}` : '-'}
                           </span>
                         </div>
                       </div>
@@ -1195,7 +1195,7 @@ export default function OrdersContent() {
                       {hasShortage && (
                         <div className="flex items-center justify-between text-xs p-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 font-medium">
                           <span>{formatDual("Kamomad / Yetishmagan:", "Недостача:", "Shortage:")}</span>
-                          <span className="font-bold font-mono">-{order.shortageQuantity} {order.unit}</span>
+                          <span className="font-bold font-mono">-{order.shortageQuantity} {formatUnit(order.unit)}</span>
                         </div>
                       )}
 
@@ -1308,21 +1308,21 @@ export default function OrdersContent() {
                             </div>
                             {order.price && (
                               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono block mt-0.5 font-bold">
-                                {order.price.toLocaleString()} so'm / {order.unit}
+                                {order.price.toLocaleString()} {formatDual("so'm", "сум", "UZS")} / {formatUnit(order.unit)}
                               </span>
                             )}
                           </td>
 
                           <td className="py-4 px-4 text-center font-mono font-bold text-slate-900 dark:text-white">
                             <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
-                              {order.quantity.toLocaleString()} {order.unit}
+                              {order.quantity.toLocaleString()} {formatUnit(order.unit)}
                             </span>
                           </td>
 
                           <td className="py-4 px-4 text-center font-mono font-bold">
                             {order.deliveredQuantity !== null ? (
                               <span className="text-slate-800 dark:text-slate-200">
-                                {order.deliveredQuantity.toLocaleString()} {order.unit}
+                                {order.deliveredQuantity.toLocaleString()} {formatUnit(order.unit)}
                               </span>
                             ) : (
                               <span className="text-slate-400 dark:text-slate-500">-</span>
@@ -1332,7 +1332,7 @@ export default function OrdersContent() {
                           <td className="py-4 px-4 text-center font-mono font-bold">
                             {order.acceptedQuantity !== null ? (
                               <span className="text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-500/20">
-                                {order.acceptedQuantity.toLocaleString()} {order.unit}
+                                {order.acceptedQuantity.toLocaleString()} {formatUnit(order.unit)}
                               </span>
                             ) : (
                               <span className="text-slate-400 dark:text-slate-500">-</span>
@@ -1343,7 +1343,7 @@ export default function OrdersContent() {
                             {order.shortageQuantity !== null ? (
                               order.shortageQuantity > 0 ? (
                                 <span className="text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-500/20 font-bold">
-                                  -{order.shortageQuantity} {order.unit}
+                                  -{order.shortageQuantity} {formatUnit(order.unit)}
                                 </span>
                               ) : (
                                 <span className="text-emerald-600 dark:text-emerald-400 font-bold">0</span>
@@ -1497,7 +1497,7 @@ export default function OrdersContent() {
                   <option value="">{formatDual("-- Mahsulotni tanlang --", "-- Выберите товар --", "-- Select product --")}</option>
                   {products.map(p => (
                     <option key={p.id} value={p.id}>
-                      {formatDual(getProductName(p.name, 'uz'), p.name, getProductName(p.name, 'en'))} ({p.unit || 'kg'})
+                      {formatDual(getProductName(p.name, 'uz'), p.name, getProductName(p.name, 'en'))} ({formatUnit(p.unit || 'kg')})
                     </option>
                   ))}
                 </select>
@@ -1528,11 +1528,11 @@ export default function OrdersContent() {
                     onChange={(e) => setForm({ ...form, unit: e.target.value })}
                     className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                   >
-                    <option value="kg">kg</option>
-                    <option value="dona">dona</option>
-                    <option value="litr">litr</option>
-                    <option value="quti">quti</option>
-                    <option value="tonna">tonna</option>
+                    <option value="kg">{formatUnit('kg')}</option>
+                    <option value="dona">{formatUnit('dona')}</option>
+                    <option value="litr">{formatUnit('litr')}</option>
+                    <option value="quti">{formatDual('quti', 'кор', 'box')}</option>
+                    <option value="tonna">{formatUnit('tn')}</option>
                   </select>
                 </div>
               </div>
@@ -1643,7 +1643,7 @@ export default function OrdersContent() {
                 <div>
                   <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{formatDual("Buyurtma qilingan hajm:", "Количество в заказе:", "Ordered quantity:")}</span>
                   <span className="text-base font-extrabold text-slate-900 dark:text-white font-mono">
-                    {selectedOrder.quantity.toLocaleString()} {selectedOrder.unit}
+                    {selectedOrder.quantity.toLocaleString()} {formatUnit(selectedOrder.unit)}
                   </span>
                 </div>
                 <div>
@@ -1673,7 +1673,7 @@ export default function OrdersContent() {
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-slate-900 dark:text-white">{arr.quantity.toLocaleString()} {selectedOrder.unit || 'kg'}</span>
+                            <span className="font-mono font-bold text-slate-900 dark:text-white">{arr.quantity.toLocaleString()} {formatUnit(selectedOrder.unit || 'kg')}</span>
                             <span className="text-[10px] bg-slate-200 dark:bg-dark-700 text-slate-700 dark:text-slate-300 px-1.5 py-0.2 rounded font-mono">{arr.batch || `#${arr.id}`}</span>
                             <span className="text-[10px] text-slate-500 dark:text-slate-400">{arr.date}</span>
                           </div>
@@ -1753,7 +1753,7 @@ export default function OrdersContent() {
                   }`}>
                     <span>{formatDual("Farq / Kamomad:", "Разница / Недостача:", "Difference / Shortage:")}</span>
                     <span className="font-black text-sm font-mono">
-                      {shortage > 0 ? `-${shortage.toFixed(2)} ${selectedOrder.unit}` : formatDual("0 (To'liq yetkazildi)", "0 (Полная поставка)", "0 (Fully delivered)")}
+                      {shortage > 0 ? `-${shortage.toFixed(2)} ${formatUnit(selectedOrder.unit)}` : formatDual("0 (To'liq yetkazildi)", "0 (Полная поставка)", "0 (Fully delivered)")}
                     </span>
                   </div>
                 )

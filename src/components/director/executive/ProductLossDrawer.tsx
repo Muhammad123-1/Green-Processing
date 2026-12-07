@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { createPortal } from 'react-dom'
 import {
   X,
   Truck,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import { ProductBalanceItem } from './ProductBalanceTable'
 import { translateProductName } from '@/lib/directorLocalization'
+import { localizeUnit } from '@/lib/units'
 
 interface Props {
   product: ProductBalanceItem | null
@@ -37,20 +39,22 @@ export default function ProductLossDrawer({
   const topStorageReasons = Object.entries(storage.reasons).sort((a, b) => b[1] - a[1])
 
   const yieldPct = product.productionYieldPercent ?? product.yieldPercent
+  const uLabel = localizeUnit(product.unit || 'kg', lang)
+  const kgLabel = localizeUnit('kg', lang)
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/60 backdrop-blur-sm p-0 sm:p-4 animate-enter">
+  const drawerContent = (
+    <div className="fixed inset-0 z-[130] flex items-center justify-end bg-black/60 backdrop-blur-sm p-0 sm:p-4 animate-enter">
       <div className="w-full sm:max-w-2xl h-full sm:h-[94vh] bg-white dark:bg-dark-900 sm:rounded-3xl border border-slate-200 dark:border-dark-750 shadow-2xl flex flex-col overflow-hidden">
         {/* Drawer Header */}
         <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-dark-750 flex items-center justify-between gap-3 bg-slate-50/80 dark:bg-dark-850/60">
           <div>
             <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              {lang === 'ru' ? 'Полная история продукта, контроль качества и остатки' : "Mahsulotning to'liq tarixi, sifat nazorati va saqlash sabablari"}
+              {lang === 'ru' ? 'Полная история продукта, контроль качества и остатки' : lang === 'en' ? 'Full product lifecycle, quality control & stock' : "Mahsulotning to'liq tarixi, sifat nazorati va saqlash sabablari"}
             </span>
             <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2 mt-0.5">
               <span>{translateProductName(product.productName, lang)}</span>
               <span className="text-xs px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 font-bold">
-                {product.unit}
+                {uLabel}
               </span>
             </h2>
           </div>
@@ -66,24 +70,24 @@ export default function ProductLossDrawer({
         {/* Overview Stats Bar */}
         <div className="grid grid-cols-5 p-3.5 bg-slate-100/60 dark:bg-dark-800/40 border-b border-slate-200 dark:border-dark-750 text-center text-xs">
           <div>
-            <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Принято' : 'Qabul kirim'}</span>
-            <b className="font-mono text-slate-900 dark:text-white">{product.inflowKg?.toLocaleString() ?? '—'} kg</b>
+            <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Принято' : lang === 'en' ? 'Incoming' : 'Qabul kirim'}</span>
+            <b className="font-mono text-slate-900 dark:text-white">{product.inflowKg?.toLocaleString() ?? '—'} {uLabel}</b>
           </div>
           <div>
-            <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Расход в цех' : 'Sexga sarf'}</span>
-            <b className="font-mono text-blue-600 dark:text-blue-400">{product.consumedKg?.toLocaleString() ?? '—'} kg</b>
+            <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Расход в цех' : lang === 'en' ? 'Workshop use' : 'Sexga sarf'}</span>
+            <b className="font-mono text-blue-600 dark:text-blue-400">{product.consumedKg?.toLocaleString() ?? '—'} {uLabel}</b>
           </div>
           <div>
-            <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Выпуск ГП' : 'Tayyor chiqim'}</span>
-            <b className="font-mono text-emerald-600 dark:text-emerald-400">{product.outputKg?.toLocaleString() ?? '—'} kg</b>
+            <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Выпуск ГП' : lang === 'en' ? 'Output FG' : 'Tayyor chiqim'}</span>
+            <b className="font-mono text-emerald-600 dark:text-emerald-400">{product.outputKg?.toLocaleString() ?? '—'} {uLabel}</b>
           </div>
           <div>
-            <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Факт брак' : 'Haqiqiy brak'}</span>
-            <b className="font-mono text-rose-600 dark:text-rose-400">{product.actualDefectKg.toLocaleString()} kg</b>
+            <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Факт брак' : lang === 'en' ? 'Actual defect' : 'Haqiqiy brak'}</span>
+            <b className="font-mono text-rose-600 dark:text-rose-400">{product.actualDefectKg.toLocaleString()} {uLabel}</b>
           </div>
           <div>
-            <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Остаток' : 'Joriy qoldiq'}</span>
-            <b className="font-mono text-indigo-600 dark:text-indigo-400">{product.currentStockKg?.toLocaleString() ?? '—'} kg</b>
+            <span className="text-[10px] text-slate-400 block font-semibold">{lang === 'ru' ? 'Остаток' : lang === 'en' ? 'Stock' : 'Joriy qoldiq'}</span>
+            <b className="font-mono text-indigo-600 dark:text-indigo-400">{product.currentStockKg?.toLocaleString() ?? '—'} {uLabel}</b>
           </div>
         </div>
 
@@ -96,47 +100,49 @@ export default function ProductLossDrawer({
             <div className="bg-indigo-50/60 dark:bg-indigo-950/20 p-3.5 rounded-2xl border border-indigo-200/70 dark:border-indigo-800/40 space-y-2 text-xs">
               <div className="flex items-center gap-1.5 font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-wide text-[11px]">
                 <Clock size={14} />
-                <span>{lang === 'ru' ? 'Нормативы хранения и покрытие' : "Saqlash me'yori va qoplash muddati"}</span>
+                <span>{lang === 'ru' ? 'Нормативы хранения и покрытие' : lang === 'en' ? 'Storage norms & coverage' : "Saqlash me'yori va qoplash muddati"}</span>
               </div>
               <div className="space-y-1 text-[11px]">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">{lang === 'ru' ? 'Макс. срок хранения:' : 'Maksimal saqlash muddati:'}</span>
+                  <span className="text-slate-500">{lang === 'ru' ? 'Макс. срок хранения:' : lang === 'en' ? 'Max storage period:' : 'Maksimal saqlash muddati:'}</span>
                   <b className="text-slate-900 dark:text-white">
-                    {product.approvedMaxStorageDays ? `${product.approvedMaxStorageDays} kun` : 'Kiritilmagan'}
+                    {product.approvedMaxStorageDays
+                      ? `${product.approvedMaxStorageDays} ${lang === 'ru' ? 'дн.' : lang === 'en' ? 'days' : 'kun'}`
+                      : (lang === 'ru' ? 'Не задан' : lang === 'en' ? 'Not set' : 'Kiritilmagan')}
                   </b>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">{lang === 'ru' ? 'Ср. дневной расход:' : "Kunlik o'rtacha sarf:"}</span>
+                  <span className="text-slate-500">{lang === 'ru' ? 'Ср. дневной расход:' : lang === 'en' ? 'Avg daily usage:' : "Kunlik o'rtacha sarf:"}</span>
                   <b className="font-mono text-slate-900 dark:text-white">
                     {product.avgDailyConsumptionKg !== null && product.avgDailyConsumptionKg !== undefined
-                      ? `${product.avgDailyConsumptionKg.toLocaleString()} kg/kun`
+                      ? `${product.avgDailyConsumptionKg.toLocaleString()} ${uLabel}/${lang === 'ru' ? 'день' : lang === 'en' ? 'day' : 'kun'}`
                       : '—'}
                   </b>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">{lang === 'ru' ? 'Ср. недельный расход:' : "Haftalik o'rtacha sarf:"}</span>
+                  <span className="text-slate-500">{lang === 'ru' ? 'Ср. недельный расход:' : lang === 'en' ? 'Avg weekly usage:' : "Haftalik o'rtacha sarf:"}</span>
                   <b className="font-mono text-slate-900 dark:text-white">
                     {product.avgWeeklyConsumptionKg !== null && product.avgWeeklyConsumptionKg !== undefined
-                      ? `${product.avgWeeklyConsumptionKg.toLocaleString()} kg/hafta`
+                      ? `${product.avgWeeklyConsumptionKg.toLocaleString()} ${uLabel}/${lang === 'ru' ? 'нед.' : lang === 'en' ? 'week' : 'hafta'}`
                       : '—'}
                   </b>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">{lang === 'ru' ? 'Макс. рекомендуемый запас:' : 'Tavsiya etilgan eng ko‘p zaxira:'}</span>
+                  <span className="text-slate-500">{lang === 'ru' ? 'Макс. рекомендуемый запас:' : lang === 'en' ? 'Max recommended stock:' : 'Tavsiya etilgan eng ko‘p zaxira:'}</span>
                   <b className="font-mono text-indigo-700 dark:text-indigo-300">
                     {product.maxRecommendedInventoryKg !== null && product.maxRecommendedInventoryKg !== undefined
-                      ? `${product.maxRecommendedInventoryKg.toLocaleString()} kg`
+                      ? `${product.maxRecommendedInventoryKg.toLocaleString()} ${uLabel}`
                       : '—'}
                   </b>
                 </div>
                 <div className="flex justify-between pt-1 border-t border-indigo-200/60 dark:border-indigo-800/40">
                   <span className="text-slate-600 dark:text-slate-300 font-bold">
-                    {lang === 'ru' ? 'Запаса хватит на:' : 'Zaxira yetish muddati:'}
+                    {lang === 'ru' ? 'Запаса хватит на:' : lang === 'en' ? 'Stock lasts for:' : 'Zaxira yetish muddati:'}
                   </span>
                   <b className="font-mono text-emerald-700 dark:text-emerald-300">
                     {product.stockCoverageDays !== null && product.stockCoverageDays !== undefined
-                      ? `${product.stockCoverageDays} kun (${product.stockCoverageWeeks ?? '—'} hafta)`
-                      : 'Hozircha sarf yo‘q'}
+                      ? `${product.stockCoverageDays} ${lang === 'ru' ? 'дн.' : lang === 'en' ? 'days' : 'kun'} (${product.stockCoverageWeeks ?? '—'} ${lang === 'ru' ? 'нед.' : lang === 'en' ? 'wks' : 'hafta'})`
+                      : (lang === 'ru' ? 'Пока нет расхода' : lang === 'en' ? 'No consumption yet' : 'Hozircha sarf yo‘q')}
                   </b>
                 </div>
               </div>
@@ -146,21 +152,21 @@ export default function ProductLossDrawer({
             <div className="bg-emerald-50/60 dark:bg-emerald-950/20 p-3.5 rounded-2xl border border-emerald-200/70 dark:border-emerald-800/40 space-y-2 text-xs">
               <div className="flex items-center gap-1.5 font-black text-emerald-900 dark:text-emerald-300 uppercase tracking-wide text-[11px]">
                 <Calculator size={14} />
-                <span>{lang === 'ru' ? 'Выход продукции из сырья' : 'Sexda mahsulot chiqishi va unumdorlik'}</span>
+                <span>{lang === 'ru' ? 'Выход продукции из сырья' : lang === 'en' ? 'Production yield' : 'Sexda mahsulot chiqishi va unumdorlik'}</span>
               </div>
               <div className="space-y-1 text-[11px]">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">{lang === 'ru' ? 'Начальный остаток:' : "Boshlang'ich qoldiq:"}</span>
-                  <b className="font-mono text-slate-900 dark:text-white">{product.openingStockKg?.toLocaleString() ?? '—'} kg</b>
+                  <span className="text-slate-500">{lang === 'ru' ? 'Начальный остаток:' : lang === 'en' ? 'Opening balance:' : "Boshlang'ich qoldiq:"}</span>
+                  <b className="font-mono text-slate-900 dark:text-white">{product.openingStockKg?.toLocaleString() ?? '—'} {uLabel}</b>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">{lang === 'ru' ? 'Всего доступно сырья:' : 'Jami mavjud xomashyo:'}</span>
+                  <span className="text-slate-500">{lang === 'ru' ? 'Всего доступно сырья:' : lang === 'en' ? 'Total available raw:' : 'Jami mavjud xomashyo:'}</span>
                   <b className="font-mono text-slate-900 dark:text-white">
-                    {product.totalAvailableRawKg?.toLocaleString() ?? '—'} kg
+                    {product.totalAvailableRawKg?.toLocaleString() ?? '—'} {uLabel}
                   </b>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">{lang === 'ru' ? 'Выход к общему запасу:' : 'Jami zaxiraga nisbatan chiqish:'}</span>
+                  <span className="text-slate-500">{lang === 'ru' ? 'Выход к общему запасу:' : lang === 'en' ? 'Yield vs total stock:' : 'Jami zaxiraga nisbatan chiqish:'}</span>
                   <b className="font-mono text-indigo-700 dark:text-indigo-300">
                     {product.stockRelativeOutputPercent !== null && product.stockRelativeOutputPercent !== undefined
                       ? `${product.stockRelativeOutputPercent}%`
@@ -169,7 +175,7 @@ export default function ProductLossDrawer({
                 </div>
                 <div className="flex justify-between pt-1 border-t border-emerald-200/60 dark:border-emerald-800/40">
                   <span className="text-slate-600 dark:text-slate-300 font-bold">
-                    {lang === 'ru' ? 'Выход из расхода (эффективность):' : 'Xomashyodan chiqish (unumdorlik):'}
+                    {lang === 'ru' ? 'Выход из расхода (эффективность):' : lang === 'en' ? 'Yield from usage:' : 'Xomashyodan chiqish (unumdorlik):'}
                   </span>
                   <b className="font-mono text-emerald-700 dark:text-emerald-300">
                     {yieldPct !== null && yieldPct !== undefined ? `${yieldPct}%` : '—'}
@@ -188,16 +194,16 @@ export default function ProductLossDrawer({
                 </div>
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-                    Bosqich A (INCOMING) — {lang === 'ru' ? 'Входной контроль сырья' : 'Kiruvchi xomashyo sifat nazorati'}
+                    {lang === 'ru' ? 'Этап A (INCOMING) — Входной контроль сырья' : lang === 'en' ? 'Stage A (INCOMING) — Incoming quality control' : 'Bosqich A (INCOMING) — Kiruvchi xomashyo sifat nazorati'}
                   </h4>
                   <p className="text-[11px] text-slate-400">
-                    {lang === 'ru' ? 'Отбраковка при приёмке (не поступает на склад)' : "Qabulda rad etilgan brak (foydalanish zaxirasiga kirmaydi)"}
+                    {lang === 'ru' ? 'Отбраковка при приёмке (не поступает на склад)' : lang === 'en' ? 'Rejected on arrival (excluded from stock)' : "Qabulda rad etilgan brak (foydalanish zaxirasiga kirmaydi)"}
                   </p>
                 </div>
               </div>
               <div className="text-right">
                 <span className="text-sm font-black text-rose-600 dark:text-rose-400 block">
-                  {incoming.defectKg.toLocaleString()} kg
+                  {incoming.defectKg.toLocaleString()} {kgLabel}
                 </span>
                 <span className="text-[10px] font-bold text-slate-400">
                   {product.inflowKg !== null && product.inflowKg + incoming.defectKg > 0
@@ -210,13 +216,13 @@ export default function ProductLossDrawer({
             {topIncomingSuppliers.length > 0 && (
               <div className="pt-2 border-t border-slate-200 dark:border-dark-750">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide block mb-1">
-                  {lang === 'ru' ? 'Поставщики с наибольшим браком:' : "Brak aniqlangan ta'minotchilar:"}
+                  {lang === 'ru' ? 'Поставщики с наибольшим браком:' : lang === 'en' ? 'Suppliers with the most defects:' : "Brak aniqlangan ta'minotchilar:"}
                 </span>
                 <div className="space-y-1">
                   {topIncomingSuppliers.slice(0, 3).map(([supName, kg]) => (
                     <div key={supName} className="flex items-center justify-between text-xs py-0.5">
                       <span className="text-slate-700 dark:text-slate-300 font-medium">{supName}</span>
-                      <b className="font-mono text-rose-600">{kg.toLocaleString()} kg</b>
+                      <b className="font-mono text-rose-600">{kg.toLocaleString()} {kgLabel}</b>
                     </div>
                   ))}
                 </div>
@@ -226,7 +232,7 @@ export default function ProductLossDrawer({
             {topIncomingReasons.length > 0 && (
               <div className="pt-2 border-t border-slate-200 dark:border-dark-750">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide block mb-1">
-                  {lang === 'ru' ? 'Причины отбраковки:' : 'Rad etish / brak sabablari:'}
+                  {lang === 'ru' ? 'Причины отбраковки:' : lang === 'en' ? 'Rejection reasons:' : 'Rad etish / brak sabablari:'}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {topIncomingReasons.slice(0, 4).map(([reason, kg]) => (
@@ -234,7 +240,7 @@ export default function ProductLossDrawer({
                       key={reason}
                       className="px-2 py-0.5 rounded-lg bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-[11px] text-slate-700 dark:text-slate-300"
                     >
-                      {reason}: <b className="text-rose-600 font-mono">{kg.toLocaleString()} kg</b>
+                      {reason}: <b className="text-rose-600 font-mono">{kg.toLocaleString()} {kgLabel}</b>
                     </span>
                   ))}
                 </div>
@@ -247,7 +253,7 @@ export default function ProductLossDrawer({
               }}
               className="text-[11px] font-bold text-blue-700 dark:text-blue-300 hover:underline"
             >
-              Qabul rad etish aktlarini ko‘rish →
+              {lang === 'ru' ? 'Смотреть акты отбраковки при приёмке →' : lang === 'en' ? 'View intake rejection acts →' : 'Qabul rad etish aktlarini ko‘rish →'}
             </button>
           </div>
 
@@ -260,21 +266,21 @@ export default function ProductLossDrawer({
                 </div>
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-                    Bosqich B (PROCESSING) — {lang === 'ru' ? 'Переработка и производство' : 'Saralash, yuvish, kesish va ishlab chiqarish'}
+                    {lang === 'ru' ? 'Этап B (PROCESSING) — Переработка и производство' : lang === 'en' ? 'Stage B (PROCESSING) — Sorting, washing & production' : 'Bosqich B (PROCESSING) — Saralash, yuvish, kesish va ishlab chiqarish'}
                   </h4>
                   <p className="text-[11px] text-slate-400">
                     {lang === 'ru'
                       ? 'Технологические отходы отдельно от фактического брака'
-                      : "Tabiiy texnologik chiqindi haqiqiy brakdan alohida hisoblanadi"}
+                      : lang === 'en' ? 'Technological waste kept separate from actual defects' : "Tabiiy texnologik chiqindi haqiqiy brakdan alohida hisoblanadi"}
                   </p>
                 </div>
               </div>
               <div className="text-right">
                 <span className="text-xs font-black text-amber-600 block">
-                  Tabiiy tex. chiqindi: {processing.techWasteKg == null ? '—' : `${processing.techWasteKg.toLocaleString()} kg`}
+                  {lang === 'ru' ? 'Естест. отходы:' : lang === 'en' ? 'Tech waste:' : 'Tabiiy tex. chiqindi:'} {processing.techWasteKg == null ? '—' : `${processing.techWasteKg.toLocaleString()} ${kgLabel}`}
                 </span>
                 <span className="text-xs font-black text-rose-600 block mt-0.5">
-                  Haqiqiy sex braki: {processing.defectKg.toLocaleString()} kg
+                  {lang === 'ru' ? 'Факт. брак цеха:' : lang === 'en' ? 'Workshop defect:' : 'Haqiqiy sex braki:'} {processing.defectKg.toLocaleString()} {kgLabel}
                 </span>
               </div>
             </div>
@@ -282,7 +288,7 @@ export default function ProductLossDrawer({
             {topProcessingReasons.length > 0 && (
               <div className="pt-2 border-t border-slate-200 dark:border-dark-750">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide block mb-1">
-                  {lang === 'ru' ? 'Причины в цехе:' : 'Qayd etilgan sabablar:'}
+                  {lang === 'ru' ? 'Причины в цехе:' : lang === 'en' ? 'Workshop reasons:' : 'Qayd etilgan sabablar:'}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {topProcessingReasons.map(([reason, kg]) => (
@@ -290,7 +296,7 @@ export default function ProductLossDrawer({
                       key={reason}
                       className="px-2 py-0.5 rounded-lg bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-[11px] text-slate-700 dark:text-slate-300"
                     >
-                      {reason}: <b className="text-amber-600 font-mono">{kg.toLocaleString()} kg</b>
+                      {reason}: <b className="text-amber-600 font-mono">{kg.toLocaleString()} {kgLabel}</b>
                     </span>
                   ))}
                 </div>
@@ -303,7 +309,7 @@ export default function ProductLossDrawer({
               }}
               className="text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:underline"
             >
-              Ishlov berish aktlarini ko‘rish →
+              {lang === 'ru' ? 'Смотреть акты переработки →' : lang === 'en' ? 'View processing acts →' : 'Ishlov berish aktlarini ko‘rish →'}
             </button>
           </div>
 
@@ -316,18 +322,18 @@ export default function ProductLossDrawer({
                 </div>
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-                    Bosqich C (STORAGE) — {lang === 'ru' ? 'Хранение на складе' : 'Omborda saqlash sifat nazorati'}
+                    {lang === 'ru' ? 'Этап C (STORAGE) — Хранение на складе' : lang === 'en' ? 'Stage C (STORAGE) — Warehouse storage quality control' : 'Bosqich C (STORAGE) — Omborda saqlash sifat nazorati'}
                   </h4>
                   <p className="text-[11px] text-slate-400">
                     {lang === 'ru'
                       ? 'Порча при хранении, нарушение температуры или истечение срока'
-                      : 'Saqlash muddati o‘tishi, harorat buzilishi yoki ombordagi buzilishlar'}
+                      : lang === 'en' ? 'Spoilage in storage, temperature breach or expiry' : 'Saqlash muddati o‘tishi, harorat buzilishi yoki ombordagi buzilishlar'}
                   </p>
                 </div>
               </div>
               <div className="text-right">
                 <span className="text-sm font-black text-indigo-600 dark:text-indigo-400 block">
-                  {storage.defectKg.toLocaleString()} kg
+                  {storage.defectKg.toLocaleString()} {kgLabel}
                 </span>
               </div>
             </div>
@@ -335,7 +341,7 @@ export default function ProductLossDrawer({
             {topStorageReasons.length > 0 ? (
               <div className="pt-2 border-t border-slate-200 dark:border-dark-750">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide block mb-1">
-                  {lang === 'ru' ? 'Факторы хранения:' : 'Saqlashdagi sabablar:'}
+                  {lang === 'ru' ? 'Факторы хранения:' : lang === 'en' ? 'Storage factors:' : 'Saqlashdagi sabablar:'}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {topStorageReasons.map(([reason, kg]) => (
@@ -343,14 +349,14 @@ export default function ProductLossDrawer({
                       key={reason}
                       className="px-2 py-0.5 rounded-lg bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-[11px] text-slate-700 dark:text-slate-300"
                     >
-                      {reason}: <b className="text-indigo-600 font-mono">{kg.toLocaleString()} kg</b>
+                      {reason}: <b className="text-indigo-600 font-mono">{kg.toLocaleString()} {kgLabel}</b>
                     </span>
                   ))}
                 </div>
               </div>
             ) : (
               <div className="text-[11px] text-slate-400 italic">
-                {lang === 'ru' ? 'Потерь на складе не зафиксировано' : 'Omborda buzilish qayd etilmagan'}
+                {lang === 'ru' ? 'Потерь на складе не зафиксировано' : lang === 'en' ? 'No storage losses recorded' : 'Omborda buzilish qayd etilmagan'}
               </div>
             )}
             <button
@@ -360,7 +366,7 @@ export default function ProductLossDrawer({
               }}
               className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline"
             >
-              Ombor aktlarini ko‘rish →
+              {lang === 'ru' ? 'Смотреть складские акты →' : lang === 'en' ? 'View warehouse acts →' : 'Ombor aktlarini ko‘rish →'}
             </button>
           </div>
 
@@ -373,22 +379,22 @@ export default function ProductLossDrawer({
                 </div>
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-                    Bosqich D (FINAL QC) — {lang === 'ru' ? 'Финальный контроль перед отгрузкой' : 'Mijozga jo‘natishdan oldingi yakuniy sifat nazorati'}
+                    {lang === 'ru' ? 'Этап D (FINAL QC) — Финальный контроль перед отгрузкой' : lang === 'en' ? 'Stage D (FINAL QC) — Pre-dispatch quality control' : 'Bosqich D (FINAL QC) — Mijozga jo‘natishdan oldingi yakuniy sifat nazorati'}
                   </h4>
                   <p className="text-[11px] text-slate-400">
                     {lang === 'ru'
                       ? 'Проверка готовой продукции перед отправкой клиенту'
-                      : 'Tayyor mahsulotni mijozga yuklashdan oldingi tekshiruv va ruxsat'}
+                      : lang === 'en' ? 'Finished goods check before shipping to the customer' : 'Tayyor mahsulotni mijozga yuklashdan oldingi tekshiruv va ruxsat'}
                   </p>
                 </div>
               </div>
               <div className="text-right text-xs">
                 <span className="font-black text-emerald-600 dark:text-emerald-400 block">
-                  Tasdiqlangan: {(finalQc?.approvedKg ?? product.outputKg)?.toLocaleString() ?? '—'} kg
+                  {lang === 'ru' ? 'Утверждено:' : lang === 'en' ? 'Approved:' : 'Tasdiqlangan:'} {(finalQc?.approvedKg ?? product.outputKg)?.toLocaleString() ?? '—'} {kgLabel}
                 </span>
                 {(finalQc?.rejectedKg || 0) > 0 && (
                   <span className="font-bold text-rose-600 block">
-                    Jo‘natishdan qaytarilgan: {finalQc?.rejectedKg.toLocaleString()} kg
+                    {lang === 'ru' ? 'Возврат:' : lang === 'en' ? 'Returned:' : 'Jo‘natishdan qaytarilgan:'} {finalQc?.rejectedKg.toLocaleString()} {kgLabel}
                   </span>
                 )}
               </div>
@@ -399,7 +405,7 @@ export default function ProductLossDrawer({
         {/* Drawer Footer Action */}
         <div className="p-4 border-t border-slate-200 dark:border-dark-750 bg-slate-50/80 dark:bg-dark-850/80 flex items-center justify-between gap-3">
           <span className="text-xs text-slate-500 dark:text-slate-400">
-            {lang === 'ru' ? 'Перейти к первичным актам и доказательствам:' : 'Birlamchi dalolatnomalar, javobgarlar va foto-dalillar:'}
+            {lang === 'ru' ? 'Перейти к первичным актам и доказательствам:' : lang === 'en' ? 'Inspect primary acts and evidence:' : 'Birlamchi dalolatnomalar, javobgarlar va foto-dalillar:'}
           </span>
           <button
             onClick={() => {
@@ -408,11 +414,13 @@ export default function ProductLossDrawer({
             }}
             className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-600/20"
           >
-            <span>{lang === 'ru' ? 'Журнал актов (Layer 3–4)' : 'Audit Jurnali (Layer 3–4)'}</span>
+            <span>{lang === 'ru' ? 'Журнал актов (Layer 3–4)' : lang === 'en' ? 'Audit Journal (Layer 3–4)' : 'Audit Jurnali (Layer 3–4)'}</span>
             <ArrowRight size={14} />
           </button>
         </div>
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(drawerContent, document.body) : drawerContent
 }

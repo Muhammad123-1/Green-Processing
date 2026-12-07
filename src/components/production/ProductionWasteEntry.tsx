@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { calculateProcessBalance } from '@/lib/defectAnalyticsService'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
 import { tashkentDate } from '@/lib/reportPeriod'
+import { localizeUnit } from '@/lib/units'
 
 interface ProductOption {
   id: number
@@ -24,6 +25,7 @@ interface Props {
 
 export default function ProductionWasteEntry({ products, lang, userName }: Props) {
   const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
+  const kgUnit = localizeUnit('kg', lang)
 
   const [incidentDate, setIncidentDate] = useState(() => tashkentDate())
   const [productName, setProductName] = useState('')
@@ -197,7 +199,7 @@ export default function ProductionWasteEntry({ products, lang, userName }: Props
           </div>
 
           <div>
-            <label className="block font-bold text-slate-500 mb-1">{t('Ishlab chiqarishga olingan (kg)', 'Взято сырья (кг)', 'Raw Input (kg)')}</label>
+            <label className="block font-bold text-slate-500 mb-1">{t(`Ishlab chiqarishga olingan (${kgUnit})`, `Взято сырья (${kgUnit})`, `Raw Input (${kgUnit})`)}</label>
             <input
               type="number"
               step="any"
@@ -210,7 +212,7 @@ export default function ProductionWasteEntry({ products, lang, userName }: Props
           </div>
 
           <div>
-            <label className="block font-bold text-slate-500 mb-1">{t('Tayyor mahsulot chiqqan (kg)', 'Готовая продукция (кг)', 'Finished Output (kg)')}</label>
+            <label className="block font-bold text-slate-500 mb-1">{t(`Tayyor mahsulot chiqqan (${kgUnit})`, `Готовая продукция (${kgUnit})`, `Finished Output (${kgUnit})`)}</label>
             <input
               type="number"
               step="any"
@@ -223,7 +225,7 @@ export default function ProductionWasteEntry({ products, lang, userName }: Props
           </div>
 
           <div>
-            <label className="block font-bold text-rose-600 mb-1">{t('Tasdiqlangan brak (kg)', 'Подтв. брак (кг)', 'Confirmed Defect (kg)')}</label>
+            <label className="block font-bold text-rose-600 mb-1">{t(`Tasdiqlangan brak (${kgUnit})`, `Подтв. брак (${kgUnit})`, `Confirmed Defect (${kgUnit})`)}</label>
             <input
               type="number"
               step="any"
@@ -236,7 +238,7 @@ export default function ProductionWasteEntry({ products, lang, userName }: Props
           </div>
 
           <div>
-            <label className="block font-bold text-amber-600 mb-1">{t('Texnologik chiqindi (kg)', 'Тех. отход (кг)', 'Tech Waste (kg)')}</label>
+            <label className="block font-bold text-amber-600 mb-1">{t(`Texnologik chiqindi (${kgUnit})`, `Тех. отход (${kgUnit})`, `Tech Waste (${kgUnit})`)}</label>
             <input
               type="number"
               step="any"
@@ -249,7 +251,7 @@ export default function ProductionWasteEntry({ products, lang, userName }: Props
           </div>
 
           <div>
-            <label className="block font-bold text-slate-500 mb-1">{t('Qayta foydalaniladigan (kg)', 'Переработка (кг)', 'Rework Qty (kg)')}</label>
+            <label className="block font-bold text-slate-500 mb-1">{t(`Qayta foydalaniladigan (${kgUnit})`, `Переработка (${kgUnit})`, `Rework Qty (${kgUnit})`)}</label>
             <input
               type="number"
               step="any"
@@ -296,7 +298,7 @@ export default function ProductionWasteEntry({ products, lang, userName }: Props
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-100 dark:border-dark-800 text-xs">
           <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800">
             <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Jami jarayon farqi', 'Общая разница', 'Process Diff')}</span>
-            <span className="text-base font-black font-mono text-slate-900 dark:text-white">{balance.totalProcessDifference} kg</span>
+            <span className="text-base font-black font-mono text-slate-900 dark:text-white">{balance.totalProcessDifference} {kgUnit}</span>
           </div>
           <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20">
             <span className="text-[10px] font-bold text-emerald-700 uppercase block">{t('Chiqish %', 'Выход %', 'Yield %')}</span>
@@ -314,7 +316,7 @@ export default function ProductionWasteEntry({ products, lang, userName }: Props
             <span className="text-[10px] font-bold text-indigo-700 uppercase block">{t('Tasdiqlanmagan farq', 'Необъясненная разн.', 'Unexplained Diff')}</span>
             <span className="text-base font-black font-mono text-indigo-700 flex items-center gap-1">
               {Math.abs(balance.unexplainedProcessDiff) > 0.01 ? <AlertTriangle size={13} className="text-amber-500" /> : <CheckCircle2 size={13} className="text-emerald-500" />}
-              {balance.unexplainedProcessDiff} kg
+              {balance.unexplainedProcessDiff} {kgUnit}
             </span>
           </div>
         </div>

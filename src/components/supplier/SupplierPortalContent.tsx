@@ -90,7 +90,8 @@ interface ChatMessage {
 }
 
 export default function SupplierPortalContent() {
-  const { lang, setLang, formatDual } = useLanguage()
+  const { lang, setLang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
 
   // Navigation tab: orders vs chat with supply
   const [portalTab, setPortalTab] = useState<'orders' | 'chat'>('orders')
@@ -629,7 +630,7 @@ export default function SupplierPortalContent() {
                 </div>
               </div>
               <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">
-                {metrics.totalDeliveredKg.toLocaleString()} <span className="text-sm font-semibold text-slate-500">kg</span>
+                {metrics.totalDeliveredKg.toLocaleString()} <span className="text-sm font-semibold text-slate-500">{kgUnit}</span>
               </div>
               <div className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-1 font-semibold">
                 {metrics.deliveredOrders} {formatDual("ta buyurtma topshirildi", "заказов принято", "orders completed")}
@@ -790,11 +791,11 @@ export default function SupplierPortalContent() {
                                 {order.quantity.toLocaleString()}
                               </span>
                               <span className="text-[11px] font-bold text-slate-500 ml-1">
-                                {order.unit || 'kg'}
+                                {formatUnit(order.unit || 'kg')}
                               </span>
                               {order.deliveredQuantity !== null && order.deliveredQuantity !== undefined && (
                                 <span className="block text-[10px] text-teal-600 dark:text-teal-400 font-semibold mt-0.5">
-                                  {formatDual("Amalda:", "Факт:", "Delivered:")} {order.deliveredQuantity} {order.unit}
+                                  {formatDual("Amalda:", "Факт:", "Delivered:")} {order.deliveredQuantity} {formatUnit(order.unit)}
                                 </span>
                               )}
                             </td>
@@ -901,7 +902,7 @@ export default function SupplierPortalContent() {
                           <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
                             {order.quantity.toLocaleString()}
                           </span>
-                          <span className="text-xs font-bold text-slate-500 ml-1">{order.unit || 'kg'}</span>
+                          <span className="text-xs font-bold text-slate-500 ml-1">{formatUnit(order.unit || 'kg')}</span>
                         </div>
                       </div>
 
@@ -1097,7 +1098,7 @@ export default function SupplierPortalContent() {
               <div className="flex justify-between border-b pb-2">
                 <span className="text-slate-500">{formatDual("Buyurtma hajmi:", "Количество:", "Quantity:")}</span>
                 <span className="font-black text-emerald-600 text-sm">
-                  {printOrder.quantity.toLocaleString()} {printOrder.unit || 'kg'}
+                  {printOrder.quantity.toLocaleString()} {formatUnit(printOrder.unit || 'kg')}
                 </span>
               </div>
               <div className="flex justify-between border-b pb-2">

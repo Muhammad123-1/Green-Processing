@@ -97,7 +97,7 @@ export default function LossStandardsModal({ isOpen, onClose, onSaved, lang }: P
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-enter">
+    <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-enter">
       <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-5 sm:p-6 w-full max-w-3xl shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-dark-800 pb-3 shrink-0">
@@ -107,11 +107,13 @@ export default function LossStandardsModal({ isOpen, onClose, onSaved, lang }: P
             </div>
             <div>
               <h3 className="text-base font-black text-slate-900 dark:text-white">
-                {lang === 'ru' ? 'Нормы естественной убыли и пороги брака' : "Me'yoriy yo'qotish va kritik og'ish chegaralari"}
+                {lang === 'ru' ? 'Нормы естественной убыли и пороги брака' : lang === 'en' ? 'Shrinkage standards & defect thresholds' : "Me'yoriy yo'qotish va kritik og'ish chegaralari"}
               </h3>
               <p className="text-xs text-slate-400">
                 {lang === 'ru'
                   ? 'Директор может индивидуально задавать процент нормы для каждого сырья'
+                  : lang === 'en'
+                  ? 'Director can individually configure threshold percentages per product'
                   : "Direktor har bir mahsulot bo‘yicha me'yor foizlarini belgilaydi"}
               </p>
             </div>
@@ -125,7 +127,7 @@ export default function LossStandardsModal({ isOpen, onClose, onSaved, lang }: P
         <div className="flex items-center gap-2 p-3 bg-slate-50 dark:bg-dark-800/60 rounded-2xl border border-slate-200 dark:border-dark-700 shrink-0">
           <input
             type="text"
-            placeholder="Yangi xomashyo nomi (masalan: Sabzi, Rediska)..."
+            placeholder={lang === 'ru' ? 'Название нового сырья (напр.: Морковь)...' : lang === 'en' ? 'New raw material name (e.g. Carrot)...' : 'Yangi xomashyo nomi (masalan: Sabzi, Rediska)...'}
             value={newProductName}
             onChange={(e) => setNewProductName(e.target.value)}
             className="flex-1 px-3 py-1.5 bg-white dark:bg-dark-900 border border-slate-300 dark:border-dark-600 rounded-xl text-xs font-semibold outline-none"
@@ -134,7 +136,7 @@ export default function LossStandardsModal({ isOpen, onClose, onSaved, lang }: P
             onClick={handleAddProduct}
             className="px-3.5 py-1.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl text-xs font-bold hover:opacity-90"
           >
-            + Ro'yxatga qo'shish
+            {lang === 'ru' ? '+ Добавить' : lang === 'en' ? '+ Add to list' : "+ Ro'yxatga qo'shish"}
           </button>
         </div>
 
@@ -143,21 +145,21 @@ export default function LossStandardsModal({ isOpen, onClose, onSaved, lang }: P
           {loading ? (
             <div className="p-10 flex flex-col items-center justify-center text-slate-400 gap-2">
               <Loader2 className="animate-spin text-amber-500" size={24} />
-              <span className="text-xs">Yuklanmoqda...</span>
+              <span className="text-xs">{lang === 'ru' ? 'Загрузка...' : lang === 'en' ? 'Loading...' : 'Yuklanmoqda...'}</span>
             </div>
           ) : standards.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-400">
-              Hali hech qanday me'yor kiritilmagan. Yuqoridagi formadan mahsulot qo'shing.
+              {lang === 'ru' ? 'Нормы пока не добавлены. Добавьте продукт выше.' : lang === 'en' ? 'No standards configured yet. Add a product above.' : "Hali hech qanday me'yor kiritilmagan. Yuqoridagi formadan mahsulot qo'shing."}
             </div>
           ) : (
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-slate-100 dark:bg-dark-800 text-[10px] uppercase font-bold text-slate-500 sticky top-0">
                 <tr>
-                  <th className="p-3 pl-4">Xomashyo</th>
-                  <th className="p-3 text-center">Qabul me'yori %</th>
-                  <th className="p-3 text-center">Ishlov me'yori %</th>
-                  <th className="p-3 text-center">Ombor me'yori %</th>
-                  <th className="p-3 text-center">Kritik og'ish (+%)</th>
+                  <th className="p-3 pl-4">{lang === 'ru' ? 'Сырье' : lang === 'en' ? 'Material' : 'Xomashyo'}</th>
+                  <th className="p-3 text-center">{lang === 'ru' ? 'Прием %' : lang === 'en' ? 'Receiving %' : "Qabul me'yori %"}</th>
+                  <th className="p-3 text-center">{lang === 'ru' ? 'Цех %' : lang === 'en' ? 'Workshop %' : "Ishlov me'yori %"}</th>
+                  <th className="p-3 text-center">{lang === 'ru' ? 'Склад %' : lang === 'en' ? 'Storage %' : "Ombor me'yori %"}</th>
+                  <th className="p-3 text-center">{lang === 'ru' ? 'Крит. порог (+%)' : lang === 'en' ? 'Critical (+%)' : "Kritik og'ish (+%)"}</th>
                   <th className="p-3 w-16 pr-4"></th>
                 </tr>
               </thead>
@@ -208,7 +210,7 @@ export default function LossStandardsModal({ isOpen, onClose, onSaved, lang }: P
                         onClick={() => handleSaveItem(idx)}
                         disabled={savingIndex === idx}
                         className="p-1.5 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 hover:bg-emerald-100 rounded-lg transition-colors font-bold text-xs"
-                        title="Saqlash"
+                        title={lang === 'ru' ? 'Сохранить' : lang === 'en' ? 'Save' : 'Saqlash'}
                       >
                         {savingIndex === idx ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                       </button>
@@ -223,13 +225,17 @@ export default function LossStandardsModal({ isOpen, onClose, onSaved, lang }: P
         {/* Footer */}
         <div className="pt-2 flex items-center justify-between border-t border-slate-100 dark:border-dark-800 shrink-0">
           <span className="text-[11px] text-slate-400">
-            * O'zgartirilgan me'yorlar avtomatik tarzda direktor hisobotlarida hisoblanadi.
+            {lang === 'ru'
+              ? '* Изменённые нормы автоматически учитываются в отчётах директора.'
+              : lang === 'en'
+              ? '* Updated norms are automatically applied across director analytics.'
+              : "* O'zgartirilgan me'yorlar avtomatik tarzda direktor hisobotlarida hisoblanadi."}
           </span>
           <button
             onClick={onClose}
             className="px-5 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl text-xs font-bold"
           >
-            Yopish
+            {lang === 'ru' ? 'Закрыть' : lang === 'en' ? 'Close' : 'Yopish'}
           </button>
         </div>
       </div>

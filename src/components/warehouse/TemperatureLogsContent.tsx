@@ -61,7 +61,8 @@ export default function TemperatureLogsContent({
   userRole = 'QUALITY_CONTROL',
   userName = 'Sifat Nazoratchisi'
 }: TemperatureLogsContentProps) {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
 
   const role = (userRole || '').toUpperCase()
   const isQC = role === 'QUALITY_CONTROL' || role === 'INSPECTOR'
@@ -703,10 +704,10 @@ export default function TemperatureLogsContent({
                   {lang === 'ru' ? 'Поставщик' : "Ta'minotchi"}
                 </th>
                 <th className="py-3.5 px-3 text-right border-r border-slate-200 dark:border-dark-750 w-28">
-                  {lang === 'ru' ? 'Накладная (кг)' : 'Nakladnoy (kg)'}
+                  {formatDual(`Nakladnoy (${kgUnit})`, `Накладная (${kgUnit})`, `Invoice (${kgUnit})`)}
                 </th>
                 <th className="py-3.5 px-3 text-right border-r border-slate-200 dark:border-dark-750 w-32">
-                  {lang === 'ru' ? 'Факт (кг / ящ)' : 'Fakt (kg / yashik)'}
+                  {formatDual(`Fakt (${kgUnit} / yashik)`, `Факт (${kgUnit} / ящ)`, `Actual (${kgUnit} / box)`)}
                 </th>
                 <th className="py-3.5 px-3 text-center border-r border-slate-200 dark:border-dark-750 w-28">
                   {lang === 'ru' ? 'ТТН / Сертификат' : 'TTN / Sertifikat'}
@@ -825,12 +826,12 @@ export default function TemperatureLogsContent({
 
                       {/* 5: Invoice Quantity (kg) */}
                       <td className="py-3 px-3 text-right font-mono border-r border-slate-200 dark:border-slate-800/70 text-slate-700 dark:text-slate-300">
-                        {item.invoiceQuantity ? `${item.invoiceQuantity} kg` : `${item.quantity} kg`}
+                        {item.invoiceQuantity ? `${item.invoiceQuantity} ${kgUnit}` : `${item.quantity} ${kgUnit}`}
                       </td>
 
                       {/* 6: Actual Quantity & Boxes */}
                       <td className="py-3 px-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-r border-slate-200 dark:border-slate-800/70 whitespace-nowrap">
-                        <div>{item.quantity} kg</div>
+                        <div>{item.quantity} {kgUnit}</div>
                         {item.boxCount ? (
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
                             ({item.boxCount} yashik)
@@ -1065,7 +1066,7 @@ export default function TemperatureLogsContent({
                 </div>
                 <div>
                   <span className="text-slate-500 dark:text-slate-400 block mb-0.5">Faktik miqdor:</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{selectedArrival.quantity} kg</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{selectedArrival.quantity} {kgUnit}</span>
                   {selectedArrival.boxCount ? <span className="text-slate-500 dark:text-slate-400 ml-1">({selectedArrival.boxCount} yashik)</span> : null}
                 </div>
                 <div>
@@ -1380,7 +1381,7 @@ export default function TemperatureLogsContent({
 
                   {/* Invoice Quantity */}
                   <div>
-                    <label className="text-xs text-slate-600 dark:text-slate-400 mb-1 block">Кол-во по накладной (Nakladnoy, kg)</label>
+                    <label className="text-xs text-slate-600 dark:text-slate-400 mb-1 block">{formatDual(`Nakladnoy bo'yicha (${kgUnit})`, `Кол-во по накладной (${kgUnit})`, `Invoice qty (${kgUnit})`)}</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1398,7 +1399,7 @@ export default function TemperatureLogsContent({
 
                   {/* Actual Quantity */}
                   <div>
-                    <label className="text-xs text-slate-600 dark:text-slate-400 mb-1 block">Фактическое кол-во (Faktik, kg) *</label>
+                    <label className="text-xs text-slate-600 dark:text-slate-400 mb-1 block">{formatDual(`Faktik miqdor (${kgUnit}) *`, `Фактическое кол-во (${kgUnit}) *`, `Actual qty (${kgUnit}) *`)}</label>
                     <input
                       type="number"
                       step="0.01"

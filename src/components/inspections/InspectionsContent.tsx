@@ -93,7 +93,8 @@ const statusBadge = (status: string, formatDual?: any) => {
 }
 
 export default function InspectionsContent() {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
   const [activeTab, setActiveTab] = useState<'journals' | 'inspections' | 'defects' | 'sqs'>('inspections')
 
   // Inspections state
@@ -515,7 +516,7 @@ export default function InspectionsContent() {
                         <td className="p-4 max-w-[180px] truncate font-bold text-slate-900 dark:text-white" title={item.product?.name}>{item.product?.name || '—'}</td>
                         <td className="p-4 font-mono text-slate-600 dark:text-slate-300">{item.batchNumber || '—'}</td>
                         <td className="p-4 text-slate-800 dark:text-slate-200 font-mono font-bold whitespace-nowrap">
-                          {item.quantity > 0 ? `${item.quantity.toLocaleString()} ${item.quantityUnit || 'kg'}` : '—'}
+                          {item.quantity > 0 ? `${item.quantity.toLocaleString()} ${formatUnit(item.quantityUnit || 'kg')}` : '—'}
                         </td>
                         <td className="p-4">{statusBadge(item.status, formatDual)}</td>
                         <td className="p-4">
@@ -589,7 +590,7 @@ export default function InspectionsContent() {
                 <div>
                   <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Jami Brak / Isrof</p>
                   <h3 className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1 font-mono">
-                    {defectKpis.totalDefectKg?.toFixed(1) || 0} kg
+                    {defectKpis.totalDefectKg?.toFixed(1) || 0} {kgUnit}
                   </h3>
                 </div>
                 <div className="w-12 h-12 rounded-xl bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center text-rose-600 dark:text-rose-400">
@@ -725,7 +726,7 @@ export default function InspectionsContent() {
                           <div className="text-xs text-slate-600 dark:text-slate-400">{d.reason}</div>
                         </td>
                         <td className="p-4 text-center font-mono font-bold text-rose-600 dark:text-rose-400">
-                          {d.quantity} {d.unit}
+                          {d.quantity} {formatUnit(d.unit)}
                         </td>
                         <td className="p-4 text-xs font-medium text-slate-700 dark:text-slate-300">
                           {d.actionTaken === 'RETURN_TO_SUPPLIER' ? 'Ta\'minotchiga qaytarildi' : d.actionTaken === 'SCRAP_DISPOSAL' ? 'Utilizatsiya / Chiqitga chiqarildi' : 'Qayta saralandi'}
@@ -842,8 +843,8 @@ export default function InspectionsContent() {
                     <tr className="border-b border-slate-200 dark:border-dark-750 bg-slate-50 dark:bg-dark-800/40 text-slate-600 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
                       <th className="p-4">Yetkazib Beruvchi</th>
                       <th className="p-4">Mahsulotlar</th>
-                      <th className="p-4 text-center">Jami Kelgan (kg)</th>
-                      <th className="p-4 text-center">Qabul Qilingan (kg)</th>
+                      <th className="p-4 text-center">{formatDual(`Jami Kelgan (${kgUnit})`, `Пришло (${kgUnit})`, `Delivered (${kgUnit})`)}</th>
+                      <th className="p-4 text-center">{formatDual(`Qabul Qilingan (${kgUnit})`, `Принято (${kgUnit})`, `Accepted (${kgUnit})`)}</th>
                       <th className="p-4 text-center">O'rtacha Baho</th>
                       <th className="p-4 text-center">Sifat Indeksi (SQS)</th>
                       <th className="p-4">Ishonchlilik Darajasi</th>
@@ -859,8 +860,8 @@ export default function InspectionsContent() {
                         <td className="p-4 text-slate-600 dark:text-slate-300 text-xs max-w-xs truncate" title={s.products}>
                           {s.products || '—'}
                         </td>
-                        <td className="p-4 text-center font-mono font-bold text-slate-900 dark:text-white">{s.totalDeliveredKg.toLocaleString()} kg</td>
-                        <td className="p-4 text-center font-mono font-bold text-emerald-600 dark:text-emerald-400">{s.totalAcceptedKg.toLocaleString()} kg</td>
+                        <td className="p-4 text-center font-mono font-bold text-slate-900 dark:text-white">{s.totalDeliveredKg.toLocaleString()} {kgUnit}</td>
+                        <td className="p-4 text-center font-mono font-bold text-emerald-600 dark:text-emerald-400">{s.totalAcceptedKg.toLocaleString()} {kgUnit}</td>
                         <td className="p-4 text-center">
                           {s.avgRating ? (
                             <div className="inline-flex items-center gap-1 font-mono font-black text-amber-600 dark:text-amber-400">
@@ -1001,7 +1002,7 @@ export default function InspectionsContent() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
-                    Brak Miqdori (kg) <span className="text-rose-500">*</span>
+                    {formatDual(`Brak Miqdori (${kgUnit})`, `Кол-во брака (${kgUnit})`, `Defect Qty (${kgUnit})`)} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="number"

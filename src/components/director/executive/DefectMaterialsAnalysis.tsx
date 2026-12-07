@@ -31,6 +31,8 @@ import {
 import { matchesMultilingualSearch } from '@/lib/productI18n'
 import { ScrollSentinel, useVisibleCount } from '@/components/common/InfiniteScroll'
 import { toUzLatin } from '@/lib/cyrillicToUz'
+import { localizeUnit } from '@/lib/units'
+import { localizeDefectReason } from '@/lib/directorLocalization'
 
 export interface DefectItem {
   id: string
@@ -133,8 +135,9 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
     for (const p of filteredProducts) {
       for (const b of p.batches) {
         if (b.defectRatePercent !== null && b.batchTotalQty && b.batchTotalQty > 0) {
+          const bTag = b.hasBatchNumber && b.batchNumber ? `#${b.batchNumber}` : (b.actNumbers[0] || b.receiptDate || '—')
           list.push({
-            label: `${lang === 'ru' ? p.nameRu : p.nameUz} · #${b.batchNumber || '—'}`,
+            label: `${lang === 'ru' ? p.nameRu : lang === 'en' ? p.nameEn : p.nameUz} · ${bTag}`,
             rate: b.defectRatePercent,
             qty: b.totalDefectQty,
             base: b.batchTotalQty,
@@ -148,10 +151,12 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
     return list.sort((a, b) => b.rate - a.rate).slice(0, 8)
   }, [filteredProducts, lang])
 
+  // the service's placeholder for a missing reason is Uzbek: show it in the chosen language
+  const reasonText = (r: string | null | undefined) => localizeDefectReason(r, lang)
   const getProductLabel = (p: DefectLevel1Product) => (lang === 'ru' ? p.nameRu : lang === 'en' ? p.nameEn : p.nameUz)
 
   const fmtPct = (v: number | null | undefined) => (v == null ? '—' : `${v.toFixed(2)}%`)
-  const fmtQty = (v: number | null | undefined, unit = 'kg') => (v == null ? '—' : `${v.toLocaleString('uz-UZ', { maximumFractionDigits: 2 })} ${unit}`)
+  const fmtQty = (v: number | null | undefined, unit = 'kg') => (v == null ? '—' : `${v.toLocaleString('uz-UZ', { maximumFractionDigits: 2 })} ${localizeUnit(unit, lang)}`)
 
   return (
     <div className="space-y-4">
@@ -206,7 +211,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                 {kpis?.kg?.storageDefectRate != null ? fmtPct(kpis.kg.storageDefectRate) : fmtQty(kpis?.kg?.storageDefectQty)}
               </div>
               <span className="text-[11px] text-slate-500 font-mono block mt-0.5">
-                {kpis?.totalActsCount || 0} ta akt · {fmtQty(kpis?.dona?.totalDefectQty, 'dona')}
+                {kpis?.totalActsCount || 0} {t('ta akt', 'актов', 'acts')} · {fmtQty(kpis?.dona?.totalDefectQty, 'dona')}
               </span>
             </div>
           </div>
@@ -251,7 +256,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                       >
                         <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{b.label}</span>
                         <span className="font-mono text-rose-600 font-black shrink-0 ml-2">
-                          {b.rate}% ({b.qty} / {b.base} {b.unit})
+                          {b.rate}% ({b.qty} / {b.base} {localizeUnit(b.unit, lang)})
                         </span>
                       </button>
                     ))}
@@ -314,7 +319,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                         onClick={() => setUnitFilter(u)}
                         className={`px-2.5 py-1 rounded-lg ${unitFilter === u ? 'bg-white dark:bg-dark-900 text-indigo-600 shadow-2xs' : 'text-slate-500'}`}
                       >
-                        {u === 'ALL' ? t('Barchasi', 'Все', 'All') : u}
+                        {u === 'ALL' ? t('Barchasi', 'Все', 'All') : localizeUnit(u, lang)}
                       </button>
                     ))}
                   </div>
@@ -385,7 +390,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                           <span className="font-bold text-amber-600 block">{fmtPct(p.techWasteRate)}</span>
                           <span className="text-[10px] text-slate-400">{fmtQty(p.techWasteQty, p.unit)}</span>
                         </td>
-                        <td className="p-3 text-center font-bold">{p.actsCount} ta</td>
+                        <td className="p-3 text-center font-bold">{p.actsCount} {t('ta', 'акт.', 'acts')}</td>
                         <td className="p-3 text-right text-indigo-600 font-bold">
                           {t('Partiyalar', 'Партии', 'Batches')} →
                         </td>
@@ -432,11 +437,15 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                       className="hover:bg-rose-50/40 dark:hover:bg-dark-800/50 cursor-pointer"
                     >
                       <td className="p-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                        {b.hasBatchNumber ? `#${b.batchNumber}` : t('Partiya ko‘rsatilmagan', 'Партия не указана', 'Batch not specified')}
+                        {b.hasBatchNumber ? `#${b.batchNumber}` : <span className="font-sans font-medium text-slate-400">{t('Partiyasiz', 'Без партии', 'No batch')}</span>}
                       </td>
                       <td className="p-3 text-slate-600 dark:text-slate-300">
-                        <div>{b.receiptDate || '—'}</div>
-                        <div className="text-[10px] font-mono text-slate-400">{b.actNumbers.join(', ') || '—'}</div>
+                        <div>{b.receiptDate ? String(b.receiptDate).slice(0, 10).split('-').reverse().join('.') : '—'}</div>
+                        <div className="text-[10px] font-mono text-slate-400">
+                          {b.actNumbers.length > 0
+                            ? `${b.actNumbers.slice(0, 3).join(', ')}${b.actNumbers.length > 3 ? ` (+${b.actNumbers.length - 3})` : ''}`
+                            : '—'}
+                        </div>
                       </td>
                       <td className="p-3">{(lang === 'uz' ? toUzLatin(b.supplierName) : b.supplierName) || '—'}</td>
                       <td className="p-3 text-right font-mono">{fmtQty(b.batchTotalQty, b.unit)}</td>
@@ -444,7 +453,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                       <td className="p-3 text-right font-mono text-amber-600">{fmtQty(b.techWasteQty, b.unit)}</td>
                       <td className="p-3 text-right font-mono font-black text-rose-600">{fmtPct(b.defectRatePercent)}</td>
                       <td className="p-3">
-                        <div className="truncate max-w-xs">{b.reasons.join('; ') || t('Sabab ko‘rsatilmagan', 'Причина не указана', 'Not specified')}</div>
+                        <div className="truncate max-w-xs">{b.reasons.length ? b.reasons.map(reasonText).join('; ') : reasonText(null)}</div>
                         <div className="text-[10px] text-slate-400">{(lang === 'uz' ? toUzLatin(b.responsiblePersons.join(', ')) : b.responsiblePersons.join(', ')) || '—'}</div>
                       </td>
                     </tr>
@@ -490,7 +499,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                       <td className="p-3 text-right font-mono">{fmtQty(a.baseQty, a.unit)}</td>
                       <td className="p-3 text-right font-mono font-bold text-rose-600">{fmtQty(a.defectQty, a.unit)}</td>
                       <td className="p-3 text-right font-mono">{fmtPct(a.defectPercent)}</td>
-                      <td className="p-3">{a.reason}</td>
+                      <td className="p-3">{reasonText(a.reason)}</td>
                       <td className="p-3">{(lang === 'uz' ? toUzLatin(a.responsible) : a.responsible) || '—'}</td>
                       <td className="p-3 font-mono text-[10px] text-slate-400">{a.sourceRef}</td>
                     </tr>
@@ -514,7 +523,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                   <p><b>{t('Mahsulot:', 'Продукт:', 'Product:')}</b> {selectedAct.productName}</p>
                   <p><b>{t('Partiya:', 'Партия:', 'Batch:')}</b> {selectedAct.batchNumber || '—'}</p>
                   <p><b>{t('Miqdor:', 'Кол-во:', 'Quantity:')}</b> {fmtQty(selectedAct.defectQty, selectedAct.unit)} ({fmtPct(selectedAct.defectPercent)})</p>
-                  <p><b>{t('Sabab:', 'Причина:', 'Reason:')}</b> {selectedAct.reason}</p>
+                  <p><b>{t('Sabab:', 'Причина:', 'Reason:')}</b> {reasonText(selectedAct.reason)}</p>
                   <p><b>{t('Izoh:', 'Примечание:', 'Notes:')}</b> {selectedAct.notes || '—'}</p>
                   <p><b>{t('Mas’ul:', 'Ответственный:', 'Responsible:')}</b> {(lang === 'uz' ? toUzLatin(selectedAct.responsible) : selectedAct.responsible) || '—'}</p>
                   <p><b>{t('Holat:', 'Статус:', 'Status:')}</b> {selectedAct.approvalStatus}</p>

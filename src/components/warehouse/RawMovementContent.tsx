@@ -33,7 +33,8 @@ export default function RawMovementContent({
   userRole?: string
   userName?: string
 }) {
-  const { lang, formatDual } = useLanguage()
+  const { lang, formatDual, formatUnit } = useLanguage()
+  const kgUnit = formatUnit('kg')
 
   const [logs, setLogs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -368,10 +369,10 @@ export default function RawMovementContent({
                     <th rowSpan={2} className="p-3.5 border-r border-dark-750 min-w-[140px]">{formatDual("Хомашё Номи", "Наименование", "Nomenclature")}</th>
                     <th rowSpan={2} className="p-3.5 border-r border-dark-750 min-w-[140px]">{formatDual("Етказиб Берувчи", "Поставщик", "Supplier")}</th>
                     <th rowSpan={2} className="p-3.5 text-center border-r border-dark-750 min-w-[75px]">{formatDual("Партия №", "№ Партии", "Batch №")}</th>
-                    <th rowSpan={2} className="p-3.5 text-right border-r border-dark-750 min-w-[100px] text-emerald-400">{formatDual("Оғирлиги, кг", "Вес, кг", "Weight, kg")}</th>
+                    <th rowSpan={2} className="p-3.5 text-right border-r border-dark-750 min-w-[100px] text-emerald-400">{formatDual(`Оғирлиги, ${kgUnit}`, `Вес, ${kgUnit}`, `Weight, ${kgUnit}`)}</th>
                     <th colSpan={2} className="p-2 text-center border-r border-dark-750 bg-emerald-950/40 text-emerald-300">{formatDual("Сақланиш Ҳарорати, °C", "Температура сырья, °C", "Storage Temp, °C")}</th>
-                    <th rowSpan={2} className="p-3.5 text-right border-r border-dark-750 min-w-[130px] text-amber-300">{formatDual("Цехга Берилган, кг", "Отпущено в цех, кг", "Issued to Shop")}</th>
-                    <th rowSpan={2} className="p-3.5 text-right border-r border-dark-750 min-w-[100px] text-cyan-300">{formatDual("Цехдан Қайтган, кг", "Возврат из цеха, кг", "Returned, kg")}</th>
+                    <th rowSpan={2} className="p-3.5 text-right border-r border-dark-750 min-w-[130px] text-amber-300">{formatDual(`Цехга Берилган, ${kgUnit}`, `Отпущено в цех, ${kgUnit}`, "Issued to Shop")}</th>
+                    <th rowSpan={2} className="p-3.5 text-right border-r border-dark-750 min-w-[100px] text-cyan-300">{formatDual(`Цехдан Қайтган, ${kgUnit}`, `Возврат из цеха, ${kgUnit}`, `Returned, ${kgUnit}`)}</th>
                     <th rowSpan={2} className="p-3.5 text-right border-r border-dark-750 min-w-[125px] text-white bg-dark-850/60 font-black">{formatDual("Кун Охирида Қолдиқ", "Остаток к концу дня", "Day-End Stock")}</th>
                     <th rowSpan={2} className="p-3.5 border-r border-dark-750 min-w-[130px]">{formatDual("Жавобгар ФИШ", "Ответственный", "Responsible")}</th>
                     <th rowSpan={2} className="p-3.5 text-center w-16">{formatDual("Амал", "Действие", "Action")}</th>
@@ -414,14 +415,14 @@ export default function RawMovementContent({
                         {log.storageTemp1700 !== null ? `${log.storageTemp1700}°C` : '-'}
                       </td>
                       <td className="p-3 text-right font-mono font-semibold text-amber-300 border-r border-dark-750/50">
-                        {log.issuedToProduction || (log.issuedKg ? `${Number(log.issuedKg).toLocaleString()} kg` : '-')}
+                        {log.issuedToProduction || (log.issuedKg ? `${Number(log.issuedKg).toLocaleString()} ${kgUnit}` : '-')}
                       </td>
                       <td className="p-3 text-right font-mono font-semibold text-cyan-300 border-r border-dark-750/50">
-                        {log.returnedFromProductionKg ? `${Number(log.returnedFromProductionKg).toLocaleString()} kg` : '-'}
+                        {log.returnedFromProductionKg ? `${Number(log.returnedFromProductionKg).toLocaleString()} ${kgUnit}` : '-'}
                       </td>
                       <td className="p-3 text-right font-mono font-black text-white bg-dark-850/40 border-r border-dark-750/50">
                         <span className="px-2 py-0.5 rounded bg-dark-800 border border-dark-700 text-white">
-                          {log.endOfDayBalanceKg !== null ? `${Number(log.endOfDayBalanceKg).toLocaleString()} kg` : '-'}
+                          {log.endOfDayBalanceKg !== null ? `${Number(log.endOfDayBalanceKg).toLocaleString()} ${kgUnit}` : '-'}
                         </span>
                       </td>
                       <td className="p-3 text-slate-300 border-r border-dark-750/50">
@@ -501,7 +502,7 @@ export default function RawMovementContent({
                     <div>
                       <span className="text-slate-400 text-[10px] block font-sans">{formatDual("Kirim og'irligi:", "Вес прихода:", "Intake weight:")}</span>
                       <span className="font-black text-emerald-400 text-sm">
-                        {Number(log.receivedWeightKg).toLocaleString()} kg
+                        {Number(log.receivedWeightKg).toLocaleString()} {kgUnit}
                       </span>
                     </div>
                     <div>
@@ -515,11 +516,11 @@ export default function RawMovementContent({
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300">
                       <span className="text-[10px] block text-amber-400/80">{formatDual("Sexga berildi:", "Отпущено в цех:", "Issued to shop:")}</span>
-                      <span className="font-mono font-bold">{log.issuedToProduction || (log.issuedKg ? `${log.issuedKg} kg` : '-')}</span>
+                      <span className="font-mono font-bold">{log.issuedToProduction || (log.issuedKg ? `${log.issuedKg} ${kgUnit}` : '-')}</span>
                     </div>
                     <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-300">
                       <span className="text-[10px] block text-cyan-400/80">{formatDual("Sexdan qaytdi:", "Возврат из цеха:", "Returned:")}</span>
-                      <span className="font-mono font-bold">{log.returnedFromProductionKg ? `${log.returnedFromProductionKg} kg` : '-'}</span>
+                      <span className="font-mono font-bold">{log.returnedFromProductionKg ? `${log.returnedFromProductionKg} ${kgUnit}` : '-'}</span>
                     </div>
                   </div>
 
@@ -527,7 +528,7 @@ export default function RawMovementContent({
                     <div>
                       <span className="text-[10px] text-slate-400 block">{formatDual("Kun oxiridagi qoldiq:", "Остаток на конец дня:", "End balance:")}</span>
                       <span className="font-mono font-black text-white text-sm">
-                        {log.endOfDayBalanceKg !== null ? `${Number(log.endOfDayBalanceKg).toLocaleString()} kg` : '-'}
+                        {log.endOfDayBalanceKg !== null ? `${Number(log.endOfDayBalanceKg).toLocaleString()} ${kgUnit}` : '-'}
                       </span>
                     </div>
                     <div className="text-right">
@@ -703,7 +704,7 @@ export default function RawMovementContent({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                    {formatDual("Kirim Og'irligi (kg)", "Вес прихода (кг)", "Intake Weight (kg)")} <span className="text-red-400">*</span>
+                    {formatDual(`Kirim Og'irligi (${kgUnit})`, `Вес прихода (${kgUnit})`, `Intake Weight (${kgUnit})`)} <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="number"
@@ -746,7 +747,7 @@ export default function RawMovementContent({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                    {formatDual("Sexga Berilgan (kg)", "Отпущено в цех (кг)", "Issued to Shop (kg)")}
+                    {formatDual(`Sexga Berilgan (${kgUnit})`, `Отпущено в цех (${kgUnit})`, `Issued to Shop (${kgUnit})`)}
                   </label>
                   <input
                     type="text"
@@ -766,7 +767,7 @@ export default function RawMovementContent({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                    {formatDual("Sexdan Qaytgan (kg)", "Возврат из цеха (кг)", "Returned (kg)")}
+                    {formatDual(`Sexdan Qaytgan (${kgUnit})`, `Возврат из цеха (${kgUnit})`, `Returned (${kgUnit})`)}
                   </label>
                   <input
                     type="number"
@@ -780,7 +781,7 @@ export default function RawMovementContent({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                    {formatDual("Kun Qoldig'i (kg)", "Остаток на конец дня", "Day-End Stock")}
+                    {formatDual(`Kun Qoldig'i (${kgUnit})`, `Остаток на конец дня`, `Day-End Stock`)}
                   </label>
                   <input
                     type="number"

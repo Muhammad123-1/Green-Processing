@@ -12,6 +12,8 @@ import { AlertTriangle, CheckCircle2, ClipboardList, FileText, Loader2, Printer,
 import { toast } from 'sonner'
 import { toUzLatin } from '@/lib/cyrillicToUz'
 import { getLocalizedName } from '@/lib/productTaxonomy'
+import { localizeUnit } from '@/lib/units'
+import { useLanguage } from '@/components/providers/LanguageProvider'
 import { ScrollSentinel, useVisibleCount } from '@/components/common/InfiniteScroll'
 
 type Tab = 'tasks' | 'discrepancies' | 'receipts'
@@ -26,7 +28,7 @@ interface Data {
 }
 
 const money = (n: number | null | undefined) => (n == null ? '—' : `${Math.round(n).toLocaleString('uz-UZ')} so‘m`)
-const qty = (n: number | null | undefined, unit = 'kg') => (n == null ? '—' : `${(Math.round(n * 1000) / 1000).toLocaleString('uz-UZ')} ${unit}`)
+const qty = (n: number | null | undefined, unit = 'kg', lang = 'uz') => (n == null ? '—' : `${(Math.round(n * 1000) / 1000).toLocaleString('uz-UZ')} ${localizeUnit(unit, lang)}`)
 const dmy = (v: unknown) => String(v || '').slice(0, 10).split('-').reverse().join('.')
 const product = (n: string) => getLocalizedName(n, 'uz')
 const latin = (n: string | null | undefined) => (n ? toUzLatin(n) : '—')
@@ -66,6 +68,7 @@ function Field({ label, children, hint }: { label: string; children: React.React
 
 /** Step 4: Zavsklad weighs the delivery. */
 function ReceiveModal({ task, onClose, onDone }: { task: any; onClose: () => void; onDone: () => void }) {
+  const { lang } = useLanguage()
   const [f, setF] = useState({ actualQty: '', invoiceQty: '', rejectedQty: '', batch: '', note: '' })
   const [saving, setSaving] = useState(false)
   const submit = async () => {
@@ -90,11 +93,11 @@ function ReceiveModal({ task, onClose, onDone }: { task: any; onClose: () => voi
           Ta'minotchi: <b>{latin(task.supplierName)}</b>
         </div>
         <div>
-          Buyurtma: <b>{qty(task.quantity, task.unit)}</b> · kutilgan sana {dmy(task.expectedDate)} {task.timeRange || ''}
+          Buyurtma: <b>{qty(task.quantity, task.unit, lang)}</b> · kutilgan sana {dmy(task.expectedDate)} {task.timeRange || ''}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={`Haqiqiy miqdor (${task.unit}) *`}>
+        <Field label={`Haqiqiy miqdor (${localizeUnit(task.unit, lang)}) *`}>
           <input autoFocus className={input} inputMode="decimal" value={f.actualQty} onChange={(e) => setF({ ...f, actualQty: e.target.value })} />
         </Field>
         <Field label="Ta'minotchi nakladnoyida" hint="qog'oz nakladnoydagi miqdor">
@@ -127,6 +130,7 @@ function ReceiveModal({ task, onClose, onDone }: { task: any; onClose: () => voi
 
 /** Step 5: Supply / director settles a difference. */
 function ResolveModal({ r, onClose, onDone }: { r: any; onClose: () => void; onDone: () => void }) {
+  const { lang } = useLanguage()
   const [f, setF] = useState({
     acceptedQty: String(Math.max(0, Math.round((r.actualQty - (r.rejectedQty || 0)) * 1000) / 1000)),
     unitPrice: r.unitPrice != null ? String(r.unitPrice) : '',
@@ -159,10 +163,10 @@ function ResolveModal({ r, onClose, onDone }: { r: any; onClose: () => void; onD
         {r.warehouseNote ? ` — «${r.warehouseNote}»` : ''}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={`Omborga kirim (${r.unit})`} hint={`haqiqatda kelgan: ${qty(r.actualQty, r.unit)}`}>
+        <Field label={`Omborga kirim (${localizeUnit(r.unit, lang)})`} hint={`haqiqatda kelgan: ${qty(r.actualQty, r.unit, lang)}`}>
           <input className={input} inputMode="decimal" value={f.acceptedQty} onChange={(e) => setF({ ...f, acceptedQty: e.target.value })} />
         </Field>
-        <Field label={`Xarid narxi (so‘m / ${r.unit})`}>
+        <Field label={`Xarid narxi (so‘m / ${localizeUnit(r.unit, lang)})`}>
           <input className={input} inputMode="decimal" value={f.unitPrice} onChange={(e) => setF({ ...f, unitPrice: e.target.value })} />
         </Field>
       </div>
@@ -183,6 +187,7 @@ function ResolveModal({ r, onClose, onDone }: { r: any; onClose: () => void; onD
 
 /** Printable electronic nakladnoy (A4). */
 function NakladnoyView({ r, amounts, onClose }: { r: any; amounts: boolean; onClose: () => void }) {
+  const { lang } = useLanguage()
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
   if (!mounted) return null
@@ -224,11 +229,11 @@ function NakladnoyView({ r, amounts, onClose }: { r: any; amounts: boolean; onCl
               <td className="border border-black px-2 py-1.5 text-center">1</td>
               <td className="border border-black px-2 py-1.5">{product(r.productName)}</td>
               <td className="border border-black px-2 py-1.5 text-center">{r.batch || '—'}</td>
-              <td className="border border-black px-2 py-1.5 text-right">{qty(r.orderedQty, r.unit)}</td>
-              <td className="border border-black px-2 py-1.5 text-right">{qty(r.invoiceQty, r.unit)}</td>
-              <td className="border border-black px-2 py-1.5 text-right">{qty(r.actualQty, r.unit)}</td>
-              <td className="border border-black px-2 py-1.5 text-right">{qty(r.rejectedQty, r.unit)}</td>
-              <td className="border border-black px-2 py-1.5 text-right font-bold">{qty(r.acceptedQty, r.unit)}</td>
+              <td className="border border-black px-2 py-1.5 text-right">{qty(r.orderedQty, r.unit, lang)}</td>
+              <td className="border border-black px-2 py-1.5 text-right">{qty(r.invoiceQty, r.unit, lang)}</td>
+              <td className="border border-black px-2 py-1.5 text-right">{qty(r.actualQty, r.unit, lang)}</td>
+              <td className="border border-black px-2 py-1.5 text-right">{qty(r.rejectedQty, r.unit, lang)}</td>
+              <td className="border border-black px-2 py-1.5 text-right font-bold">{qty(r.acceptedQty, r.unit, lang)}</td>
               {amounts && <td className="border border-black px-2 py-1.5 text-right">{money(r.unitPrice)}</td>}
               {amounts && <td className="border border-black px-2 py-1.5 text-right font-bold">{money(r.totalAmount)}</td>}
             </tr>
@@ -250,6 +255,7 @@ function NakladnoyView({ r, amounts, onClose }: { r: any; amounts: boolean; onCl
 }
 
 export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) {
+  const { lang } = useLanguage()
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>(initialTab || 'tasks')
@@ -379,7 +385,7 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
                     <td className="p-3 font-mono">{dmy(r.expectedDate)} <span className="text-slate-400">{r.timeRange || ''}</span></td>
                     <td className="p-3 font-semibold">{product(r.productName)}</td>
                     <td className="p-3">{latin(r.supplierName)}</td>
-                    <td className="p-3 text-right font-mono">{qty(r.quantity, r.unit)}</td>
+                    <td className="p-3 text-right font-mono">{qty(r.quantity, r.unit, lang)}</td>
                     {amounts && <td className="p-3 text-right font-mono">{r.hasPrice ? money(r.price) : <span className="font-semibold text-amber-600">kiritilmagan</span>}</td>}
                     <td className="p-3 text-center text-xs">{r.status}</td>
                     <td className="p-3 text-right">
@@ -412,7 +418,7 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
                     <td className="p-3 font-mono">{dmy(r.date)}</td>
                     <td className="p-3 font-semibold">{product(r.productName)}</td>
                     <td className="p-3">{latin(r.supplierName)}</td>
-                    <td className="p-3 text-right font-mono">{qty(r.acceptedQty, r.unit)}</td>
+                    <td className="p-3 text-right font-mono">{qty(r.acceptedQty, r.unit, lang)}</td>
                     {amounts && <td className="p-3 text-right font-mono font-bold">{money(r.totalAmount)}</td>}
                     <td className="p-3 text-center">
                       {r.status === 'CONFIRMED' ? (

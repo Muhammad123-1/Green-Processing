@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Printer, X, Download, ShieldCheck, CheckCircle2, Award, Users, ChefHat, Package, AlertTriangle, Building2, TrendingUp, DollarSign } from 'lucide-react'
+import { localizeUnit } from '@/lib/units'
 
 interface ExecutiveSummaryReportModalProps {
   isOpen: boolean
@@ -25,6 +26,9 @@ export default function ExecutiveSummaryReportModal({
 }: ExecutiveSummaryReportModalProps) {
   const reportRef = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(false)
+
+  const kgUnit = localizeUnit('kg', directorLang)
+  const tnUnit = localizeUnit('tn', directorLang)
 
   useEffect(() => {
     setMounted(true)
@@ -79,7 +83,6 @@ export default function ExecutiveSummaryReportModal({
   const rejectedArrivalKg = arrivals.rejectedKg || 0
   const arrivalAcceptedPct = totalArrivalKg > 0 ? ((acceptedKg / totalArrivalKg) * 100).toFixed(1) : '—'
 
-  const totalBoxes = production.totalOutputBoxes || 0
   const yieldPct = production.avgYieldPercent != null ? production.avgYieldPercent.toFixed(1) : '-'
   const shiftsCount = production.checklistsCount || 0
   const prodRejectKg = production.rejectedKg || 0
@@ -259,16 +262,16 @@ export default function ExecutiveSummaryReportModal({
                   <div className="space-y-1.5">
                     <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("Jami kelgan hajm:", "Всего поступило:", "Total arrivals volume:")}</span>
-                      <b className="text-slate-900 font-black">{totalArrivalKg.toLocaleString()} kg ({(totalArrivalKg / 1000).toFixed(2)} tn)</b>
+                      <b className="text-slate-900 font-black">{totalArrivalKg.toLocaleString()} {kgUnit} ({(totalArrivalKg / 1000).toFixed(2)} {tnUnit})</b>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("Muvofiq qabul qilingan:", "Принято в норме:", "Accepted compliant:")}</span>
-                      <b className="text-emerald-700 font-bold">{acceptedKg.toLocaleString()} kg ({arrivalAcceptedPct}%)</b>
+                      <b className="text-emerald-700 font-bold">{acceptedKg.toLocaleString()} {kgUnit} ({arrivalAcceptedPct}%)</b>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("Rad etilgan / brak xomashyo:", "Отклонено / брак сырья:", "Rejected raw defect:")}</span>
                       <b className={rejectedArrivalKg > 0 ? "text-red-600 font-bold" : "text-slate-600 font-bold"}>
-                        {rejectedArrivalKg.toLocaleString()} kg
+                        {rejectedArrivalKg.toLocaleString()} {kgUnit}
                       </b>
                     </div>
                   </div>
@@ -293,17 +296,13 @@ export default function ExecutiveSummaryReportModal({
 
                   <div className="space-y-1.5">
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-600">{formatDual("Tayyor qadoq mahsuloti:", "Готовая упаковка:", "Packaged finished goods:")}</span>
-                      <b className="text-slate-900 font-black">{totalBoxes.toLocaleString()} {formatDual("quti", "кор.", "boxes")}</b>
-                    </div>
-                    <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("O'rtacha chiqish normasi (Yield):", "Средний выход продукции:", "Avg production yield:")}</span>
                       <b className="text-emerald-700 font-black text-xs">{yieldPct === '-' ? '—' : `${yieldPct}%`}</b>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("Smena texnologik chiqindisi:", "Технологический отход смены:", "Shift process scrap:")}</span>
                       <b className={prodRejectKg > 0 ? "text-amber-700 font-bold" : "text-slate-600 font-bold"}>
-                        {prodRejectKg.toLocaleString()} kg
+                        {prodRejectKg.toLocaleString()} {kgUnit}
                       </b>
                     </div>
                   </div>
@@ -329,12 +328,14 @@ export default function ExecutiveSummaryReportModal({
                   <div className="space-y-1.5">
                     <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("Jami aniqlangan brak (Kirim+Sex):", "Суммарный брак (Приемка+Цех):", "Total scrap (Arrival+Shop):")}</span>
-                      <b className="text-rose-700 font-black">{totalBrakKg.toLocaleString()} kg</b>
+                      <b className="text-rose-700 font-black">{totalBrakKg.toLocaleString()} {kgUnit}</b>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-600">{formatDual("Ombor transfer kamomadi:", "Недостача при перемещениях:", "Transfer discrepancy:")}</span>
                       <b className={discrepancyKg > 0 ? "text-rose-600 font-bold" : "text-emerald-700 font-bold"}>
-                        {discrepancyKg > 0 ? `${discrepancyKg} kg nomuvofiqlik` : "0 kg (Muvofiq)"}
+                        {discrepancyKg > 0
+                          ? formatDual(`${discrepancyKg} kg nomuvofiqlik`, `Расхождение ${discrepancyKg} кг`, `${discrepancyKg} kg discrepancy`)
+                          : formatDual("0 kg (Muvofiq)", "0 кг (В норме)", "0 kg (Compliant)")}
                       </b>
                     </div>
                   </div>
@@ -342,7 +343,7 @@ export default function ExecutiveSummaryReportModal({
 
                 <div className="mt-2 pt-1.5 border-t border-slate-200 text-[10px] text-slate-500 flex justify-between">
                   <span>{formatDual("Ombordagi jami zaxira:", "Остатки на складе:", "Warehouse stock balance:")}</span>
-                  <span className="font-bold text-slate-900">{totalStockKg === null ? '—' : (totalStockKg / 1000).toFixed(1)} tn</span>
+                  <span className="font-bold text-slate-900">{totalStockKg === null ? '—' : `${(totalStockKg / 1000).toFixed(1)} ${tnUnit}`}</span>
                 </div>
               </div>
 
