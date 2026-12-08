@@ -31,10 +31,6 @@ import { resolveLocalizedProductName } from '@/lib/productI18n'
 import { shiftDate, tashkentDate } from '@/lib/reportPeriod'
 import { localizeUnit } from '@/lib/units'
 
-// Frontend-only visual preview (real DB va backend API ga ta'sir qilmaydi).
-// Real DBga ulash uchun FRONTEND_PREVIEW_MODE = false qilib belgilang yoki preview blokini o'chiring.
-const FRONTEND_PREVIEW_MODE = true as boolean
-
 function getYearWeeks52(year: number) {
   const startOfYear = `${year}-01-01`
   return Array.from({ length: 52 }, (_, i) => {
@@ -58,162 +54,6 @@ function getWeekNumForDate(ymd: string): number {
   const cur = Date.parse(`${ymd}T00:00:00Z`)
   const diffDays = Math.max(0, Math.floor((cur - yearStart) / 86_400_000))
   return Math.min(52, Math.floor(diffDays / 7) + 1)
-}
-
-function buildFrontendPlanPreview(params: {
-  periodMode: 'today' | 'week' | 'month' | 'year' | 'custom'
-  selectedYear: number
-  selectedMonth: number
-  selectedWeekNum: number
-  selectedWeekFrom: string
-  dateFilter: DateHierarchyFilterValue
-  todayStr: string
-}) {
-  let scale = 26
-  let factorSeed = params.selectedMonth
-  let seriesCount = 6
-
-  if (params.periodMode === 'today') {
-    scale = 1
-    factorSeed = Number(params.todayStr.slice(8, 10))
-    seriesCount = 1
-  } else if (params.periodMode === 'week') {
-    scale = 6
-    factorSeed = params.selectedWeekNum
-    seriesCount = 6
-  } else if (params.periodMode === 'month') {
-    scale = 26
-    factorSeed = params.selectedMonth
-    seriesCount = 6
-  } else if (params.periodMode === 'year') {
-    scale = 300
-    factorSeed = params.selectedYear
-    seriesCount = 12
-  } else {
-    const eff = getDateHierarchyEffectiveRange(params.dateFilter, params.todayStr)
-    if (eff.isFuture) {
-      return {
-        success: true,
-        isFrontendPreview: true,
-        summary: { rows: [], chartSeries: [], kpisByUnit: {} },
-      }
-    }
-    const daySpan =
-      eff.from && eff.to
-        ? Math.max(1, Math.min(365, Math.round((Date.parse(`${eff.to}T00:00:00Z`) - Date.parse(`${eff.from}T00:00:00Z`)) / 86_400_000) + 1))
-        : 1
-    scale = daySpan
-    factorSeed = eff.from ? Number(eff.from.slice(8, 10)) + Number(eff.from.slice(5, 7)) : 1
-    seriesCount = Math.min(12, Math.max(1, daySpan))
-  }
-
-  const periodFactor = 0.90 + ((factorSeed % 7) * 0.03)
-  const baseItems = [
-    { canonicalId: 'prod_tomato', nameUz: 'Tomat', nameRu: 'Томат', nameEn: 'Tomato', unit: 'kg', dailyPlan: 1850, ratio: 1.07 },
-    { canonicalId: 'prod_iceberg', nameUz: 'Salat Aysberg', nameRu: 'Салат Айсберг', nameEn: 'Iceberg Lettuce', unit: 'kg', dailyPlan: 1250, ratio: 1.02 },
-    { canonicalId: 'prod_cabbage', nameUz: 'Oq boshli karam', nameRu: 'Капуста белокочанная', nameEn: 'White Cabbage', unit: 'kg', dailyPlan: 620, ratio: 0.94 },
-    { canonicalId: 'prod_onion', nameUz: 'Oq salat piyozi', nameRu: 'Лук салатный белый', nameEn: 'White Salad Onion', unit: 'kg', dailyPlan: 280, ratio: 0.84 },
-    { canonicalId: 'prod_carrot', nameUz: 'Sabzi', nameRu: 'Морковь', nameEn: 'Carrot', unit: 'kg', dailyPlan: 190, ratio: 1.05 },
-    { canonicalId: 'prod_rukkola', nameUz: 'Rukkola', nameRu: 'Руккола', nameEn: 'Arugula', unit: 'kg', dailyPlan: 85, ratio: 0.78 },
-    { canonicalId: 'prod_spinach', nameUz: 'Shpinat', nameRu: 'Шпинат', nameEn: 'Spinach', unit: 'kg', dailyPlan: 70, ratio: 1.0 },
-    { canonicalId: 'prod_lemon', nameUz: 'Limon', nameRu: 'Лимон', nameEn: 'Lemon', unit: 'kg', dailyPlan: 55, ratio: 0.91 },
-    { canonicalId: 'pkg_box_general', nameUz: 'Karton qutilar', nameRu: 'Коробки картонные', nameEn: 'Cardboard Boxes', unit: 'dona', dailyPlan: 420, ratio: 1.04 },
-  ]
-
-  const rows = baseItems.map((item) => {
-    const plannedQty = Math.round(item.dailyPlan * scale)
-    const actualQty = Math.round(plannedQty * item.ratio * periodFactor)
-    const variance = actualQty - plannedQty
-    const achievementPercent = plannedQty > 0 ? Math.round((actualQty / plannedQty) * 1000) / 10 : 0
-    return {
-      canonicalId: item.canonicalId,
-      productId: null,
-      productName: item.nameRu,
-      nameUz: item.nameUz,
-      nameRu: item.nameRu,
-      nameEn: item.nameEn,
-      unit: item.unit,
-      plannedQty,
-      actualQty,
-      variance,
-      achievementPercent,
-      status: variance >= 0 ? (achievementPercent >= 103 ? 'EXCEEDED' : 'ACHIEVED') : achievementPercent >= 90 ? 'IN_PROGRESS' : 'BEHIND',
-    }
-  })
-
-  const kgRows = rows.filter((r) => r.unit === 'kg')
-  const donaRows = rows.filter((r) => r.unit === 'dona')
-  const kgTotalPlan = kgRows.reduce((s, r) => s + r.plannedQty, 0)
-  const kgActual = kgRows.reduce((s, r) => s + r.actualQty, 0)
-  const donaTotalPlan = donaRows.reduce((s, r) => s + r.plannedQty, 0)
-
-  const chartSeries = Array.from({ length: seriesCount }, (_, i) => {
-    const idx = i + 1
-    const baseDaily = 4400 * (params.periodMode === 'year' ? 25 : params.periodMode === 'month' ? 4 : 1)
-    const wave = 0.88 + (((i + factorSeed) % 4) * 0.08)
-    const plannedQty = Math.round(baseDaily)
-    const actualQty = Math.round(baseDaily * wave * periodFactor)
-    let labelUz = `${idx}-kun`
-    let labelRu = `${idx}-й д.`
-    let labelEn = `Day ${idx}`
-    if (params.periodMode === 'week') {
-      const d = shiftDate(params.selectedWeekFrom, i)
-      const ddmm = `${d.slice(8, 10)}.${d.slice(5, 7)}`
-      labelUz = ddmm
-      labelRu = ddmm
-      labelEn = ddmm
-    } else if (params.periodMode === 'year') {
-      labelUz = getMonthName(idx, 'uz').slice(0, 3)
-      labelRu = getMonthName(idx, 'ru').slice(0, 3)
-      labelEn = getMonthName(idx, 'en').slice(0, 3)
-    } else if (params.periodMode === 'month') {
-      labelUz = `${idx * 5}-kun`
-      labelRu = `${idx * 5}-й д.`
-      labelEn = `Day ${idx * 5}`
-    } else if (params.periodMode === 'today') {
-      const ddmm = `${params.todayStr.slice(8, 10)}.${params.todayStr.slice(5, 7)}`
-      labelUz = ddmm
-      labelRu = ddmm
-      labelEn = ddmm
-    } else {
-      const eff = getDateHierarchyEffectiveRange(params.dateFilter, params.todayStr)
-      const d = eff.from ? shiftDate(eff.from, i) : params.todayStr
-      const ddmm = `${d.slice(8, 10)}.${d.slice(5, 7)}`
-      labelUz = ddmm
-      labelRu = ddmm
-      labelEn = ddmm
-    }
-    return {
-      labelUz,
-      labelRu,
-      labelEn,
-      plannedQty,
-      actualQty,
-    }
-  })
-
-  return {
-    success: true,
-    isFrontendPreview: true,
-    summary: {
-      rows,
-      chartSeries,
-      kpisByUnit: {
-        kg: {
-          totalPlan: kgTotalPlan,
-          comparablePlanToDate: kgTotalPlan,
-          actualOutput: kgActual,
-          achievementPercent: kgTotalPlan > 0 ? Math.round((kgActual / kgTotalPlan) * 1000) / 10 : 0,
-          variance: kgActual - kgTotalPlan,
-          remainingPlan: Math.max(0, kgTotalPlan - kgActual),
-          behindCount: kgRows.filter((r) => r.status === 'BEHIND').length,
-        },
-        dona: {
-          totalPlan: donaTotalPlan,
-        },
-      },
-    },
-  }
 }
 
 interface Props {
@@ -241,21 +81,6 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      if (FRONTEND_PREVIEW_MODE) {
-        setData(
-          buildFrontendPlanPreview({
-            periodMode,
-            selectedYear,
-            selectedMonth,
-            selectedWeekNum,
-            selectedWeekFrom: activeWeekObj.from,
-            dateFilter,
-            todayStr,
-          })
-        )
-        return
-      }
-
       const p = new URLSearchParams()
       if (periodMode === 'today') {
         p.set('period', 'today')
@@ -360,11 +185,6 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          {FRONTEND_PREVIEW_MODE && (
-            <span className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300 font-bold text-[11px]">
-              {t('Demo ko‘rinish — faqat frontend', 'Демо-вид — только фронтенд', 'Preview mode — frontend only')}
-            </span>
-          )}
           {(periodMode === 'week' || periodMode === 'month' || periodMode === 'year') && (
             <select
               aria-label={t('Yil', 'Год', 'Year')}
