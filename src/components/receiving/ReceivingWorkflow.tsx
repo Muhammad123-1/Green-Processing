@@ -8,13 +8,15 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, CheckCircle2, ClipboardList, FileText, Loader2, Printer, Truck, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ClipboardList, Clock, FileText, Loader2, Printer, Search, Truck, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { toUzLatin } from '@/lib/cyrillicToUz'
 import { getLocalizedName } from '@/lib/productTaxonomy'
 import { localizeUnit } from '@/lib/units'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { ScrollSentinel, useVisibleCount } from '@/components/common/InfiniteScroll'
+import { Badge, EmptyState, PageHeader, PillTabs, StatCard, TD, TH, THEAD, TR, type Tone } from '@/components/common/PageKit'
+import { tashkentDate } from '@/lib/reportPeriod'
 
 type Tab = 'tasks' | 'discrepancies' | 'receipts'
 
@@ -254,6 +256,13 @@ function NakladnoyView({ r, amounts, onClose }: { r: any; amounts: boolean; onCl
   )
 }
 
+const ORDER_STATUS: Record<string, { label: string; tone: Tone }> = {
+  PENDING: { label: 'Kutilmoqda', tone: 'blue' },
+  IN_TRANSIT: { label: "Yo'lda", tone: 'indigo' },
+  SHIPPED: { label: "Jo'natilgan", tone: 'indigo' },
+  DELAYED: { label: 'Kechikmoqda', tone: 'amber' },
+}
+
 export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) {
   const { lang } = useLanguage()
   const [data, setData] = useState<Data | null>(null)
@@ -263,6 +272,7 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
   const [resolving, setResolving] = useState<any>(null)
   const [viewing, setViewing] = useState<any>(null)
   const [search, setSearch] = useState('')
+  const today = tashkentDate()
 
   const load = useCallback(async () => {
     try {
@@ -294,167 +304,194 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
   }
 
   const amounts = !!data?.can.amounts
-  const tabs: { id: Tab; label: string; icon: any; count: number | undefined }[] = [
+  const overdue = (data?.tasks || []).filter((t: any) => String(t.expectedDate || '').slice(0, 10) < today).length
+  const tabs: { id: Tab; label: string; icon: any; count?: number; alert?: boolean }[] = [
     { id: 'tasks', label: 'Qabul topshiriqlari', icon: Truck, count: data?.summary.tasks },
-    { id: 'discrepancies', label: 'Farqlar', icon: AlertTriangle, count: data?.summary.discrepancies },
+    { id: 'discrepancies', label: 'Farqlar', icon: AlertTriangle, count: data?.summary.discrepancies, alert: true },
     { id: 'receipts', label: 'Elektron nakladnoylar', icon: FileText, count: data?.summary.confirmed },
   ]
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-dark-750 dark:bg-dark-900">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-600">
-            <ClipboardList size={22} />
-          </div>
-          <div>
-            <h1 className="text-lg font-black text-slate-900 dark:text-white">Qabul va elektron nakladnoy</h1>
-            <p className="text-xs text-slate-500">
-              Ta'minot narx bilan buyurtma kiritadi → Zavsklad haqiqiy miqdorni kiritadi → farqni Ta'minot hal qiladi → nakladnoy avtomatik → ombor qoldig'i va qiymati yangilanadi
-            </p>
+    <div className="animate-enter space-y-5">
+      <PageHeader chip="Omborxona · Qabul" chipIcon={ClipboardList} title="Qabul va elektron nakladnoy" />
+
+      {data && (
+        <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${amounts ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+          <StatCard
+            label="Kutilayotgan yuklar"
+            value={data.summary.tasks}
+            sub={overdue ? <span className="font-semibold text-red-600">{overdue} tasi muddatidan o'tgan</span> : 'Ombor qabul qilishi kerak'}
+            icon={Truck}
+            tone="blue"
+            onClick={() => setTab('tasks')}
+          />
+          <StatCard
+            label="Hal qilinmagan farqlar"
+            value={data.summary.discrepancies}
+            valueTone={data.summary.discrepancies ? 'amber' : undefined}
+            sub={data.summary.discrepancies ? "Ta'minot hal qilishi kerak" : "Farq yo'q"}
+            icon={AlertTriangle}
+            tone="amber"
+            onClick={() => setTab('discrepancies')}
+          />
+          <StatCard label="Nakladnoylar" value={data.summary.confirmed} sub="Kirim qilingan yuklar" icon={FileText} tone="emerald" onClick={() => setTab('receipts')} />
+          {amounts && (
+            <StatCard
+              label="Qabul qilingan qiymat"
+              value={money(data.summary.totalAmount)}
+              sub={data.summary.unpriced ? <span className="font-semibold text-amber-600">{data.summary.unpriced} ta nakladnoyda narx yo'q</span> : 'Nakladnoylar summasi'}
+              icon={Wallet}
+              tone="indigo"
+            />
+          )}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-dark-750 dark:bg-dark-900">
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 dark:border-dark-800 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <PillTabs tabs={tabs} value={tab} onChange={setTab} />
+          <div className="relative w-full sm:max-w-xs">
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Mahsulot, ta'minotchi, nakladnoy №…" className={`${input} pl-9`} />
           </div>
         </div>
-        {data && amounts && (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Kutilayotgan yuklar" value={String(data.summary.tasks)} />
-            <Stat label="Hal qilinmagan farqlar" value={String(data.summary.discrepancies)} tone={data.summary.discrepancies ? 'warn' : undefined} />
-            <Stat label="Nakladnoylar" value={String(data.summary.confirmed)} />
-            <Stat label="Qabul qilingan qiymat" value={money(data.summary.totalAmount)} />
+
+        {error && <div className="m-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</div>}
+        {!data && !error && (
+          <div className="flex items-center gap-2 p-6 text-sm text-slate-400">
+            <Loader2 size={16} className="animate-spin" /> Yuklanmoqda…
+          </div>
+        )}
+
+        {data && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className={THEAD}>
+                {tab === 'tasks' && (
+                  <tr>
+                    <th className={`${TH} text-left`}>Kutilgan sana</th>
+                    <th className={`${TH} text-left`}>Mahsulot</th>
+                    <th className={`${TH} text-left`}>Ta'minotchi</th>
+                    <th className={`${TH} text-right`}>Buyurtma</th>
+                    {amounts && <th className={`${TH} text-right`}>Narx</th>}
+                    <th className={`${TH} text-center`}>Holat</th>
+                    <th className={TH} />
+                  </tr>
+                )}
+                {tab === 'discrepancies' && (
+                  <tr>
+                    <th className={`${TH} text-left`}>Sana</th>
+                    <th className={`${TH} text-left`}>Mahsulot</th>
+                    <th className={`${TH} text-left`}>Ta'minotchi</th>
+                    <th className={`${TH} text-left`}>Farq</th>
+                    <th className={TH} />
+                  </tr>
+                )}
+                {tab === 'receipts' && (
+                  <tr>
+                    <th className={`${TH} text-left`}>Nakladnoy</th>
+                    <th className={`${TH} text-left`}>Sana</th>
+                    <th className={`${TH} text-left`}>Mahsulot</th>
+                    <th className={`${TH} text-left`}>Ta'minotchi</th>
+                    <th className={`${TH} text-right`}>Kirim</th>
+                    {amounts && <th className={`${TH} text-right`}>Summa</th>}
+                    <th className={`${TH} text-center`}>Holat</th>
+                  </tr>
+                )}
+              </thead>
+              <tbody>
+                {rows.slice(0, scroll.visible).map((r: any) => {
+                  if (tab === 'tasks') {
+                    const late = String(r.expectedDate || '').slice(0, 10) < today
+                    const st = ORDER_STATUS[r.status] || { label: r.status, tone: 'slate' as Tone }
+                    return (
+                      <tr key={r.id} className={`${TR} hover:bg-slate-50/60 dark:hover:bg-dark-850`}>
+                        <td className={TD}>
+                          <div className="font-mono font-semibold text-slate-900 dark:text-white">{dmy(r.expectedDate)}</div>
+                          {r.timeRange && <div className="text-xs text-slate-400">{r.timeRange}</div>}
+                        </td>
+                        <td className={`${TD} font-semibold text-slate-900 dark:text-white`}>{product(r.productName)}</td>
+                        <td className={TD}>{r.supplierName ? latin(r.supplierName) : <span className="text-slate-400">Belgilanmagan</span>}</td>
+                        <td className={`${TD} text-right font-mono font-semibold`}>{qty(r.quantity, r.unit, lang)}</td>
+                        {amounts && (
+                          <td className={`${TD} text-right font-mono`}>
+                            {r.hasPrice ? money(r.price) : <Badge tone="amber">Narx kiritilmagan</Badge>}
+                          </td>
+                        )}
+                        <td className={`${TD} text-center`}>
+                          {late ? <Badge tone="red" icon={Clock}>Muddati o'tgan</Badge> : <Badge tone={st.tone}>{st.label}</Badge>}
+                        </td>
+                        <td className={`${TD} text-right`}>
+                          {data.can.receive && (
+                            <button onClick={() => setReceiving(r)} className="whitespace-nowrap rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
+                              Qabul qilish
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  }
+                  if (tab === 'discrepancies') {
+                    return (
+                      <tr key={r.id} className={TR}>
+                        <td className={`${TD} font-mono`}>{dmy(r.date)}</td>
+                        <td className={`${TD} font-semibold text-slate-900 dark:text-white`}>{product(r.productName)}</td>
+                        <td className={TD}>{latin(r.supplierName)}</td>
+                        <td className={TD}>
+                          <div className="flex flex-wrap gap-1">
+                            {(r.discrepancies || []).map((d: any) => (
+                              <Badge key={d.code} tone="amber">{d.text}</Badge>
+                            ))}
+                          </div>
+                        </td>
+                        <td className={`${TD} text-right`}>
+                          {data.can.resolve ? (
+                            <button onClick={() => setResolving(r)} className="whitespace-nowrap rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-amber-600">
+                              Hal qilish
+                            </button>
+                          ) : (
+                            <span className="whitespace-nowrap text-xs text-slate-400">Ta'minot hal qiladi</span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  }
+                  return (
+                    <tr
+                      key={r.id}
+                      onClick={() => r.status === 'CONFIRMED' && setViewing(r)}
+                      className={`${TR} ${r.status === 'CONFIRMED' ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-dark-850' : ''}`}
+                    >
+                      <td className={`${TD} font-mono font-bold text-blue-700 dark:text-blue-400`}>{r.number || '—'}</td>
+                      <td className={`${TD} font-mono`}>{dmy(r.date)}</td>
+                      <td className={`${TD} font-semibold text-slate-900 dark:text-white`}>{product(r.productName)}</td>
+                      <td className={TD}>{latin(r.supplierName)}</td>
+                      <td className={`${TD} text-right font-mono`}>{qty(r.acceptedQty, r.unit, lang)}</td>
+                      {amounts && <td className={`${TD} text-right font-mono font-bold`}>{money(r.totalAmount)}</td>}
+                      <td className={`${TD} text-center`}>
+                        {r.status === 'CONFIRMED' ? <Badge tone="emerald" icon={CheckCircle2}>Kirim qilindi</Badge> : <Badge tone="red">Rad etildi</Badge>}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            {!rows.length && (
+              <EmptyState
+                icon={tab === 'tasks' ? Truck : tab === 'discrepancies' ? CheckCircle2 : FileText}
+                title={search ? 'Hech narsa topilmadi' : tab === 'tasks' ? 'Kutilayotgan yuk yo‘q' : tab === 'discrepancies' ? 'Hal qilinmagan farq yo‘q' : 'Nakladnoylar hali yo‘q'}
+              >
+                {!search && tab === 'tasks' ? "Ta'minot buyurtma kiritganda yuk shu yerda paydo bo'ladi." : null}
+              </EmptyState>
+            )}
+            <ScrollSentinel hasMore={scroll.hasMore} onMore={scroll.more} />
           </div>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-dark-800">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${tab === t.id ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'}`}
-            >
-              <t.icon size={14} /> {t.label} {t.count != null && <span className="opacity-80">({t.count})</span>}
-            </button>
-          ))}
-        </div>
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Mahsulot, ta'minotchi, nakladnoy №…" className={`${input} max-w-xs`} />
-      </div>
-
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</div>}
-      {!data && !error && <div className="animate-pulse text-sm text-slate-400">Yuklanmoqda…</div>}
-
-      {data && (
-        <div className="overflow-x-auto rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-dark-750 dark:bg-dark-900">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500 dark:bg-dark-850">
-              {tab === 'tasks' && (
-                <tr>
-                  <th className="p-3 text-left">Kutilgan sana</th>
-                  <th className="p-3 text-left">Mahsulot</th>
-                  <th className="p-3 text-left">Ta'minotchi</th>
-                  <th className="p-3 text-right">Buyurtma</th>
-                  {amounts && <th className="p-3 text-right">Narx</th>}
-                  <th className="p-3 text-center">Holat</th>
-                  <th className="p-3" />
-                </tr>
-              )}
-              {tab === 'discrepancies' && (
-                <tr>
-                  <th className="p-3 text-left">Sana</th>
-                  <th className="p-3 text-left">Mahsulot</th>
-                  <th className="p-3 text-left">Ta'minotchi</th>
-                  <th className="p-3 text-left">Farq</th>
-                  <th className="p-3" />
-                </tr>
-              )}
-              {tab === 'receipts' && (
-                <tr>
-                  <th className="p-3 text-left">Nakladnoy</th>
-                  <th className="p-3 text-left">Sana</th>
-                  <th className="p-3 text-left">Mahsulot</th>
-                  <th className="p-3 text-left">Ta'minotchi</th>
-                  <th className="p-3 text-right">Kirim</th>
-                  {amounts && <th className="p-3 text-right">Summa</th>}
-                  <th className="p-3 text-center">Holat</th>
-                </tr>
-              )}
-            </thead>
-            <tbody>
-              {rows.slice(0, scroll.visible).map((r: any) =>
-                tab === 'tasks' ? (
-                  <tr key={r.id} className="border-t border-slate-100 dark:border-dark-800">
-                    <td className="p-3 font-mono">{dmy(r.expectedDate)} <span className="text-slate-400">{r.timeRange || ''}</span></td>
-                    <td className="p-3 font-semibold">{product(r.productName)}</td>
-                    <td className="p-3">{latin(r.supplierName)}</td>
-                    <td className="p-3 text-right font-mono">{qty(r.quantity, r.unit, lang)}</td>
-                    {amounts && <td className="p-3 text-right font-mono">{r.hasPrice ? money(r.price) : <span className="font-semibold text-amber-600">kiritilmagan</span>}</td>}
-                    <td className="p-3 text-center text-xs">{r.status}</td>
-                    <td className="p-3 text-right">
-                      {data.can.receive && (
-                        <button onClick={() => setReceiving(r)} className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white">
-                          Qabul qilish
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ) : tab === 'discrepancies' ? (
-                  <tr key={r.id} className="border-t border-slate-100 dark:border-dark-800">
-                    <td className="p-3 font-mono">{dmy(r.date)}</td>
-                    <td className="p-3 font-semibold">{product(r.productName)}</td>
-                    <td className="p-3">{latin(r.supplierName)}</td>
-                    <td className="p-3 text-xs text-amber-800 dark:text-amber-300">{(r.discrepancies || []).map((d: any) => d.text).join(' · ')}</td>
-                    <td className="p-3 text-right">
-                      {data.can.resolve ? (
-                        <button onClick={() => setResolving(r)} className="rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white">
-                          Hal qilish
-                        </button>
-                      ) : (
-                        <span className="text-xs text-slate-400">Ta'minot hal qiladi</span>
-                      )}
-                    </td>
-                  </tr>
-                ) : (
-                  <tr key={r.id} onClick={() => r.status === 'CONFIRMED' && setViewing(r)} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-dark-800 dark:hover:bg-dark-850">
-                    <td className="p-3 font-mono font-bold text-blue-700 dark:text-blue-400">{r.number || '—'}</td>
-                    <td className="p-3 font-mono">{dmy(r.date)}</td>
-                    <td className="p-3 font-semibold">{product(r.productName)}</td>
-                    <td className="p-3">{latin(r.supplierName)}</td>
-                    <td className="p-3 text-right font-mono">{qty(r.acceptedQty, r.unit, lang)}</td>
-                    {amounts && <td className="p-3 text-right font-mono font-bold">{money(r.totalAmount)}</td>}
-                    <td className="p-3 text-center">
-                      {r.status === 'CONFIRMED' ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700"><CheckCircle2 size={13} /> Kirim qilindi</span>
-                      ) : (
-                        <span className="text-xs font-bold text-red-700">Rad etildi</span>
-                      )}
-                    </td>
-                  </tr>
-                )
-              )}
-              {!rows.length && (
-                <tr>
-                  <td colSpan={8} className="p-10 text-center text-slate-400">
-                    {tab === 'tasks' ? 'Kutilayotgan yuk yo‘q' : tab === 'discrepancies' ? 'Hal qilinmagan farq yo‘q' : 'Nakladnoylar hali yo‘q'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-          <ScrollSentinel hasMore={scroll.hasMore} onMore={scroll.more} />
-        </div>
-      )}
-
       {receiving && <ReceiveModal task={receiving} onClose={() => setReceiving(null)} onDone={done} />}
       {resolving && <ResolveModal r={resolving} onClose={() => setResolving(null)} onDone={done} />}
       {viewing && <NakladnoyView r={viewing} amounts={amounts} onClose={() => setViewing(null)} />}
-    </div>
-  )
-}
-
-function Stat({ label, value, tone }: { label: string; value: string; tone?: 'warn' }) {
-  return (
-    <div className={`rounded-2xl border p-3 ${tone === 'warn' ? 'border-amber-300 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-950/20' : 'border-slate-200 dark:border-dark-750'}`}>
-      <div className="text-[11px] font-bold text-slate-500">{label}</div>
-      <div className="mt-1 font-mono text-lg font-black text-slate-900 dark:text-white">{value}</div>
     </div>
   )
 }

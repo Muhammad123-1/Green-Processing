@@ -10,7 +10,8 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, CalendarDays, CheckCircle2, FileUp, Loader2, Lock, Send, Unlock, X } from 'lucide-react'
+import { AlertTriangle, BarChart3, CalendarCheck, CalendarDays, CalendarX, CheckCircle2, ClipboardList, FileUp, Loader2, Lock, Maximize2, Send, Target, Trash2, Unlock, Warehouse, X } from 'lucide-react'
+import { Badge, EmptyState, PageHeader, SectionCard, StatCard, TD, TH, THEAD, TR } from '@/components/common/PageKit'
 import { toast } from 'sonner'
 import { getLocalizedName } from '@/lib/productTaxonomy'
 import { needsReason } from '@/lib/dailyPlan'
@@ -63,7 +64,7 @@ function PlanTable({ lines }: { lines: any[] }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-xs uppercase text-slate-500">
+          <tr className="text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
             <th className="py-2 pr-3">Mahsulot</th>
             <th className="py-2 pr-3 text-right">Reja</th>
             <th className="py-2 pr-3 text-right">%</th>
@@ -128,7 +129,7 @@ function Coverage({ coverage }: { coverage: { planDates: string[]; rows: any[] }
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-xs uppercase text-slate-500">
+          <tr className="text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
             <th className="py-2 pr-3">Xomashyo</th>
             <th className="py-2 pr-3 text-right">Omborda</th>
             <th className="py-2 pr-3 text-right">Yo'lda</th>
@@ -365,214 +366,229 @@ export default function DailyPlanBoard() {
   const closed = day?.status === 'CLOSED'
   const canManage = !!data?.can?.manage
 
-  return (
-    <div className="space-y-4">
-      <div className={`${card} flex flex-wrap items-center justify-between gap-3`}>
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Kunlik ishlab chiqarish rejasi</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-            <CalendarDays size={16} />
-            <input type="date" value={date} onChange={(e) => load(e.target.value)} className={`${input} w-auto`} />
-          </label>
-          {canManage && (
-            <>
-              <input ref={fileRef} type="file" accept=".xlsx" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-              <button disabled={busy} onClick={() => fileRef.current?.click()} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-                {busy ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />} Zayavkani import qilish
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+  const brakLines = lines.filter((l) => l.brakQty != null)
+  const brakKg = brakLines.reduce((n, l) => n + l.brakQty, 0)
+  const brakRaw = brakLines.reduce((n, l) => n + (l.rawUsedQty || 0), 0)
+  const btnGhost = 'flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-dark-700 dark:bg-dark-900 dark:text-slate-200 dark:hover:bg-dark-800 disabled:opacity-50'
 
-      {coverage.planDates.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase text-slate-400">Ochiq rejalar:</span>
-          {coverage.planDates.map((d: string) => (
-            <button
-              key={d}
-              onClick={() => load(d)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${d === date ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-dark-900 dark:text-slate-300 dark:hover:bg-dark-800'}`}
-            >
-              {dmy(d)}
-            </button>
-          ))}
-        </div>
-      )}
+  return (
+    <div className="animate-enter space-y-5">
+      <PageHeader
+        chip="Ishlab chiqarish · Kunlik reja"
+        chipIcon={CalendarCheck}
+        tone="blue"
+        title="Kunlik ishlab chiqarish rejasi"
+        actions={
+          <>
+            <label className="relative flex items-center">
+              <CalendarDays size={16} className="pointer-events-none absolute left-3 text-slate-400" />
+              <input type="date" value={date} onChange={(e) => e.target.value && load(e.target.value)} className={`${input} w-auto pl-9`} />
+            </label>
+            {canManage && (
+              <>
+                <input ref={fileRef} type="file" accept=".xlsx" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+                <button disabled={busy} onClick={() => fileRef.current?.click()} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
+                  {busy ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />} Zayavkani import qilish
+                </button>
+              </>
+            )}
+          </>
+        }
+      >
+        {coverage.planDates.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Ochiq rejalar</span>
+            {coverage.planDates.map((d: string) => (
+              <button
+                key={d}
+                onClick={() => load(d)}
+                className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
+                  d === date ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 dark:border-dark-700 dark:bg-dark-900 dark:text-slate-300'
+                }`}
+              >
+                {dmy(d)}
+              </button>
+            ))}
+          </div>
+        )}
+      </PageHeader>
 
       {loading ? (
-        <div className={`${card} flex items-center gap-2 text-slate-500`}>
+        <div className="flex items-center gap-2 rounded-3xl border border-slate-200 bg-white p-6 text-sm text-slate-500 dark:border-dark-750 dark:bg-dark-900">
           <Loader2 size={16} className="animate-spin" /> Yuklanmoqda…
         </div>
       ) : !day ? (
-        <div className={`${card} text-sm text-slate-500`}>
-          {dmy(date)} uchun reja yuklanmagan.{canManage ? ' KFC zayavka faylini (.xlsx) import qiling.' : ''}
+        <div className="rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-dark-750 dark:bg-dark-900">
+          <EmptyState icon={CalendarX} title={`${dmy(date)} uchun reja yuklanmagan`}>
+            {canManage ? 'KFC zayavka faylini (.xlsx) «Zayavkani import qilish» tugmasi bilan yuklang.' : null}
+          </EmptyState>
         </div>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-4">
-            <div className={card}>
-              <div className="text-xs text-slate-500">Reja jami</div>
-              <div className="text-2xl font-bold text-slate-900 dark:text-white">{q(lines.reduce((n, l) => n + l.plannedQty, 0))}</div>
-            </div>
-            <div className={card}>
-              <div className="text-xs text-slate-500">Holat</div>
-              <div className={`text-2xl font-bold ${closed ? 'text-emerald-600' : 'text-amber-600'}`}>{closed ? 'Yopilgan' : 'Ochiq'}</div>
-              {closed && <div className="text-xs text-slate-400">{day.closedBy} · {new Date(day.closedAt).toLocaleString('uz-UZ')}</div>}
-            </div>
-            <button type="button" onClick={() => setShowRequests(true)} className={`${card} text-left transition hover:border-blue-300 hover:shadow-md dark:hover:border-blue-700`}>
-              <div className="text-xs text-slate-500">Yetishmaydigan xomashyo</div>
-              <div className={`text-2xl font-bold ${toOrder.length ? 'text-red-600' : 'text-emerald-600'}`}>{toOrder.length}</div>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                {requests.length === 0 ? (
-                  <span className="text-slate-400">Ta'minotga yuborilmagan</span>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <StatCard label="Reja jami" value={q(lines.reduce((n, l) => n + l.plannedQty, 0))} sub={`${lines.length} ta mahsulot · ${day.customer}`} icon={Target} tone="blue" onClick={() => setShowPlan(true)} />
+            <StatCard
+              label="Holat"
+              value={closed ? 'Yopilgan' : 'Ochiq'}
+              valueTone={closed ? 'emerald' : 'amber'}
+              sub={closed ? `${day.closedBy} · ${new Date(day.closedAt).toLocaleString('uz-UZ')}` : `Jo'natish: ${dmy(day.shipDate)}`}
+              icon={closed ? Lock : Unlock}
+              tone={closed ? 'emerald' : 'amber'}
+            />
+            <StatCard
+              label="Yetishmaydigan xomashyo"
+              value={`${toOrder.length} ta`}
+              valueTone={toOrder.length ? 'red' : 'emerald'}
+              sub={
+                requests.length === 0 ? (
+                  "Ta'minotga yuborilmagan"
                 ) : (
-                  <>
-                    <span className="text-slate-500">{requests.length} ta xabar</span>
-                    {reqStats.pending > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">{reqStats.pending} bajarilmagan</span>}
-                    {reqStats.partial > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{reqStats.partial} kam qoplangan</span>}
-                    {reqStats.covered > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{reqStats.covered} qoplangan</span>}
-                  </>
-                )}
-              </div>
-            </button>
-            <div className={card}>
-              <div className="text-xs text-slate-500">Brak (ishlab chiqarish)</div>
-              {(() => {
-                const b = lines.filter((l) => l.brakQty != null)
-                const brak = b.reduce((n, l) => n + l.brakQty, 0)
-                const raw = b.reduce((n, l) => n + (l.rawUsedQty || 0), 0)
-                return (
-                  <>
-                    <div className="text-2xl font-bold text-slate-900 dark:text-white">{b.length ? q(brak) : '—'}</div>
-                    {b.length > 0 && raw > 0 && <div className="text-xs text-slate-400">{Math.round((brak / raw) * 1000) / 10}% xomashyodan</div>}
-                  </>
+                  <span className="flex flex-wrap gap-1">
+                    {reqStats.pending > 0 && <Badge tone="red">{reqStats.pending} bajarilmagan</Badge>}
+                    {reqStats.partial > 0 && <Badge tone="amber">{reqStats.partial} kam qoplangan</Badge>}
+                    {reqStats.covered > 0 && <Badge tone="emerald">{reqStats.covered} qoplangan</Badge>}
+                  </span>
                 )
-              })()}
-            </div>
+              }
+              icon={AlertTriangle}
+              tone="red"
+              onClick={() => setShowRequests(true)}
+            />
+            <StatCard
+              label="Brak (ishlab chiqarish)"
+              value={brakLines.length ? q(brakKg) : '—'}
+              sub={brakLines.length && brakRaw > 0 ? `${Math.round((brakKg / brakRaw) * 1000) / 10}% xomashyodan` : 'Kun yopilganda hisoblanadi'}
+              icon={Trash2}
+              tone="slate"
+            />
           </div>
 
-          <div className={card}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold text-slate-900 dark:text-white">{closed ? 'Reja va haqiqiy natija' : 'Bugungi reja'}</h2>
-              <div className="flex flex-wrap gap-2">
-                <button onClick={() => setShowPlan(true)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-dark-700 dark:hover:bg-dark-800">
-                  Reja oynasi
+          <SectionCard
+            title={closed ? 'Reja va haqiqiy natija' : day.planDate === data?.today ? 'Bugungi reja' : `${dmy(day.planDate)} rejasi`}
+            icon={ClipboardList}
+            tone="blue"
+            actions={
+              <>
+                <button onClick={() => setShowPlan(true)} className={btnGhost}>
+                  <Maximize2 size={15} /> Reja oynasi
                 </button>
                 {canManage && !closed && (
-                  <button disabled={busy} onClick={openClose} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+                  <button disabled={busy} onClick={openClose} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50">
                     <Lock size={15} /> Kunni yopish
                   </button>
                 )}
                 {closed && data?.can?.reopen && (
-                  <button disabled={busy} onClick={() => patch({ action: 'reopen' }, 'Reja qayta ochildi')} className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 dark:border-dark-700 dark:hover:bg-dark-800">
+                  <button disabled={busy} onClick={() => patch({ action: 'reopen' }, 'Reja qayta ochildi')} className={btnGhost}>
                     <Unlock size={15} /> Qayta ochish
                   </button>
                 )}
-              </div>
-            </div>
+              </>
+            }
+          >
             {closed ? (
-              <div className="overflow-x-auto">
+              <div className="-mx-4 -my-4 overflow-x-auto sm:-mx-5 sm:-my-5">
                 <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-xs uppercase text-slate-500">
-                      <th className="py-2 pr-3">Mahsulot</th>
-                      <th className="py-2 pr-3 text-right">Reja</th>
-                      <th className="py-2 pr-3 text-right">Haqiqiy</th>
-                      <th className="py-2 pr-3 text-right">Farq</th>
-                      <th className="py-2 pr-3 text-right">Skladdan kerak edi</th>
-                      <th className="py-2 pr-3 text-right">Olindi</th>
-                      <th className="py-2 pr-3 text-right">Ko'p olindi</th>
-                      <th className="py-2 pr-3 text-right">Chiqish % (reja → haqiqiy)</th>
-                      <th className="py-2 pr-3 text-right">Brak</th>
-                      <th className="py-2 pr-3">Sabab</th>
+                  <thead className={THEAD}>
+                    <tr className="text-left">
+                      <th className={TH}>Mahsulot</th>
+                      <th className={`${TH} text-right`}>Reja</th>
+                      <th className={`${TH} text-right`}>Haqiqiy</th>
+                      <th className={`${TH} text-right`}>Farq</th>
+                      <th className={`${TH} text-right`}>Skladdan kerak edi</th>
+                      <th className={`${TH} text-right`}>Olindi</th>
+                      <th className={`${TH} text-right`}>Ko'p olindi</th>
+                      <th className={`${TH} text-right`}>Chiqish % (reja → haqiqiy)</th>
+                      <th className={`${TH} text-right`}>Brak</th>
+                      <th className={TH}>Sabab</th>
                     </tr>
                   </thead>
                   <tbody>
                     {lines.map((l) => (
-                      <tr key={l.id} className="border-t border-slate-100 dark:border-dark-800">
-                        <td className="py-2 pr-3 font-semibold">{name(l.product)}</td>
-                        <td className="py-2 pr-3 text-right">{q(l.plannedQty, l.unit)}</td>
-                        <td className="py-2 pr-3 text-right font-semibold">{q(l.actualQty, l.unit)}</td>
-                        <td className={`py-2 pr-3 text-right font-semibold ${l.varianceQty < 0 ? 'text-red-600' : l.varianceQty > 0 ? 'text-emerald-600' : ''}`}>
+                      <tr key={l.id} className={TR}>
+                        <td className={`${TD} font-semibold text-slate-900 dark:text-white`}>{name(l.product)}</td>
+                        <td className={`${TD} text-right`}>{q(l.plannedQty, l.unit)}</td>
+                        <td className={`${TD} text-right font-semibold`}>{q(l.actualQty, l.unit)}</td>
+                        <td className={`${TD} text-right font-semibold ${l.varianceQty < 0 ? 'text-red-600' : l.varianceQty > 0 ? 'text-emerald-600' : ''}`}>
                           {l.varianceQty == null ? '—' : `${l.varianceQty > 0 ? '+' : ''}${q(l.varianceQty, l.unit)}`}
                         </td>
-                        <td className="py-2 pr-3 text-right">{q(l.plannedRawQty)}</td>
-                        <td className="py-2 pr-3 text-right">{q(l.rawUsedQty)}</td>
-                        <td className={`py-2 pr-3 text-right font-semibold ${l.overTakePercent > 0 ? 'text-red-600' : l.overTakePercent < 0 ? 'text-emerald-600' : ''}`}>{pct(l.overTakePercent)}</td>
-                        <td className="py-2 pr-3 text-right">
+                        <td className={`${TD} text-right`}>{q(l.plannedRawQty)}</td>
+                        <td className={`${TD} text-right`}>{q(l.rawUsedQty)}</td>
+                        <td className={`${TD} text-right font-semibold ${l.overTakePercent > 0 ? 'text-red-600' : l.overTakePercent < 0 ? 'text-emerald-600' : ''}`}>{pct(l.overTakePercent)}</td>
+                        <td className={`${TD} text-right`}>
                           {l.yieldPercent ?? '—'}% → <b>{l.actualYieldPercent ?? '—'}%</b>
                         </td>
-                        <td className="py-2 pr-3 text-right">{l.brakQty == null ? '—' : `${q(l.brakQty)} (${l.brakPercent}%)`}</td>
-                        <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{l.reason || '—'}</td>
+                        <td className={`${TD} text-right`}>{l.brakQty == null ? '—' : `${q(l.brakQty)} (${l.brakPercent}%)`}</td>
+                        <td className={`${TD} text-slate-600 dark:text-slate-300`}>{l.reason || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                {day.closeNote && <p className="mt-2 text-sm text-slate-500">Izoh: {day.closeNote}</p>}
+                {day.closeNote && <p className="px-4 py-3 text-sm text-slate-500 sm:px-5">Izoh: {day.closeNote}</p>}
               </div>
             ) : (
               <PlanTable lines={lines} />
             )}
-          </div>
+          </SectionCard>
 
-          <div className={card}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold text-slate-900 dark:text-white">
-                Ombor qoldig'i va rejalar{coverage.planDates.length > 1 ? ` (${coverage.planDates.length} kunlik)` : ''}
-              </h2>
-              {canManage && short.length > 0 && (
-                <button disabled={busy} onClick={() => patch({ action: 'notify' }, "Ta'minotga yuborildi")} className="flex items-center gap-2 rounded-xl bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+          <SectionCard
+            title={`Ombor qoldig'i va rejalar${coverage.planDates.length > 1 ? ` (${coverage.planDates.length} kunlik)` : ''}`}
+            icon={Warehouse}
+            tone="emerald"
+            actions={
+              canManage && short.length > 0 ? (
+                <button disabled={busy} onClick={() => patch({ action: 'notify' }, "Ta'minotga yuborildi")} className="flex items-center gap-2 rounded-xl bg-red-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50">
                   <Send size={15} /> Ta'minotga yuborish
                 </button>
-              )}
-            </div>
+              ) : undefined
+            }
+          >
             <Coverage coverage={coverage} />
-          </div>
+          </SectionCard>
         </>
       )}
 
-      <div className={card}>
-        <h2 className="mb-3 font-bold text-slate-900 dark:text-white">Reja / haqiqiy — oy bo'yicha</h2>
+      <SectionCard title="Reja / haqiqiy — oy bo'yicha" icon={BarChart3} tone="indigo" flush>
         {history.length === 0 ? (
-          <p className="text-sm text-slate-500">Bu oyda reja yo'q.</p>
+          <EmptyState icon={BarChart3} title="Bu oyda reja yo'q" />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase text-slate-500">
-                  <th className="py-2 pr-3">Sana</th>
-                  <th className="py-2 pr-3 text-right">Reja</th>
-                  <th className="py-2 pr-3 text-right">Haqiqiy</th>
-                  <th className="py-2 pr-3 text-right">Bajarilish</th>
-                  <th className="py-2 pr-3 text-right">Skladdan (reja → olindi)</th>
-                  <th className="py-2 pr-3 text-right">Ko'p olindi</th>
-                  <th className="py-2 pr-3 text-right">Brak</th>
-                  <th className="py-2 pr-3">Holat</th>
+              <thead className={THEAD}>
+                <tr className="text-left">
+                  <th className={TH}>Sana</th>
+                  <th className={`${TH} text-right`}>Reja</th>
+                  <th className={`${TH} text-right`}>Haqiqiy</th>
+                  <th className={`${TH} text-right`}>Bajarilish</th>
+                  <th className={`${TH} text-right`}>Skladdan (reja → olindi)</th>
+                  <th className={`${TH} text-right`}>Ko'p olindi</th>
+                  <th className={`${TH} text-right`}>Brak</th>
+                  <th className={`${TH} text-center`}>Holat</th>
                 </tr>
               </thead>
               <tbody>
                 {history.map((h) => (
-                  <tr key={h.planDate} onClick={() => load(h.planDate)} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-dark-800 dark:hover:bg-dark-850">
-                    <td className="py-2 pr-3 font-medium">{dmy(h.planDate)}</td>
-                    <td className="py-2 pr-3 text-right">{q(h.plannedQty)}</td>
-                    <td className="py-2 pr-3 text-right">{q(h.actualQty)}</td>
-                    <td className={`py-2 pr-3 text-right font-semibold ${h.completionPercent == null ? '' : h.completionPercent < 99 ? 'text-red-600' : h.completionPercent > 101 ? 'text-blue-600' : 'text-emerald-600'}`}>
+                  <tr
+                    key={h.planDate}
+                    onClick={() => load(h.planDate)}
+                    className={`${TR} cursor-pointer hover:bg-slate-50 dark:hover:bg-dark-850 ${h.planDate === date ? 'bg-blue-50/60 dark:bg-blue-950/20' : ''}`}
+                  >
+                    <td className={`${TD} font-mono font-semibold text-slate-900 dark:text-white`}>{dmy(h.planDate)}</td>
+                    <td className={`${TD} text-right`}>{q(h.plannedQty)}</td>
+                    <td className={`${TD} text-right`}>{q(h.actualQty)}</td>
+                    <td className={`${TD} text-right font-semibold ${h.completionPercent == null ? '' : h.completionPercent < 99 ? 'text-red-600' : h.completionPercent > 101 ? 'text-blue-600' : 'text-emerald-600'}`}>
                       {h.completionPercent == null ? '—' : `${h.completionPercent}%`}
                     </td>
-                    <td className="py-2 pr-3 text-right">{h.plannedRawQty == null ? '—' : `${q(h.plannedRawQty)} → ${q(h.rawUsedQty)}`}</td>
-                    <td className={`py-2 pr-3 text-right font-semibold ${h.overTakePercent > 0 ? 'text-red-600' : h.overTakePercent < 0 ? 'text-emerald-600' : ''}`}>{pct(h.overTakePercent)}</td>
-                    <td className="py-2 pr-3 text-right">{h.brakQty == null ? '—' : `${q(h.brakQty)} (${h.brakPercent ?? '—'}%)`}</td>
-                    <td className="py-2 pr-3">{h.status === 'CLOSED' ? 'Yopilgan' : 'Ochiq'}</td>
+                    <td className={`${TD} text-right`}>{h.plannedRawQty == null ? '—' : `${q(h.plannedRawQty)} → ${q(h.rawUsedQty)}`}</td>
+                    <td className={`${TD} text-right font-semibold ${h.overTakePercent > 0 ? 'text-red-600' : h.overTakePercent < 0 ? 'text-emerald-600' : ''}`}>{pct(h.overTakePercent)}</td>
+                    <td className={`${TD} text-right`}>{h.brakQty == null ? '—' : `${q(h.brakQty)} (${h.brakPercent ?? '—'}%)`}</td>
+                    <td className={`${TD} text-center`}>{h.status === 'CLOSED' ? <Badge tone="emerald" icon={Lock}>Yopilgan</Badge> : <Badge tone="amber">Ochiq</Badge>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-      </div>
+      </SectionCard>
 
       {showPlan && day && (
         <Modal title={`${day.planDate === data?.today ? 'Bugungi reja' : 'Reja'} — ${dmy(day.planDate)}`} onClose={() => setShowPlan(false)} wide>
