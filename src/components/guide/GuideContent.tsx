@@ -61,19 +61,30 @@ function Shot({ shot, index, tr, onZoom }: { shot: GuideShot; index: number; tr:
   )
 }
 
-export default function GuideContent({ initialChapter }: { initialChapter?: string }) {
+export default function GuideContent({
+  chapterIds,
+  initialChapter,
+  showUpcoming,
+}: {
+  /** Chapters this user may read (at least one). */
+  chapterIds: string[]
+  initialChapter?: string
+  /** Only management sees the list of chapters still to be written. */
+  showUpcoming: boolean
+}) {
   const { formatDual } = useLanguage()
   const tr = (t: GuideText) => formatDual(t.uz, t.ru, t.en)
+  const chapters = CHAPTERS.filter((c) => chapterIds.includes(c.chapter.id))
   const [chapterId, setChapterId] = useState(
-    CHAPTERS.some((c) => c.chapter.id === initialChapter) ? initialChapter! : CHAPTERS[0].chapter.id
+    chapters.some((c) => c.chapter.id === initialChapter) ? initialChapter! : chapters[0].chapter.id
   )
-  const GUIDE = (CHAPTERS.find((c) => c.chapter.id === chapterId) || CHAPTERS[0]).chapter
+  const GUIDE = (chapters.find((c) => c.chapter.id === chapterId) || chapters[0]).chapter
   const [active, setActive] = useState(GUIDE.topics[0].id)
   const [zoom, setZoom] = useState<GuideShot | null>(null)
 
   const openChapter = (id: string) => {
     setChapterId(id)
-    const ch = CHAPTERS.find((c) => c.chapter.id === id)?.chapter
+    const ch = chapters.find((c) => c.chapter.id === id)?.chapter
     if (ch) setActive(ch.topics[0].id)
     window.history.replaceState(null, '', `/guide?ch=${id}`)
     document.getElementById('guide-top')?.scrollIntoView({ block: 'start' })
@@ -123,8 +134,8 @@ export default function GuideContent({ initialChapter }: { initialChapter?: stri
             </p>
           </div>
         </div>
-        <div className="mt-5 flex flex-wrap gap-2">
-          {CHAPTERS.map(({ chapter, icon: Icon }) => (
+        <div className={`mt-5 flex flex-wrap gap-2 ${chapters.length < 2 && !showUpcoming ? 'hidden' : ''}`}>
+          {chapters.map(({ chapter, icon: Icon }) => (
             <button
               key={chapter.id}
               type="button"
@@ -138,7 +149,7 @@ export default function GuideContent({ initialChapter }: { initialChapter?: stri
               <Icon size={14} /> {tr(chapter.title)}
             </button>
           ))}
-          {UPCOMING.map((m) => (
+          {showUpcoming && UPCOMING.map((m) => (
             <span key={m.en} className="flex items-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-400 dark:border-dark-600">
               <Lock size={12} /> {tr(m)} · {formatDual('tez orada', 'скоро', 'coming soon')}
             </span>
