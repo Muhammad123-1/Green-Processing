@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BookOpen, ChefHat, LayoutDashboard, ChevronRight, Lightbulb, Lock, UtensilsCrossed, Warehouse, X, ZoomIn } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
@@ -98,6 +98,18 @@ export default function GuideContent({
   )
   const GUIDE = (chapters.find((c) => c.chapter.id === chapterId) || chapters[0]).chapter
   const [active, setActive] = useState(GUIDE.topics[0].id)
+  const tocRef = useRef<HTMLDivElement>(null)
+
+  // The contents list scrolls on its own: keep the current topic visible in it without moving the page.
+  useEffect(() => {
+    const box = tocRef.current
+    const item = box?.querySelector<HTMLElement>(`[data-toc="${active}"]`)
+    if (!box || !item) return
+    const b = box.getBoundingClientRect()
+    const r = item.getBoundingClientRect()
+    if (r.top < b.top + 32) box.scrollTop -= b.top + 32 - r.top
+    else if (r.bottom > b.bottom - 8) box.scrollTop += r.bottom - b.bottom + 8
+  }, [active])
   const [zoom, setZoom] = useState<GuideShot | null>(null)
 
   const openChapter = (id: string) => {
@@ -178,13 +190,17 @@ export default function GuideContent({
       <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* Table of contents */}
         <nav className="lg:sticky lg:top-4 lg:self-start">
-          <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-dark-700 dark:bg-dark-900">
+          <div
+            ref={tocRef}
+            className="max-h-[45vh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 lg:max-h-[calc(100vh-6.5rem)] dark:border-dark-700 dark:bg-dark-900"
+          >
             <p className="px-2 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr(GUIDE.title)}</p>
             <ol className="space-y-0.5">
               {GUIDE.topics.map((t, i) => (
                 <li key={t.id}>
                   <button
                     type="button"
+                    data-toc={t.id}
                     onClick={() => go(t.id)}
                     className={`flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm transition ${
                       active === t.id
