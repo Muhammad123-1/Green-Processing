@@ -22,31 +22,46 @@ const UPCOMING: GuideText[] = [
   { uz: 'Buxgalteriya', ru: 'Бухгалтерия', en: 'Accounting' },
 ]
 
+/** Size follows the picture width (cqw of the nearest inline-size container): about 2.4 % of it. */
+const PIN_STYLE = {
+  inline: { width: 'clamp(13px, 2.4cqw, 24px)', height: 'clamp(13px, 2.4cqw, 24px)', fontSize: 'clamp(8px, 1.1cqw, 11px)' },
+  zoom: { width: 'clamp(18px, 2.4cqw, 32px)', height: 'clamp(18px, 2.4cqw, 32px)', fontSize: 'clamp(10px, 1.3cqw, 14px)' },
+}
+
+function Pin({ x, y, n, size }: { x: number; y: number; n: number; size: keyof typeof PIN_STYLE }) {
+  return (
+    <span
+      style={{ left: `${x}%`, top: `${y}%`, ...PIN_STYLE[size] }}
+      className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-[115%] items-center justify-center rounded-full bg-rose-600 font-bold leading-none text-white shadow-md ring-1 ring-white sm:ring-2 dark:ring-dark-900"
+    >
+      {n}
+    </span>
+  )
+}
+
 function Shot({ shot, index, tr, onZoom }: { shot: GuideShot; index: number; tr: (t: GuideText) => string; onZoom: () => void }) {
   return (
     <figure className="space-y-3">
       <button
         type="button"
         onClick={onZoom}
-        className="group relative block w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm dark:border-dark-700 dark:bg-dark-800"
+        style={{ containerType: 'inline-size' }}
+        className="group relative block w-full rounded-2xl border border-slate-200 bg-slate-100 shadow-sm dark:border-dark-700 dark:bg-dark-800"
         aria-label={tr(shot.caption)}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={shot.src} alt={tr(shot.caption)} loading={index === 0 ? 'eager' : 'lazy'} className="block w-full" />
+        <img src={shot.src} alt={tr(shot.caption)} loading={index === 0 ? 'eager' : 'lazy'} className="block w-full rounded-2xl" />
         {shot.pins.map((p) => (
-          <span
-            key={p.n}
-            style={{ left: `${p.x}%`, top: `${p.y}%` }}
-            className="pointer-events-none absolute flex h-6 w-6 -translate-x-1/2 -translate-y-[125%] items-center justify-center rounded-full bg-rose-600 text-[11px] font-bold text-white shadow-lg ring-2 ring-white dark:ring-dark-900"
-          >
-            {p.n}
-          </span>
+          <Pin key={p.n} x={p.x} y={p.y} n={p.n} size="inline" />
         ))}
         <span className="absolute right-3 top-3 flex items-center gap-1 rounded-lg bg-slate-900/70 px-2 py-1 text-[11px] font-medium text-white opacity-0 transition group-hover:opacity-100">
           <ZoomIn size={13} />
         </span>
       </button>
-      <figcaption className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr(shot.caption)}</figcaption>
+      <figcaption className="text-xs font-medium text-slate-500 dark:text-slate-400">
+        {tr(shot.caption)}
+        <span className="sm:hidden"> · {tr({ uz: 'kattalashtirish uchun rasmga bosing', ru: 'нажмите на рисунок, чтобы увеличить', en: 'tap the picture to enlarge' })}</span>
+      </figcaption>
       {shot.pins.length > 0 && (
         <ol className="grid gap-2 sm:grid-cols-2">
           {shot.pins.map((p) => (
@@ -256,23 +271,25 @@ export default function GuideContent({
       </div>
 
       {zoom && (
-        <div onClick={() => setZoom(null)} className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
+        <div onClick={() => setZoom(null)} className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/85 p-2 backdrop-blur-sm sm:p-4">
           <button type="button" onClick={() => setZoom(null)} className="absolute right-4 top-4 rounded-xl bg-white/10 p-2 text-white hover:bg-white/20" aria-label="close">
             <X size={20} />
           </button>
-          <div onClick={(e) => e.stopPropagation()} className="relative max-h-full max-w-[1440px] overflow-auto">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={zoom.src} alt={tr(zoom.caption)} className="block w-full rounded-xl" />
-            {zoom.pins.map((p) => (
-              <span
-                key={p.n}
-                style={{ left: `${p.x}%`, top: `${p.y}%` }}
-                className="pointer-events-none absolute flex h-8 w-8 -translate-x-1/2 -translate-y-[125%] items-center justify-center rounded-full bg-rose-600 text-sm font-bold text-white shadow-lg ring-2 ring-white"
-              >
-                {p.n}
-              </span>
-            ))}
+          <div onClick={(e) => e.stopPropagation()} className="max-h-full w-full max-w-[1440px] overflow-auto overscroll-contain">
+            {/* room above the picture for the numbers of the topmost points */}
+            <div className="min-w-[880px] pt-8 sm:min-w-0">
+              <div className="relative" style={{ containerType: 'inline-size' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={zoom.src} alt={tr(zoom.caption)} className="block w-full rounded-xl" />
+                {zoom.pins.map((p) => (
+                  <Pin key={p.n} x={p.x} y={p.y} n={p.n} size="zoom" />
+                ))}
+              </div>
+            </div>
           </div>
+          <span className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900/80 px-3 py-1.5 text-xs font-medium text-white sm:hidden">
+            {tr({ uz: '← Rasmni barmoq bilan suring →', ru: '← Двигайте рисунок пальцем →', en: '← Drag the picture with a finger →' })}
+          </span>
         </div>
       )}
     </div>
