@@ -205,11 +205,13 @@ export const WAREHOUSE_GUIDE: GuideChapter = {
           src: img('receiving'),
           caption: { uz: 'Qabul topshiriqlari', ru: 'Задания на приёмку', en: 'Receiving tasks' },
           pins: [
-            { n: 1, x: 27.6, y: 25.9, text: { uz: 'Qabul topshiriqlari: kutilayotgan yuklar', ru: 'Задания на приёмку: ожидаемые грузы', en: 'Receiving tasks: expected deliveries' } },
-            { n: 2, x: 37.9, y: 25.9, text: { uz: "Farqlar: miqdor mos kelmagan qabullar (Ta'minot hal qiladi)", ru: 'Расхождения: приёмки с несовпадением (решает снабжение)', en: 'Differences: receipts that did not match (Supply settles them)' } },
-            { n: 3, x: 49, y: 25.9, text: { uz: 'Elektron nakladnoylar: yaratilgan hujjatlar', ru: 'Электронные накладные: созданные документы', en: 'E-invoices: the documents created' } },
-            { n: 4, x: 85.5, y: 25.9, text: { uz: "Mahsulot, ta'minotchi yoki nakladnoy raqami bo'yicha qidirish", ru: 'Поиск по товару, поставщику или номеру накладной', en: 'Search by product, supplier or invoice number' } },
-            { n: 5, x: 92.5, y: 37.8, text: { uz: "Shu yuk uchun qabul oynasini ochadi", ru: "Открывает окно приёмки этого груза", en: "Opens the receiving window for this load" } },
+            { n: 1, x: 27.6, y: 32.2, text: { uz: "Ombor hali qabul qilmagan yuklar soni; muddati o'tganlari ostida qizil bilan yoziladi", ru: 'Число грузов, ещё не принятых складом; просроченные отмечаются ниже красным', en: 'Number of loads the warehouse has not received yet; overdue ones are noted below in red' } },
+            { n: 2, x: 28.8, y: 47.9, text: { uz: "Kutilayotgan yuklar ro'yxati — omborchi shu yerdan qabul qiladi", ru: 'Список ожидаемых грузов — кладовщик принимает их отсюда', en: 'List of expected loads; the storekeeper receives them from here' } },
+            { n: 3, x: 39.6, y: 47.9, text: { uz: "Miqdori buyurtmaga mos kelmagan qabullar; ularni Ta'minot hal qiladi", ru: 'Приёмки, не совпавшие с заказом; их решает снабжение', en: 'Receipts that did not match the order; Supply settles them' } },
+            { n: 4, x: 51.3, y: 47.9, text: { uz: "Kirim qilingan yuklarning elektron nakladnoylari; ochib chop etish mumkin", ru: 'Электронные накладные принятых грузов; их можно открыть и распечатать', en: 'E-invoices of received loads; they can be opened and printed' } },
+            { n: 5, x: 84.1, y: 47.9, text: { uz: "Ochiq tabdagi qatorlarni mahsulot, ta'minotchi yoki nakladnoy raqami bo'yicha filtrlaydi", ru: 'Фильтрует строки открытой вкладки по товару, поставщику или номеру накладной', en: 'Filters the open tab by product, supplier or invoice number' } },
+            { n: 6, x: 75.9, y: 60.2, text: { uz: "Buyurtma holati; kutilgan sana o'tib ketgan bo'lsa, yonida qizil «Muddati o'tgan» chiqadi", ru: 'Статус заказа; если ожидаемая дата прошла, рядом появляется красное «Просрочен»', en: "Order status; if the expected date has passed, a red 'Overdue' badge appears" } },
+            { n: 7, x: 92.1, y: 60.2, text: { uz: "Shu yuk uchun qabul oynasini ochadi", ru: 'Открывает окно приёмки этого груза', en: 'Opens the receiving window for this load' } },
           ],
         },
         {
