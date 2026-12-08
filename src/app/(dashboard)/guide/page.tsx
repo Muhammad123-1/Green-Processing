@@ -3,8 +3,9 @@ import { getSession } from '@/app/actions/auth'
 import GuideContent from '@/components/guide/GuideContent'
 import { PRODUCTION_GUIDE } from '@/components/guide/productionGuide'
 import { WAREHOUSE_GUIDE } from '@/components/guide/warehouseGuide'
+import { DEGUSTATION_GUIDE } from '@/components/guide/degustationGuide'
 
-const ALL_CHAPTERS = [PRODUCTION_GUIDE.id, WAREHOUSE_GUIDE.id]
+const ALL_CHAPTERS = [PRODUCTION_GUIDE.id, WAREHOUSE_GUIDE.id, DEGUSTATION_GUIDE.id]
 
 /** Each role reads only its own department's chapter; management reads every chapter. */
 const CHAPTERS_BY_ROLE: Record<string, string[]> = {
@@ -12,6 +13,7 @@ const CHAPTERS_BY_ROLE: Record<string, string[]> = {
   DIRECTOR: ALL_CHAPTERS,
   WAREHOUSE: ['warehouse'],
   PRODUCTION: ['production'],
+  DEGUSTATION: ['degustation'],
 }
 
 export default async function GuidePage({ searchParams }: { searchParams: Promise<{ ch?: string }> }) {

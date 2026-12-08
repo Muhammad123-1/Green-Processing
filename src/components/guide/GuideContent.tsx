@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, BookOpen, ChefHat, ChevronRight, Lightbulb, Lock, Warehouse, X, ZoomIn } from 'lucide-react'
+import { ArrowRight, BookOpen, ChefHat, ChevronRight, Lightbulb, Lock, UtensilsCrossed, Warehouse, X, ZoomIn } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import type { GuideChapter, GuideShot, GuideText } from './guideTypes'
 import { PRODUCTION_GUIDE } from './productionGuide'
 import { WAREHOUSE_GUIDE } from './warehouseGuide'
+import { DEGUSTATION_GUIDE } from './degustationGuide'
 
 /** Written chapters, in menu order. */
 const CHAPTERS: { chapter: GuideChapter; icon: typeof ChefHat }[] = [
   { chapter: PRODUCTION_GUIDE, icon: ChefHat },
   { chapter: WAREHOUSE_GUIDE, icon: Warehouse },
+  { chapter: DEGUSTATION_GUIDE, icon: UtensilsCrossed },
 ]
 
 /** Modules that will get their own chapter later. */

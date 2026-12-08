@@ -146,7 +146,7 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
   const newRowRef = useRef<HTMLTableRowElement | null>(null)
   const [showDays, setShowDays] = useState(false)
   const [excelPeriod, setExcelPeriod] = useState<'day' | 'month' | 'all'>('day')
-  const [days, setDays] = useState<Array<{ date: string; count: number }>>([])
+  const [days, setDays] = useState<Array<{ date: string; count: number }> | null>(null) // null while loading
   const [defaults, setDefaults] = useState<Record<string, string>>({})
   const [picks, setPicks] = useState<string[] | null>(null)
   const [legacyRows, setLegacyRows] = useState<any[]>([])
@@ -260,6 +260,7 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
 
   const openDays = async () => {
     setShowDays(true)
+    setDays(null)
     try {
       const res = await fetch(`${config.api}?days=1`, { cache: 'no-store' })
       const json = await res.json()
@@ -372,8 +373,9 @@ export default function JournalPage({ config, t }: { config: JournalConfig; t: J
 
         {showDays ? (
           <section className="rounded-lg border border-slate-200 dark:border-slate-700 divide-y-2 divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-            {days.length === 0 && <p className="p-4 text-slate-600">{t.noDays}</p>}
-            {days.map((d) => (
+            {days === null && <p className="p-4 text-slate-600">{t.loading}</p>}
+            {days?.length === 0 && <p className="p-4 text-slate-600">{t.noDays}</p>}
+            {days?.map((d) => (
               <button
                 key={d.date}
                 type="button"

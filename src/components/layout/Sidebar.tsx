@@ -488,7 +488,19 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
           </nav>
 
           {/* Pinned Bottom Settings (Fixed above user profile) */}
-          <div className="px-3 py-2 border-t border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-900">
+          <div className="px-3 py-2 space-y-1 border-t border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-900">
+            <Link
+              href="/guide"
+              onClick={close}
+              className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                pathname === '/guide'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-dark-800'
+              }`}
+            >
+              <BookOpen size={17} />
+              <span>{formatText("Qo'llanma", 'Руководство', 'User guide')}</span>
+            </Link>
             <Link
               href="/settings?tab=chairmen"
               onClick={close}
