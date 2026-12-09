@@ -39,7 +39,8 @@ import { Archive,
   ArrowDownLeft,
   Boxes,
   HelpCircle,
-  Target
+  Target,
+  LayoutGrid
  } from 'lucide-react'
 import { logout as serverLogout } from '@/app/actions/auth'
 import { clearClientCache } from '@/lib/clientCache'
@@ -60,6 +61,7 @@ const navSections = [
     items: [
       { key: 'dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
       { key: 'director', href: '/director', icon: LayoutDashboard, roles: ['ADMIN', 'DIRECTOR'] },
+      { key: 'directorOverview', href: '/director/overview', icon: LayoutGrid, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'planForecastActual', href: '/director/plan-forecast-actual', icon: Target, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'surveys', href: '/surveys', icon: HelpCircle, roles: ['ADMIN', 'QUALITY_CONTROL'] },
     ]
@@ -596,13 +598,13 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
               // the director's menu is fixed: no department pages are added when visiting one
               const directorAllowedKeys = [
                 'director',
+                'directorOverview',
                 'directorDynamics',
                 'planForecastActual',
                 'archive',
                 'production',
                 'accounting',
                 'reports',
-                'staff',
                 'chat',
                 'settings',
               ]

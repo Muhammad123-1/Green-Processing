@@ -54,6 +54,7 @@ interface Props {
   dateFrom?: string
   dateTo?: string
   lang?: string
+  lockedCanonicalId?: string
 }
 
 export interface ProductSummaryGroup {
@@ -179,11 +180,14 @@ export default function IncomingMaterialsAnalysis({
   dateFrom = '',
   dateTo = '',
   lang = 'uz',
+  lockedCanonicalId,
 }: Props) {
   const [fetchedItems, setFetchedItems] = useState<IncomingItem[]>([])
   const [loading, setLoading] = useState<boolean>(false)
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'PRIMARY' | 'SECONDARY' | 'kg' | 'dona'>('ALL')
-  const [selectedCanonicalId, setSelectedCanonicalId] = useState<string>('')
+  /** shown for one product only (the «Umumiy ma'lumotlar» page) */
+  const [selectedCanonicalIdState, setSelectedCanonicalId] = useState<string>(lockedCanonicalId || '')
+  const selectedCanonicalId = lockedCanonicalId || selectedCanonicalIdState
   const [productSearch, setProductSearch] = useState<string>('')
   const [search, setSearch] = useState<string>('')
   const [selectedItem, setSelectedItem] = useState<IncomingItem | null>(null)

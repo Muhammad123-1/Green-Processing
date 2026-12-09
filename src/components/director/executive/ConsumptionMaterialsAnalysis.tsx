@@ -47,6 +47,7 @@ interface Props {
   /** period query of the dashboard: period, from, to */
   query: string
   lang?: string
+  lockedCanonicalId?: string
 }
 
 interface ConsumptionSummaryResponse {
@@ -79,6 +80,7 @@ export interface ConsumptionProductSummary {
 export default function ConsumptionMaterialsAnalysis({
   query,
   lang = 'uz',
+  lockedCanonicalId,
 }: Props) {
   // Workshop (sex) and kitchen (oshxona) issues are separate lists; the workshop is shown first
   const [scope, setScope] = useState<'workshop' | 'kitchen'>('workshop')
@@ -91,7 +93,9 @@ export default function ConsumptionMaterialsAnalysis({
     return w as string
   }
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'PRIMARY' | 'SECONDARY' | 'kg' | 'dona'>('ALL')
-  const [selectedCanonicalId, setSelectedCanonicalId] = useState<string>('')
+  /** shown for one product only (the «Umumiy ma'lumotlar» page) */
+  const [selectedCanonicalIdState, setSelectedCanonicalId] = useState<string>(lockedCanonicalId || '')
+  const selectedCanonicalId = lockedCanonicalId || selectedCanonicalIdState
   const [productSearch, setProductSearch] = useState<string>('')
   const [search, setSearch] = useState<string>('')
   const [selectedItem, setSelectedItem] = useState<ConsumptionItem | null>(null)

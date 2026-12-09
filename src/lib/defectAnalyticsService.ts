@@ -211,7 +211,7 @@ export function calculateWeightedDefectRate(rows: Array<{ defectQty: number; bas
 }
 
 /** brak of one production day per product, read the way the production report reads it */
-function dailyBrakOf(exp: any) {
+export function dailyBrakOf(exp: any) {
   const dayReport = getDayReport(exp)
   const reportExpenses = dayReport?.balances?.expense || {}
   const useReport =
@@ -224,7 +224,7 @@ function dailyBrakOf(exp: any) {
   return { useReport, items: computeDailyBrak({ matrix, outputs, materials: exp.materials as any }) }
 }
 
-const brakTargetName = (b: { id: string; name: string }) => (b.id === 'koul' ? 'Коул Слоу' : b.name)
+export const brakTargetName = (b: { id: string; name: string }) => (b.id === 'koul' ? 'Коул Слоу' : b.name)
 
 function classifyProductOrUnlinked(rawName: string): {
   canonicalId: string

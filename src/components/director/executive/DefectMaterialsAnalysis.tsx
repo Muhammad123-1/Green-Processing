@@ -47,9 +47,11 @@ interface Props {
   dateFrom?: string
   dateTo?: string
   lang?: string
+  /** shown for one product only (the «Umumiy ma'lumotlar» page) */
+  lockedCanonicalId?: string
 }
 
-export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', lang = 'uz' }: Props) {
+export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', lang = 'uz', lockedCanonicalId }: Props) {
   const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
 
   const [data, setData] = useState<any>(null)
@@ -85,7 +87,14 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
     loadAnalytics()
   }, [loadAnalytics])
 
-  const products: DefectLevel1Product[] = data?.products || []
+  const products: DefectLevel1Product[] = useMemo(
+    () => (data?.products || []).filter((p: DefectLevel1Product) => !lockedCanonicalId || p.canonicalId === lockedCanonicalId),
+    [data, lockedCanonicalId],
+  )
+  // one product: open its batches straight away
+  useEffect(() => {
+    if (lockedCanonicalId) setSelectedProduct(products[0] || null)
+  }, [lockedCanonicalId, products])
   const kpis = data?.kpis
 
   const filteredProducts = useMemo(() => {
