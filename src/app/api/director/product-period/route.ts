@@ -4,8 +4,8 @@ import { prisma } from '@/lib/prisma'
 import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import { loadInventoryReport, loadRawInventorySource } from '@/lib/inventoryReportService'
 import { inventoryMeta } from '@/lib/inventoryReport'
-import { resolveReportPeriod, tashkentDate, validDate } from '@/lib/reportPeriod'
-import { MAIN_PRODUCT_IDS } from '@/lib/productTier'
+import { resolveReportPeriod, shiftDate, tashkentDate, validDate } from '@/lib/reportPeriod'
+import { MAIN_PRODUCT_IDS, loadDeletedProductIds } from '@/lib/productTier'
 import { brakTargetName, dailyBrakOf } from '@/lib/defectAnalyticsService'
 import { brakPercentOf, type PeriodFigures } from '@/lib/productPeriod'
 
@@ -13,11 +13,37 @@ export const dynamic = 'force-dynamic'
 
 /**
  * Director's product window.
- *   GET ?list=1                       → the main products (the products page's «Asosiy») with today's stock
+ *   GET ?list=1                       → the products page's products: «Asosiy» (MAIN) and «Ikkilamchi» (SECONDARY),
+ *                                        one per inventory product, in the unit the figures are counted in
  *   GET ?canonicalId=…&ranges=a_b,c_d → per range: stock at the start, receipts, issued to the shop and the
  *                                        kitchen, produced, brak (kg and % of the raw weight it was measured
  *                                        on) and stock at the end, read from the daily reports.
+ *
+ * Stock at a date comes from the daily reports' recorded balances. Before the first daily report that
+ * records the product (the reports start in July 2026) there is no recorded balance: it is worked back
+ * from that first recorded opening through the real receipts and issues in between. A negative result
+ * means the history has a gap, and stays unknown; so does anything before the first recorded day.
  */
+type Report = Awaited<ReturnType<typeof loadInventoryReport>>
+
+function backwardStock(all: Report, canonicalId: string, firstDataDate: string | null) {
+  const anchor = all.reconciliation
+    .filter((r) => r.productId === canonicalId && r.opening !== null)
+    .sort((a, b) => a.date.localeCompare(b.date))[0]
+  if (!anchor) return { anchorDate: null as string | null, at: (_d: string): number | null => null }
+  const moves = all.movements.filter((m) => m.productId === canonicalId && m.date < anchor.date)
+  return {
+    anchorDate: anchor.date,
+    /** stock at the start of `date` (date ≤ anchor) */
+    at(date: string): number | null {
+      if (date > anchor.date || !firstDataDate || date < firstDataDate) return null
+      let bal = anchor.opening!
+      for (const m of moves) if (m.date >= date) bal += m.type === 'IN' ? -m.quantity : m.quantity
+      bal = Math.round(bal * 100) / 100
+      return bal < -0.005 ? null : Math.max(0, bal)
+    },
+  }
+}
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession()
@@ -28,25 +54,30 @@ export async function GET(request: NextRequest) {
     const today = tashkentDate()
 
     if (sp.get('list')) {
-      const products = await prisma.product.findMany({
-        where: { id: { in: [...MAIN_PRODUCT_IDS] } },
-        select: { id: true, name: true, unit: true },
-      })
-      const report = await loadInventoryReport(resolveReportPeriod({ from: today, to: today }))
-      const byId = new Map(report.items.map((i: any) => [i.canonicalId, i]))
-      const raw = await loadRawInventorySource()
+      const main = new Set<number>(MAIN_PRODUCT_IDS)
+      const [all, deleted, raw] = await Promise.all([
+        prisma.product.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+        loadDeletedProductIds(),
+        loadRawInventorySource(),
+      ])
       const firstDate = [raw.arrivals[0]?.date, raw.expenses[0]?.date].filter(Boolean).sort()[0] as string | undefined
       const order = new Map(MAIN_PRODUCT_IDS.map((id, i) => [id, i]))
+      // main first (in their fixed order), then secondary; two catalog rows of one inventory product open the same figures, so keep one
+      const candidates = all
+        .filter((p) => main.has(p.id) || !deleted.has(p.id))
+        .sort((a, b) => (main.has(a.id) ? order.get(a.id)! : 1e6) - (main.has(b.id) ? order.get(b.id)! : 1e6) || a.name.length - b.name.length)
+      const seen = new Set<string>()
+      const products = []
+      for (const p of candidates) {
+        const meta = inventoryMeta(p.name)
+        if (seen.has(meta.canonicalId)) continue
+        seen.add(meta.canonicalId)
+        products.push({ id: p.id, name: p.name, unit: meta.unit, canonicalId: meta.canonicalId, tier: main.has(p.id) ? 'MAIN' : 'SECONDARY' })
+      }
       return NextResponse.json({
         today,
         firstYear: firstDate ? Number(firstDate.slice(0, 4)) : Number(today.slice(0, 4)),
-        products: products
-          .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-          .map((p) => {
-            const canonicalId = inventoryMeta(p.name).canonicalId
-            const item: any = byId.get(canonicalId)
-            return { id: p.id, name: p.name, unit: p.unit || item?.unit || 'kg', canonicalId, stock: item?.endStock ?? null }
-          }),
+        products,
       })
     }
 
@@ -60,6 +91,10 @@ export async function GET(request: NextRequest) {
     if (!ranges.length) return NextResponse.json({ error: 'Muddat tanlanmagan' }, { status: 400 })
 
     const raw = await loadRawInventorySource()
+    const firstDataDate = ([raw.arrivals[0]?.date, raw.expenses[0]?.date].filter(Boolean).sort()[0] as string | undefined) ?? null
+    const back = backwardStock(await loadInventoryReport(resolveReportPeriod({ period: 'all' })), canonicalId, firstDataDate)
+    const stockAt = (date: string, recorded: number | null | undefined) =>
+      recorded ?? (back.anchorDate && date <= back.anchorDate ? back.at(date) : null)
     const rows: PeriodFigures[] = []
     for (const [from, to] of ranges) {
       if (from > today) {
@@ -84,19 +119,22 @@ export async function GET(request: NextRequest) {
         }
       }
       const r2 = (n: number | null) => (n === null ? null : Math.round(n * 100) / 100)
+      const startStock = stockAt(from, item?.startStock ?? item?.expectedOpening)
+      // no row in the report = nothing moved in the range; with a known stock that is a real 0
+      const moved = (v: number | null | undefined) => (item ? v ?? null : startStock !== null ? 0 : null)
       rows.push({
         label: from,
         from,
         to,
-        startStock: item?.startStock ?? null,
-        inflow: item?.inflow ?? null,
-        outflow: item?.outflow ?? null,
-        kitchen: item?.kitchenTransfer ?? null,
+        startStock,
+        inflow: moved(item?.inflow),
+        outflow: moved(item?.outflow),
+        kitchen: moved(item?.kitchenTransfer),
         produced: r2(produced),
         brakRawKg: r2(brakRawKg),
         brakKg: r2(brakKg),
         brakPercent: brakPercentOf(brakKg, brakRawKg),
-        endStock: item?.endStock ?? null,
+        endStock: to >= today ? item?.endStock ?? item?.expectedClosing ?? null : stockAt(shiftDate(to, 1), item?.endStock ?? item?.expectedClosing),
       })
     }
     return NextResponse.json({ canonicalId, today, rows })

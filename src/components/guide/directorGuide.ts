@@ -30,9 +30,9 @@ export const DIRECTOR_GUIDE: GuideChapter = {
       title: t('Direktor paneli: asosiy mahsulotlar', 'Панель директора: основные продукты', 'Director panel: main products'),
       where: t('Menyu → Direktor paneli (/director)', 'Меню → Панель директора (/director)', 'Menu → Director panel (/director)'),
       intro: t(
-        "Panelda asosiy mahsulotlar (Mahsulotlar sahifasidagi «Asosiy») kartalar bo'lib turadi, har birida hozirgi qoldiq. Kartani bosing — shu mahsulot oynasi ochiladi va faqat uning ma'lumoti chiqadi: boshlang'ich qoldiq, kirim, sexga chiqim, ishlab chiqarilgan, brak (foizda) va yakuniy qoldiq.",
-        'На панели основные продукты (раздел «Основные» на странице «Продукты») — карточками с текущим остатком. Нажмите на карточку — откроется окно продукта только с его данными: остаток на начало, приход, расход в цех, выпуск, брак (в %) и остаток на конец.',
-        "The panel shows the main products (the 'Main' list on the Products page) as cards with their current stock. Click a card to open that product's window with only its figures: opening stock, receipts, issued to the shop, produced, brak (%) and closing stock.",
+        "Panel ochilganda asosiy mahsulotlar (Mahsulotlar sahifasidagi «Asosiy») kartalar bo'lib turadi; «Ikkilamchi» tabida qolgan mahsulotlar. Har tabda kg va dona alohida guruh. Kartani bosing — shu mahsulot oynasi ochiladi va faqat uning ma'lumoti chiqadi: boshlang'ich qoldiq, kirim, sexga chiqim, ishlab chiqarilgan, brak (foizda) va yakuniy qoldiq.",
+        'При открытии панели — основные продукты (раздел «Основные» на странице «Продукты») карточками; на вкладке «Вторичные» — остальные. На каждой вкладке кг и штуки отдельными группами. Нажмите на карточку — откроется окно продукта только с его данными: остаток на начало, приход, расход в цех, выпуск, брак (в %) и остаток на конец.',
+        "The panel opens on the main products (the 'Main' list on the Products page) as cards; the 'Secondary' tab holds the rest. Each tab groups kg and pieces separately. Click a card to open that product's window with only its figures: opening stock, receipts, issued to the shop, produced, brak (%) and closing stock.",
       ),
       steps: [
         t("Mahsulot kartasini bosing — oyna «Bugun» bilan ochiladi.", 'Нажмите на карточку продукта — окно откроется на «Сегодня».', "Click a product card: the window opens on 'Today'."),
@@ -42,7 +42,7 @@ export const DIRECTOR_GUIDE: GuideChapter = {
       ],
       shots: [],
       tips: [
-        t("Ma'lumotlar kunlik hisobotdan olinadi: boshlang'ich + kirim − chiqim = qoldiq. Brak — sexga berilgan xomashyodan tayyor mahsulotga aylanmagan qismi. «—» — ma'lumot yozilmagan, 0 emas.", 'Данные из дневного отчёта: начало + приход − расход = остаток. Брак — часть выданного в цех сырья, не ставшая готовой продукцией. «—» — нет данных, а не 0.', "Figures come from the daily report: opening + in − out = closing. Brak is the part of the raw issued to the shop that did not become finished goods. '—' means not recorded, not 0."),
+        t("Qoldiq kunlik hisobotdan olinadi; kunlik hisobotlar boshlanishidan (2026-yil iyul) oldingi davrlarda u birinchi yozilgan qoldiqdan kirim va chiqimlar bo'yicha orqaga hisoblanadi. Brak — sexga berilgan xomashyodan tayyor mahsulotga aylanmagan qismi (foizda). «—» — ma'lumot yo'q, 0 emas.", 'Остаток — из дневного отчёта; для периодов до начала дневных отчётов (июль 2026) он считается назад от первого записанного остатка по приходам и расходам. Брак — часть выданного в цех сырья, не ставшая готовой продукцией (в %). «—» — нет данных, а не 0.', "Stock comes from the daily report; before the daily reports began (July 2026) it is worked back from the first recorded stock through the receipts and issues. Brak is the part of the raw issued to the shop that did not become finished goods (%). '—' means no data, not 0."),
       ],
     },
     {

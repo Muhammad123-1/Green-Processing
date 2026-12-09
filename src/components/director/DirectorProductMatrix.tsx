@@ -1,13 +1,14 @@
 'use client'
 
 /**
- * Director panel: the main products side by side. A product opens its window (today by default; week,
- * month, year and years open on what was chosen last time).
+ * Director panel: the products side by side, the main ones first (the secondary ones on their own tab),
+ * kg and pieces in separate groups. A product opens its window (today by default; week, month, year and
+ * years open on what was chosen last time).
  */
 import React, { useEffect, useState } from 'react'
 import { Activity, Boxes, Loader2, RefreshCw } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
-import { PageHeader } from '@/components/common/PageKit'
+import { PageHeader, PillTabs } from '@/components/common/PageKit'
 import { getLocalizedName } from '@/lib/productTaxonomy'
 import ProductPeriodWindow, { type MatrixProduct } from './ProductPeriodWindow'
 
@@ -18,6 +19,8 @@ export default function DirectorProductMatrix() {
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<MatrixProduct | null>(null)
   const [loading, setLoading] = useState(false)
+  const [tier, setTier] = useState<'MAIN' | 'SECONDARY'>('MAIN')
+  const name = (p: MatrixProduct) => getLocalizedName(p.name, lng) || p.name
 
   const load = () => {
     setLoading(true)
@@ -32,9 +35,6 @@ export default function DirectorProductMatrix() {
       .finally(() => setLoading(false))
   }
   useEffect(load, [])
-
-  const qty = (p: MatrixProduct) =>
-    p.stock === null ? '—' : `${p.stock.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${p.unit === 'dona' ? formatDual('dona', 'шт', 'pcs') : formatDual('kg', 'кг', 'kg')}`
 
   return (
     <div className="mx-auto max-w-7xl animate-enter space-y-5 pb-12">
@@ -58,27 +58,48 @@ export default function DirectorProductMatrix() {
       )}
 
       {data && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-          {data.products.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setOpen(p)}
-              className="group relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-400 dark:border-dark-750 dark:bg-dark-900 sm:p-5"
-            >
-              <div className="absolute right-0 top-0 h-20 w-20 -translate-y-1/2 translate-x-1/2 rounded-full bg-emerald-500/10 blur-xl" />
-              <div className="relative flex items-start justify-between gap-2">
-                <span className="text-base font-black leading-tight text-slate-900 group-hover:text-emerald-700 dark:text-white">{getLocalizedName(p.name, lng) || p.name}</span>
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-600">
-                  <Boxes size={15} />
-                </span>
-              </div>
-              <div className="relative mt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">{formatDual('Qoldiq', 'Остаток', 'Stock')}</div>
-              <div className="relative font-mono text-lg font-bold text-slate-700 dark:text-slate-200">{qty(p)}</div>
-            </button>
-          ))}
-        </div>
+        <PillTabs
+          value={tier}
+          onChange={setTier}
+          tabs={[
+            { id: 'MAIN', label: formatDual('Asosiy', 'Основные', 'Main'), count: data.products.filter((p) => p.tier === 'MAIN').length },
+            { id: 'SECONDARY', label: formatDual('Ikkilamchi', 'Вторичные', 'Secondary'), count: data.products.filter((p) => p.tier === 'SECONDARY').length },
+          ]}
+        />
       )}
+
+      {data &&
+        (['kg', 'dona'] as const).map((unit) => {
+          const list = data.products.filter((p) => p.tier === tier && (unit === 'dona' ? p.unit === 'dona' : p.unit !== 'dona'))
+          if (tier === 'SECONDARY') list.sort((a, b) => name(a).localeCompare(name(b), lng === 'uz' ? 'uz' : lng))
+          if (!list.length) return null
+          return (
+            <section key={unit} className="space-y-3">
+              <h2 className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-400">
+                {unit === 'kg' ? formatDual('Kilogramm (kg)', 'Килограммы (кг)', 'Kilograms (kg)') : formatDual('Dona', 'Штуки (шт)', 'Pieces (pcs)')}
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500 dark:bg-dark-800">{list.length}</span>
+              </h2>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+                {list.map((p) => (
+                  <button
+                    key={p.canonicalId}
+                    type="button"
+                    onClick={() => setOpen(p)}
+                    className="group relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-400 dark:border-dark-750 dark:bg-dark-900 sm:p-5"
+                  >
+                    <div className="absolute right-0 top-0 h-20 w-20 -translate-y-1/2 translate-x-1/2 rounded-full bg-emerald-500/10 blur-xl" />
+                    <div className="relative flex items-start justify-between gap-2">
+                      <span className="text-base font-black leading-tight text-slate-900 group-hover:text-emerald-700 dark:text-white">{name(p)}</span>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-600">
+                        <Boxes size={15} />
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )
+        })}
 
       {open && data && <ProductPeriodWindow product={open} today={data.today} firstYear={data.firstYear} lang={lng} onClose={() => setOpen(null)} />}
     </div>

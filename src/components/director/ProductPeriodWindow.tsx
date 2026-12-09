@@ -29,7 +29,7 @@ export interface MatrixProduct {
   name: string
   unit: string
   canonicalId: string
-  stock: number | null
+  tier: 'MAIN' | 'SECONDARY'
 }
 
 function loadSelection(today: string): PeriodSelection {
@@ -375,13 +375,6 @@ export default function ProductPeriodWindow({
               </table>
             </div>
           )}
-          <p className="mt-4 text-xs text-slate-400">
-            {L(
-              "Manba: kunlik hisobot (boshlang'ich + kirim − chiqim = qoldiq). Brak — sexga berilgan xomashyodan tayyor mahsulotga aylanmagan qismi. «—» — ma'lumot yozilmagan.",
-              'Источник: дневной отчёт (начало + приход − расход = остаток). Брак — часть выданного в цех сырья, не ставшая готовой продукцией. «—» — данные не внесены.',
-              'Source: daily report (opening + in − out = closing). Brak is the part of the raw issued to the shop that did not become finished goods. "—" means not recorded.',
-            )}
-          </p>
         </div>
       </div>
     </div>,

@@ -36,7 +36,7 @@ export default function ProductOverview() {
       .then(async (r) => {
         const j = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`)
-        setList(j)
+        setList({ ...j, products: j.products.filter((p: MatrixProduct) => p.tier === 'MAIN') })
         const saved = localStorage.getItem(PRODUCT_KEY)
         if (saved && j.products.some((p: MatrixProduct) => p.canonicalId === saved)) setCanonicalId(saved)
       })
