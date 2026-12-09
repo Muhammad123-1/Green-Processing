@@ -678,6 +678,17 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
     unit: 'dona',
     subCategory: 'EQUIPMENT',
   },
+  {
+    // received once under its Russian name only; the id stays the one it had without a rule
+    canonicalId: 'custom_сарбат',
+    match: [/^\s*сарбат\s*$/i, /^\s*sarbat\s*$/i],
+    uz: 'Sarbat',
+    ru: 'Сарбат',
+    en: 'Sarbat',
+    category: 'PRIMARY',
+    unit: 'kg',
+    subCategory: 'VEGETABLE',
+  },
 ]
 
 /**
