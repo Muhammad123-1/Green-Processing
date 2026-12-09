@@ -12,7 +12,8 @@ import { btn } from '@/components/degustatsiya/journal/JournalPage'
 import SheetTable, { type SheetColumn } from '@/components/degustatsiya/journal/SheetTable'
 import { addMonthsYmd, elapsedMonthsDays, EXAM_PERIOD_MONTHS, type MedicalExamStatus } from '@/lib/medicalExamStatus'
 import PrintSheet from '@/components/degustatsiya/journal/PrintSheet'
-import { SANPIN_SHEETS } from '@/lib/sanpinSheets'
+import MedicalPrintDialog from './MedicalPrintDialog'
+import { MEDICAL_STATUS_TEXT, SANPIN_SHEETS } from '@/lib/sanpinSheets'
 
 export interface MedicalExamRow {
   id: number
@@ -75,6 +76,21 @@ export default function MedicalExamContent() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [newRow, setNewRow] = useState<Record<string, string> | null>(null)
+  const [printOpen, setPrintOpen] = useState(false)
+  /** what the nurse chose in the print window; null = print what is on screen (Ctrl+P) */
+  const [printSel, setPrintSel] = useState<{ rows: MedicalExamRow[]; statuses: MedicalExamStatus[]; department: string } | null>(null)
+
+  // print once the chosen rows are on the (hidden) print sheet; afterwards the sheet follows the screen again
+  useEffect(() => {
+    if (!printSel) return
+    const done = () => setPrintSel(null)
+    window.addEventListener('afterprint', done)
+    const h = requestAnimationFrame(() => window.print())
+    return () => {
+      cancelAnimationFrame(h)
+      window.removeEventListener('afterprint', done)
+    }
+  }, [printSel])
   const newRowRef = useRef<HTMLTableRowElement | null>(null)
 
   const label: Record<MedicalExamStatus, string> = {
@@ -244,7 +260,7 @@ export default function MedicalExamContent() {
           <button type="button" className={btn.primary} onClick={() => newRowRef.current?.scrollIntoView({ block: 'center' })}>
             + {t("Xodim qo'shish", 'Добавить сотрудника', 'Add employee')}
           </button>
-          <button type="button" className={btn.secondary} onClick={() => window.print()} disabled={!items.length}>
+          <button type="button" className={btn.secondary} onClick={() => setPrintOpen(true)}>
             {t('Chop etish', 'Печать', 'Print')}
           </button>
           <a className={btn.secondary} href={`/api/sanpin/export?date=${today}&period=month&focus=medosmotr`}>
@@ -289,12 +305,33 @@ export default function MedicalExamContent() {
         )}
       </div>
 
+      <MedicalPrintDialog
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        departments={DEPARTMENTS}
+        initialDepartment={department}
+        initialStatuses={filter === 'ALL' ? ['EXPIRED', 'RED', 'GREEN', 'NO_DATE'] : filter === 'ATTENTION' ? ['EXPIRED', 'RED', 'NO_DATE'] : [filter]}
+        label={{ ...label, GREEN: t("Yashil (muddati bor)", "Зелёные (срок не наступил)", "Green (not due)") }}
+        onPrint={(rows, statuses, dept) => {
+          setPrintOpen(false)
+          setPrintSel({ rows, statuses, department: dept })
+        }}
+      />
+
       <PrintSheet
         title={SANPIN_SHEETS.medosmotr.title}
-        subtitle={`${human(today)} ҳолатига${filter !== 'ALL' ? ' · ' + (filter === 'ATTENTION' ? 'эътибор талаб қиладиганлар' : (SANPIN_SHEETS.medosmotr.columns.find((c) => c.label === 'Ҳолати')?.value({ status: filter }) ?? filter)) : ''}`}
+        subtitle={
+          printSel
+            ? [
+                `${human(today)} ҳолатига`,
+                printSel.statuses.length < 4 ? printSel.statuses.map((s) => MEDICAL_STATUS_TEXT[s]).join(', ') : '',
+                printSel.department !== 'ALL' ? printSel.department : '',
+              ].filter(Boolean).join(' · ')
+            : `${human(today)} ҳолатига${filter !== 'ALL' ? ' · ' + (filter === 'ATTENTION' ? 'эътибор талаб қиладиганлар' : MEDICAL_STATUS_TEXT[filter] || filter) : ''}`
+        }
         columns={SANPIN_SHEETS.medosmotr.columns.map((c) => ({ label: c.label, width: c.width, align: c.align }))}
-        rows={items.map((r) => SANPIN_SHEETS.medosmotr.columns.map((c) => c.value(r)))}
-        rowTone={(i) => SANPIN_SHEETS.medosmotr.tone?.(items[i]) || 'normal'}
+        rows={(printSel?.rows ?? items).map((r) => SANPIN_SHEETS.medosmotr.columns.map((c) => c.value(r)))}
+        rowTone={(i) => SANPIN_SHEETS.medosmotr.tone?.((printSel?.rows ?? items)[i]) || 'normal'}
         signatures={SANPIN_SHEETS.medosmotr.signatures}
       />
     </div>
