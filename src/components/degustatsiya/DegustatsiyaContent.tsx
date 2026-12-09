@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useState } from 'react'
-import { SanPiNHeader } from '@/components/degustatsiya/SanPiNHeader'
 import { BrakerageJournal, FoodSampleJournal } from '@/components/degustatsiya/journal/journals'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 
@@ -19,7 +18,6 @@ export default function DegustatsiyaContent(_props: Props) {
   ]
   return (
     <div className="pb-12">
-      <SanPiNHeader activeTab="degustatsiya" />
       <div role="tablist" className="no-print max-w-5xl mx-auto mb-6 inline-flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden">
         {tabs.map((t) => (
           <button

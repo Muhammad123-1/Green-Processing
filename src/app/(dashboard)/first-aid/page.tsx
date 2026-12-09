@@ -1,6 +1,5 @@
 import React, { Suspense } from 'react'
 import { FirstAidJournalView } from '@/components/degustatsiya/FirstAidJournalView'
-import { SanPiNHeader } from '@/components/degustatsiya/SanPiNHeader'
 
 export const metadata = {
   title: 'Xodimlarga birinchi tibbiy yordam ko\'rsatish jurnali | Green Processing ERP',
@@ -17,8 +16,6 @@ export default async function FirstAidPage() {
       }
     >
       <div className="space-y-4 pb-12">
-        <SanPiNHeader activeTab="first-aid" />
-
         {/* Dedicated 12-Column Journal Table */}
         <FirstAidJournalView isFullPage={true} />
       </div>

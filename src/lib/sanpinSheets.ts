@@ -117,7 +117,6 @@ export const SANPIN_SHEETS: Record<SanpinSheet['id'], SanpinSheet> = {
       { label: 'Ф.И.Ш.', width: 32, value: (r) => s(r.fullName) },
       { label: 'Бўлинма', width: 13, value: (r) => s(r.department) },
       { label: 'Лавозими', width: 18, value: (r) => s(r.position) },
-      { label: 'Ҳайдовчи', width: 9, align: 'center', value: (r) => (r.isDriver ? 'ҳа' : '') },
       { label: 'Охирги кўрик', width: 12, align: 'center', value: (r) => dmy(r.lastExamDate) },
       { label: 'Кейинги кўрик', width: 12, align: 'center', value: (r) => dmy(r.nextExamDate) },
       { label: 'Ҳолати', width: 20, align: 'center', value: (r) => MEDICAL_STATUS_TEXT[r.status] || s(r.status) },

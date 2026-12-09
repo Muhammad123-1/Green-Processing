@@ -1,6 +1,5 @@
 import React, { Suspense } from 'react'
 import MedicalExamContent from '@/components/medical/MedicalExamContent'
-import { SanPiNHeader } from '@/components/degustatsiya/SanPiNHeader'
 
 export const metadata = {
   title: 'Xodimlar va Haydovchilar Medosmotr Ko\'rigi | Green Processing ERP',
@@ -17,7 +16,6 @@ export default async function MedosmotrPage() {
       }
     >
       <div className="space-y-4 pb-12">
-        <SanPiNHeader activeTab="medosmotr" />
         <MedicalExamContent />
       </div>
     </Suspense>

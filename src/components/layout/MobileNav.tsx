@@ -25,7 +25,8 @@ import {
   ClipboardCheck,
   Thermometer,
   Users,
-  Briefcase
+  Briefcase,
+  Activity
 } from 'lucide-react'
 import { logout as serverLogout } from '@/app/actions/auth'
 import { clearClientCache } from '@/lib/clientCache'
@@ -233,6 +234,12 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
         href: '/drivers-medical',
         icon: Truck,
         active: pathname.startsWith('/drivers-medical')
+      },
+      {
+        label: formatDual('Medosmotr', 'Медосмотр', 'Medical exams'),
+        href: '/medosmotr',
+        icon: Activity,
+        active: pathname.startsWith('/medosmotr')
       },
       {
         label: formatDual('Chat', 'Чат', 'Chat'),

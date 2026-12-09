@@ -461,6 +461,20 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
               <span>{formatText("Haydovchilar ko'rigi", 'Медосмотр водителей', 'Drivers Medical Check')}</span>
             </Link>
 
+            {/* 4. Xodimlar medosmotri (har 6 oyda) */}
+            <Link
+              href="/medosmotr"
+              onClick={close}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all ${
+                pathname.startsWith('/medosmotr')
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-dark-800'
+              }`}
+            >
+              <Activity size={17} />
+              <span>{formatText('Medosmotr', 'Медосмотр', 'Medical exams')}</span>
+            </Link>
+
             <h3 className="px-4 text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-4 mb-2">
               {formatText('Aloqa', 'Связь', 'Communication')}
             </h3>

@@ -18,6 +18,9 @@ export const MEDICAL_EXAM_STATUSES: MedicalExamStatus[] = ['EXPIRED', 'RED', 'NO
 export const MEDICAL_EXAM_ATTENTION: MedicalExamStatus[] = ['EXPIRED', 'RED', 'NO_DATE']
 export const EXAM_PERIOD_MONTHS = 6
 
+/** A driver is whoever holds a driver's position («водитель», «Ҳайдовчи», «haydovchi», «Водитель-экспедитор» …). */
+export const isDriverPosition = (position: string) => /водител|ҳайдовчи|хайдовчи|haydovchi|driver/i.test(position)
+
 /** Recalculates next exam date and status of every row in the database; returns rows changed. */
 export async function refreshMedicalExamStatuses(db: PrismaClient | Prisma.TransactionClient, ids?: number[]): Promise<number> {
   const filter = ids && ids.length ? `AND "id" = ANY($1::int[])` : ''
@@ -25,10 +28,10 @@ export async function refreshMedicalExamStatuses(db: PrismaClient | Prisma.Trans
     WITH t AS (SELECT (NOW() AT TIME ZONE 'Asia/Tashkent')::date AS today),
     calc AS (
       SELECT e."id",
-        CASE WHEN e."lastExamDate" IS NULL OR e."lastExamDate" > t.today THEN NULL
+        CASE WHEN e."lastExamDate" IS NULL THEN NULL
              ELSE (e."lastExamDate" + INTERVAL '6 months')::date END AS next_date,
         CASE
-          WHEN e."lastExamDate" IS NULL OR e."lastExamDate" > t.today THEN 'NO_DATE'
+          WHEN e."lastExamDate" IS NULL THEN 'NO_DATE'
           WHEN t.today >= (e."lastExamDate" + INTERVAL '6 months')::date THEN 'EXPIRED'
           WHEN t.today >= (e."lastExamDate" + INTERVAL '5 months')::date THEN 'RED'
           ELSE 'GREEN'
@@ -58,7 +61,8 @@ export function addMonthsYmd(dateYmd: string, months: number, days = 0): string 
 }
 
 export function medicalExamStatus(lastExamYmd: string | null | undefined, todayYmd: string): MedicalExamStatus {
-  if (!lastExamYmd || !/^\d{4}-\d{2}-\d{2}$/.test(lastExamYmd) || lastExamYmd > todayYmd) return 'NO_DATE'
+  // a date the nurse set in the future is counted like any other: 6 months from that date
+  if (!lastExamYmd || !/^\d{4}-\d{2}-\d{2}$/.test(lastExamYmd)) return 'NO_DATE'
   if (todayYmd >= addMonthsYmd(lastExamYmd, 6)) return 'EXPIRED'
   if (todayYmd >= addMonthsYmd(lastExamYmd, 5)) return 'RED'
   return 'GREEN'

@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { canUseMedicalExams, isBloodPressure, tashkentToday } from '@/lib/sanpinJournals'
 import { serverErrorResponse } from '@/lib/apiErrorResponse'
-import { MEDICAL_EXAM_ATTENTION, MEDICAL_EXAM_STATUSES, parseExamDate, refreshMedicalExamStatuses } from '@/lib/medicalExamStatus'
+import { isDriverPosition, MEDICAL_EXAM_ATTENTION, MEDICAL_EXAM_STATUSES, parseExamDate, refreshMedicalExamStatuses } from '@/lib/medicalExamStatus'
 
 /**
  * Periodic medical examinations (every 6 months). Status and next exam date are calculated by the
@@ -40,11 +40,12 @@ function parse(body: any, partial: boolean): { ok: true; data: Record<string, un
     data[f] = v || null
   }
   if (data.bloodPressure && !isBloodPressure(data.bloodPressure)) return { ok: false, error: "Arterial bosim noto'g'ri (masalan 120/80)" }
-  if (body.isDriver !== undefined) data.isDriver = Boolean(body.isDriver)
+  // the sheet has no driver column: a driver is whoever holds a driver's position, and only they are
+  // offered in the drivers' pre-trip journal
+  if (typeof data.position === 'string') data.isDriver = isDriverPosition(data.position)
   if (body.lastExamDate !== undefined || !partial) {
     const d = parseExamDate(body.lastExamDate)
     if (!d) return { ok: false, error: "Oxirgi ko'rik sanasini kiriting" }
-    if (d > tashkentToday()) return { ok: false, error: "Ko'rik sanasi kelajakda bo'lishi mumkin emas" }
     data.lastExamDate = new Date(`${d}T00:00:00Z`)
     data.examDate = d
     data.parsedDate = new Date(`${d}T00:00:00Z`)

@@ -11,9 +11,11 @@ test('6-month cycle: no yellow stage, light red at 5 months, overdue at 6', () =
   assert.equal(medicalExamStatus(last, '2026-12-10'), 'EXPIRED') // 6 months
 })
 
-test('no date or a future date is not treated as a valid exam', () => {
+test('no date has no status; a future date set by the nurse is counted from that date', () => {
   assert.equal(medicalExamStatus(null, '2026-12-05'), 'NO_DATE')
-  assert.equal(medicalExamStatus('2027-04-16', '2026-12-05'), 'NO_DATE')
+  assert.equal(medicalExamStatus('2027-04-16', '2026-12-05'), 'GREEN')
+  assert.equal(medicalExamStatus('2027-04-16', '2027-09-16'), 'RED') // 5 months after the set date
+  assert.equal(medicalExamStatus('2027-04-16', '2027-10-16'), 'EXPIRED') // 6 months after the set date
 })
 
 test('month arithmetic matches PostgreSQL (end of month is clamped)', () => {

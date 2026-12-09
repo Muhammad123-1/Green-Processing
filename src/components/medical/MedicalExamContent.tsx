@@ -10,7 +10,7 @@ import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { btn } from '@/components/degustatsiya/journal/JournalPage'
 import SheetTable, { type SheetColumn } from '@/components/degustatsiya/journal/SheetTable'
-import { elapsedMonthsDays, type MedicalExamStatus } from '@/lib/medicalExamStatus'
+import { addMonthsYmd, elapsedMonthsDays, EXAM_PERIOD_MONTHS, type MedicalExamStatus } from '@/lib/medicalExamStatus'
 import PrintSheet from '@/components/degustatsiya/journal/PrintSheet'
 import { SANPIN_SHEETS } from '@/lib/sanpinSheets'
 
@@ -61,7 +61,7 @@ const blank = (department: string) => {
   try {
     nurse = localStorage.getItem(NURSE_KEY) || ''
   } catch {}
-  return { fullName: '', department: department !== 'ALL' ? department : '', position: '', lastExamDate: tashkentToday(), bloodPressure: '', conclusion: '', isDriver: '', nurseSignature: nurse, signature: '' }
+  return { fullName: '', department: department !== 'ALL' ? department : '', position: '', lastExamDate: tashkentToday(), bloodPressure: '', conclusion: '', nurseSignature: nurse, signature: '' }
 }
 
 export default function MedicalExamContent() {
@@ -118,11 +118,10 @@ export default function MedicalExamContent() {
     if (!res.ok || !json.success) throw new Error(json.error || t('Saqlashda xatolik', 'Ошибка сохранения', 'Save error'))
     return json
   }
-  const value = (key: string, v: string) => (key === 'isDriver' ? v === 'true' : v)
 
   const saveCell = async (row: MedicalExamRow, key: string, v: string) => {
     try {
-      await send('PUT', { id: row.id, [key]: value(key, v) })
+      await send('PUT', { id: row.id, [key]: v })
     } catch (e: any) {
       toast.error(e.message)
       throw e
@@ -137,7 +136,7 @@ export default function MedicalExamContent() {
 
   const create = async (values: Record<string, string>) => {
     const body: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(values)) body[k] = value(k, v)
+    for (const [k, v] of Object.entries(values)) body[k] = v
     await send('POST', body)
     try {
       if (values.nurseSignature) localStorage.setItem(NURSE_KEY, values.nurseSignature)
@@ -145,18 +144,6 @@ export default function MedicalExamContent() {
     toast.success(t('Saqlandi', 'Сохранено', 'Saved'))
     setNewRow(blank(department))
     await load()
-  }
-
-  /** a new exam today: date = today, the measurements are entered again in the row */
-  const examinedToday = async (r: MedicalExamRow) => {
-    if (!window.confirm(t(`${r.fullName} bugun ko'rikdan o'tdimi? Bosim va xulosani qatorda qayta yozing.`, `${r.fullName} прошёл осмотр сегодня?`, `${r.fullName} examined today?`))) return
-    try {
-      await send('PUT', { id: r.id, lastExamDate: today, bloodPressure: '', conclusion: '' })
-      toast.success(t("Ko'rik sanasi bugunga o'zgardi — bosim va xulosani kiriting", 'Дата осмотра — сегодня; введите давление и заключение', 'Exam date set to today — enter pressure and conclusion'))
-      await load()
-    } catch (e: any) {
-      toast.error(e.message)
-    }
   }
 
   const remove = async (r: MedicalExamRow) => {
@@ -172,16 +159,24 @@ export default function MedicalExamContent() {
       { key: 'fullName', header: 'Ф.И.О. работника', type: 'text', required: true, width: '17rem' },
       { key: 'department', header: 'Бўлинма', type: 'select', required: true, width: '9rem', options: DEPARTMENTS.map((d) => ({ value: d, label: d })) },
       { key: 'position', header: 'Лавозими', type: 'text', required: true, width: '11rem' },
-      { key: 'isDriver', header: 'Ҳайдовчи', type: 'checkbox', width: '6rem' },
       { key: 'lastExamDate', header: 'Охирги кўрик санаси', type: 'date', required: true, width: '11rem' },
       {
-        key: 'elapsed',
-        header: 'Ўтган вақт',
+        key: 'remaining',
+        header: 'Қолган вақт',
         type: 'readonly',
-        width: '8rem',
+        width: '9rem',
+        // counted from the date the nurse set, even a future one: time left until the next exam
         render: (r: MedicalExamRow) => {
-          const el = r.lastExamDate ? elapsedMonthsDays(day(r.lastExamDate), today) : null
-          return el ? `${el.months} ${t('oy', 'мес', 'mo')} ${el.days} ${t('kun', 'дн', 'd')}` : '—'
+          const last = day(r.lastExamDate)
+          if (!last) return '—'
+          const next = addMonthsYmd(last, EXAM_PERIOD_MONTHS)
+          const span = (p: { months: number; days: number }) =>
+            [p.months ? `${p.months} ${t('oy', 'мес', 'mo')}` : '', p.days || !p.months ? `${p.days} ${t('kun', 'дн', 'd')}` : ''].filter(Boolean).join(' ')
+          const left = elapsedMonthsDays(today, next)
+          if (left && today < next) return `${span(left)} ${t('qoldi', 'осталось', 'left')}`
+          if (today === next) return <b className="text-red-700 dark:text-red-300">{t('Bugun tugaydi', 'Истекает сегодня', 'Due today')}</b>
+          const over = elapsedMonthsDays(next, today)
+          return <b className="text-red-700 dark:text-red-300">{over ? `${span(over)} ${t("o'tib ketdi", 'просрочено', 'overdue')}` : '—'}</b>
         },
       },
       {
@@ -207,7 +202,7 @@ export default function MedicalExamContent() {
     [today, t]
   )
 
-  const sheetRows = useMemo(() => items.map((r) => ({ ...r, lastExamDate: day(r.lastExamDate) || null, isDriver: r.isDriver })), [items])
+  const sheetRows = useMemo(() => items.map((r) => ({ ...r, lastExamDate: day(r.lastExamDate) || null })), [items])
 
   const attention = (summary.RED || 0) + (summary.EXPIRED || 0) + (summary.NO_DATE || 0)
   const cards: Array<{ key: typeof filter; text: string; n: number; cls: string }> = [
@@ -221,16 +216,7 @@ export default function MedicalExamContent() {
   return (
     <div className="max-w-[110rem] mx-auto space-y-4 pb-16 text-sm text-slate-900 dark:text-slate-100">
       <div className="no-print space-y-4">
-        <div>
-          <h1 className="text-xl font-bold">{t("Xodimlarning tibbiy ko'rigi", 'Медосмотр сотрудников', 'Staff medical exams')}</h1>
-          <p className="mt-1 text-slate-600 dark:text-slate-400">
-            {t(
-              "Har 6 oyda bir marta. 5 oy o'tganda och qizil, 6 oy o'tganda to'q qizil bo'ladi va ro'yxat boshiga chiqadi.",
-              'Раз в 6 месяцев. Через 5 месяцев — светло-красный, через 6 — ярко-красный и наверх списка.',
-              'Every 6 months. Light red after 5 months; bright red and on top of the list after 6.'
-            )}
-          </p>
-        </div>
+        <h1 className="text-xl font-bold">{t("Xodimlarning tibbiy ko'rigi", 'Медосмотр сотрудников', 'Staff medical exams')}</h1>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           {cards.map((c) => (
@@ -286,15 +272,6 @@ export default function MedicalExamContent() {
             onCreate={create}
             onRemove={remove}
             rowClassName={(r) => ROW[r.status as MedicalExamStatus] || ''}
-            rowActions={(r) => (
-              <button
-                type="button"
-                onClick={() => examinedToday(r)}
-                className="block w-full min-h-8 px-2 rounded-md bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 cursor-pointer"
-              >
-                {t("Bugun o'tdi", 'Прошёл сегодня', 'Examined today')}
-              </button>
-            )}
             texts={{
               actions: t('Amal', 'Действие', 'Action'),
               add: t("Qo'shish", 'Добавить', 'Add'),
@@ -314,7 +291,7 @@ export default function MedicalExamContent() {
 
       <PrintSheet
         title={SANPIN_SHEETS.medosmotr.title}
-        subtitle={`${human(today)} ҳолатига${filter !== 'ALL' ? ' · ' + (filter === 'ATTENTION' ? 'эътибор талаб қиладиганлар' : SANPIN_SHEETS.medosmotr.columns[6].value({ status: filter })) : ''}`}
+        subtitle={`${human(today)} ҳолатига${filter !== 'ALL' ? ' · ' + (filter === 'ATTENTION' ? 'эътибор талаб қиладиганлар' : (SANPIN_SHEETS.medosmotr.columns.find((c) => c.label === 'Ҳолати')?.value({ status: filter }) ?? filter)) : ''}`}
         columns={SANPIN_SHEETS.medosmotr.columns.map((c) => ({ label: c.label, width: c.width, align: c.align }))}
         rows={items.map((r) => SANPIN_SHEETS.medosmotr.columns.map((c) => c.value(r)))}
         rowTone={(i) => SANPIN_SHEETS.medosmotr.tone?.(items[i]) || 'normal'}
