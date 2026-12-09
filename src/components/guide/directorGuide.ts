@@ -795,5 +795,5 @@ export const DIRECTOR_GUIDE: GuideChapter = {
       ],
       tips: [],
     },
-  ],
+  ].filter((topic) => topic.id !== 'dir-staff-list'), // staff list hidden from the director for now
 }
