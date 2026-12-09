@@ -34,7 +34,7 @@ export interface MedicalExamRow {
 }
 
 const DEPARTMENTS = ['Цех', 'Кухня', 'Логистика', 'АУП и ИТР']
-const CONCLUSIONS = ['Соғлом, рухсат', 'Назоратда', 'Шифокор маслаҳати керак']
+const CONCLUSIONS = ['Соғлом, рухсат', 'Назоратда', 'А/Д назорати', 'Шифокор маслаҳати керак']
 const NURSE_KEY = 'gp_medosmotr_nurse_signature'
 
 const tashkentToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date())
