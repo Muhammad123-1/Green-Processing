@@ -35,6 +35,7 @@ import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/Infin
 import SupplierDebtsTable from '@/components/accounting/SupplierDebtsTable'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import PurchaseOrderModal from '@/components/receiving/PurchaseOrderModal'
 import { getProductName } from '@/lib/productTranslation'
 
 function getProductPriority(item: any): number {
@@ -58,7 +59,9 @@ function getProductPriority(item: any): number {
   return 100
 }
 
-export default function OrdersContent() {
+export default function OrdersContent({ canOrder = false }: { canOrder?: boolean } = {}) {
+  // Supply / director: the priced purchase order (ZK-…) that the Zavsklad receives; warehouse: a requisition
+  const [showPurchaseModal, setShowPurchaseModal] = useState(false)
   const { lang, formatDual, formatUnit } = useLanguage()
   const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'debts'>('inventory')
@@ -509,6 +512,10 @@ export default function OrdersContent() {
 
           <button
             onClick={() => {
+              if (canOrder) {
+                setShowPurchaseModal(true)
+                return
+              }
               const tomorrow = new Date()
               tomorrow.setDate(tomorrow.getDate() + 1)
               setForm({
@@ -1439,6 +1446,17 @@ export default function OrdersContent() {
       )}
 
       {/* ========================================================================= */}
+      {showPurchaseModal && (
+        <PurchaseOrderModal
+          onClose={() => setShowPurchaseModal(false)}
+          onDone={() => {
+            setShowPurchaseModal(false)
+            refreshData()
+            setActiveTab('orders')
+          }}
+        />
+      )}
+
       {/* MODAL 1: Yangi Buyurtma (Zayavka) Yaratish */}
       {/* ========================================================================= */}
       {showOrderModal && mounted && createPortal(

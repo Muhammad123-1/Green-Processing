@@ -45,6 +45,13 @@ export async function PUT(request: NextRequest, { params }: Params) {
           { status: 409 },
         )
       }
+      // a purchase order (ZK-…) enters the stock only when the Zavsklad confirms it under «Qabul va nakladnoy»
+      if (!receipt && existing.purchaseNo) {
+        return NextResponse.json(
+          { error: `${existing.purchaseNo} xarid buyurtmasi: yukni Zavsklad «Qabul va nakladnoy» sahifasida tortib tasdiqlaydi — omborga kirim faqat shundan keyin bo'ladi.` },
+          { status: 409 },
+        )
+      }
     }
     const bad = (error: string) => NextResponse.json({ error }, { status: 400 })
     const updateData: any = {}

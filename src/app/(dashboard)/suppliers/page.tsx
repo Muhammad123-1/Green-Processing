@@ -77,6 +77,8 @@ export default function SuppliersPage() {
   }, [searchParams])
 
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  // goods ordered from each supplier that the Zavsklad has not confirmed yet
+  const [waiting, setWaiting] = useState<{ amounts: boolean; summary: Record<string, { count: number; amount: number | null; waiting: number; differences: number }> } | null>(null)
   const [search, setSearch] = useState('')
   const [unitFilter, setUnitFilter] = useState<'ALL' | 'KG' | 'DONA'>('ALL')
   const [loading, setLoading] = useState(true)
@@ -117,6 +119,23 @@ export default function SuppliersPage() {
   }, [lang])
 
   useEffect(() => { fetchSuppliers() }, [fetchSuppliers])
+  useEffect(() => {
+    fetch('/api/purchase-orders', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && setWaiting({ amounts: j.amounts, summary: j.summary || {} }))
+      .catch(() => {})
+  }, [])
+  const waitingOf = (s: { id: number }) => waiting?.summary[String(s.id)]
+  const WaitingCell = ({ s }: { s: { id: number } }) => {
+    const w = waitingOf(s)
+    if (!w) return <span className="text-slate-400 dark:text-slate-500">—</span>
+    return (
+      <a href={`/suppliers/${s.id}`} className="inline-flex flex-col items-center rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-1 text-amber-800 dark:text-amber-300">
+        <span className="font-bold text-xs">{w.count} {formatDual('ta', 'поз.', 'items')}{w.differences ? ` · ${w.differences} ${formatDual('farq', 'расх.', 'diff')}` : ''}</span>
+        {waiting?.amounts && w.amount != null && <span className="font-mono text-[10px]">{Math.round(w.amount).toLocaleString('uz-UZ')} {formatDual("so'm", 'сум', 'UZS')}</span>}
+      </a>
+    )
+  }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -578,6 +597,12 @@ export default function SuppliersPage() {
                         {s.lastDeliveryDate || '-'}
                       </div>
                     </div>
+                    {waitingOf(s) && (
+                      <div>
+                        <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">{formatDual('Kutilmoqda', 'Ожидается', 'On the way')}</div>
+                        <div className="mt-0.5"><WaitingCell s={s} /></div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between gap-3 pt-1">
@@ -630,6 +655,7 @@ export default function SuppliersPage() {
                     <th className="py-4 px-5 text-center">{formatDual("Jami Yetkazilgan Yuk", "Объем поставок", "Total Volume")}</th>
                     <th className="py-4 px-5 text-center">{formatDual("Partiyalar", "Партий", "Batches")}</th>
                     <th className="py-4 px-5 text-center">{formatDual("Oxirgi Yetkazish", "Посл. поставка", "Last Delivery")}</th>
+                    <th className="py-4 px-5 text-center">{formatDual("Kutilayotgan yuk", "Ожидается", "On the way")}</th>
                     <th className="py-4 px-5">{formatDual("Aloqa / Telefon", "Контакты", "Contact")}</th>
                     <th className="py-4 px-5 text-center">{formatDual("Holat", "Статус", "Status")}</th>
                     <th className="py-4 px-5 text-right">{formatDual("Amallar", "Действия", "Actions")}</th>
@@ -724,6 +750,11 @@ export default function SuppliersPage() {
                       {/* Last Delivery Date */}
                       <td className="py-4 px-5 text-center text-xs font-mono text-slate-600 dark:text-slate-300">
                         {s.lastDeliveryDate || '-'}
+                      </td>
+
+                      {/* Ordered, not yet confirmed by the Zavsklad */}
+                      <td className="py-4 px-5 text-center text-xs">
+                        <WaitingCell s={s} />
                       </td>
 
                       {/* Phone */}

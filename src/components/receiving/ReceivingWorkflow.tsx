@@ -2,13 +2,14 @@
 
 /**
  * Qabul va elektron nakladnoy:
- *   Qabul topshiriqlari — Ta'minot kiritgan buyurtmalar; Zavsklad haqiqiy miqdorni kiritadi
+ *   Qabul topshiriqlari — Ta'minot kiritgan xarid buyurtmalari (ZK-…), qog'oz nakladnoy kabi guruhlangan;
+ *                         Zavsklad kelgan miqdorni tortib kiritadi va tasdiqlaydi (shundan keyin omborga kirim)
  *   Farqlar             — miqdor / narx farqi bo'lgan qabullar; Ta'minot yoki Direktor hal qiladi
  *   Nakladnoylar        — tasdiqlangan elektron nakladnoylar (Direktor, moliya, buxgalteriya ko'radi)
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, CheckCircle2, ClipboardList, Clock, FileText, Loader2, Printer, Search, Truck, Wallet, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ClipboardList, Clock, FileText, Loader2, Plus, Printer, Search, Truck, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { toUzLatin } from '@/lib/cyrillicToUz'
 import { getLocalizedName } from '@/lib/productTaxonomy'
@@ -17,12 +18,14 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import { ScrollSentinel, useVisibleCount } from '@/components/common/InfiniteScroll'
 import { Badge, EmptyState, PageHeader, PillTabs, StatCard, TD, TH, THEAD, TR, type Tone } from '@/components/common/PageKit'
 import { tashkentDate } from '@/lib/reportPeriod'
+import { lineSum, purchaseTotal } from '@/lib/purchaseOrder'
+import PurchaseOrderModal from './PurchaseOrderModal'
 
 type Tab = 'tasks' | 'discrepancies' | 'receipts'
 
 interface Data {
   role: string
-  can: { receive: boolean; resolve: boolean; amounts: boolean }
+  can: { receive: boolean; resolve: boolean; amounts: boolean; order: boolean }
   summary: { tasks: number; discrepancies: number; confirmed: number; totalAmount: number | null; unpriced: number }
   tasks: any[]
   discrepancies: any[]
@@ -38,13 +41,13 @@ const latin = (n: string | null | undefined) => (n ? toUzLatin(n) : '—')
 const input =
   'w-full rounded-xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500'
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
   if (!mounted) return null
   return createPortal(
     <div onClick={onClose} className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm print:hidden">
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-dark-750 dark:bg-dark-900">
+      <div onClick={(e) => e.stopPropagation()} className={`w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} max-h-[92vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-dark-750 dark:bg-dark-900`}>
         <div className="flex items-center justify-between border-b border-slate-100 p-5 dark:border-dark-800">
           <h3 className="font-black text-slate-900 dark:text-white">{title}</h3>
           <button onClick={onClose} aria-label="close" className="rounded-xl p-1.5 hover:bg-slate-100 dark:hover:bg-dark-800">
@@ -68,62 +71,107 @@ function Field({ label, children, hint }: { label: string; children: React.React
   )
 }
 
-/** Step 4: Zavsklad weighs the delivery. */
-function ReceiveModal({ task, onClose, onDone }: { task: any; onClose: () => void; onDone: () => void }) {
+/** Step 4: Zavsklad checks a purchase order line by line: what came is weighed and confirmed; a line left
+ *  empty has not come yet and keeps waiting. */
+function ReceiveModal({ group, amounts, onClose, onDone }: { group: any; amounts: boolean; onClose: () => void; onDone: () => void }) {
   const { lang } = useLanguage()
-  const [f, setF] = useState({ actualQty: '', invoiceQty: '', rejectedQty: '', batch: '', note: '' })
+  const lines: any[] = group.lines
+  const [f, setF] = useState<Record<number, { actualQty: string; invoiceQty: string; rejectedQty: string }>>(() =>
+    Object.fromEntries(lines.map((l) => [l.id, { actualQty: '', invoiceQty: '', rejectedQty: '' }]))
+  )
+  const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
+  const set = (id: number, k: 'actualQty' | 'invoiceQty' | 'rejectedQty', v: string) => setF((p) => ({ ...p, [id]: { ...p[id], [k]: v } }))
+  const filled = lines.filter((l) => f[l.id]?.actualQty.trim())
   const submit = async () => {
     setSaving(true)
+    const ok: string[] = []
+    const diff: string[] = []
     try {
-      const res = await fetch('/api/receiving', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: task.id, ...f }) })
-      const j = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(j.error || 'Xatolik')
-      if (j.confirmed) toast.success(`Qabul qilindi. Elektron nakladnoy: ${j.receipt.number}`)
-      else toast.warning(`Farq aniqlandi — Ta'minotga yuborildi: ${(j.discrepancies || []).map((d: any) => d.text).join('; ')}`)
+      for (const l of filled) {
+        const res = await fetch('/api/receiving', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: l.id, ...f[l.id], note }),
+        })
+        const j = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(`${product(l.productName)}: ${j.error || 'Xatolik'}`)
+        if (j.confirmed) ok.push(`${product(l.productName)} → ${j.receipt.number}`)
+        else diff.push(`${product(l.productName)}: ${(j.discrepancies || []).map((d: any) => d.text).join('; ')}`)
+      }
+      if (ok.length) toast.success(`Omborga kirim qilindi: ${ok.join(', ')}`)
+      if (diff.length) toast.warning(`Farq aniqlandi — Ta'minot hal qiladi: ${diff.join(' | ')}`)
       onDone()
     } catch (e: any) {
       toast.error(e.message)
+      if (ok.length || diff.length) onDone()
     } finally {
       setSaving(false)
     }
   }
   return (
-    <Modal title={`Qabul: ${product(task.productName)}`} onClose={onClose}>
-      <div className="rounded-2xl bg-slate-50 p-3 text-sm dark:bg-dark-850">
+    <Modal wide title={`Qabul: ${group.purchaseNo || 'buyurtma #' + lines[0].id}`} onClose={onClose}>
+      <div className="grid gap-1 rounded-2xl bg-slate-50 p-3 text-sm dark:bg-dark-850 sm:grid-cols-3">
         <div>
-          Ta'minotchi: <b>{latin(task.supplierName)}</b>
+          Kimdan: <b>{latin(group.supplierName)}</b>
         </div>
         <div>
-          Buyurtma: <b>{qty(task.quantity, task.unit, lang)}</b> · kutilgan sana {dmy(task.expectedDate)} {task.timeRange || ''}
+          Kutilgan sana: <b>{dmy(group.expectedDate)}</b> {group.timeRange || ''}
         </div>
+        {group.createdBy && (
+          <div>
+            Buyurtma berdi: <b>{latin(group.createdBy)}</b>
+          </div>
+        )}
+        {group.notes && <div className="sm:col-span-3 text-slate-600 dark:text-slate-300">Izoh: {group.notes}</div>}
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label={`Haqiqiy miqdor (${localizeUnit(task.unit, lang)}) *`}>
-          <input autoFocus className={input} inputMode="decimal" value={f.actualQty} onChange={(e) => setF({ ...f, actualQty: e.target.value })} />
-        </Field>
-        <Field label="Ta'minotchi nakladnoyida" hint="qog'oz nakladnoydagi miqdor">
-          <input className={input} inputMode="decimal" value={f.invoiceQty} onChange={(e) => setF({ ...f, invoiceQty: e.target.value })} />
-        </Field>
-        <Field label="Yaroqsiz / qaytarilgan">
-          <input className={input} inputMode="decimal" value={f.rejectedQty} onChange={(e) => setF({ ...f, rejectedQty: e.target.value })} />
-        </Field>
-        <Field label="Partiya" hint="bo'sh qolsa avtomatik">
-          <input className={input} value={f.batch} onChange={(e) => setF({ ...f, batch: e.target.value })} />
-        </Field>
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-dark-750">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="bg-slate-50 text-xs font-bold uppercase text-slate-500 dark:bg-dark-850">
+            <tr>
+              <th className="p-2.5 text-left">Mahsulot</th>
+              <th className="p-2.5 text-right">Buyurtma</th>
+              {amounts && <th className="p-2.5 text-right">Narx</th>}
+              {amounts && <th className="p-2.5 text-right">Summa</th>}
+              <th className="w-28 p-2.5 text-right">Keldi (tortildi) *</th>
+              <th className="w-28 p-2.5 text-right">Nakladnoyda</th>
+              <th className="w-28 p-2.5 text-right">Yaroqsiz</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.id} className="border-t border-slate-100 dark:border-dark-800">
+                <td className="p-2.5 font-semibold text-slate-900 dark:text-white">{product(l.productName)}</td>
+                <td className="p-2.5 text-right font-mono">{qty(l.quantity, l.unit, lang)}</td>
+                {amounts && <td className="p-2.5 text-right font-mono">{l.price != null ? money(l.price) : '—'}</td>}
+                {amounts && <td className="p-2.5 text-right font-mono">{l.price != null ? money(lineSum(l.quantity, l.price)) : '—'}</td>}
+                <td className="p-1.5">
+                  <input className={`${input} text-right font-mono`} inputMode="decimal" placeholder={localizeUnit(l.unit, lang)} value={f[l.id].actualQty} onChange={(e) => set(l.id, 'actualQty', e.target.value)} />
+                </td>
+                <td className="p-1.5">
+                  <input className={`${input} text-right font-mono`} inputMode="decimal" value={f[l.id].invoiceQty} onChange={(e) => set(l.id, 'invoiceQty', e.target.value)} />
+                </td>
+                <td className="p-1.5">
+                  <input className={`${input} text-right font-mono`} inputMode="decimal" value={f[l.id].rejectedQty} onChange={(e) => set(l.id, 'rejectedQty', e.target.value)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       <Field label="Izoh">
-        <textarea className={input} rows={2} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+        <textarea className={input} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <p className="text-xs text-slate-500">
-        Miqdor buyurtma va nakladnoy bilan mos kelsa, elektron nakladnoy darhol yaratiladi va omborga kirim qilinadi. Farq bo'lsa, Ta'minot hal qiladi.
+        «Keldi» ga tortilgan miqdorni yozing. Kelmagan mahsulot qatorini bo'sh qoldiring — u kutishda qoladi. Miqdor buyurtma bilan mos kelsa, elektron nakladnoy
+        darhol yaratiladi va omborga kirim bo'ladi; farq bo'lsa, Ta'minot hal qilguncha omborga qo'shilmaydi. Partiya raqami avtomatik beriladi.
       </p>
       <div className="flex justify-end gap-2">
         <button onClick={onClose} className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold dark:bg-dark-800">
           Bekor qilish
         </button>
-        <button disabled={saving || !f.actualQty} onClick={submit} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
-          {saving && <Loader2 size={16} className="animate-spin" />} Qabul qilish
+        <button disabled={saving || !filled.length} onClick={submit} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+          {saving && <Loader2 size={16} className="animate-spin" />} Tasdiqlash ({filled.length} / {lines.length})
         </button>
       </div>
     </Modal>
@@ -271,6 +319,7 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
   const [receiving, setReceiving] = useState<any>(null)
   const [resolving, setResolving] = useState<any>(null)
   const [viewing, setViewing] = useState<any>(null)
+  const [ordering, setOrdering] = useState(false)
   const [search, setSearch] = useState('')
   const today = tashkentDate()
 
@@ -296,6 +345,18 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
     return list.filter((r: any) => `${r.productName} ${product(r.productName)} ${r.supplierName || ''} ${latin(r.supplierName)} ${r.number || ''}`.toLowerCase().includes(q))
   }, [data, tab, search])
   const scroll = useVisibleCount(`${tab}|${search}`, rows.length)
+  // tasks of one purchase order (ZK-…) stay together like the paper nakladnoy
+  const taskGroups = useMemo(() => {
+    if (tab !== 'tasks') return []
+    const map = new Map<string, any>()
+    for (const r of rows.slice(0, scroll.visible) as any[]) {
+      const key = r.purchaseNo || `order:${r.id}`
+      const g = map.get(key) || { key, purchaseNo: r.purchaseNo, supplierName: r.supplierName, expectedDate: r.expectedDate, timeRange: r.timeRange, createdBy: r.createdBy, notes: r.notes, lines: [] }
+      g.lines.push(r)
+      map.set(key, g)
+    }
+    return [...map.values()]
+  }, [tab, rows, scroll.visible])
 
   const done = () => {
     setReceiving(null)
@@ -313,7 +374,18 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
 
   return (
     <div className="animate-enter space-y-5">
-      <PageHeader chip="Omborxona · Qabul" chipIcon={ClipboardList} title="Qabul va elektron nakladnoy" />
+      <PageHeader
+        chip="Omborxona · Qabul"
+        chipIcon={ClipboardList}
+        title="Qabul va elektron nakladnoy"
+        actions={
+          data?.can.order ? (
+            <button onClick={() => setOrdering(true)} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700">
+              <Plus size={16} /> Yangi xarid buyurtmasi
+            </button>
+          ) : undefined
+        }
+      />
 
       {data && (
         <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${amounts ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
@@ -374,8 +446,8 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
                     <th className={`${TH} text-left`}>Ta'minotchi</th>
                     <th className={`${TH} text-right`}>Buyurtma</th>
                     {amounts && <th className={`${TH} text-right`}>Narx</th>}
+                    {amounts && <th className={`${TH} text-right`}>Summa</th>}
                     <th className={`${TH} text-center`}>Holat</th>
-                    <th className={TH} />
                   </tr>
                 )}
                 {tab === 'discrepancies' && (
@@ -400,37 +472,53 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
                 )}
               </thead>
               <tbody>
-                {rows.slice(0, scroll.visible).map((r: any) => {
-                  if (tab === 'tasks') {
-                    const late = String(r.expectedDate || '').slice(0, 10) < today
-                    const st = ORDER_STATUS[r.status] || { label: r.status, tone: 'slate' as Tone }
+                {tab === 'tasks' &&
+                  taskGroups.map((g: any) => {
+                    const late = String(g.expectedDate || '').slice(0, 10) < today
+                    const total = purchaseTotal(g.lines.map((l: any) => ({ quantity: l.quantity, price: l.price ?? null })))
                     return (
-                      <tr key={r.id} className={`${TR} hover:bg-slate-50/60 dark:hover:bg-dark-850`}>
-                        <td className={TD}>
-                          <div className="font-mono font-semibold text-slate-900 dark:text-white">{dmy(r.expectedDate)}</div>
-                          {r.timeRange && <div className="text-xs text-slate-400">{r.timeRange}</div>}
-                        </td>
-                        <td className={`${TD} font-semibold text-slate-900 dark:text-white`}>{product(r.productName)}</td>
-                        <td className={TD}>{r.supplierName ? latin(r.supplierName) : <span className="text-slate-400">Belgilanmagan</span>}</td>
-                        <td className={`${TD} text-right font-mono font-semibold`}>{qty(r.quantity, r.unit, lang)}</td>
-                        {amounts && (
-                          <td className={`${TD} text-right font-mono`}>
-                            {r.hasPrice ? money(r.price) : <Badge tone="amber">Narx kiritilmagan</Badge>}
+                      <React.Fragment key={g.key}>
+                        <tr className="border-t-2 border-slate-200 bg-slate-50/80 dark:border-dark-700 dark:bg-dark-850">
+                          <td colSpan={amounts ? 7 : 5} className="px-4 py-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                                <span className="font-mono font-black text-blue-700 dark:text-blue-400">{g.purchaseNo || `#${g.lines[0].id}`}</span>
+                                <span className="font-bold text-slate-900 dark:text-white">{g.supplierName ? latin(g.supplierName) : 'Ta\'minotchi belgilanmagan'}</span>
+                                <span className="text-slate-500">{g.lines.length} ta mahsulot</span>
+                                {amounts && total > 0 && <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">jami {money(total)}</span>}
+                                {g.createdBy && <span className="text-xs text-slate-400">kiritdi: {latin(g.createdBy)}</span>}
+                              </div>
+                              {data.can.receive && (
+                                <button onClick={() => setReceiving(g)} className="whitespace-nowrap rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
+                                  Qabul qilish
+                                </button>
+                              )}
+                            </div>
                           </td>
-                        )}
-                        <td className={`${TD} text-center`}>
-                          {late ? <Badge tone="red" icon={Clock}>Muddati o'tgan</Badge> : <Badge tone={st.tone}>{st.label}</Badge>}
-                        </td>
-                        <td className={`${TD} text-right`}>
-                          {data.can.receive && (
-                            <button onClick={() => setReceiving(r)} className="whitespace-nowrap rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
-                              Qabul qilish
-                            </button>
-                          )}
-                        </td>
-                      </tr>
+                        </tr>
+                        {g.lines.map((r: any) => {
+                          const st = ORDER_STATUS[r.status] || { label: r.status, tone: 'slate' as Tone }
+                          return (
+                            <tr key={r.id} className={TR}>
+                              <td className={TD}>
+                                <div className="font-mono font-semibold text-slate-900 dark:text-white">{dmy(r.expectedDate)}</div>
+                                {r.timeRange && <div className="text-xs text-slate-400">{r.timeRange}</div>}
+                              </td>
+                              <td className={`${TD} font-semibold text-slate-900 dark:text-white`}>{product(r.productName)}</td>
+                              <td className={TD}>{r.supplierName ? latin(r.supplierName) : <span className="text-slate-400">Belgilanmagan</span>}</td>
+                              <td className={`${TD} text-right font-mono font-semibold`}>{qty(r.quantity, r.unit, lang)}</td>
+                              {amounts && <td className={`${TD} text-right font-mono`}>{r.hasPrice ? money(r.price) : <Badge tone="amber">Narx kiritilmagan</Badge>}</td>}
+                              {amounts && <td className={`${TD} text-right font-mono`}>{r.hasPrice ? money(lineSum(r.quantity, r.price)) : '—'}</td>}
+                              <td className={`${TD} text-center`}>
+                                {late ? <Badge tone="red" icon={Clock}>Muddati o'tgan</Badge> : <Badge tone={st.tone}>{st.label}</Badge>}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </React.Fragment>
                     )
-                  }
+                  })}
+                {tab !== 'tasks' && rows.slice(0, scroll.visible).map((r: any) => {
                   if (tab === 'discrepancies') {
                     return (
                       <tr key={r.id} className={TR}>
@@ -481,7 +569,7 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
                 icon={tab === 'tasks' ? Truck : tab === 'discrepancies' ? CheckCircle2 : FileText}
                 title={search ? 'Hech narsa topilmadi' : tab === 'tasks' ? 'Kutilayotgan yuk yo‘q' : tab === 'discrepancies' ? 'Hal qilinmagan farq yo‘q' : 'Nakladnoylar hali yo‘q'}
               >
-                {!search && tab === 'tasks' ? "Ta'minot buyurtma kiritganda yuk shu yerda paydo bo'ladi." : null}
+                {!search && tab === 'tasks' ? "Ta'minot «Yangi xarid buyurtmasi» orqali kiritgan yuklar shu yerda paydo bo'ladi." : null}
               </EmptyState>
             )}
             <ScrollSentinel hasMore={scroll.hasMore} onMore={scroll.more} />
@@ -489,7 +577,17 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
         )}
       </div>
 
-      {receiving && <ReceiveModal task={receiving} onClose={() => setReceiving(null)} onDone={done} />}
+      {receiving && <ReceiveModal group={receiving} amounts={amounts} onClose={() => setReceiving(null)} onDone={done} />}
+      {ordering && (
+        <PurchaseOrderModal
+          onClose={() => setOrdering(false)}
+          onDone={() => {
+            setOrdering(false)
+            setTab('tasks')
+            load()
+          }}
+        />
+      )}
       {resolving && <ResolveModal r={resolving} onClose={() => setResolving(null)} onDone={done} />}
       {viewing && <NakladnoyView r={viewing} amounts={amounts} onClose={() => setViewing(null)} />}
     </div>

@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
+import PurchaseOrderModal from '@/components/receiving/PurchaseOrderModal'
+import { getLocalizedName } from '@/lib/productTaxonomy'
 import {
   ArrowLeft,
   Building2,
@@ -125,19 +127,18 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
   const [newPassword, setNewPassword] = useState('')
   const [savingPassword, setSavingPassword] = useState(false)
 
-  // New Order Modal
+  // New purchase order (same window as on «Qabul va nakladnoy») and the goods still waiting for the Zavsklad
   const [showNewOrderModal, setShowNewOrderModal] = useState(false)
-  const [productsList, setProductsList] = useState<any[]>([])
-  const [orderForm, setOrderForm] = useState({
-    productId: '',
-    quantity: '',
-    unit: 'kg',
-    expectedDate: '',
-    timeRange: '09:00 - 12:00',
-    price: '',
-    notes: ''
-  })
-  const [submittingOrder, setSubmittingOrder] = useState(false)
+  const [pending, setPending] = useState<{ amounts: boolean; items: any[] } | null>(null)
+  const loadPending = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/purchase-orders?supplierId=${supplierId}`, { cache: 'no-store' })
+      if (res.ok) setPending(await res.json())
+    } catch {}
+  }, [supplierId])
+  useEffect(() => {
+    loadPending()
+  }, [loadPending])
 
   // Chat states
   const [chatMessages, setChatMessages] = useState<any[]>([])
@@ -172,14 +173,6 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
   useEffect(() => {
     loadSupplierData()
   }, [loadSupplierData])
-
-  // Load products for new order modal
-  useEffect(() => {
-    fetch('/api/products')
-      .then(r => r.json())
-      .then(prods => setProductsList(Array.isArray(prods) ? prods : []))
-      .catch(() => {})
-  }, [])
 
   // Poll chat messages when on chat tab
   const fetchChat = useCallback(async () => {
@@ -252,57 +245,6 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
   }
 
   // Handle Create New Order
-  const handleCreateOrder = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!orderForm.productId || !orderForm.quantity) {
-      toast.error(formatDual("Mahsulot va miqdorni kiriting", "Укажите товар и количество", "Specify product and quantity"))
-      return
-    }
-
-    setSubmittingOrder(true)
-    try {
-      const tomorrow = new Date()
-      tomorrow.setDate(tomorrow.getDate() + 1)
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productId: orderForm.productId,
-          supplierId: supplier.id,
-          supplierName: supplier.name,
-          quantity: orderForm.quantity,
-          unit: orderForm.unit,
-          expectedDate: orderForm.expectedDate || tomorrow.toISOString().split('T')[0],
-          timeRange: orderForm.timeRange,
-          price: orderForm.price || null,
-          notes: orderForm.notes || null,
-          status: 'PENDING'
-        })
-      })
-
-      if (!res.ok) {
-        const data = await res.json()
-        throw new Error(data.error || 'Buyurtma yaratib bo\'lmadi')
-      }
-
-      toast.success(formatDual("Yangi xarid buyurtmasi yuborildi!", "Заказ успешно отправлен!", "Order created!"))
-      setShowNewOrderModal(false)
-      setOrderForm({
-        productId: '',
-        quantity: '',
-        unit: 'kg',
-        expectedDate: '',
-        timeRange: '09:00 - 12:00',
-        price: '',
-        notes: ''
-      })
-      loadSupplierData()
-    } catch (err: any) {
-      toast.error(err.message || 'Xatolik')
-    } finally {
-      setSubmittingOrder(false)
-    }
-  }
 
   if (loading) {
     return (
@@ -370,17 +312,6 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
 
           <button
             onClick={() => {
-              const tomorrow = new Date()
-              tomorrow.setDate(tomorrow.getDate() + 1)
-              setOrderForm({
-                productId: '',
-                quantity: '',
-                unit: 'kg',
-                expectedDate: tomorrow.toISOString().split('T')[0],
-                timeRange: '09:00 - 12:00',
-                price: '',
-                notes: ''
-              })
               setShowNewOrderModal(true)
             }}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-500/25 transition-all active:scale-95"
@@ -548,6 +479,65 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
         </div>
       </div>
 
+      {/* 3b. GOODS WAITING FOR THE ZAVSKLAD (ordered, not yet confirmed into stock) */}
+      {pending && pending.items.length > 0 && (
+        <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-3xl p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-black text-base text-slate-900 dark:text-white">
+                {formatDual('Kutilayotgan yuklar', 'Ожидаемые поставки', 'Goods on the way')} · {pending.items.length} ta
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                {formatDual(
+                  "Buyurtma berilgan, lekin Zavsklad hali tasdiqlamagan — omborga kirim qilinmagan.",
+                  'Заказано, но завсклад ещё не подтвердил — на склад не оприходовано.',
+                  'Ordered but not yet confirmed by the warehouse manager — not in stock yet.'
+                )}
+              </p>
+            </div>
+            {pending.amounts && (
+              <span className="font-mono font-black text-slate-900 dark:text-white">
+                {Math.round(pending.items.reduce((n, it) => n + (it.amount || 0), 0)).toLocaleString('uz-UZ')} {formatDual("so'm", 'сум', 'UZS')}
+              </span>
+            )}
+          </div>
+          <div className="overflow-x-auto rounded-2xl border border-amber-200/70 dark:border-amber-900/40 bg-white dark:bg-dark-900">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 dark:bg-dark-850 text-slate-500 font-bold uppercase">
+                <tr>
+                  <th className="p-2.5 text-left">{formatDual('Buyurtma', 'Заказ', 'Order')}</th>
+                  <th className="p-2.5 text-left">{formatDual('Sana', 'Дата', 'Date')}</th>
+                  <th className="p-2.5 text-left">{formatDual('Mahsulot', 'Товар', 'Product')}</th>
+                  <th className="p-2.5 text-right">{formatDual('Miqdor', 'Кол-во', 'Qty')}</th>
+                  {pending.amounts && <th className="p-2.5 text-right">{formatDual('Narx', 'Цена', 'Price')}</th>}
+                  {pending.amounts && <th className="p-2.5 text-right">{formatDual('Summa', 'Сумма', 'Sum')}</th>}
+                  <th className="p-2.5 text-center">{formatDual('Holat', 'Статус', 'Status')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
+                {pending.items.map((it) => (
+                  <tr key={`${it.stage}-${it.orderId}`}>
+                    <td className="p-2.5 font-mono font-bold text-blue-700 dark:text-blue-400">{it.purchaseNo || `#${it.orderId}`}</td>
+                    <td className="p-2.5 font-mono">{String(it.date).slice(0, 10).split('-').reverse().join('.')}</td>
+                    <td className="p-2.5 font-semibold text-slate-900 dark:text-white">{getLocalizedName(it.productName, lang) || it.productName}</td>
+                    <td className="p-2.5 text-right font-mono">{(Math.round(it.quantity * 1000) / 1000).toLocaleString('uz-UZ')} {formatUnit(it.unit)}</td>
+                    {pending.amounts && <td className="p-2.5 text-right font-mono">{it.price != null ? Math.round(it.price).toLocaleString('uz-UZ') : '—'}</td>}
+                    {pending.amounts && <td className="p-2.5 text-right font-mono font-semibold">{it.amount != null ? Math.round(it.amount).toLocaleString('uz-UZ') : '—'}</td>}
+                    <td className="p-2.5 text-center">
+                      {it.stage === 'WAITING' ? (
+                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 font-bold">{formatDual('Zavsklad kutmoqda', 'Ждёт завсклада', 'Awaiting warehouse')}</span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 font-bold">{formatDual("Farq — Ta'minot hal qiladi", 'Расхождение', 'Difference')}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* 4. KPI STATS GRID */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {/* Total Orders */}
@@ -677,17 +667,6 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
             </div>
             <button
               onClick={() => {
-                const tomorrow = new Date()
-                tomorrow.setDate(tomorrow.getDate() + 1)
-                setOrderForm({
-                  productId: '',
-                  quantity: '',
-                  unit: 'kg',
-                  expectedDate: tomorrow.toISOString().split('T')[0],
-                  timeRange: '09:00 - 12:00',
-                  price: '',
-                  notes: ''
-                })
                 setShowNewOrderModal(true)
               }}
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs"
@@ -1007,147 +986,17 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
         </div>
       )}
 
-      {/* MODAL 2: NEW ORDER TO THIS SUPPLIER */}
-      {showNewOrderModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 animate-scale-up">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-dark-750 pb-3">
-              <h3 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
-                <Plus size={18} className="text-emerald-500" />
-                <span>{formatDual("Yangi Xarid Buyurtmasi", "Новый заказ поставщику", "New Purchase Order")}</span>
-              </h3>
-              <button
-                onClick={() => setShowNewOrderModal(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateOrder} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
-                  {formatDual("Ta'minotchi:", "Поставщик:", "Supplier:")}
-                </label>
-                <div className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
-                  {supplier.name}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
-                  {formatDual("Mahsulot / Xomashyo tanlang:", "Выберите товар:", "Select Product:")}
-                </label>
-                <select
-                  required
-                  value={orderForm.productId}
-                  onChange={(e) => {
-                    const p = productsList.find(x => x.id === parseInt(e.target.value))
-                    setOrderForm({
-                      ...orderForm,
-                      productId: e.target.value,
-                      unit: p?.unit || 'kg'
-                    })
-                  }}
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                >
-                  <option value="">{formatDual("-- Mahsulotni tanlang --", "-- Выберите товар --", "-- Select product --")}</option>
-                  {productsList.map(p => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({formatUnit(p.unit || 'kg')})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
-                    {formatDual("Miqdor:", "Количество:", "Quantity:")}
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    required
-                    placeholder="1000"
-                    value={orderForm.quantity}
-                    onChange={(e) => setOrderForm({ ...orderForm, quantity: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
-                    {formatDual("O'lchov birligi:", "Ед. изм.:", "Unit:")}
-                  </label>
-                  <input
-                    type="text"
-                    value={orderForm.unit}
-                    onChange={(e) => setOrderForm({ ...orderForm, unit: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
-                    {formatDual("Kutilayotgan Sana:", "Дата привоза:", "Expected Date:")}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={orderForm.expectedDate}
-                    onChange={(e) => setOrderForm({ ...orderForm, expectedDate: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
-                    {formatDual("Kutilayotgan Vaqt:", "Время:", "Time Range:")}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="09:00 - 12:00"
-                    value={orderForm.timeRange}
-                    onChange={(e) => setOrderForm({ ...orderForm, timeRange: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
-                  {formatDual("Izoh (ixtiyoriy):", "Примечание:", "Notes:")}
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Haydovchi telefoni, sifat talablari..."
-                  value={orderForm.notes}
-                  onChange={(e) => setOrderForm({ ...orderForm, notes: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowNewOrderModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-800"
-                >
-                  {formatDual("Bekor qilish", "Отмена", "Cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingOrder || !orderForm.productId || !orderForm.quantity}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/20"
-                >
-                  {submittingOrder ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                  <span>{formatDual("Buyurtmani Yuborish", "Отправить заказ", "Send Order")}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {/* MODAL 2: NEW PURCHASE ORDER TO THIS SUPPLIER */}
+      {showNewOrderModal && supplier && (
+        <PurchaseOrderModal
+          supplier={{ id: supplier.id, name: supplier.name }}
+          onClose={() => setShowNewOrderModal(false)}
+          onDone={() => {
+            setShowNewOrderModal(false)
+            loadPending()
+            loadSupplierData()
+          }}
+        />
       )}
     </div>
   )

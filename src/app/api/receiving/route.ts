@@ -14,6 +14,7 @@ import { autoSyncShopReportForDates } from '@/lib/shopReportSync'
 import { syncInventoryBatchesFromDailyBalances } from '@/lib/fifoSync'
 import { invalidateSupplyDashboardCache } from '@/lib/supplyDashboardCache'
 import { serverErrorResponse } from '@/lib/apiErrorResponse'
+import { canManagePurchaseOrders } from '@/lib/supplyAuth'
 
 export const dynamic = 'force-dynamic'
 
@@ -57,11 +58,14 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.json({
       role: session.role,
-      can: { receive: canReceiveGoods(session.role), resolve: canResolveReceipts(session.role), amounts },
+      can: { receive: canReceiveGoods(session.role), resolve: canResolveReceipts(session.role), amounts, order: canManagePurchaseOrders(session.role) },
       summary,
       tasks: tasks.map((o) => {
         const row = {
           id: o.id,
+          purchaseNo: o.purchaseNo,
+          createdBy: o.createdBy,
+          supplierId: o.supplierId,
           productId: o.productId,
           productName: o.product?.name || '',
           supplierName: o.supplierName,

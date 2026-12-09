@@ -29,9 +29,10 @@ export function canViewReceipts(role?: string | null): boolean {
   return ['WAREHOUSE', 'SUPPLY', 'DIRECTOR', 'ADMIN', 'ACCOUNTING', 'ACCOUNTANT'].includes(normalizeRole(role))
 }
 
-/** Purchase prices and amounts: procurement, management and accounting (not the warehouse). */
+/** Purchase prices and amounts: procurement, management, accounting and the Zavsklad, who checks the
+ *  delivery against the price Supply agreed (what should come, from whom, how much, at what price). */
 export function canSeeReceiptAmounts(role?: string | null): boolean {
-  return ['SUPPLY', 'DIRECTOR', 'ADMIN', 'ACCOUNTING', 'ACCOUNTANT'].includes(normalizeRole(role))
+  return ['SUPPLY', 'DIRECTOR', 'ADMIN', 'ACCOUNTING', 'ACCOUNTANT', 'WAREHOUSE'].includes(normalizeRole(role))
 }
 
 /** Order statuses that still wait for the warehouse. */

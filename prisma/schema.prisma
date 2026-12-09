@@ -485,6 +485,8 @@ model Order {
   warehouseNotes     String?  // Sklad izohi (Faqat Ta'minot bo'limi ko'radi)
   driverPhone        String?
   vehicleNumber      String?
+  purchaseNo         String?  // ZK-2026-00001: bitta xarid buyurtmasi (bir ta'minotchidan bir nechta mahsulot, qog'oz nakladnoy kabi)
+  createdBy          String?  // buyurtmani kiritgan xodim (Ta'minot)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -493,6 +495,8 @@ model Order {
   inspections Inspection[]
   receipt     GoodsReceipt?
   draft       PurchaseDraft?
+
+  @@index([purchaseNo])
 }
 
 // -----------------------------------------------------------------------------
