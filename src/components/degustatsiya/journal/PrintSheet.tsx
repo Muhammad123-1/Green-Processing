@@ -40,6 +40,8 @@ export default function PrintSheet({
         @media print {
           html, body { background: #fff !important; }
           /* the app layout around the sheet: white page, no frame or offsets */
+          /* the app frame is one screen high (h-screen, overflow hidden): let it grow so every page prints */
+          html, body, *:has(.sanpin-print) { height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; display: block !important; position: static !important; }
           *:has(.sanpin-print) { background: #fff !important; box-shadow: none !important; border-color: transparent !important; margin: 0 !important; padding: 0 !important; max-width: none !important; }
           .sanpin-print { color: #000; font-family: 'Times New Roman', Times, serif; font-size: 9.5pt; }
           .sanpin-print table { width: 100%; border-collapse: collapse; table-layout: fixed; }
