@@ -13,10 +13,10 @@ import {
 } from '../src/lib/goodsReceipt'
 import { matchReceiptCost } from '../src/lib/inventoryEvidence'
 
-test('receipt roles: Zavsklad receives and sees prices, the storekeeper only sees the nakladnoys', () => {
+test('receipt roles: Zavsklad receives and sees prices, the storekeeper does not see the nakladnoys', () => {
   assert.equal(canReceiveGoods('WAREHOUSE_MANAGER'), true)
   assert.equal(canReceiveGoods('WAREHOUSE'), false)
-  assert.equal(canViewReceipts('WAREHOUSE'), true)
+  assert.equal(canViewReceipts('WAREHOUSE'), false)
   assert.equal(canSeeReceiptAmounts('WAREHOUSE_MANAGER'), true)
   assert.equal(canReceiveGoods('SUPPLY'), false)
   assert.equal(canResolveReceipts('SUPPLY'), true)

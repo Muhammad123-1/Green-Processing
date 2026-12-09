@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
   try {
     const session = await getSession()
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    if (!canViewSupply(session.role) && !canViewReceipts(session.role)) return NextResponse.json({ error: 'Ruxsat yo‘q' }, { status: 403 })
+    // the storekeeper does not see purchase orders and nakladnoys: that is the Zavsklad's part
+    if (session.role === 'WAREHOUSE' || (!canViewSupply(session.role) && !canViewReceipts(session.role))) return NextResponse.json({ error: 'Ruxsat yo‘q' }, { status: 403 })
     const sid = request.nextUrl.searchParams.get('supplierId')
     const supplierId = sid ? Number(sid) : null
     if (sid && (!Number.isInteger(supplierId) || supplierId! <= 0)) return NextResponse.json({ error: "Ta'minotchi noto'g'ri" }, { status: 400 })

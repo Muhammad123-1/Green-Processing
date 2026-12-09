@@ -25,9 +25,9 @@ export function canResolveReceipts(role?: string | null): boolean {
   return ['SUPPLY', 'DIRECTOR', 'ADMIN'].includes(normalizeRole(role))
 }
 
-/** Everyone in the chain sees the receiving tasks and the nakladnoys. */
+/** The receiving chain sees the tasks and the nakladnoys; the storekeeper (WAREHOUSE) does not. */
 export function canViewReceipts(role?: string | null): boolean {
-  return ['WAREHOUSE_MANAGER', 'WAREHOUSE', 'SUPPLY', 'DIRECTOR', 'ADMIN', 'ACCOUNTING', 'ACCOUNTANT'].includes(normalizeRole(role))
+  return ['WAREHOUSE_MANAGER', 'SUPPLY', 'DIRECTOR', 'ADMIN', 'ACCOUNTING', 'ACCOUNTANT'].includes(normalizeRole(role))
 }
 
 /** Purchase prices and amounts: procurement, management, accounting and the Zavsklad, who checks the
