@@ -98,6 +98,8 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
   const { lang, formatDual, formatUnit } = useLanguage()
   const kgUnit = formatUnit('kg')
   const canAccessChat = currentUserRole === 'SUPPLY' || currentUserRole === 'ADMIN'
+  // the API lets only management change a portal password
+  const canManageLogin = currentUserRole === 'ADMIN' || currentUserRole === 'DIRECTOR'
 
   const [loading, setLoading] = useState(true)
   const [supplier, setSupplier] = useState<any>(null)
@@ -530,6 +532,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
               <span>{formatDual("Ta'minotchiga Yuborish Uchun Nusxalash", "Скопировать для отправки", "Copy for SMS / Telegram")}</span>
             </button>
 
+            {canManageLogin && (
             <button
               onClick={() => {
                 setNewPassword('')
@@ -540,6 +543,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
               <Edit size={14} />
               <span>{formatDual("Parolni O'zgartirish", "Сменить пароль", "Change Password")}</span>
             </button>
+            )}
           </div>
         </div>
       </div>

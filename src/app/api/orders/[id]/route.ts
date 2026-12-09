@@ -33,6 +33,18 @@ export async function PUT(request: NextRequest, { params }: Params) {
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ error: "So'rov noto'g'ri" }, { status: 400 })
     }
+
+    // Once the warehouse weighed the load under Receiving & invoices, that receipt owns the received
+    // quantities and the stock entry; a manual reconcile would add the same load to stock a second time.
+    if (['deliveredQuantity', 'acceptedQuantity', 'rejectedQuantity', 'syncArrival'].some((k) => body[k] !== undefined && body[k] !== false)) {
+      const receipt = await prisma.goodsReceipt.findUnique({ where: { orderId: numId }, select: { status: true } })
+      if (receipt && receipt.status !== 'CANCELLED') {
+        return NextResponse.json(
+          { error: "Bu buyurtma «Qabul va nakladnoy» orqali qabul qilingan: miqdor va kirim o'sha yerda. Farq bo'lsa, «Farqlar» tabida hal qiling." },
+          { status: 409 },
+        )
+      }
+    }
     const bad = (error: string) => NextResponse.json({ error }, { status: 400 })
     const updateData: any = {}
 

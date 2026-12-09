@@ -380,7 +380,8 @@ export default function OrdersContent() {
         setSelectedOrder(null)
         refreshData()
       } else {
-        toast.error(formatDual("Solishtirishni saqlashda xatolik", "Ошибка при сохранении сверки", "Error saving reconciliation"))
+        const data = await res.json().catch(() => null)
+        toast.error(data?.error || formatDual("Solishtirishni saqlashda xatolik", "Ошибка при сохранении сверки", "Error saving reconciliation"))
       }
     } catch {
       toast.error(formatDual("Tarmoq xatosi", "Ошибка сети", "Network error"))

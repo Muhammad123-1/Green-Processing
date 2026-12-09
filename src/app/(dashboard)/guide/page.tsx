@@ -5,8 +5,9 @@ import { PRODUCTION_GUIDE } from '@/components/guide/productionGuide'
 import { WAREHOUSE_GUIDE } from '@/components/guide/warehouseGuide'
 import { DEGUSTATION_GUIDE } from '@/components/guide/degustationGuide'
 import { DIRECTOR_GUIDE } from '@/components/guide/directorGuide'
+import { SUPPLY_GUIDE } from '@/components/guide/supplyGuide'
 
-const ALL_CHAPTERS = [DIRECTOR_GUIDE.id, PRODUCTION_GUIDE.id, WAREHOUSE_GUIDE.id, DEGUSTATION_GUIDE.id]
+const ALL_CHAPTERS = [DIRECTOR_GUIDE.id, PRODUCTION_GUIDE.id, WAREHOUSE_GUIDE.id, DEGUSTATION_GUIDE.id, SUPPLY_GUIDE.id]
 
 /** Each role reads only its own department's chapter; management reads every chapter. */
 const CHAPTERS_BY_ROLE: Record<string, string[]> = {
@@ -15,6 +16,7 @@ const CHAPTERS_BY_ROLE: Record<string, string[]> = {
   WAREHOUSE: ['warehouse'],
   PRODUCTION: ['production'],
   DEGUSTATION: ['degustation'],
+  SUPPLY: ['supply'],
 }
 
 export default async function GuidePage({ searchParams }: { searchParams: Promise<{ ch?: string }> }) {

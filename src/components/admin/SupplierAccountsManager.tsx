@@ -74,6 +74,8 @@ export default function SupplierAccountsManager() {
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([])
   const [supplierUsers, setSupplierUsers] = useState<SupplierAccountUser[]>([])
   const [search, setSearch] = useState('')
+  /** only management may create, reset, block or delete a portal login (the API enforces the same) */
+  const [canManage, setCanManage] = useState(false)
 
   // Modal states
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -171,6 +173,7 @@ export default function SupplierAccountsManager() {
       const data = await res.json()
       setSuppliers(data.suppliers || [])
       setSupplierUsers(data.supplierUsers || [])
+      setCanManage(Boolean(data.canManage))
     } catch (err: any) {
       toast.error(err.message || 'Xatolik yuz berdi')
     } finally {
@@ -393,6 +396,7 @@ Tizimga kirgach, buyurtmalarni ko'rishingiz va "Yo'lga chiqdik" deb belgilashing
           </p>
         </div>
 
+        {canManage && (
         <button
           onClick={() => {
             setShowCreateModal(true)
@@ -405,6 +409,7 @@ Tizimga kirgach, buyurtmalarni ko'rishingiz va "Yo'lga chiqdik" deb belgilashing
           <Plus size={18} />
           <span>{formatDual("+ Yangi Login Ochish", "+ Создать логин", "+ New Supplier Login")}</span>
         </button>
+        )}
       </div>
 
       {/* KPI Stats */}
@@ -630,6 +635,8 @@ Tizimga kirgach, buyurtmalarni ko'rishingiz va "Yo'lga chiqdik" deb belgilashing
                                 <span>{formatDual("Chat", "Чат", "Chat")}</span>
                               </button>
 
+                              {canManage && (
+                              <>
                               <button
                                 onClick={() => {
                                   setResetUser({
@@ -670,8 +677,10 @@ Tizimga kirgach, buyurtmalarni ko'rishingiz va "Yo'lga chiqdik" deb belgilashing
                               >
                                 <Trash2 size={15} />
                               </button>
+                              </>
+                              )}
                             </>
-                          ) : (
+                          ) : canManage ? (
                             <button
                               onClick={() => {
                                 setShowCreateModal(true)
@@ -682,7 +691,7 @@ Tizimga kirgach, buyurtmalarni ko'rishingiz va "Yo'lga chiqdik" deb belgilashing
                               <Plus size={13} />
                               <span>{formatDual("Login yaratish", "Создать доступ", "Create Login")}</span>
                             </button>
-                          )}
+                          ) : null}
                         </div>
                       </td>
                     </tr>

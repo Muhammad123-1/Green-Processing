@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, BookOpen, ChefHat, LayoutDashboard, ChevronRight, Lightbulb, Lock, UtensilsCrossed, Warehouse, X, ZoomIn } from 'lucide-react'
+import { ArrowRight, BookOpen, ChefHat, LayoutDashboard, ChevronRight, Lightbulb, Lock, Truck, UtensilsCrossed, Warehouse, X, ZoomIn } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import type { GuideChapter, GuideShot, GuideText } from './guideTypes'
 import { PRODUCTION_GUIDE } from './productionGuide'
 import { WAREHOUSE_GUIDE } from './warehouseGuide'
 import { DEGUSTATION_GUIDE } from './degustationGuide'
 import { DIRECTOR_GUIDE } from './directorGuide'
+import { SUPPLY_GUIDE } from './supplyGuide'
 
 /** Written chapters, in menu order. */
 const CHAPTERS: { chapter: GuideChapter; icon: typeof ChefHat }[] = [
@@ -16,11 +17,11 @@ const CHAPTERS: { chapter: GuideChapter; icon: typeof ChefHat }[] = [
   { chapter: PRODUCTION_GUIDE, icon: ChefHat },
   { chapter: WAREHOUSE_GUIDE, icon: Warehouse },
   { chapter: DEGUSTATION_GUIDE, icon: UtensilsCrossed },
+  { chapter: SUPPLY_GUIDE, icon: Truck },
 ]
 
 /** Modules that will get their own chapter later. */
 const UPCOMING: GuideText[] = [
-  { uz: "Ta'minot", ru: 'Снабжение', en: 'Supply' },
   { uz: 'Sifat nazorati', ru: 'Контроль качества', en: 'Quality control' },
   { uz: 'Buxgalteriya', ru: 'Бухгалтерия', en: 'Accounting' },
 ]

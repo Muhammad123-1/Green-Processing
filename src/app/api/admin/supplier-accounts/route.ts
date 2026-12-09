@@ -50,7 +50,9 @@ export async function GET() {
       orderBy: { createdAt: 'desc' }
     })
 
-    return NextResponse.json({ suppliers, supplierUsers })
+    // Supply may look up and share a login; creating, resetting, blocking and deleting is for management
+    const canManage = session.role === 'ADMIN' || session.role === 'DIRECTOR'
+    return NextResponse.json({ suppliers, supplierUsers, canManage })
   } catch (error: any) {
     console.error('Fetch supplier accounts error:', error)
     return NextResponse.json({ error: error.message || 'Xatolik yuz berdi' }, { status: 500 })
