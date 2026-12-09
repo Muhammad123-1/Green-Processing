@@ -127,3 +127,55 @@ test('end of the shift with output in the daily report: completed and brak calcu
   assert.equal(r.orders[0].actualOutput, 380)
   assert.equal(r.orders[0].brakKg, 20)
 })
+
+import { allocateBrakFifo } from '../src/lib/brakFifo'
+
+test('daily brak is tied to batches by FIFO: oldest batch first, brak shares add up to the day', () => {
+  const lots = [
+    { key: 'a2', date: '2026-07-17', batch: '22', supplier: 'Qibray', qty: 1000 },
+    { key: 'a1', date: '2026-07-16', batch: '19', supplier: 'FARMIX', qty: 600 },
+    { key: 'a3', date: '2026-07-18', batch: '23', supplier: 'Qibray', qty: 500 },
+  ]
+  const res = allocateBrakFifo(lots, [
+    { key: 'd17', date: '2026-07-17', rawKg: 1200, brakKg: 300 },
+    { key: 'd18', date: '2026-07-18', rawKg: 400, brakKg: 40 },
+  ])
+  const d17 = res.get('d17')!
+  assert.deepEqual(d17.portions.map((p) => [p.lot.batch, p.kg, p.brakKg]), [['19', 600, 150], ['22', 600, 150]])
+  assert.equal(d17.unallocatedKg, 0)
+  // the rest of batch 22 is used before the batch that came on the 18th
+  const d18 = res.get('d18')!
+  assert.deepEqual(d18.portions.map((p) => [p.lot.batch, p.kg, p.brakKg]), [['22', 400, 40]])
+})
+
+test('FIFO never takes from a batch that has not arrived yet; the shortfall stays without a batch', () => {
+  const res = allocateBrakFifo(
+    [{ key: 'late', date: '2026-07-20', batch: '25', supplier: 'X', qty: 1000 }],
+    [{ key: 'd', date: '2026-07-19', rawKg: 300, brakKg: 30 }, { key: 'e', date: '2026-07-21', rawKg: 1200, brakKg: 120 }]
+  )
+  assert.deepEqual(res.get('d'), { portions: [], unallocatedKg: 300, unallocatedBrakKg: 30 })
+  const e = res.get('e')!
+  assert.deepEqual(e.portions.map((p) => [p.kg, p.brakKg]), [[1000, 100]])
+  assert.equal(e.unallocatedKg, 200)
+  assert.equal(e.unallocatedBrakKg, 20)
+})
+
+import { assignMonthlyBatches } from '../src/lib/batchNumbering'
+
+test('arrivals without a batch get the product monthly number: continue the month, restart at 1 next month', () => {
+  const existing = [
+    { date: '2026-08-01', nomenclature: 'Томат', batch: '1' },
+    { date: '2026-08-01', nomenclature: 'Томат', batch: '2' },
+    { date: '2026-08-02', nomenclature: 'Айсберг', batch: '1' },
+  ]
+  const incoming = [
+    { date: '2026-09-01', nomenclature: 'Томат', batch: null },
+    { date: '2026-08-03', nomenclature: 'томат ', batch: '' },
+    { date: '2026-08-02', nomenclature: 'Томат', batch: null },
+    { date: '2026-08-03', nomenclature: 'Айсберг', batch: null },
+    { date: '2026-08-04', nomenclature: 'Томат', batch: '7' },
+    { date: '2026-08-05', nomenclature: 'Томат', batch: 'auto' },
+  ]
+  // date order inside the month: 02.08 → 3, 03.08 → 4; the typed 7 is kept and the next one follows it
+  assert.deepEqual(assignMonthlyBatches(existing, incoming), ['1', '4', '3', '2', '7', '8'])
+})

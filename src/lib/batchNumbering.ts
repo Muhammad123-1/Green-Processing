@@ -117,3 +117,42 @@ export async function getNextIncomingActBatch(
 
   return String(maxNum + 1)
 }
+
+/**
+ * Numbers incoming arrivals that came without a batch: per product and calendar month the number continues
+ * from the largest one already used that month (1 on a new month), in date order (then arrival time, then
+ * the given order). Arrivals that already carry a batch keep it, and their number counts for the rest.
+ * Returns the batch of every incoming row, in the given order.
+ */
+export function assignMonthlyBatches(
+  existing: Array<{ date: string; nomenclature: string; batch?: string | null }>,
+  incoming: Array<{ date: string; nomenclature: string; batch?: string | null; arrivalTime?: string | null }>
+): string[] {
+  const key = (nom: string, date: string) => `${normalizeProductKey(nom)}:::${parseDateToYearMonth(date).yearMonth}`
+  const max = new Map<string, number>()
+  const note = (nom: string, date: string, batch?: string | null) => {
+    const n = parseInt(String(batch ?? '').trim(), 10)
+    if (!normalizeProductKey(nom) || !Number.isFinite(n)) return
+    const k = key(nom, date)
+    if (n > (max.get(k) || 0)) max.set(k, n)
+  }
+  for (const a of existing) note(a.nomenclature, a.date, a.batch)
+  const out = incoming.map((a) => String(a.batch ?? '').trim())
+  const isAuto = (i: number) => !out[i] || out[i].toLowerCase() === 'auto'
+  // in date order, so a number typed on a later day does not push the earlier days' numbers
+  const order = incoming
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => String(x.a.date).localeCompare(String(y.a.date)) || String(x.a.arrivalTime || '').localeCompare(String(y.a.arrivalTime || '')) || x.i - y.i)
+  for (const { a, i } of order) {
+    if (!isAuto(i)) {
+      note(a.nomenclature, a.date, out[i])
+      continue
+    }
+    if (!normalizeProductKey(a.nomenclature)) continue
+    const k = key(a.nomenclature, a.date)
+    const next = (max.get(k) || 0) + 1
+    max.set(k, next)
+    out[i] = String(next)
+  }
+  return out
+}

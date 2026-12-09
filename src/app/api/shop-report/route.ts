@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { getTodayTashkent, isAfterShiftHours } from '@/lib/auditRules'
 import { autoSyncShopReportForDates } from '@/lib/shopReportSync'
+import { assignMonthlyBatches } from '@/lib/batchNumbering'
 
 export const dynamic = 'force-dynamic'
 
@@ -57,14 +58,17 @@ export async function POST(req: NextRequest) {
         }
         if (body.arrivals && body.arrivals.length > 0) {
           await tx.shopArrival.deleteMany()
+          const rows = body.arrivals.map((a: any) => ({
+            date: a.date || '',
+            nomenclature: a.nomenclature || '',
+            quantity: Number(a.quantity) || 0,
+            supplier: a.supplier || '',
+            batch: a.batch ? String(a.batch).trim() : null
+          }))
+          // a row without a batch gets the product's next number of that month (1 on a new month)
+          const batches = assignMonthlyBatches([], rows)
           await tx.shopArrival.createMany({
-            data: body.arrivals.map((a: any) => ({
-              date: a.date || '',
-              nomenclature: a.nomenclature || '',
-              quantity: Number(a.quantity) || 0,
-              supplier: a.supplier || '',
-              batch: a.batch ? String(a.batch).trim() : null
-            }))
+            data: rows.map((r: any, i: number) => ({ ...r, batch: batches[i] || null }))
           })
         }
 

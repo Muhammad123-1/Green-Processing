@@ -107,12 +107,14 @@ export async function GET(request: NextRequest) {
         where: { actDate: stringRange },
         orderBy: { actDate: 'desc' },
       }),
+      // up to the period end without a lower bound: daily brak is tied to deliveries by FIFO, and the period
+      // starts with stock delivered earlier (the service counts only in-period days and arrivals)
       prisma.shopArrival.findMany({
-        where: { date: stringRange },
-        orderBy: { date: 'asc' },
+        where: { date: { lte: reportPeriod.to } },
+        orderBy: [{ date: 'asc' }, { id: 'asc' }],
       }),
       prisma.shopExpense.findMany({
-        where: { date: stringRange },
+        where: { date: { lte: reportPeriod.to } },
         orderBy: { date: 'asc' },
       }),
       prisma.inventoryBatch.findMany({

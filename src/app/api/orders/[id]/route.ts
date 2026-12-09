@@ -6,6 +6,7 @@ import { invalidateSupplyDashboardCache } from '@/lib/supplyDashboardCache'
 import { tashkentDate } from '@/lib/reportPeriod'
 import { checkReceivedQuantities, isOrderStatus, optionalQuantity, parseExpectedDate } from '@/lib/orderInput'
 import { serverErrorResponse } from '@/lib/apiErrorResponse'
+import { getNextShopArrivalBatch } from '@/lib/batchNumbering'
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -127,15 +128,19 @@ export async function PUT(request: NextRequest, { params }: Params) {
     const usableAccepted = updateData.acceptedQuantity ?? order.acceptedQuantity ?? 0
     if (body.syncArrival && usableAccepted > 0) {
       try {
-        const batchTag = body.arrivalBatch?.trim() || `PRX-ORD-${order.id}`
+        const today = tashkentDate()
+        // the same delivery sent twice must not become two arrivals
         const existingArr = await prisma.shopArrival.findFirst({
           where: {
-            batch: batchTag,
-            nomenclature: order.product.name
+            date: today,
+            nomenclature: order.product.name,
+            supplier: order.supplierName || "Ta'minotchi",
+            quantity: usableAccepted,
           }
         })
         if (!existingArr) {
-          const today = tashkentDate()
+          // no batch given: the product's next number of this month (1 on a new month)
+          const batchTag = body.arrivalBatch?.trim() || (await getNextShopArrivalBatch(order.product.name, today))
           await prisma.shopArrival.create({
             data: {
               date: today,

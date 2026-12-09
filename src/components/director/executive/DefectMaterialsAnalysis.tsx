@@ -5,14 +5,10 @@ import {
   AlertTriangle,
   ArrowLeft,
   ChevronRight,
-  FileText,
-  Layers,
   Loader2,
   Package,
   RefreshCw,
   Search,
-  ShieldAlert,
-  X,
 } from 'lucide-react'
 import {
   Bar,
@@ -23,16 +19,11 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import {
-  DefectLevel1Product,
-  DefectLevel2Batch,
-  DefectLevel3Act,
-} from '@/lib/defectAnalyticsService'
+import { DefectLevel1Product } from '@/lib/defectAnalyticsService'
 import { matchesMultilingualSearch } from '@/lib/productI18n'
 import { ScrollSentinel, useVisibleCount } from '@/components/common/InfiniteScroll'
 import { toUzLatin } from '@/lib/cyrillicToUz'
 import { localizeUnit } from '@/lib/units'
-import { localizeDefectReason } from '@/lib/directorLocalization'
 
 export interface DefectItem {
   id: string
@@ -66,10 +57,8 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
   const [search, setSearch] = useState('')
   const [unitFilter, setUnitFilter] = useState<'ALL' | 'kg' | 'dona'>('ALL')
 
-  // 3-Level Drill-Down States: Level 1 (Products) -> Level 2 (Batches) -> Level 3 (Acts)
+  // Products -> their batches (a batch row is the last level: its numbers are all in the row)
   const [selectedProduct, setSelectedProduct] = useState<DefectLevel1Product | null>(null)
-  const [selectedBatch, setSelectedBatch] = useState<DefectLevel2Batch | null>(null)
-  const [selectedAct, setSelectedAct] = useState<DefectLevel3Act | null>(null)
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true)
@@ -84,7 +73,6 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
       if (res.ok && json.success) {
         setData(json)
         setSelectedProduct(null)
-        setSelectedBatch(null)
       }
     } catch (e) {
       console.error('Failed to load defect analytics:', e)
@@ -115,7 +103,6 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
   // 25 rows at a time; the next 25 load when the end of the list is reached
   const prodScroll = useVisibleCount(`${unitFilter}|${search}`, filteredProducts.length)
   const batchScroll = useVisibleCount(selectedProduct?.canonicalId, selectedProduct?.batches.length ?? 0)
-  const actScroll = useVisibleCount(selectedBatch?.batchKey, selectedBatch?.acts.length ?? 0)
 
   const productChartData = useMemo(() => {
     return filteredProducts
@@ -131,7 +118,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
   }, [filteredProducts, lang])
 
   const topBatchesData = useMemo(() => {
-    const list: Array<{ label: string; rate: number; qty: number; base: number; unit: string; product: DefectLevel1Product; batch: DefectLevel2Batch }> = []
+    const list: Array<{ label: string; rate: number; qty: number; base: number; unit: string; product: DefectLevel1Product }> = []
     for (const p of filteredProducts) {
       for (const b of p.batches) {
         if (b.defectRatePercent !== null && b.batchTotalQty && b.batchTotalQty > 0) {
@@ -143,7 +130,6 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
             base: b.batchTotalQty,
             unit: b.unit,
             product: p,
-            batch: b,
           })
         }
       }
@@ -151,8 +137,6 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
     return list.sort((a, b) => b.rate - a.rate).slice(0, 8)
   }, [filteredProducts, lang])
 
-  // the service's placeholder for a missing reason is Uzbek: show it in the chosen language
-  const reasonText = (r: string | null | undefined) => localizeDefectReason(r, lang)
   const getProductLabel = (p: DefectLevel1Product) => (lang === 'ru' ? p.nameRu : lang === 'en' ? p.nameEn : p.nameUz)
 
   const fmtPct = (v: number | null | undefined) => (v == null ? '—' : `${v.toFixed(2)}%`)
@@ -248,10 +232,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                       <button
                         key={i}
                         type="button"
-                        onClick={() => {
-                          setSelectedProduct(b.product)
-                          setSelectedBatch(b.batch)
-                        }}
+                        onClick={() => setSelectedProduct(b.product)}
                         className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-dark-800 hover:bg-rose-50 dark:hover:bg-rose-950/20 flex items-center justify-between text-xs border border-slate-200 dark:border-dark-700 cursor-pointer"
                       >
                         <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{b.label}</span>
@@ -273,31 +254,14 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
                 <>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedProduct(null)
-                      setSelectedBatch(null)
-                    }}
+                    onClick={() => setSelectedProduct(null)}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-dark-800 font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 cursor-pointer"
                   >
                     <ArrowLeft size={13} />
                     {t('Barcha mahsulotlar', 'Все продукты', 'All Products')}
                   </button>
                   <ChevronRight size={14} className="text-slate-400" />
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBatch(null)}
-                    className={`px-2.5 py-1 rounded-lg font-bold ${selectedBatch ? 'bg-indigo-50 text-indigo-700' : 'bg-indigo-600 text-white'}`}
-                  >
-                    {getProductLabel(selectedProduct)}
-                  </button>
-                  {selectedBatch && (
-                    <>
-                      <ChevronRight size={14} className="text-slate-400" />
-                      <span className="px-2.5 py-1 rounded-lg font-bold bg-rose-600 text-white font-mono">
-                        {selectedBatch.hasBatchNumber ? `#${selectedBatch.batchNumber}` : t('Partiyasiz', 'Без партии', 'No Batch')}
-                      </span>
-                    </>
-                  )}
+                  <span className="px-2.5 py-1 rounded-lg font-bold bg-indigo-600 text-white">{getProductLabel(selectedProduct)}</span>
                 </>
               ) : (
                 <div className="flex items-center gap-2">
@@ -403,133 +367,60 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
             </div>
           )}
 
-          {/* LEVEL 2: BATCHES OF SELECTED PRODUCT */}
-          {selectedProduct && !selectedBatch && (
+          {/* LEVEL 2: BATCHES OF SELECTED PRODUCT (last level) */}
+          {selectedProduct && (
             <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl overflow-x-auto shadow-xs">
-              <div className="p-4 border-b border-slate-200 dark:border-dark-800 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h4 className="text-sm font-black text-slate-900 dark:text-white">
-                    {getProductLabel(selectedProduct)} — {t('Partiyalar kesimi (Level 2)', 'Разрез партий (Уровень 2)', 'Batch Breakdown (Level 2)')}
-                  </h4>
-                  <p className="text-[11px] text-slate-400">
-                    {t('Partiya raqami mavjud bo‘lmasa sun’iy partiya yaratilmaydi.', 'Если номер партии отсутствует, искусственная партия не создается.', 'No artificial batch is created if missing.')}
+              <div className="p-4 border-b border-slate-200 dark:border-dark-800">
+                <h4 className="text-sm font-black text-slate-900 dark:text-white">
+                  {getProductLabel(selectedProduct)} — {t('partiyalar', 'партии', 'batches')}
+                </h4>
+                {selectedProduct.batches.some((b) => b.fifo) && (
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {t(
+                      "Sex hisobotidagi kunlik brak partiyalarga FIFO bo'yicha bog'langan: avval kelgan partiya avval ishlatiladi, har partiyaga o'sha kunning brak foizi tushadi. Brak % — partiyadan ishlatilgan miqdorga nisbatan.",
+                      'Дневной брак из отчёта цеха привязан к партиям по FIFO: первой расходуется партия, пришедшая раньше; партии получают брак % своего дня. Брак % — от использованного количества партии.',
+                      "The shop report's daily brak is tied to batches by FIFO: the earliest batch is used first and takes that day's brak %. Brak % is against the batch quantity used."
+                    )}
                   </p>
-                </div>
+                )}
               </div>
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-dark-800 text-slate-500 font-bold uppercase border-b border-slate-200 dark:border-dark-750">
                   <tr>
                     <th className="p-3">{t('Partiya raqami', 'Партия №', 'Batch #')}</th>
-                    <th className="p-3">{t('Sana / Akt', 'Дата / Акт', 'Date / Act')}</th>
+                    <th className="p-3">{t('Sana', 'Дата', 'Date')}</th>
                     <th className="p-3">{t('Ta’minotchi', 'Поставщик', 'Supplier')}</th>
                     <th className="p-3 text-right">{t('Partiya miqdori', 'Объем партии', 'Batch Qty')}</th>
-                    <th className="p-3 text-right">{t('Tasdiqlangan brak', 'Брак', 'Defect')}</th>
-                    <th className="p-3 text-right">{t('Chiqindi', 'Отход', 'Tech Waste')}</th>
+                    <th className="p-3 text-right">{t('Brak', 'Брак', 'Defect')}</th>
                     <th className="p-3 text-right">{t('Brak %', 'Брак %', 'Defect %')}</th>
-                    <th className="p-3">{t('Sabab & Mas’ul', 'Причина / Отв.', 'Reason & Resp.')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
-                  {selectedProduct.batches.slice(0, batchScroll.visible).map((b) => (
-                    <tr
-                      key={b.batchKey}
-                      onClick={() => setSelectedBatch(b)}
-                      className="hover:bg-rose-50/40 dark:hover:bg-dark-800/50 cursor-pointer"
-                    >
-                      <td className="p-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                        {b.hasBatchNumber ? `#${b.batchNumber}` : <span className="font-sans font-medium text-slate-400">{t('Partiyasiz', 'Без партии', 'No batch')}</span>}
-                      </td>
-                      <td className="p-3 text-slate-600 dark:text-slate-300">
-                        <div>{b.receiptDate ? String(b.receiptDate).slice(0, 10).split('-').reverse().join('.') : '—'}</div>
-                        <div className="text-[10px] font-mono text-slate-400">
-                          {b.actNumbers.length > 0
-                            ? `${b.actNumbers.slice(0, 3).join(', ')}${b.actNumbers.length > 3 ? ` (+${b.actNumbers.length - 3})` : ''}`
-                            : '—'}
-                        </div>
-                      </td>
-                      <td className="p-3">{(lang === 'uz' ? toUzLatin(b.supplierName) : b.supplierName) || '—'}</td>
-                      <td className="p-3 text-right font-mono">{fmtQty(b.batchTotalQty, b.unit)}</td>
-                      <td className="p-3 text-right font-mono font-bold text-rose-600">{fmtQty(b.totalDefectQty, b.unit)}</td>
-                      <td className="p-3 text-right font-mono text-amber-600">{fmtQty(b.techWasteQty, b.unit)}</td>
-                      <td className="p-3 text-right font-mono font-black text-rose-600">{fmtPct(b.defectRatePercent)}</td>
-                      <td className="p-3">
-                        <div className="truncate max-w-xs">{b.reasons.length ? b.reasons.map(reasonText).join('; ') : reasonText(null)}</div>
-                        <div className="text-[10px] text-slate-400">{(lang === 'uz' ? toUzLatin(b.responsiblePersons.join(', ')) : b.responsiblePersons.join(', ')) || '—'}</div>
-                      </td>
-                    </tr>
-                  ))}
+                  {selectedProduct.batches.slice(0, batchScroll.visible).map((b) => {
+                    const partlyUsed = b.fifo && b.consumedQty != null && b.batchTotalQty != null && b.consumedQty < b.batchTotalQty - 0.01
+                    return (
+                      <tr key={b.batchKey}>
+                        <td className="p-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                          {b.hasBatchNumber ? `#${b.batchNumber}` : <span className="font-sans font-medium text-slate-400">{t('Partiyasiz', 'Без партии', 'No batch')}</span>}
+                        </td>
+                        <td className="p-3 text-slate-600 dark:text-slate-300">{b.receiptDate ? String(b.receiptDate).slice(0, 10).split('-').reverse().join('.') : '—'}</td>
+                        <td className="p-3">{(lang === 'uz' ? toUzLatin(b.supplierName) : b.supplierName) || '—'}</td>
+                        <td className="p-3 text-right font-mono">
+                          {fmtQty(b.batchTotalQty, b.unit)}
+                          {partlyUsed && (
+                            <span className="block text-[10px] text-slate-400">
+                              {t('ishlatilgan', 'использовано', 'used')}: {fmtQty(b.consumedQty, b.unit)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right font-mono font-bold text-rose-600">{fmtQty(b.totalDefectQty, b.unit)}</td>
+                        <td className="p-3 text-right font-mono font-black text-rose-600">{fmtPct(b.defectRatePercent)}</td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
               <ScrollSentinel hasMore={batchScroll.hasMore} onMore={batchScroll.more} />
-            </div>
-          )}
-
-          {/* LEVEL 3: ACTS & OPERATIONS OF SELECTED BATCH */}
-          {selectedProduct && selectedBatch && (
-            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl overflow-x-auto shadow-xs">
-              <div className="p-4 border-b border-slate-200 dark:border-dark-800">
-                <h4 className="text-sm font-black text-slate-900 dark:text-white">
-                  {getProductLabel(selectedProduct)} · {selectedBatch.hasBatchNumber ? `#${selectedBatch.batchNumber}` : t('Partiya ko‘rsatilmagan', 'Без партии', 'No Batch')} — {t('Akt va Operatsiyalar (Level 3)', 'Акты и операции (Уровень 3)', 'Acts & Operations (Level 3)')}
-                </h4>
-              </div>
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-dark-800 text-slate-500 font-bold uppercase border-b border-slate-200 dark:border-dark-750">
-                  <tr>
-                    <th className="p-3">{t('Sana / Vaqt', 'Дата / Время', 'Date / Time')}</th>
-                    <th className="p-3">{t('Akt №', 'Акт №', 'Act #')}</th>
-                    <th className="p-3">{t('Bosqich / Turi', 'Этап / Тип', 'Stage / Type')}</th>
-                    <th className="p-3 text-right">{t('Boshlang‘ich miqdor', 'База', 'Base Qty')}</th>
-                    <th className="p-3 text-right">{t('Brak miqdori', 'Кол-во брака', 'Defect Qty')}</th>
-                    <th className="p-3 text-right">{t('Brak %', 'Брак %', 'Defect %')}</th>
-                    <th className="p-3">{t('Sabab', 'Причина', 'Reason')}</th>
-                    <th className="p-3">{t('Mas’ul xodim', 'Ответственный', 'Responsible')}</th>
-                    <th className="p-3">{t('Manba', 'Источник', 'Source')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
-                  {selectedBatch.acts.slice(0, actScroll.visible).map((a) => (
-                    <tr key={a.id} onClick={() => setSelectedAct(a)} className="hover:bg-slate-50 dark:hover:bg-dark-800/40 cursor-pointer">
-                      <td className="p-3 font-mono">{a.date} {a.time || ''}</td>
-                      <td className="p-3 font-mono font-bold text-indigo-600">{a.actNumber || '—'}</td>
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-dark-800 font-bold text-[10px]">
-                          {a.stage} · {a.wastageType === 'NATURAL_TECH_WASTE' ? t('Tex. chiqindi', 'Тех. отход', 'Tech Waste') : t('Brak', 'Брак', 'Defect')}
-                        </span>
-                      </td>
-                      <td className="p-3 text-right font-mono">{fmtQty(a.baseQty, a.unit)}</td>
-                      <td className="p-3 text-right font-mono font-bold text-rose-600">{fmtQty(a.defectQty, a.unit)}</td>
-                      <td className="p-3 text-right font-mono">{fmtPct(a.defectPercent)}</td>
-                      <td className="p-3">{reasonText(a.reason)}</td>
-                      <td className="p-3">{(lang === 'uz' ? toUzLatin(a.responsible) : a.responsible) || '—'}</td>
-                      <td className="p-3 font-mono text-[10px] text-slate-400">{a.sourceRef}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <ScrollSentinel hasMore={actScroll.hasMore} onMore={actScroll.more} />
-            </div>
-          )}
-
-          {/* Act Detail Modal */}
-          {selectedAct && (
-            <div className="fixed inset-0 z-[110] bg-black/70 flex items-center justify-center p-4" onClick={() => setSelectedAct(null)}>
-              <div className="bg-white dark:bg-dark-900 rounded-2xl max-w-md w-full p-5 space-y-3 border border-slate-200 dark:border-dark-700 text-xs" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-dark-800">
-                  <h5 className="font-black text-sm">{selectedAct.actNumber || selectedAct.id}</h5>
-                  <button type="button" onClick={() => setSelectedAct(null)}><X size={16} /></button>
-                </div>
-                <div className="space-y-1.5">
-                  <p><b>{t('Sana:', 'Дата:', 'Date:')}</b> {selectedAct.date} {selectedAct.time || ''}</p>
-                  <p><b>{t('Mahsulot:', 'Продукт:', 'Product:')}</b> {selectedAct.productName}</p>
-                  <p><b>{t('Partiya:', 'Партия:', 'Batch:')}</b> {selectedAct.batchNumber || '—'}</p>
-                  <p><b>{t('Miqdor:', 'Кол-во:', 'Quantity:')}</b> {fmtQty(selectedAct.defectQty, selectedAct.unit)} ({fmtPct(selectedAct.defectPercent)})</p>
-                  <p><b>{t('Sabab:', 'Причина:', 'Reason:')}</b> {reasonText(selectedAct.reason)}</p>
-                  <p><b>{t('Izoh:', 'Примечание:', 'Notes:')}</b> {selectedAct.notes || '—'}</p>
-                  <p><b>{t('Mas’ul:', 'Ответственный:', 'Responsible:')}</b> {(lang === 'uz' ? toUzLatin(selectedAct.responsible) : selectedAct.responsible) || '—'}</p>
-                  <p><b>{t('Holat:', 'Статус:', 'Status:')}</b> {selectedAct.approvalStatus}</p>
-                  <p><b>{t('Manba hujjati:', 'Источник:', 'Source:')}</b> {selectedAct.sourceRef}</p>
-                </div>
-              </div>
             </div>
           )}
         </>
