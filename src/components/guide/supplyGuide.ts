@@ -37,7 +37,7 @@ export const SUPPLY_GUIDE: GuideChapter = {
       },
       steps: [
         { uz: "Kartalarda nechta talabnoma ta'minotchi kutayotgani, nechtasi yuborilgani va yetkazilgani ko'rinadi.", ru: 'На карточках видно, сколько заявок ждут поставщика, сколько отправлено и доставлено.', en: 'The cards show how many requests wait for a supplier, how many were sent and how many arrived.' },
-        { uz: "«Ta'minotchi biriktirish kerak» filtrini bosing — faqat ishlov kutayotganlari qoladi.", ru: 'Нажмите фильтр «Нужно назначить поставщика» — останутся только ожидающие.', en: "Click the 'Supplier needed' filter to keep only the ones waiting for you." },
+        { uz: "«Ta'minotchi kerak» filtrini bosing — faqat ishlov kutayotganlari qoladi.", ru: 'Нажмите фильтр «Нужно назначить поставщика» — останутся только ожидающие.', en: "Click the 'Supplier needed' filter to keep only the ones waiting for you." },
         { uz: "Kartochkada omborchi izohi, ombordagi qoldiq va qachonga kerakligini o'qing.", ru: 'В карточке прочитайте комментарий кладовщика, остаток на складе и к какому сроку нужно.', en: "Read the storekeeper's note, the stock on hand and the date needed on the card." },
         { uz: "«Ta'minotchiga Buyurtma Berish»ni bosing, ta'minotchini tanlang, miqdor, sana, vaqt va kelishilgan narxni yozing.", ru: 'Нажмите «Заказать у поставщика», выберите поставщика, укажите количество, дату, время и согласованную цену.', en: "Click 'Order from supplier', pick the supplier and enter the quantity, date, time window and agreed price." },
         { uz: "«Ta'minotchiga Buyurtma Yuborish»ni bosing. Buyurtma ta'minotchi portaliga, xabar esa ta'minotchi chatiga va ombor chatiga yuboriladi.", ru: 'Нажмите «Отправить заказ поставщику». Заказ уходит в портал поставщика, сообщение — в чат поставщика и в чат склада.', en: "Click 'Send order to supplier'. The order goes to the supplier portal and a message to the supplier's chat and the warehouse chat." },
@@ -45,7 +45,7 @@ export const SUPPLY_GUIDE: GuideChapter = {
       shots: [
         {
           src: img('requisitions'),
-          caption: { uz: "«Talabnomalar» tabi — «Ta'minotchi biriktirish kerak» filtri yoqilgan", ru: 'Вкладка «Заявки» — включён фильтр «Нужно назначить поставщика»', en: "Requests tab with the 'Supplier needed' filter on" },
+          caption: { uz: "«Talabnomalar» tabi — «Ta'minotchi kerak» filtri yoqilgan", ru: 'Вкладка «Заявки» — включён фильтр «Нужно назначить поставщика»', en: "Requests tab with the 'Supplier needed' filter on" },
           pins: [
             { n: 1, x: 27.7, y: 30.4, text: { uz: "Ta'minotchi kutilmoqda: ombor so'ragan, lekin hali ta'minotchi biriktirilmagan talabnomalar", ru: 'Ждут поставщика: склад запросил, но поставщик ещё не назначен', en: 'Waiting for a supplier: requested by the warehouse, no supplier assigned yet' } },
             { n: 2, x: 47, y: 30.4, text: { uz: "Tugagan / kam qolgan: qoldiq signallari soni (batafsili «Qoldiq signallari» tabida)", ru: 'Закончилось / мало: число сигналов по остаткам (подробно — на вкладке «Сигналы по остаткам»)', en: 'Out / low: number of stock signals (details on the Stock signals tab)' } },

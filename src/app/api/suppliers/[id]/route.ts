@@ -35,6 +35,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
             id: true,
             name: true,
             username: true,
+            password: true,
             role: true,
             isActive: true,
             createdAt: true,
@@ -73,6 +74,9 @@ export async function GET(_req: NextRequest, { params }: Params) {
     if (!supplier) {
       return NextResponse.json({ error: 'Ta\'minotchi topilmadi' }, { status: 404 })
     }
+    // the portal password is shown to Supply and management only (they pass it on to the supplier)
+    const seesPassword = ['ADMIN', 'DIRECTOR', 'SUPPLY'].includes(String(session.role || '').toUpperCase())
+    if (!seesPassword) for (const u of supplier.users as Array<{ password?: string }>) delete u.password
 
     // Also find arrivals for this supplier in ShopArrival
     const searchTerms = [supplier.name, supplier.shortName].filter(Boolean) as string[]

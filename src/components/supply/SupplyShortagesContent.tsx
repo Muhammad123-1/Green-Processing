@@ -25,6 +25,7 @@ import {
   ShoppingCart
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { Badge, PillTabs, StatCard } from '@/components/common/PageKit'
 import Link from 'next/link'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 
@@ -408,205 +409,103 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
   const renderStageBadge = (stage: string, supName: string | null) => {
     switch (stage) {
       case 'PENDING_SUPPLIER':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-dark-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-dark-700">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-            <span>{formatDual("Ta'minotchi biriktirilmagan", "Требуется поставщик", "Supplier Needed")}</span>
-          </span>
-        )
+        return <Badge tone="red" icon={AlertTriangle}>{formatDual("Ta'minotchi biriktirilmagan", 'Требуется поставщик', 'Supplier needed')}</Badge>
       case 'DISPATCHED_TO_SUPPLIER':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-dark-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-dark-700">
-            <Clock size={12} className="text-slate-500 dark:text-slate-400" />
-            <span>{formatDual(`Ta'minotchiga yuborildi (${supName || 'Biriktirilgan'})`, `Отправлено (${supName || 'Поставщику'})`, `Dispatched (${supName || 'Supplier'})`)}</span>
-          </span>
-        )
+        return <Badge tone="blue" icon={Clock}>{formatDual(`Ta'minotchiga yuborildi (${supName || 'biriktirilgan'})`, `Отправлено (${supName || 'поставщику'})`, `Dispatched (${supName || 'supplier'})`)}</Badge>
       case 'IN_TRANSIT':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-dark-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-dark-700">
-            <Truck size={12} className="text-slate-500 dark:text-slate-400" />
-            <span>{formatDual("Yo'lda (Haydovchi chiqqan)", "В пути (Выехал)", "In Transit")}</span>
-          </span>
-        )
+        return <Badge tone="indigo" icon={Truck}>{formatDual("Yo'lda", 'В пути', 'In transit')}</Badge>
       case 'DELIVERED':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-dark-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-dark-700">
-            <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" />
-            <span>{formatDual("Omborga yetkazildi", "Доставлено на склад", "Delivered")}</span>
-          </span>
-        )
+        return <Badge tone="emerald" icon={CheckCircle2}>{formatDual('Omborga yetkazildi', 'Доставлено на склад', 'Delivered')}</Badge>
       default:
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-dark-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-dark-700">
-            {stage}
-          </span>
-        )
+        return <Badge>{stage}</Badge>
     }
   }
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* 2. KPI / Metrics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Pending Supplier Assignment */}
-        <div
-          onClick={() => { setActiveTab('requisitions'); setStageFilter('PENDING_SUPPLIER'); }}
-          className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 hover:border-slate-400 dark:hover:border-dark-600 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-sm transition-all cursor-pointer group"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              {formatDual("Ta'minotchi Kutilmoqda", "Ждут поставщика", "Need Supplier")}
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 flex items-center justify-center text-slate-600 dark:text-slate-400">
-              <AlertTriangle size={17} />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-slate-900 dark:text-white">
-            {metrics.pendingRequisitions}
-          </div>
-          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-            {formatDual("Ombor so'ragan, buyurtma berish kerak", "Заявки со склада без поставщика", "Warehouse requests without supplier")}
-          </p>
-        </div>
-
-        {/* Card 2: Depleted Warehouse Stock (0 kg) */}
-        <div
+    <div className="space-y-5 pb-12">
+      {/* KPI cards */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard
+          label={formatDual("Ta'minotchi kutilmoqda", 'Ждут поставщика', 'Need supplier')}
+          value={metrics.pendingRequisitions}
+          valueTone={metrics.pendingRequisitions ? 'amber' : undefined}
+          sub={formatDual("Ombor so'ragan, buyurtma berish kerak", 'Заявки склада без поставщика', 'Warehouse requests without supplier')}
+          icon={AlertTriangle}
+          tone="amber"
+          onClick={() => { setActiveTab('requisitions'); setStageFilter('PENDING_SUPPLIER') }}
+        />
+        <StatCard
+          label={formatDual('Tugagan / kam qolgan', 'Нет / мало на складе', 'Out / low stock')}
+          value={metrics.depletedCount + metrics.lowCount}
+          valueTone={metrics.depletedCount + metrics.lowCount ? 'red' : undefined}
+          sub={formatDual(`Tugagan: ${metrics.depletedCount} · me'yordan kam: ${metrics.lowCount}`, `Нет: ${metrics.depletedCount} · ниже нормы: ${metrics.lowCount}`, `Out: ${metrics.depletedCount} · below min: ${metrics.lowCount}`)}
+          icon={Package}
+          tone="red"
           onClick={() => { setActiveTab('stock'); setSignalFilter('ATTENTION') }}
-          className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 hover:border-slate-400 dark:hover:border-dark-600 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-sm transition-all cursor-pointer group"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              {formatDual("Tugagan / kam qolgan", "Нет / мало на складе", "Out / low stock")}
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 flex items-center justify-center text-slate-600 dark:text-slate-400">
-              <Package size={17} />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-slate-900 dark:text-white">
-            {metrics.depletedCount + metrics.lowCount}
-          </div>
-          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-            {formatDual(`Tugagan: ${metrics.depletedCount} · Me'yordan kam: ${metrics.lowCount}`, `Нет: ${metrics.depletedCount} · Ниже нормы: ${metrics.lowCount}`, `Out: ${metrics.depletedCount} · Below min: ${metrics.lowCount}`)}
-          </p>
-        </div>
-
-        {/* Card 3: Dispatched to Supplier */}
-        <div
-          onClick={() => { setActiveTab('requisitions'); setStageFilter('DISPATCHED'); }}
-          className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 hover:border-slate-400 dark:hover:border-dark-600 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-sm transition-all cursor-pointer group"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              {formatDual("Ta'minotchiga Berilgan", "Передано поставщику", "Sent to Supplier")}
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 flex items-center justify-center text-slate-600 dark:text-slate-400">
-              <Truck size={17} />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-slate-900 dark:text-white">
-            {metrics.dispatchedToSupplier}
-          </div>
-          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-            {formatDual("Portal orqali kutilmoqda yoki yo'lda", "В личном кабинете или в пути", "In supplier portal or transit")}
-          </p>
-        </div>
-
-        {/* Card 4: Delivered */}
-        <div
-          onClick={() => { setActiveTab('requisitions'); setStageFilter('DELIVERED'); }}
-          className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 hover:border-slate-400 dark:hover:border-dark-600 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-sm transition-all cursor-pointer group"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              {formatDual("Omborga Yetkazildi", "Доставлено на склад", "Delivered")}
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-750 flex items-center justify-center text-slate-600 dark:text-slate-400">
-              <CheckCircle2 size={17} />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-slate-900 dark:text-white">
-            {metrics.deliveredOrders}
-          </div>
-          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-            {formatDual("Bajarilgan buyurtmalar", "Выполненные заявки", "Completed requisitions")}
-          </p>
-        </div>
+        />
+        <StatCard
+          label={formatDual("Ta'minotchiga berilgan", 'Передано поставщику', 'Sent to supplier')}
+          value={metrics.dispatchedToSupplier}
+          sub={formatDual("Portalda kutilmoqda yoki yo'lda", 'В кабинете поставщика или в пути', 'In supplier portal or in transit')}
+          icon={Truck}
+          tone="blue"
+          onClick={() => { setActiveTab('requisitions'); setStageFilter('DISPATCHED') }}
+        />
+        <StatCard
+          label={formatDual('Omborga yetkazildi', 'Доставлено на склад', 'Delivered')}
+          value={metrics.deliveredOrders}
+          sub={formatDual('Bajarilgan talabnomalar', 'Выполненные заявки', 'Completed requisitions')}
+          icon={CheckCircle2}
+          tone="emerald"
+          onClick={() => { setActiveTab('requisitions'); setStageFilter('DELIVERED') }}
+        />
       </div>
 
-      {/* 3. Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 border-b border-slate-200 dark:border-dark-750 pb-3">
-        {/* Search */}
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-          <input
-            type="text"
-            placeholder={formatDual("Mahsulot, ta'minotchi bo'yicha qidirish...", "Поиск по товару, поставщику...", "Search product, supplier...")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-slate-400 dark:focus:border-slate-500 shadow-xs"
+      {/* Filters + search */}
+      <div className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-dark-750 dark:bg-dark-900 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        {activeTab === 'requisitions' ? (
+          <PillTabs
+            value={stageFilter === 'IN_TRANSIT' ? 'DISPATCHED' : stageFilter}
+            onChange={(v) => setStageFilter(v)}
+            tabs={[
+              { id: 'ALL' as const, label: formatDual('Barchasi', 'Все', 'All'), count: requisitions.length },
+              { id: 'PENDING_SUPPLIER' as const, label: formatDual("Ta'minotchi kerak", 'Нужен поставщик', 'Need supplier'), icon: AlertTriangle, count: metrics.pendingRequisitions, alert: true },
+              { id: 'DISPATCHED' as const, label: formatDual('Yuborilgan', 'Отправлено', 'Dispatched'), icon: Clock, count: metrics.dispatchedToSupplier },
+              { id: 'DELIVERED' as const, label: formatDual('Yetkazildi', 'Доставлено', 'Delivered'), icon: CheckCircle2, count: metrics.deliveredOrders },
+            ]}
           />
+        ) : (
+          <PillTabs
+            value={signalFilter}
+            onChange={(v) => setSignalFilter(v)}
+            tabs={[
+              { id: 'ATTENTION' as const, label: formatDual("Tugagan / me'yordan kam", 'Нет / ниже нормы', 'Out / below min'), icon: AlertTriangle, count: signalCount((p) => p.signal === 'RED' || p.signal === 'YELLOW'), alert: true },
+              { id: 'ESTIMATE' as const, label: formatDual('Qoldiq aniq emas', 'Остаток не точен', 'Stock not reliable'), icon: Info, count: signalCount((p) => p.signal === 'ESTIMATE' || p.signal === 'UNKNOWN') },
+              { id: 'ALL' as const, label: formatDual('Barchasi', 'Все', 'All'), count: stockSignals.length },
+            ]}
+          />
+        )}
+        <div className="flex items-center gap-2">
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+            <input
+              type="text"
+              placeholder={formatDual("Mahsulot, ta'minotchi...", 'Товар, поставщик...', 'Product, supplier...')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-dark-700 dark:bg-dark-800 dark:text-white"
+            />
+          </div>
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition hover:bg-slate-50 dark:border-dark-700 dark:bg-dark-800 dark:text-slate-300"
+            title={formatDual('Yangilash', 'Обновить', 'Refresh')}
+          >
+            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+          </button>
         </div>
-        <button
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-dark-700 transition-all shadow-xs cursor-pointer self-end sm:self-auto"
-          title={formatDual("Yangilash", "Обновить", "Refresh")}
-        >
-          <RefreshCw size={16} className={refreshing ? 'animate-spin text-slate-600' : 'text-slate-500 dark:text-slate-400'} />
-        </button>
       </div>
-
-      {/* 4. Sub-filters for Requisitions */}
-      {activeTab === 'requisitions' && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-          <button
-            onClick={() => setStageFilter('ALL')}
-            className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
-              stageFilter === 'ALL'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                : 'bg-white dark:bg-dark-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-dark-750 hover:bg-slate-50 dark:hover:bg-dark-800'
-            }`}
-          >
-            {formatDual("Barchasi", "Все", "All")} ({requisitions.length})
-          </button>
-
-          <button
-            onClick={() => setStageFilter('PENDING_SUPPLIER')}
-            className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-              stageFilter === 'PENDING_SUPPLIER'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                : 'bg-white dark:bg-dark-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-dark-750 hover:bg-slate-50 dark:hover:bg-dark-800'
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-            <span>{formatDual("Ta'minotchi biriktirish kerak", "Нужен поставщик", "Need Supplier")}</span> ({metrics.pendingRequisitions})
-          </button>
-
-          <button
-            onClick={() => setStageFilter('DISPATCHED')}
-            className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-              stageFilter === 'DISPATCHED'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                : 'bg-white dark:bg-dark-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-dark-750 hover:bg-slate-50 dark:hover:bg-dark-800'
-            }`}
-          >
-            <Clock size={12} className="text-slate-400" />
-            <span>{formatDual("Ta'minotchiga yuborilgan", "Передано поставщику", "Dispatched")}</span> ({metrics.dispatchedToSupplier})
-          </button>
-
-          <button
-            onClick={() => setStageFilter('DELIVERED')}
-            className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-              stageFilter === 'DELIVERED'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                : 'bg-white dark:bg-dark-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-dark-750 hover:bg-slate-50 dark:hover:bg-dark-800'
-            }`}
-          >
-            <CheckCircle2 size={12} className="text-emerald-500" />
-            <span>{formatDual("Yetkazildi", "Доставлено", "Delivered")}</span> ({metrics.deliveredOrders})
-          </button>
-        </div>
-      )}
 
       {/* 5. TAB 1: REQUISITIONS LIST */}
       {activeTab === 'requisitions' && (
@@ -640,7 +539,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                 return (
                   <div
                     key={item.id}
-                    className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-5 sm:p-6 transition-all shadow-xs hover:border-slate-300 dark:hover:border-dark-700"
+                    className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-emerald-300 dark:border-dark-750 dark:bg-dark-900 sm:p-6"
                   >
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                       {/* Left: Product & Requisition details */}
@@ -750,7 +649,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                           {needsSupplier ? (
                             <button
                               onClick={() => handleOpenDispatchModal(item)}
-                              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
                             >
                               <Send size={13} />
                               <span>{formatDual("Ta'minotchiga Buyurtma Berish", "Отправить заказ поставщику", "Dispatch to Supplier")}</span>
@@ -777,27 +676,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
       {/* 6. TAB 2: STOCK SIGNALS (same stock as the Products page) */}
       {activeTab === 'stock' && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-            {([
-              ['ATTENTION', formatDual("Tugagan / me'yordan kam", 'Нет / ниже нормы', 'Out / below min'), signalCount((p) => p.signal === 'RED' || p.signal === 'YELLOW')],
-              ['ESTIMATE', formatDual('⚠ Qoldiq aniq emas', '⚠ Остаток не точен', '⚠ Stock not reliable'), signalCount((p) => p.signal === 'ESTIMATE' || p.signal === 'UNKNOWN')],
-              ['ALL', formatDual('Barchasi', 'Все', 'All'), stockSignals.length],
-            ] as const).map(([key, label, n]) => (
-              <button
-                key={key}
-                onClick={() => setSignalFilter(key)}
-                className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  signalFilter === key
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                    : 'bg-white dark:bg-dark-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-dark-750 hover:bg-slate-50 dark:hover:bg-dark-800'
-                }`}
-              >
-                {label} ({n})
-              </button>
-            ))}
-          </div>
-
-          <div className="p-4 bg-slate-50 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 rounded-2xl text-xs text-slate-700 dark:text-slate-300 flex items-center gap-3 shadow-xs">
+          <div className="flex items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-600 dark:border-blue-900/50 dark:bg-blue-950/20 dark:text-slate-300">
             <Info size={16} className="flex-shrink-0 text-slate-400" />
             <span>
               {formatDual(
@@ -828,13 +707,11 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
               return (
               <div
                 key={prod.id}
-                className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 hover:border-slate-300 dark:hover:border-dark-700 rounded-2xl p-5 shadow-xs transition-all flex flex-col justify-between"
+                className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-emerald-300 dark:border-dark-750 dark:bg-dark-900"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${badge[0]}`}>
-                      {badge[1]}
-                    </span>
+                    <Badge tone={prod.signal === 'RED' ? 'red' : prod.signal === 'YELLOW' ? 'amber' : prod.signal === 'GREEN' ? 'emerald' : 'slate'}>{badge[1]}</Badge>
                   </div>
 
                   <h4 className="text-base font-bold text-slate-900 dark:text-white mb-1">
@@ -867,7 +744,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
 
                 <button
                   onClick={() => handleOpenDirectOrder(prod)}
-                  className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
                 >
                   <ShoppingCart size={14} />
                   <span>{formatDual("Ta'minotchiga Buyurtma Berish", "Заказать у поставщика", "Order From Supplier")}</span>

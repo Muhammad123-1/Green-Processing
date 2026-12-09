@@ -1,7 +1,10 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, BarChart3, ClipboardList, Loader2, PackageSearch, X } from 'lucide-react'
+import { AlertTriangle, BarChart3, ClipboardList, Loader2, Package, PackageSearch, Plus, X } from 'lucide-react'
+import { PageHeader, PillTabs } from '@/components/common/PageKit'
+import PurchaseOrderModal from '@/components/receiving/PurchaseOrderModal'
+import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import DateHierarchyFilter, {
   createInitialDateHierarchyValue,
@@ -33,33 +36,18 @@ const LEGACY_TABS: Record<string, SupplyTabId> = {
   finance: 'analytics',
 }
 
-const TABS: Record<SupplyTabId, { icon: React.ReactNode; label: [string, string, string]; hint: [string, string, string] }> = {
+const TABS: Record<SupplyTabId, { icon: typeof ClipboardList; label: [string, string, string] }> = {
   requisitions: {
-    icon: <ClipboardList size={15} />,
+    icon: ClipboardList,
     label: ['Talabnomalar', 'Заявки', 'Requisitions'],
-    hint: [
-      "Ombor so'rovlari → ta'minotchi biriktirish → yuborildi → yetkazildi",
-      'Заявки склада → назначение поставщика → отправлено → доставлено',
-      'Warehouse requests → assign supplier → sent → delivered',
-    ],
   },
   stock: {
-    icon: <PackageSearch size={15} />,
+    icon: PackageSearch,
     label: ['Qoldiq signallari', 'Сигналы остатков', 'Stock signals'],
-    hint: [
-      "Tugagan yoki me'yordan kam qolgan mahsulotlar va buyurtma berish",
-      'Закончившиеся и ниже нормы позиции, заказ поставщику',
-      'Out-of-stock and below-minimum items, order from supplier',
-    ],
   },
   analytics: {
-    icon: <BarChart3 size={15} />,
+    icon: BarChart3,
     label: ['Narx analitikasi', 'Аналитика цен', 'Price analytics'],
-    hint: [
-      "Narxlar dinamikasi, ta'minotchilarni taqqoslash va ABC (tanlangan davr)",
-      'Динамика цен, сравнение поставщиков и ABC (за период)',
-      'Price trends, supplier comparison and ABC (selected period)',
-    ],
   },
 }
 
@@ -75,6 +63,7 @@ export default function SupplyWorkspace({ initialTab = 'requisitions' }: { initi
   const L = (v: [string, string, string]) => tr(lang, v[0], v[1], v[2])
 
   const [activeTab, setActiveTabState] = useState<SupplyTabId>(initialTab)
+  const [ordering, setOrdering] = useState(false)
   useEffect(() => {
     const t = tabFromUrl()
     if (t) setActiveTabState(t)
@@ -139,35 +128,38 @@ export default function SupplyWorkspace({ initialTab = 'requisitions' }: { initi
   }, [analytics, drillDownCanonicalId])
 
   return (
-    <div className="space-y-4">
-      {/* Header + navigation */}
-      <div className="rounded-2xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-850">
-        <div className="px-4 sm:px-5 pt-4">
-          <h1 className="text-lg font-bold text-slate-900 dark:text-white">
-            {tr(lang, 'Ta’minot', 'Снабжение', 'Supply')}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{L(TABS[activeTab].hint)}</p>
-        </div>
-        <div className="mt-3 border-t border-slate-100 dark:border-dark-700 px-2 sm:px-3 py-2 flex flex-wrap items-center gap-1">
-          {ALL_TABS.map((id) => {
-            const active = activeTab === id
-            return (
-              <button
-                key={id}
-                type="button"
-                data-tab={id}
-                onClick={() => setActiveTab(id)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-[13px] font-semibold whitespace-nowrap transition ${
-                  active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-dark-800'
-                }`}
-              >
-                {TABS[id].icon}
-                {L(TABS[id].label)}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+    <div className="animate-enter space-y-5">
+      <PageHeader
+        chip={tr(lang, "Savdo va ta'minot", 'Торговля и снабжение', 'Trade & supply')}
+        chipIcon={Package}
+        title={tr(lang, "Ta'minot", 'Снабжение', 'Supply')}
+        tone="blue"
+        actions={
+          <button
+            type="button"
+            onClick={() => setOrdering(true)}
+            className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700"
+          >
+            <Plus size={16} /> {tr(lang, 'Yangi xarid buyurtmasi', 'Новый заказ закупа', 'New purchase order')}
+          </button>
+        }
+      >
+        <PillTabs
+          value={activeTab}
+          onChange={setActiveTab}
+          tabs={ALL_TABS.map((id) => ({ id, label: L(TABS[id].label), icon: TABS[id].icon }))}
+        />
+      </PageHeader>
+
+      {ordering && (
+        <PurchaseOrderModal
+          onClose={() => setOrdering(false)}
+          onDone={(no) => {
+            setOrdering(false)
+            toast.success(tr(lang, `${no} saqlandi — Zavsklad qabul topshiriqlarida ko'radi`, `${no} сохранён — Завсклад увидит в задачах приёмки`, `${no} saved`))
+          }}
+        />
+      )}
 
       {(activeTab === 'requisitions' || activeTab === 'stock') && (
         <SupplyShortagesContent view={activeTab} onViewChange={(v: SupplyShortagesView) => setActiveTab(v)} />
