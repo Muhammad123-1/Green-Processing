@@ -2,7 +2,8 @@
 
 /**
  * "Chop etish" window of the medosmotr sheet: the nurse picks which statuses and department to print
- * (overdue, due soon, green, no date), then ticks off individual employees, and prints only those.
+ * (overdue, due soon, green, no date), then ticks the employees she needs; only the ticked ones are printed.
+ * Nobody is ticked when the window opens, so a tick always means "print this person".
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
@@ -46,8 +47,8 @@ export default function MedicalPrintDialog({
   const [statuses, setStatuses] = useState<Set<MedicalExamStatus>>(new Set(initialStatuses))
   const [department, setDepartment] = useState(initialDepartment)
   const [search, setSearch] = useState('')
-  /** employees the nurse unticked by hand */
-  const [excluded, setExcluded] = useState<Set<number>>(new Set())
+  /** employees the nurse ticked; only they are printed */
+  const [picked, setPicked] = useState<Set<number>>(new Set())
 
   // every employee once per opening; statuses and department are filtered here
   useEffect(() => {
@@ -55,7 +56,7 @@ export default function MedicalPrintDialog({
     setStatuses(new Set(initialStatuses))
     setDepartment(initialDepartment)
     setSearch('')
-    setExcluded(new Set())
+    setPicked(new Set())
     let alive = true
     setLoading(true)
     setError(null)
@@ -92,7 +93,7 @@ export default function MedicalPrintDialog({
     const q = search.trim().toLowerCase()
     return q ? candidates.filter((r) => r.fullName.toLowerCase().includes(q) || (r.position || '').toLowerCase().includes(q)) : candidates
   }, [candidates, search])
-  const chosen = useMemo(() => candidates.filter((r) => !excluded.has(r.id)), [candidates, excluded])
+  const chosen = useMemo(() => candidates.filter((r) => picked.has(r.id)), [candidates, picked])
 
   if (!open) return null
 
@@ -104,18 +105,18 @@ export default function MedicalPrintDialog({
       return next
     })
   const toggleOne = (id: number) =>
-    setExcluded((prev) => {
+    setPicked((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else next.add(id)
       return next
     })
   const setVisible = (on: boolean) =>
-    setExcluded((prev) => {
+    setPicked((prev) => {
       const next = new Set(prev)
       for (const r of visible) {
-        if (on) next.delete(r.id)
-        else next.add(r.id)
+        if (on) next.add(r.id)
+        else next.delete(r.id)
       }
       return next
     })
@@ -128,7 +129,7 @@ export default function MedicalPrintDialog({
           <div>
             <h2 id="medos-print-title" className="text-lg font-bold">{t("Qaysi xodimlarni chop etish?", 'Кого распечатать?', 'Who to print?')}</h2>
             <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-              {t("Holat va bo'linmani tanlang, kerak bo'lmagan xodimni ro'yxatdan olib tashlang.", 'Выберите статус и подразделение, снимите отметку с ненужных.', 'Pick statuses and department, untick anyone you do not need.')}
+              {t("Holat va bo'linmani tanlang, so'ng chop etiladigan xodimlarni belgilang. Faqat belgilanganlar chop etiladi.", 'Выберите статус и подразделение, затем отметьте, кого печатать. Печатаются только отмеченные.', 'Pick statuses and department, then tick whom to print. Only ticked people are printed.')}
             </p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-xl leading-none text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label={t('Yopish', 'Закрыть', 'Close')}>
@@ -189,8 +190,8 @@ export default function MedicalPrintDialog({
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {visible.map((r) => (
                 <li key={r.id}>
-                  <label className="flex cursor-pointer items-center gap-3 py-2">
-                    <input type="checkbox" checked={!excluded.has(r.id)} onChange={() => toggleOne(r.id)} className="h-4 w-4 shrink-0 accent-emerald-700" />
+                  <label className={`flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 ${picked.has(r.id) ? 'bg-emerald-50 dark:bg-emerald-900/30' : ''}`}>
+                    <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggleOne(r.id)} className="h-4 w-4 shrink-0 accent-emerald-700" />
                     <span className={`inline-block h-3 w-3 shrink-0 rounded-sm ${SWATCH[r.status]}`} title={label[r.status]} />
                     <span className="min-w-0 flex-1 truncate font-medium">{r.fullName}</span>
                     <span className="hidden shrink-0 text-slate-500 sm:inline">{r.department} · {r.position}</span>
@@ -207,7 +208,7 @@ export default function MedicalPrintDialog({
             {t('Bekor qilish', 'Отмена', 'Cancel')}
           </button>
           <button type="button" className={btn.primary} disabled={!chosen.length || loading} onClick={() => onPrint(chosen, STATUS_ORDER.filter((s) => statuses.has(s)), department)}>
-            {t('Chop etish', 'Печать', 'Print')} ({chosen.length} {t('ta', 'чел.', 'people')})
+            {chosen.length ? `${t('Chop etish', 'Печать', 'Print')} (${chosen.length} ${t('ta', 'чел.', 'people')})` : t('Xodimlarni belgilang', 'Отметьте сотрудников', 'Tick employees')}
           </button>
         </div>
       </div>

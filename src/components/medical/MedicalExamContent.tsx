@@ -77,8 +77,20 @@ export default function MedicalExamContent() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [newRow, setNewRow] = useState<Record<string, string> | null>(null)
   const [printOpen, setPrintOpen] = useState(false)
-  /** what the nurse chose in the print window; null = print what is on screen (Ctrl+P) */
+  /** what the nurse chose in the print window; null = the sheet follows the screen (browser menu print) */
   const [printSel, setPrintSel] = useState<{ rows: MedicalExamRow[]; statuses: MedicalExamStatus[]; department: string } | null>(null)
+
+  // Ctrl+P / Cmd+P also goes through the window, so the nurse always picks whom to print
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault()
+        setPrintOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // print once the chosen rows are on the (hidden) print sheet; afterwards the sheet follows the screen again
   useEffect(() => {
