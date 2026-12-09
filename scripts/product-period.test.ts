@@ -35,7 +35,26 @@ test('total: opening of the first period, closing of the last, the rest added; u
   assert.equal(t.inflow, 70)
   assert.equal(t.produced, 75)
   assert.equal(t.brakPercent, 25)
-  const unknown = totalOf([row({ inflow: 5 }), row({ inflow: null })], 'Jami')!
+  const unknown = totalOf([row({ startStock: 1, inflow: 5 }), row({ startStock: 2, inflow: null })], 'Jami')!
   assert.equal(unknown.inflow, null)
   assert.equal(brakPercentOf(5, 0), null)
+})
+
+test('total skips the periods before the product existed and merges finished products', () => {
+  const t = totalOf([
+    row({ from: '2026-08-01', to: '2026-08-31' }),
+    row({ from: '2026-09-01', to: '2026-09-30', startStock: 0, inflow: 10, outflow: 8, kitchen: 0, produced: 6, brakRawKg: 8, brakKg: 2, endStock: 2, finished: [{ id: 'mix', outputKg: 6, brakRawKg: 8, brakKg: 2, brakPercent: 25, shared: true }] }),
+    row({ from: '2026-10-01', to: '2026-10-31', startStock: 2, inflow: 5, outflow: 4, kitchen: 0, produced: 3, brakRawKg: 4, brakKg: 1, endStock: 3, finished: [{ id: 'mix', outputKg: 3, brakRawKg: 4, brakKg: 1, brakPercent: 25, shared: true }] }),
+  ], 'Jami')!
+  assert.equal(t.startStock, 0)
+  assert.equal(t.inflow, 15)
+  assert.equal(t.endStock, 3)
+  assert.deepEqual(t.finished, [{ id: 'mix', outputKg: 9, brakRawKg: 12, brakKg: 3, brakPercent: 25, shared: true }])
+})
+
+test('group totals keep the output of a day whose brak cannot be measured', async () => {
+  const { computeDailyBrak, computeDailyGroupTotals } = await import('../src/lib/shopReport')
+  const day = { matrix: { 'Лимон': { 'Лимон': 2 }, 'Томаты': { 'Томаты целые': 100 } }, outputs: { 'Лимон': { kg: 2.1 }, 'Томаты целые': { kg: 80 } } }
+  assert.deepEqual(computeDailyBrak(day).map((b) => [b.id, b.brakKg]), [['tomato', 20]])
+  assert.deepEqual(computeDailyGroupTotals(day).map((t) => [t.id, t.rawKg, t.outputKg]), [['tomato', 100, 80], ['lemon', 2, 2.1]])
 })

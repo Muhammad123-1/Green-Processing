@@ -2,14 +2,21 @@ import { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 
 /**
- * The 14 main ("asosiy") products: the 12 vegetables of the shop report
- * (SYRYE_12) plus box (246) and chlorine (231). Every other product is
+ * The 13 main ("asosiy") products: the 12 vegetables of the shop report
+ * (SYRYE_12) plus box (246). Chlorine (231) is secondary since 2026-12-09
+ * (owner's decision), like the other chemicals. Every other product is
  * secondary ("ikkilamchi"). Single source of truth for fifoSync and the
  * products page.
  */
 export const MAIN_PRODUCT_IDS: readonly number[] = Object.freeze([
-  230, 229, 234, 288, 285, 291, 292, 293, 294, 295, 233, 235, 246, 231,
+  230, 229, 234, 288, 285, 291, 292, 293, 294, 295, 233, 235, 246,
 ])
+
+/**
+ * Products whose FIFO stock the inventory sync keeps: the main products plus chlorine (231), which left the
+ * main list but is still counted in the warehouse (its stock is written on the daily reports).
+ */
+export const STOCK_TRACKED_PRODUCT_IDS: readonly number[] = Object.freeze([...MAIN_PRODUCT_IDS, 231])
 
 const MAIN_SET = new Set<number>(MAIN_PRODUCT_IDS)
 

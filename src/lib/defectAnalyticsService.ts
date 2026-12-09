@@ -3,7 +3,7 @@ import { resolveProductMeta } from './productTaxonomy'
 import { resolveAllProductNames, ProductTranslationCatalogMap } from './productI18n'
 import { actualDayReport, acceptedArrival, realNumber } from './inventoryReport'
 import { tashkentDate } from './reportPeriod'
-import { computeDailyBrak, getDayReport, hasReportData } from './shopReport'
+import { computeDailyBrak, computeDailyGroupTotals, getDayReport, hasReportData } from './shopReport'
 import { allocateBrakFifo, FifoDayResult, FifoLot } from './brakFifo'
 
 export type DefectStage = 'INCOMING' | 'STORAGE' | 'PROCESSING' | 'PACKAGING'
@@ -211,7 +211,8 @@ export function calculateWeightedDefectRate(rows: Array<{ defectQty: number; bas
 }
 
 /** brak of one production day per product, read the way the production report reads it */
-export function dailyBrakOf(exp: any) {
+/** the day's matrix/outputs the brak is read from: the completed daily report, else the flat import */
+function brakSourceOf(exp: any) {
   const dayReport = getDayReport(exp)
   const reportExpenses = dayReport?.balances?.expense || {}
   const useReport =
@@ -221,7 +222,17 @@ export function dailyBrakOf(exp: any) {
     Object.values(dayReport?.outputs || {}).some((v) => Number((v as any)?.kg) > 0)
   const matrix = (useReport ? dayReport?.matrix : exp?.matrix) as Record<string, Record<string, number>> | undefined
   const outputs = (useReport ? dayReport?.outputs : exp?.outputs) as Record<string, any> | undefined
-  return { useReport, items: computeDailyBrak({ matrix, outputs, materials: exp.materials as any }) }
+  return { useReport, matrix, outputs, materials: exp.materials as any }
+}
+
+export function dailyBrakOf(exp: any) {
+  const src = brakSourceOf(exp)
+  return { useReport: src.useReport, items: computeDailyBrak(src) }
+}
+
+/** raw used and finished product made per product group on the day (output counted even without brak) */
+export function dailyGroupTotalsOf(exp: any) {
+  return computeDailyGroupTotals(brakSourceOf(exp))
 }
 
 export const brakTargetName = (b: { id: string; name: string }) => (b.id === 'koul' ? 'Коул Слоу' : b.name)

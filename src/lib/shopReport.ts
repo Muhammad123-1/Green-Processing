@@ -1200,15 +1200,29 @@ const brakOut = (v: unknown): number => (v && typeof v === 'object' ? brakNum((v
  * the finished product are recorded (a missing output is not evidence that everything became brak) and
  * the finished weight is below the raw weight.
  */
-export function computeDailyBrak(day: {
+export interface DailyGroupTotal {
+  id: string
+  name: string
+  /** raw material used (0 = not recorded) */
+  rawKg: number
+  /** finished product made (0 = not recorded) */
+  outputKg: number
+  source: 'MATRIX' | 'FLAT'
+}
+
+/**
+ * Raw used and finished product made per product group on one production day, every group with either
+ * recorded (the finished output counts even on a day whose brak cannot be measured).
+ */
+export function computeDailyGroupTotals(day: {
   matrix?: Record<string, Record<string, unknown>> | null
   outputs?: Record<string, unknown> | null
   materials?: Record<string, unknown> | null
-}): DailyBrakItem[] {
+}): DailyGroupTotal[] {
   const matrix = day.matrix || {}
   const outputs = day.outputs || {}
   const materials = day.materials || {}
-  const items: DailyBrakItem[] = []
+  const items: DailyGroupTotal[] = []
   for (const g of BRAK_GROUPS) {
     let raw = g.raw.reduce((s, [row, col]) => s + brakNum(matrix[row]?.[col]), 0)
     let output = brakOut(outputs[g.output])
@@ -1222,9 +1236,25 @@ export function computeDailyBrak(day: {
       if (raw <= 0 && flatRaw > 0) { raw = flatRaw; source = 'FLAT' }
       if (output <= 0 && flatOut) { output = brakOut(flatOut[1]); source = 'FLAT' }
     }
+    if (raw <= 0 && output <= 0) continue
+    items.push({ id: g.id, name: g.name, rawKg: Math.round(raw * 100) / 100, outputKg: Math.round(output * 100) / 100, source })
+  }
+  return items
+}
+
+export function computeDailyBrak(day: {
+  matrix?: Record<string, Record<string, unknown>> | null
+  outputs?: Record<string, unknown> | null
+  materials?: Record<string, unknown> | null
+}): DailyBrakItem[] {
+  const norms = new Map(BRAK_GROUPS.map((g) => [g.id, g.norm]))
+  const items: DailyBrakItem[] = []
+  for (const t of computeDailyGroupTotals(day)) {
+    const raw = t.rawKg
+    const output = t.outputKg
     if (raw <= 0 || output <= 0 || output >= raw) continue
     const brakKg = Math.round((raw - output) * 100) / 100
-    items.push({ id: g.id, name: g.name, norm: g.norm, rawKg: Math.round(raw * 100) / 100, outputKg: Math.round(output * 100) / 100, brakKg, brakPercent: Math.round((brakKg / raw) * 1000) / 10, source })
+    items.push({ id: t.id, name: t.name, norm: norms.get(t.id) || '', rawKg: raw, outputKg: output, brakKg, brakPercent: Math.round((brakKg / raw) * 1000) / 10, source: t.source })
   }
   return items
 }

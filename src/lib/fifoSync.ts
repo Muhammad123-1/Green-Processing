@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import { matchSyrye12Key, getLatestSyryeClosingBalances, toNum } from './shopReport'
-import { MAIN_PRODUCT_IDS } from './productTier'
+import { STOCK_TRACKED_PRODUCT_IDS } from './productTier'
 import { resolveProductMeta } from './productTaxonomy'
 import { getDefaultRawWarehouseId } from './warehouseDefaults'
 import { supplierLookupKey } from './inventoryEvidence'
@@ -248,7 +248,7 @@ async function runFifoSync() {
     let totalBatchesCreatedOrUpdated = 0
     const activeBatchIds: number[] = []
     const handledProductIds = new Set<number>()
-    const REAL_14_PRODUCT_IDS = new Set<number>(MAIN_PRODUCT_IDS)
+    const REAL_14_PRODUCT_IDS = new Set<number>(STOCK_TRACKED_PRODUCT_IDS)
     // Batches allocated to the real products; every other positive batch is zeroed in one statement at the end.
     const keptBatchIds = new Set<number>()
 

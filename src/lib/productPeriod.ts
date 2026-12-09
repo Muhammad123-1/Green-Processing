@@ -74,6 +74,37 @@ export function rangesFor(kind: PeriodKind, sel: PeriodSelection, today: string)
   return Array.from({ length: hi - lo + 1 }, (_, i) => ({ label: String(lo + i), ...yearRange(lo + i) }))
 }
 
+/**
+ * The shop's finished products (the brak groups of the production report) and the raw materials each is
+ * made of. Cabbage and carrot go into one coleslaw and lollo rosso, rucola and spinach into one salad mix,
+ * so their output and brak are those of the shared product; iceberg makes two products (cut and leaf).
+ */
+export const FINISHED_GROUPS: { id: string; raw: string[]; uz: string; ru: string; en: string }[] = [
+  { id: 'iceberg', raw: ['Салат Айсберг'], uz: 'Kesilgan aysberg', ru: 'Айсберг нарезанный', en: 'Cut iceberg' },
+  { id: 'leaf', raw: ['Салат Айсберг'], uz: 'Aysberg (listovoy)', ru: 'Айсберг (листовой)', en: 'Leaf iceberg' },
+  { id: 'tomato', raw: ['Томат'], uz: 'Butun tomat', ru: 'Томаты целые', en: 'Whole tomatoes' },
+  { id: 'onion', raw: ['лук салатный белый'], uz: 'Kesilgan piyoz', ru: 'Лук нарезанный', en: 'Cut onion' },
+  { id: 'koul', raw: ['Капуста белокачанная', 'Морковь'], uz: 'Koul Slou (karam + sabzi)', ru: 'Коул Слоу (капуста + морковь)', en: 'Coleslaw (cabbage + carrot)' },
+  { id: 'lemon', raw: ['Лимон'], uz: 'Limon', ru: 'Лимон', en: 'Lemon' },
+  { id: 'cucumber', raw: ['Огурцы свежие'], uz: 'Bodring', ru: 'Огурцы', en: 'Cucumber' },
+  { id: 'mix', raw: ['Lollo Rosso', 'Руккола', 'Шпинат'], uz: 'Miks salat (lollo rosso + rukola + shpinat)', ru: 'Микс салат (лолло россо + руккола + шпинат)', en: 'Salad mix (lollo rosso + rucola + spinach)' },
+  { id: 'celery', raw: ['Сельдерей'], uz: 'Selderey', ru: 'Сельдерей', en: 'Celery' },
+  { id: 'mint', raw: ['Мята'], uz: 'Yalpiz', ru: 'Мята', en: 'Mint' },
+]
+
+/** one finished product of the raw material in the period */
+export interface FinishedFigure {
+  id: string
+  /** finished product made, every production day */
+  outputKg: number
+  /** brak measured on the days both the raw used and the finished product are recorded */
+  brakRawKg: number
+  brakKg: number
+  brakPercent: number | null
+  /** made of several raw materials together (coleslaw, salad mix) */
+  shared: boolean
+}
+
 export interface PeriodFigures {
   label: string
   from: string
@@ -91,8 +122,25 @@ export interface PeriodFigures {
   brakKg: number | null
   brakPercent: number | null
   endStock: number | null
+  /** the finished products made of this raw material (produced and brak above are their sums) */
+  finished?: FinishedFigure[]
   /** the range lies after today: nothing has happened yet */
   future?: boolean
+}
+
+/** finished products of several periods added up */
+export function mergeFinished(lists: (FinishedFigure[] | undefined)[]): FinishedFigure[] {
+  const by = new Map<string, FinishedFigure>()
+  for (const list of lists) for (const f of list || []) {
+    const cur = by.get(f.id)
+    if (!cur) { by.set(f.id, { ...f }); continue }
+    cur.outputKg = Math.round((cur.outputKg + f.outputKg) * 100) / 100
+    cur.brakRawKg = Math.round((cur.brakRawKg + f.brakRawKg) * 100) / 100
+    cur.brakKg = Math.round((cur.brakKg + f.brakKg) * 100) / 100
+    cur.brakPercent = brakPercentOf(cur.brakKg, cur.brakRawKg)
+  }
+  const order = new Map(FINISHED_GROUPS.map((g, i) => [g.id, i]))
+  return [...by.values()].sort((a, b) => (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99))
 }
 
 const add = (a: number | null, b: number | null) => (a === null || b === null ? null : Math.round((a + b) * 100) / 100)
@@ -102,7 +150,8 @@ export const brakPercentOf = (brakKg: number | null, rawKg: number | null) =>
 
 /** one row for several consecutive periods: start of the first, end of the last, the rest added up */
 export function totalOf(rows: PeriodFigures[], label: string): PeriodFigures | null {
-  const real = rows.filter((r) => !r.future)
+  // a period before the product was first received or issued is unknown as a whole; the total starts after it
+  const real = rows.filter((r) => !r.future && !(r.startStock === null && r.inflow === null && r.outflow === null && r.endStock === null && r.produced === null))
   if (!real.length) return null
   const sum = (k: 'inflow' | 'outflow' | 'kitchen' | 'produced' | 'brakRawKg' | 'brakKg') => real.reduce<number | null>((n, r) => add(n, r[k]), 0)
   const brakKg = sum('brakKg')
@@ -120,5 +169,6 @@ export function totalOf(rows: PeriodFigures[], label: string): PeriodFigures | n
     brakKg,
     brakPercent: brakPercentOf(brakKg, brakRawKg),
     endStock: real[real.length - 1].endStock,
+    finished: mergeFinished(real.map((r) => r.finished)),
   }
 }

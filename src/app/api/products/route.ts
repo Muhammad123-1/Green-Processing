@@ -263,7 +263,7 @@ export async function GET(request: NextRequest) {
 
     // 2. Enrich products with Prixod statistics & unified trilingual names (never mutates DB on GET)
     const enriched = existingProducts
-      // Secondary list = everything except the 14 main products, minus products a user explicitly deleted
+      // Secondary list = everything except the main products, minus products a user explicitly deleted
       .filter((p) => p.isActive || (getProductTier(p.id) === 'SECONDARY' && !deletedIds.has(p.id)))
       .map((p) => {
         const norm = canonicalRawMaterialName(p.name)
