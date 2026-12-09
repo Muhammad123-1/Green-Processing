@@ -3,14 +3,14 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { canUseMedicalExams, isBloodPressure, tashkentToday } from '@/lib/sanpinJournals'
 import { serverErrorResponse } from '@/lib/apiErrorResponse'
-import { MEDICAL_EXAM_STATUSES, parseExamDate, refreshMedicalExamStatuses } from '@/lib/medicalExamStatus'
+import { MEDICAL_EXAM_ATTENTION, MEDICAL_EXAM_STATUSES, parseExamDate, refreshMedicalExamStatuses } from '@/lib/medicalExamStatus'
 
 /**
  * Periodic medical examinations (every 6 months). Status and next exam date are calculated by the
  * database on every read and write (src/lib/medicalExamStatus.ts):
- * GREEN < 4.5 months, YELLOW from 4.5, RED from 5, EXPIRED from 6, NO_DATE without a valid date.
+ * GREEN < 5 months, RED from 5, EXPIRED from 6, NO_DATE without a valid date.
  *
- * GET    ?status=GREEN|YELLOW|RED|EXPIRED|NO_DATE|ATTENTION &department= &isDriver=true &search=
+ * GET    ?status=GREEN|RED|EXPIRED|NO_DATE|ATTENTION &department= &isDriver=true &search=
  * POST   { fullName, department, position, lastExamDate, ... }
  * PUT    { id, ...changed }
  * DELETE ?id=
@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
       base.OR = ['fullName', 'department', 'position', 'conclusion'].map((f) => ({ [f]: { contains: search, mode: 'insensitive' } }))
     }
     const where: any = { ...base }
-    if (status === 'ATTENTION' || status === 'RED_ALL') where.status = { in: ['YELLOW', 'RED', 'EXPIRED', 'NO_DATE'] }
+    if (status === 'ATTENTION' || status === 'RED_ALL') where.status = { in: MEDICAL_EXAM_ATTENTION }
     else if (status && status !== 'ALL') where.status = status
 
     const [items, groups, driverGroups] = await Promise.all([
@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
     const summary: Record<string, number> = { total: groups.reduce((n, g) => n + g._count._all, 0) }
     for (const s of MEDICAL_EXAM_STATUSES) summary[s] = count(groups, s)
     summary.driversTotal = driverGroups.reduce((n, g) => n + g._count._all, 0)
-    summary.driversAttention = ['YELLOW', 'RED', 'EXPIRED', 'NO_DATE'].reduce((n, s) => n + count(driverGroups, s), 0)
+    summary.driversAttention = MEDICAL_EXAM_ATTENTION.reduce((n, s) => n + count(driverGroups, s), 0)
 
     // most urgent first (the database already ordered by next exam date)
     const rank = (s: string) => MEDICAL_EXAM_STATUSES.indexOf(s as any)

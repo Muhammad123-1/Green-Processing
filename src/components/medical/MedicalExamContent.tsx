@@ -2,8 +2,8 @@
 
 /**
  * Medosmotr sheet: every employee is examined every 6 months. Each row is coloured by the status the
- * database calculated (GREEN < 4.5 months, YELLOW from 4.5, RED from 5, EXPIRED from 6). The list is the
- * same Excel-like sheet as the other journals: type in a cell, it is saved when the cell is left.
+ * database calculated: no colour under 5 months, light red from 5 months, bright red (listed first) once
+ * 6 months have passed. The last-exam date is picked in the calendar of its cell and saved at once.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -45,16 +45,14 @@ const inputCls =
 
 const ROW: Record<MedicalExamStatus, string> = {
   GREEN: '',
-  YELLOW: 'bg-amber-100 dark:bg-amber-900/30',
-  RED: 'bg-red-100 dark:bg-red-950/40',
-  EXPIRED: 'bg-red-200 dark:bg-red-900/50',
+  RED: 'bg-red-50 dark:bg-red-950/30',
+  EXPIRED: 'bg-red-300 dark:bg-red-800/70',
   NO_DATE: 'bg-slate-100 dark:bg-slate-800',
 }
 const BADGE: Record<MedicalExamStatus, string> = {
   GREEN: 'bg-emerald-50 text-emerald-900 border-emerald-500',
-  YELLOW: 'bg-amber-300 text-amber-950 border-amber-500',
-  RED: 'bg-red-600 text-white border-red-700',
-  EXPIRED: 'bg-red-800 text-white border-red-900',
+  RED: 'bg-red-100 text-red-800 border-red-300',
+  EXPIRED: 'bg-red-600 text-white border-red-700',
   NO_DATE: 'bg-white text-slate-800 border-slate-400',
 }
 
@@ -81,8 +79,7 @@ export default function MedicalExamContent() {
 
   const label: Record<MedicalExamStatus, string> = {
     GREEN: t('Muddati bor', 'В норме', 'Valid'),
-    YELLOW: t('Sariq: 4.5 oy o‘tdi', 'Жёлтый: 4.5 мес', 'Yellow: 4.5 months'),
-    RED: t('Qizil: 5 oy o‘tdi', 'Красный: 5 мес', 'Red: 5 months'),
+    RED: t('Muddati yaqin (5 oy o‘tdi)', 'Срок близко (5 мес)', 'Due soon (5 months)'),
     EXPIRED: t('Muddati o‘tgan (6 oydan ko‘p)', 'Просрочен (более 6 мес)', 'Overdue (over 6 months)'),
     NO_DATE: t('Sana yo‘q yoki xato', 'Нет даты', 'No valid date'),
   }
@@ -212,12 +209,11 @@ export default function MedicalExamContent() {
 
   const sheetRows = useMemo(() => items.map((r) => ({ ...r, lastExamDate: day(r.lastExamDate) || null, isDriver: r.isDriver })), [items])
 
-  const attention = (summary.YELLOW || 0) + (summary.RED || 0) + (summary.EXPIRED || 0) + (summary.NO_DATE || 0)
+  const attention = (summary.RED || 0) + (summary.EXPIRED || 0) + (summary.NO_DATE || 0)
   const cards: Array<{ key: typeof filter; text: string; n: number; cls: string }> = [
     { key: 'ATTENTION', text: t("E'tibor kerak", 'Требуют внимания', 'Need attention'), n: attention, cls: 'border-slate-900 dark:border-white' },
-    { key: 'EXPIRED', text: t('Muddati o‘tgan', 'Просрочены', 'Overdue'), n: summary.EXPIRED || 0, cls: 'border-red-800 bg-red-200' },
-    { key: 'RED', text: t('Qizil (5 oy)', 'Красные (5 мес)', 'Red (5 mo)'), n: summary.RED || 0, cls: 'border-red-600 bg-red-100' },
-    { key: 'YELLOW', text: t('Sariq (4.5 oy)', 'Жёлтые (4.5 мес)', 'Yellow (4.5 mo)'), n: summary.YELLOW || 0, cls: 'border-amber-500 bg-amber-100' },
+    { key: 'EXPIRED', text: t('Muddati o‘tgan', 'Просрочены', 'Overdue'), n: summary.EXPIRED || 0, cls: 'border-red-700 bg-red-300' },
+    { key: 'RED', text: t('Muddati yaqin (5 oy o‘tdi)', 'Срок близко (5 мес)', 'Due soon (5 mo)'), n: summary.RED || 0, cls: 'border-red-400 bg-red-50' },
     { key: 'GREEN', text: t('Yashil', 'Зелёные', 'Green'), n: summary.GREEN || 0, cls: 'border-emerald-600 bg-white' },
     { key: 'ALL', text: t('Hammasi', 'Все', 'All'), n: summary.total || 0, cls: 'border-slate-300 bg-white' },
   ]
@@ -229,14 +225,14 @@ export default function MedicalExamContent() {
           <h1 className="text-xl font-bold">{t("Xodimlarning tibbiy ko'rigi", 'Медосмотр сотрудников', 'Staff medical exams')}</h1>
           <p className="mt-1 text-slate-600 dark:text-slate-400">
             {t(
-              "Har 6 oyda bir marta. 4.5 oy o'tganda sariq, 5 oy o'tganda qizil bo'ladi.",
-              'Раз в 6 месяцев. Через 4.5 месяца — жёлтый, через 5 — красный.',
-              'Every 6 months. Yellow after 4.5 months, red after 5.'
+              "Har 6 oyda bir marta. 5 oy o'tganda och qizil, 6 oy o'tganda to'q qizil bo'ladi va ro'yxat boshiga chiqadi.",
+              'Раз в 6 месяцев. Через 5 месяцев — светло-красный, через 6 — ярко-красный и наверх списка.',
+              'Every 6 months. Light red after 5 months; bright red and on top of the list after 6.'
             )}
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           {cards.map((c) => (
             <button
               key={c.key}

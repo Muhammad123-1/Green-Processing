@@ -31,8 +31,7 @@ const join = (...v: unknown[]) => v.map(s).filter(Boolean).join(', ')
 
 export const MEDICAL_STATUS_TEXT: Record<string, string> = {
   GREEN: 'Муддати бор',
-  YELLOW: '4.5 ой ўтди',
-  RED: '5 ой ўтди',
+  RED: 'Муддати яқин (5 ой ўтди)',
   EXPIRED: 'Муддати ўтган (6 ойдан кўп)',
   NO_DATE: 'Сана йўқ',
 }
@@ -126,7 +125,7 @@ export const SANPIN_SHEETS: Record<SanpinSheet['id'], SanpinSheet> = {
       { label: 'Хулоса', width: 22, value: (r) => s(r.conclusion) },
       { label: 'Ҳамшира имзоси', width: 15, value: (r) => s(r.nurseSignature) },
     ],
-    tone: (r) => (r.status === 'YELLOW' ? 'warn' : r.status === 'RED' || r.status === 'EXPIRED' ? 'bad' : 'normal'),
+    tone: (r) => (r.status === 'RED' || r.status === 'EXPIRED' ? 'bad' : 'normal'),
     signatures: ['Ҳамшира', 'Кадрлар бўлими'],
   },
 }

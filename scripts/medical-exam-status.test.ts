@@ -2,11 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { addMonthsYmd, elapsedMonthsDays, medicalExamStatus, parseExamDate } from '../src/lib/medicalExamStatus'
 
-test('6-month cycle: green, yellow at 4.5 months, red at 5, expired at 6', () => {
+test('6-month cycle: no yellow stage, light red at 5 months, overdue at 6', () => {
   const last = '2026-06-10'
-  assert.equal(medicalExamStatus(last, '2026-10-24'), 'GREEN') // 4 months 14 days
-  assert.equal(medicalExamStatus(last, '2026-10-25'), 'YELLOW') // 4 months 15 days
-  assert.equal(medicalExamStatus(last, '2026-11-09'), 'YELLOW')
+  assert.equal(medicalExamStatus(last, '2026-10-25'), 'GREEN') // 4.5 months: no longer a separate stage
+  assert.equal(medicalExamStatus(last, '2026-11-09'), 'GREEN') // a day before 5 months
   assert.equal(medicalExamStatus(last, '2026-11-10'), 'RED') // 5 months
   assert.equal(medicalExamStatus(last, '2026-12-09'), 'RED')
   assert.equal(medicalExamStatus(last, '2026-12-10'), 'EXPIRED') // 6 months

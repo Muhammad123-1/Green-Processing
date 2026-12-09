@@ -115,19 +115,65 @@ function CellEditor({
       />
     )
   }
+  if (col.type === 'date') return <DateCell common={common} value={value} onChange={onChange} onCommit={onCommit} />
   return (
     <input
       {...common}
-      type={col.type === 'time' ? 'time' : col.type === 'date' ? 'date' : 'text'}
+      type={col.type === 'time' ? 'time' : 'text'}
       list={listId}
       className={`${cellInput} ${col.align === 'center' ? 'text-center' : ''}`}
       value={value}
       placeholder={col.placeholder}
-      onChange={(e) => {
-        onChange(e.target.value)
-        if (col.type === 'date') onCommit?.(e.target.value)
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={(e) => onCommit?.(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
       }}
-      onBlur={(e) => col.type !== 'date' && onCommit?.(e.target.value)}
+    />
+  )
+}
+
+/** A whole date with a plausible year: typing "2026" passes 0002, 0020, 0202 first, those are not saved. */
+const completeDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && Number(v.slice(0, 4)) >= 2000
+
+/**
+ * Date cell with the browser calendar. A day picked in the calendar is saved a moment later (no need to
+ * leave the cell); typed digits wait until the date is complete, so half-typed dates never reach the database.
+ */
+function DateCell({
+  common,
+  value,
+  onChange,
+  onCommit,
+}: {
+  common: Record<string, unknown>
+  value: string
+  onChange: (v: string) => void
+  onCommit?: (v: string) => void
+}) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clear = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+  }
+  useEffect(() => clear, [])
+  const commitNow = (v: string) => {
+    clear()
+    if (!v || completeDate(v)) onCommit?.(v)
+  }
+  return (
+    <input
+      {...common}
+      type="date"
+      className={`${cellInput} cursor-pointer`}
+      value={value}
+      onChange={(e) => {
+        const v = e.target.value
+        onChange(v)
+        clear()
+        if (completeDate(v)) timer.current = setTimeout(() => commitNow(v), 700)
+      }}
+      onBlur={(e) => commitNow(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
       }}
@@ -142,9 +188,12 @@ function SavedCell({ col, row, onSave }: { col: SheetColumn; row: any; onSave: (
   const [state, setState] = useState<'idle' | 'saving' | 'error'>('idle')
   const [error, setError] = useState('')
   useEffect(() => setDraft(original), [original])
+  // a date cell may ask twice for the same value (calendar pick, then leaving the cell): save it once
+  const inFlight = useRef<string | null>(null)
 
   const commit = async (v: string) => {
-    if (v === original) return
+    if (v === original || v === inFlight.current) return
+    inFlight.current = v
     setState('saving')
     try {
       await onSave(row, col.key, v)
@@ -153,6 +202,8 @@ function SavedCell({ col, row, onSave }: { col: SheetColumn; row: any; onSave: (
       setError(e?.message || '')
       setState('error')
       setDraft(original)
+    } finally {
+      inFlight.current = null
     }
   }
   return (

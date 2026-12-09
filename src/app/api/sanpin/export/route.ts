@@ -141,7 +141,7 @@ export async function GET(req: NextRequest) {
     if (canUseDriverExamJournal(role)) parts.push({ def: SANPIN_SHEETS['drivers-medical'], rows: await prisma.driverTripExam.findMany({ where: period.where, ...order }) })
     if (canUseMedicalExams(role)) {
       await refreshMedicalExamStatuses(prisma)
-      const rank: Record<string, number> = { EXPIRED: 0, RED: 1, YELLOW: 2, NO_DATE: 3, GREEN: 4 }
+      const rank: Record<string, number> = { EXPIRED: 0, RED: 1, NO_DATE: 2, GREEN: 3 }
       const exams = await prisma.employeeMedicalExam.findMany({ orderBy: [{ nextExamDate: 'asc' }, { fullName: 'asc' }] })
       exams.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9))
       parts.push({ def: SANPIN_SHEETS.medosmotr, rows: exams })

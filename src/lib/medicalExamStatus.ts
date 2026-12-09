@@ -1,10 +1,9 @@
 /**
  * Periodic medical examination (medosmotr): every employee is examined every 6 months.
  *
- *   GREEN    less than 4.5 months since the last exam
- *   YELLOW   from 4.5 months  (prepare: book the exam)
- *   RED      from 5 months    (exam due within a month)
- *   EXPIRED  6 months passed  (overdue)
+ *   GREEN    less than 5 months since the last exam
+ *   RED      from 5 months    (light red: the exam is due within a month)
+ *   EXPIRED  6 months passed  (bright red, listed first: overdue)
  *   NO_DATE  no valid last-exam date (must be checked by the nurse)
  *
  * The status and the next exam date are calculated by PostgreSQL (refreshMedicalExamStatuses), against
@@ -13,8 +12,10 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client'
 
-export type MedicalExamStatus = 'GREEN' | 'YELLOW' | 'RED' | 'EXPIRED' | 'NO_DATE'
-export const MEDICAL_EXAM_STATUSES: MedicalExamStatus[] = ['EXPIRED', 'RED', 'YELLOW', 'NO_DATE', 'GREEN']
+export type MedicalExamStatus = 'GREEN' | 'RED' | 'EXPIRED' | 'NO_DATE'
+export const MEDICAL_EXAM_STATUSES: MedicalExamStatus[] = ['EXPIRED', 'RED', 'NO_DATE', 'GREEN']
+/** Statuses the nurse has to act on (the page opens on these). */
+export const MEDICAL_EXAM_ATTENTION: MedicalExamStatus[] = ['EXPIRED', 'RED', 'NO_DATE']
 export const EXAM_PERIOD_MONTHS = 6
 
 /** Recalculates next exam date and status of every row in the database; returns rows changed. */
@@ -30,7 +31,6 @@ export async function refreshMedicalExamStatuses(db: PrismaClient | Prisma.Trans
           WHEN e."lastExamDate" IS NULL OR e."lastExamDate" > t.today THEN 'NO_DATE'
           WHEN t.today >= (e."lastExamDate" + INTERVAL '6 months')::date THEN 'EXPIRED'
           WHEN t.today >= (e."lastExamDate" + INTERVAL '5 months')::date THEN 'RED'
-          WHEN t.today >= (e."lastExamDate" + INTERVAL '4 months 15 days')::date THEN 'YELLOW'
           ELSE 'GREEN'
         END AS new_status
       FROM "EmployeeMedicalExam" e, t
@@ -61,7 +61,6 @@ export function medicalExamStatus(lastExamYmd: string | null | undefined, todayY
   if (!lastExamYmd || !/^\d{4}-\d{2}-\d{2}$/.test(lastExamYmd) || lastExamYmd > todayYmd) return 'NO_DATE'
   if (todayYmd >= addMonthsYmd(lastExamYmd, 6)) return 'EXPIRED'
   if (todayYmd >= addMonthsYmd(lastExamYmd, 5)) return 'RED'
-  if (todayYmd >= addMonthsYmd(lastExamYmd, 4, 15)) return 'YELLOW'
   return 'GREEN'
 }
 
