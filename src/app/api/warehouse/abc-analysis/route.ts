@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Avtorizatsiyadan o\'tilmagan' }, { status: 401 })
     }
 
-    const allowedRoles = ['ADMIN', 'DIRECTOR', 'WAREHOUSE', 'ACCOUNTING', 'SUPPLY', 'QUALITY_CONTROL']
+    const allowedRoles = ['ADMIN', 'DIRECTOR', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'ACCOUNTING', 'SUPPLY', 'QUALITY_CONTROL']
     if (!allowedRoles.includes(session.role)) {
       return NextResponse.json({ error: 'Ushbu bo\'lim faqat ombor va rahbariyat tahlili uchun' }, { status: 403 })
     }

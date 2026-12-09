@@ -235,7 +235,7 @@ export async function GET(req: NextRequest) {
     // ---------------------------------------------------------------------------
     {
       const role = String(userRole).toUpperCase()
-      if (role === 'WAREHOUSE' || role === 'ADMIN') {
+      if (role === 'WAREHOUSE_MANAGER' || role === 'ADMIN') {
         const tasks = await prisma.order.findMany({
           where: { status: { in: ['PENDING', 'IN_TRANSIT', 'SHIPPED', 'DELAYED'] }, receipt: null },
           include: { product: { select: { name: true } } },

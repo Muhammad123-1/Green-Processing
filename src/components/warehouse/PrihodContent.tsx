@@ -43,7 +43,8 @@ export default function PrihodContent({ userRole, userName }: PrihodContentProps
   const signature = useWarehouseSignature()
   const isAdmin = userRole === 'ADMIN'
   const normRole = (userRole || '').toUpperCase().trim()
-  const isReadOnly = normRole === 'SUPPLY' || normRole === 'QUALITY_CONTROL'
+  // incoming goods belong to the Zavsklad; the storekeeper (WAREHOUSE) only sees what was taken in
+  const isReadOnly = normRole === 'SUPPLY' || normRole === 'QUALITY_CONTROL' || normRole === 'WAREHOUSE'
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)

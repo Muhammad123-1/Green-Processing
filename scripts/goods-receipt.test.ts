@@ -13,8 +13,11 @@ import {
 } from '../src/lib/goodsReceipt'
 import { matchReceiptCost } from '../src/lib/inventoryEvidence'
 
-test('receipt roles: warehouse receives, supply/director resolve, accounting sees amounts, warehouse does not', () => {
-  assert.equal(canReceiveGoods('WAREHOUSE'), true)
+test('receipt roles: Zavsklad receives and sees prices, the storekeeper only sees the nakladnoys', () => {
+  assert.equal(canReceiveGoods('WAREHOUSE_MANAGER'), true)
+  assert.equal(canReceiveGoods('WAREHOUSE'), false)
+  assert.equal(canViewReceipts('WAREHOUSE'), true)
+  assert.equal(canSeeReceiptAmounts('WAREHOUSE_MANAGER'), true)
   assert.equal(canReceiveGoods('SUPPLY'), false)
   assert.equal(canResolveReceipts('SUPPLY'), true)
   assert.equal(canResolveReceipts('DIRECTOR'), true)
@@ -22,7 +25,7 @@ test('receipt roles: warehouse receives, supply/director resolve, accounting see
   assert.equal(canViewReceipts('ACCOUNTING'), true)
   assert.equal(canViewReceipts('PRODUCTION'), false)
   assert.equal(canSeeReceiptAmounts('ACCOUNTING'), true)
-  assert.equal(canSeeReceiptAmounts('WAREHOUSE'), true) // Zavsklad checks the delivery against the agreed price
+  assert.equal(canSeeReceiptAmounts('WAREHOUSE'), false)
 })
 
 test('no discrepancy when quantities agree within 1% and a price is set', () => {

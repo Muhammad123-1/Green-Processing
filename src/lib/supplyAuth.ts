@@ -11,6 +11,7 @@ export function canViewSupply(role?: string | null): boolean {
     'ADMIN',
     'DIRECTOR',
     'SUPPLY',
+    'WAREHOUSE_MANAGER',
     'WAREHOUSE',
     'QUALITY_CONTROL',
     'INSPECTOR',
@@ -23,7 +24,7 @@ export function canViewSupply(role?: string | null): boolean {
 
 export function canCreatePurchaseRequest(role?: string | null): boolean {
   const r = normalizeRole(role)
-  return ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE', 'PRODUCTION', 'TECHNOLOGY'].includes(r)
+  return ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'PRODUCTION', 'TECHNOLOGY'].includes(r)
 }
 
 export function canManagePurchaseOrders(role?: string | null): boolean {
@@ -53,7 +54,7 @@ export function canManageSupplyBudget(role?: string | null): boolean {
 
 export function canLinkSupplyReceipts(role?: string | null): boolean {
   const r = normalizeRole(role)
-  return ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE', 'QUALITY_CONTROL', 'INSPECTOR'].includes(r)
+  return ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'QUALITY_CONTROL', 'INSPECTOR'].includes(r)
 }
 
 /** Supplier balances (purchases, payments, debts): procurement, accounting and management only. */

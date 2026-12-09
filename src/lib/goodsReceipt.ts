@@ -14,9 +14,10 @@
 
 const normalizeRole = (role?: string | null) => String(role || '').trim().toUpperCase()
 
-/** Zavsklad enters what actually arrived. */
+/** Zavsklad (WAREHOUSE_MANAGER) checks and confirms what actually arrived; the ordinary storekeeper
+ *  (WAREHOUSE) takes the confirmed goods over and issues them to the shop and the kitchen. */
 export function canReceiveGoods(role?: string | null): boolean {
-  return ['WAREHOUSE', 'ADMIN'].includes(normalizeRole(role))
+  return ['WAREHOUSE_MANAGER', 'ADMIN'].includes(normalizeRole(role))
 }
 
 /** Differences are settled by procurement or management. */
@@ -26,13 +27,13 @@ export function canResolveReceipts(role?: string | null): boolean {
 
 /** Everyone in the chain sees the receiving tasks and the nakladnoys. */
 export function canViewReceipts(role?: string | null): boolean {
-  return ['WAREHOUSE', 'SUPPLY', 'DIRECTOR', 'ADMIN', 'ACCOUNTING', 'ACCOUNTANT'].includes(normalizeRole(role))
+  return ['WAREHOUSE_MANAGER', 'WAREHOUSE', 'SUPPLY', 'DIRECTOR', 'ADMIN', 'ACCOUNTING', 'ACCOUNTANT'].includes(normalizeRole(role))
 }
 
 /** Purchase prices and amounts: procurement, management, accounting and the Zavsklad, who checks the
  *  delivery against the price Supply agreed (what should come, from whom, how much, at what price). */
 export function canSeeReceiptAmounts(role?: string | null): boolean {
-  return ['SUPPLY', 'DIRECTOR', 'ADMIN', 'ACCOUNTING', 'ACCOUNTANT', 'WAREHOUSE'].includes(normalizeRole(role))
+  return ['SUPPLY', 'DIRECTOR', 'ADMIN', 'ACCOUNTING', 'ACCOUNTANT', 'WAREHOUSE_MANAGER'].includes(normalizeRole(role))
 }
 
 /** Order statuses that still wait for the warehouse. */

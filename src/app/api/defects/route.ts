@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     const role = String(session.role || '').toUpperCase().trim()
-    if (!['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'INSPECTOR', 'PRODUCTION', 'WAREHOUSE'].includes(role)) {
+    if (!['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'INSPECTOR', 'PRODUCTION', 'WAREHOUSE_MANAGER', 'WAREHOUSE'].includes(role)) {
       return NextResponse.json({ error: 'Brak qayd etishga ruxsat yo‘q (RBAC)' }, { status: 403 })
     }
 

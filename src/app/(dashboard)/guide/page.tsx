@@ -13,6 +13,7 @@ const ALL_CHAPTERS = [DIRECTOR_GUIDE.id, PRODUCTION_GUIDE.id, WAREHOUSE_GUIDE.id
 const CHAPTERS_BY_ROLE: Record<string, string[]> = {
   ADMIN: ALL_CHAPTERS,
   DIRECTOR: ALL_CHAPTERS,
+  WAREHOUSE_MANAGER: ['warehouse'],
   WAREHOUSE: ['warehouse'],
   PRODUCTION: ['production'],
   DEGUSTATION: ['degustation'],

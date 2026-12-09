@@ -29,6 +29,10 @@ export async function PUT(req: NextRequest) {
     const session = await getSession()
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const normRole = String(session.role || '').toUpperCase().trim()
+    // incoming goods are written by the Zavsklad; the storekeeper (WAREHOUSE) only sees them
+    if (normRole === 'WAREHOUSE') {
+      return NextResponse.json({ error: "Xomashyo kirimini Zavsklad kiritadi. Skladchi kirimni faqat ko'radi." }, { status: 403 })
+    }
     if (normRole === 'SUPPLY' || normRole === 'QUALITY_CONTROL') {
       return NextResponse.json(
         { error: "Sifat nazoratchisi (QC) va Ta'minotchi uchun ushbu bo'lim faqat ko'rish rejimida. Tahrirlash huquqi yo'q." },

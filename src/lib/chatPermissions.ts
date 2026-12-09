@@ -29,7 +29,7 @@ export const DEPARTMENT_CHANNELS = [
     name: 'Sifat Nazorati & Ombor',
     desc: 'Xom-ashyo qabuli, brak va laboratoriya tahlillari',
     badge: 'QC / Sklad',
-    allowedRoles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'INSPECTOR', 'WAREHOUSE', 'SUPPLY'],
+    allowedRoles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'INSPECTOR', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'SUPPLY'],
   },
   {
     id: 'accounting_finance',
@@ -59,7 +59,7 @@ export const DEPARTMENT_CHANNELS = [
     badge: 'E\'lonlar',
     allowedRoles: [
       'ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'INSPECTOR', 'TECHNOLOGY',
-      'PRODUCTION', 'KITCHEN', 'DEGUSTATION', 'WAREHOUSE', 'SUPPLY',
+      'PRODUCTION', 'KITCHEN', 'DEGUSTATION', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'SUPPLY',
       'ACCOUNTING', 'HR', 'SECURITY', 'OPERATOR'
     ],
   },
@@ -112,7 +112,7 @@ export function canUserAccessGroup(groupId: string, user: ChatUserContext): bool
       return ['KITCHEN', 'DEGUSTATION', 'SUPPLY'].includes(userRole)
 
     case 'qa_warehouse':
-      return ['QUALITY_CONTROL', 'INSPECTOR', 'WAREHOUSE', 'SUPPLY', 'SECURITY'].includes(userRole)
+      return ['QUALITY_CONTROL', 'INSPECTOR', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'SUPPLY', 'SECURITY'].includes(userRole)
 
     case 'tech_prod':
       return ['TECHNOLOGY', 'PRODUCTION', 'OPERATOR'].includes(userRole)
@@ -172,6 +172,7 @@ export function getDefaultGroupForRole(role: string): string {
 
     case 'QUALITY_CONTROL':
     case 'INSPECTOR':
+    case 'WAREHOUSE_MANAGER':
     case 'WAREHOUSE':
       return 'qa_warehouse'
 

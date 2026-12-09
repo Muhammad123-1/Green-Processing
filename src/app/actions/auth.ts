@@ -104,6 +104,7 @@ export async function login(prevState: any, formData: FormData) {
     case 'KITCHEN': redirectUrl = '/kitchen'; break;
     case 'DEGUSTATION': redirectUrl = '/degustatsiya'; break;
     case 'LOGISTICS': redirectUrl = '/drivers-medical'; break;
+    case 'WAREHOUSE_MANAGER': redirectUrl = '/receiving'; break;
     case 'WAREHOUSE': redirectUrl = '/warehouse'; break;
     case 'ACCOUNTING': redirectUrl = '/accounting'; break;
     case 'SUPPLY': redirectUrl = '/supply'; break;

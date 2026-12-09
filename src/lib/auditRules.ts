@@ -146,7 +146,7 @@ export function checkEditPermission(params: {
   }
 
   // WAREHOUSE roli: Omborchi ombor kirim va chiqimini tahrirlash huquqiga ega!
-  if (normalizedRole === 'WAREHOUSE') {
+  if (normalizedRole === 'WAREHOUSE' || normalizedRole === 'WAREHOUSE_MANAGER') {
     const after17 = isAfterShiftHours(now)
     return {
       allowed: true,

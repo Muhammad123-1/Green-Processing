@@ -6,7 +6,7 @@ import { toNum } from '@/lib/shopReport'
 import { tashkentDate, validDate } from '@/lib/reportPeriod'
 
 // Roles that physically register defect/waste acts (they feed director defect KPIs)
-const WASTAGE_WRITER_ROLES = new Set(['DIRECTOR', 'ADMIN', 'QUALITY_CONTROL', 'INSPECTOR', 'WAREHOUSE', 'PRODUCTION', 'TECHNOLOGY'])
+const WASTAGE_WRITER_ROLES = new Set(['DIRECTOR', 'ADMIN', 'QUALITY_CONTROL', 'INSPECTOR', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'PRODUCTION', 'TECHNOLOGY'])
 
 const STAGES = new Set(['INCOMING', 'PROCESSING', 'STORAGE'])
 const WASTAGE_TYPES = new Set(['ACTUAL_DEFECT', 'NATURAL_TECH_WASTE'])

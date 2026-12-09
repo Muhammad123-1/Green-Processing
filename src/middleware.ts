@@ -16,6 +16,7 @@ function getRedirectPathForRole(role?: string) {
     case 'KITCHEN': return '/kitchen';
     case 'DEGUSTATION': return '/degustatsiya';
     case 'LOGISTICS': return '/drivers-medical';
+    case 'WAREHOUSE_MANAGER': return '/receiving';
     case 'WAREHOUSE': return '/warehouse';
     case 'ACCOUNTING': return '/accounting';
     case 'SUPPLY': return '/supply';

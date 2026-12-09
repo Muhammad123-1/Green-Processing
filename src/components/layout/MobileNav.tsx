@@ -347,6 +347,35 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
           }
         ]
 
+      case 'WAREHOUSE_MANAGER':
+        return [
+          {
+            label: formatDual('Qabul', 'Приёмка', 'Receiving'),
+            href: '/receiving',
+            icon: ClipboardList,
+            active: pathname.startsWith('/receiving')
+          },
+          {
+            label: formatDual('Kirim', 'Приход', 'Inbound'),
+            href: '/inbound',
+            icon: ArrowDownLeft,
+            active: pathname.startsWith('/inbound')
+          },
+          {
+            label: formatDual('Buyurtmalar', 'Заказы', 'Orders'),
+            href: '/orders',
+            icon: ShoppingCart,
+            active: pathname.startsWith('/orders')
+          },
+          {
+            label: formatDual('Chat', 'Чат', 'Chat'),
+            href: '/chat',
+            icon: MessageSquare,
+            active: pathname.startsWith('/chat'),
+            badge: unreadCount > 0 ? unreadCount : undefined
+          }
+        ]
+
       case 'WAREHOUSE':
         return [
           {
