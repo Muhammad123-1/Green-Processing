@@ -95,7 +95,28 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
   useEffect(() => {
     if (lockedCanonicalId) setSelectedProduct(products[0] || null)
   }, [lockedCanonicalId, products])
-  const kpis = data?.kpis
+  // one product: its own figures only, never the factory total
+  const lockedProduct = lockedCanonicalId ? products[0] || null : null
+  const kpis = lockedCanonicalId
+    ? lockedProduct
+      ? {
+          kg: {
+            incomingDefectQty: lockedProduct.incomingDefectQty,
+            incomingBaseQty: lockedProduct.inspectedIncomingQty,
+            incomingDefectRate: lockedProduct.incomingDefectRate,
+            productionDefectQty: lockedProduct.productionDefectQty,
+            productionBaseQty: lockedProduct.rawUsedQty,
+            productionDefectRate: lockedProduct.productionDefectRate,
+            techWasteQty: lockedProduct.techWasteQty,
+            techWasteRate: lockedProduct.techWasteRate,
+            storageDefectQty: lockedProduct.storageDefectQty,
+            storageDefectRate: lockedProduct.storageDefectRate,
+          },
+          dona: { totalDefectQty: lockedProduct.unit === 'dona' ? lockedProduct.totalConfirmedDefectQty : null },
+          totalActsCount: lockedProduct.actsCount,
+        }
+      : null
+    : data?.kpis
 
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
@@ -210,7 +231,7 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
           </div>
 
           {/* Charts (Product Defect % & Top Defect % Batches with denominator context) */}
-          {!selectedProduct && productChartData.length > 0 && (
+          {!lockedCanonicalId && !selectedProduct && productChartData.length > 0 && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-4">
                 <h4 className="text-xs font-black text-slate-800 dark:text-white mb-3">
@@ -259,7 +280,9 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
           {/* Breadcrumb & Toolbar */}
           <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              {selectedProduct ? (
+              {lockedCanonicalId ? (
+                selectedProduct ? <span className="px-2.5 py-1 rounded-lg font-bold bg-indigo-600 text-white">{getProductLabel(selectedProduct)}</span> : null
+              ) : selectedProduct ? (
                 <>
                   <button
                     type="button"

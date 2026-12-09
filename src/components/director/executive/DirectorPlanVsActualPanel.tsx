@@ -26,6 +26,8 @@ import { resolveLocalizedProductName } from '@/lib/productI18n'
 import { tashkentDate } from '@/lib/reportPeriod'
 import { localizeUnit } from '@/lib/units'
 
+const PRODUCT_KEY = 'gp.director.planProduct'
+
 interface Props {
   lang: string
 }
@@ -40,6 +42,20 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
   const { kind, sel, choose, span } = usePeriodSelection('gp.director.planPeriod', todayStr, 'month')
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  // one product at a time (no factory totals); the last choice is remembered
+  const [product, setProduct] = useState<string>(() => {
+    try {
+      return typeof window !== 'undefined' ? localStorage.getItem(PRODUCT_KEY) || '' : ''
+    } catch {
+      return ''
+    }
+  })
+  const pickProduct = (id: string) => {
+    setProduct(id)
+    try {
+      localStorage.setItem(PRODUCT_KEY, id)
+    } catch {}
+  }
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -49,28 +65,40 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
         to: span.to,
         period: kind === 'month' ? 'month' : kind === 'year' ? 'year' : 'custom',
       })
+      if (product) p.set('product', product)
 
       const res = await fetch(`/api/production/plans?${p.toString()}`, { cache: 'no-store' })
       const json = await res.json()
       if (!res.ok || !json.success) throw new Error(json.error || 'Ma’lumot yuklanmadi')
       setData(json)
+      // no product yet, or one with nothing in this period: the first product that has a plan, estimate or output
+      const options: any[] = json.productOptions || []
+      if (options.length && !options.some((o) => o.canonicalId === product)) pickProduct(options[0].canonicalId)
     } catch (err: any) {
       toast.error(err?.message || t('Yuklashda xatolik', 'Ошибка загрузки', 'Load error'))
     } finally {
       setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, span.from, span.to])
+  }, [kind, span.from, span.to, product])
 
   useEffect(() => {
     loadData()
   }, [loadData])
 
-  const summary = data?.summary
-  const kgKpi = summary?.kpisByUnit?.kg
-  const donaKpi = summary?.kpisByUnit?.dona
-  const rows: any[] = summary?.rows || []
+  const options: any[] = data?.productOptions || []
+  const chosen = options.find((o) => o.canonicalId === product) || null
+  const summary = chosen ? data?.summary : null
+  const unit: string = (chosen?.unit || 'kg').toLowerCase()
+  const u = localizeUnit(unit, lang)
+  const kgKpi = summary?.kpisByUnit?.[unit]
+  const row: any = (summary?.rows || [])[0] || null
   const chartSeries: any[] = summary?.chartSeries || []
+  const nameOf = (o: any) =>
+    resolveLocalizedProductName({ productId: o.productId, rawName: o.productName, nameUz: o.nameUz, nameRu: o.nameRu, nameEn: o.nameEn, lang })
+  const bucketName = (c: any) => (lang === 'ru' ? c.labelRu : lang === 'en' ? c.labelEn : c.labelUz)
+  const pctOf = (a: number | null, b: number | null) => (a != null && b != null && b > 0 ? `${Math.round((a / b) * 1000) / 10}%` : '—')
+  const qty = (v: number | null | undefined) => (v == null ? '—' : `${v.toLocaleString()} ${u}`)
 
   const statusBadge = (status: string) => {
     const map: Record<string, { label: string; cls: string }> = {
@@ -111,21 +139,33 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
           <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={todayStr} firstYear={2025} lang={lng} maxDate={`${thisYear + 1}-12-31`} />
           <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{periodTitle(kind, sel, todayStr, lng)}</span>
         </div>
-        <button
-          type="button"
-          onClick={loadData}
-          disabled={loading}
-          className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-        </button>
+        <div className="flex items-center gap-2">
+          <select
+            value={chosen ? product : ''}
+            onChange={(e) => e.target.value && pickProduct(e.target.value)}
+            className="min-w-[220px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 shadow-sm focus:border-indigo-500 focus:outline-none dark:border-dark-700 dark:bg-dark-850 dark:text-white"
+          >
+            {!chosen && <option value="">{t('— Mahsulotni tanlang —', '— Выберите продукт —', '— Choose a product —')}</option>}
+            {options.map((o) => (
+              <option key={o.canonicalId} value={o.canonicalId}>{nameOf(o)}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={loading}
+            className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
       </div>
 
       <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
         {t(
-          "«Taxminiy reja» — kiritilgan reja emas: har bir mahsulot uchun oldingi 4 haftaning xuddi shu hafta kunidagi o'rtacha ishlab chiqarishi (kunlik hisobotlardan). Kelajakdagi kunlar uchun oxirgi 4 hafta olinadi.",
-          '«Ориентировочный план» — не введённый план: для каждого продукта средний выпуск в тот же день недели за 4 предыдущие недели (по дневным отчётам). Для будущих дней берутся последние 4 недели.',
-          'The estimated plan is not an entered plan: for each product, the average output on the same weekday of the previous 4 weeks (from the daily reports). Days ahead use the latest 4 weeks.'
+          "«Taxminiy reja» — kiritilgan reja emas: shu mahsulotning oldingi 4 haftaning xuddi shu hafta kunidagi o'rtacha ishlab chiqarishi (kunlik hisobotlardan). Kelajakdagi kunlar uchun oxirgi 4 hafta olinadi.",
+          '«Ориентировочный план» — не введённый план: средний выпуск в тот же день недели за 4 предыдущие недели (по дневным отчётам). Для будущих дней берутся последние 4 недели.',
+          'The estimated plan is not an entered plan: the product\'s average output on the same weekday of the previous 4 weeks (from the daily reports). Days ahead use the latest 4 weeks.'
         )}
       </div>
 
@@ -134,26 +174,34 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
           <Loader2 size={28} className="animate-spin mx-auto mb-2 text-indigo-500" />
           {t('Reja va haqiqiy natijalar yuklanmoqda...', 'Загрузка план/факт...', 'Loading Plan vs Actual...')}
         </div>
+      ) : !chosen ? (
+        <div className="p-10 text-center text-xs text-slate-400 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl">
+          {t(
+            'Tanlangan davr uchun hech bir mahsulotda reja, taxminiy reja yoki ishlab chiqarish yo‘q.',
+            'За выбранный период ни по одному продукту нет плана, ориентира или выпуска.',
+            'No product has a plan, an estimate or output in this period.'
+          )}
+        </div>
       ) : (
         <>
           {/* KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
             <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750">
-              <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Jami reja', 'Общий план', 'Total Plan')} ({localizeUnit('kg', lang)})</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Jami reja', 'Общий план', 'Total Plan')} ({u})</span>
               <span className="text-lg font-black font-mono text-slate-900 dark:text-white mt-1 block">
-                {kgKpi ? `${kgKpi.totalPlan.toLocaleString()} ${localizeUnit('kg', lang)}` : '—'}
+                {kgKpi ? `${kgKpi.totalPlan.toLocaleString()} ${u}` : '—'}
               </span>
               {kgKpi && kgKpi.comparablePlanToDate !== kgKpi.totalPlan && (
                 <span className="text-[10px] text-slate-400 block">
-                  {t('Bugungacha:', 'На сегодня:', 'To date:')} {kgKpi.comparablePlanToDate.toLocaleString()} {localizeUnit('kg', lang)}
+                  {t('Bugungacha:', 'На сегодня:', 'To date:')} {kgKpi.comparablePlanToDate.toLocaleString()} {u}
                 </span>
               )}
             </div>
 
             <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50">
-              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 uppercase block">{t('Taxminiy reja', 'Ориент. план', 'Estimated plan')} ({localizeUnit('kg', lang)})</span>
+              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 uppercase block">{t('Taxminiy reja', 'Ориент. план', 'Estimated plan')} ({u})</span>
               <span className="text-lg font-black font-mono text-amber-700 dark:text-amber-300 mt-1 block">
-                {kgKpi?.estimatedTotal != null ? `${kgKpi.estimatedTotal.toLocaleString()} ${localizeUnit('kg', lang)}` : '—'}
+                {kgKpi?.estimatedTotal != null ? `${kgKpi.estimatedTotal.toLocaleString()} ${u}` : '—'}
               </span>
               {kgKpi?.estAchievementPercent != null && (
                 <span className="text-[10px] text-amber-700/80 dark:text-amber-300/80 block">
@@ -164,9 +212,9 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
             </div>
 
             <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750">
-              <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Haqiqiy natija', 'Факт', 'Actual Output')} ({localizeUnit('kg', lang)})</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Haqiqiy natija', 'Факт', 'Actual Output')} ({u})</span>
               <span className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1 block">
-                {kgKpi?.actualOutput != null ? `${kgKpi.actualOutput.toLocaleString()} ${localizeUnit('kg', lang)}` : '—'}
+                {kgKpi?.actualOutput != null ? `${kgKpi.actualOutput.toLocaleString()} ${u}` : '—'}
               </span>
             </div>
 
@@ -184,27 +232,20 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
                   (kgKpi?.variance ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'
                 }`}
               >
-                {kgKpi?.variance != null ? `${kgKpi.variance > 0 ? '+' : ''}${kgKpi.variance.toLocaleString()} ${localizeUnit('kg', lang)}` : '—'}
+                {kgKpi?.variance != null ? `${kgKpi.variance > 0 ? '+' : ''}${kgKpi.variance.toLocaleString()} ${u}` : '—'}
               </span>
             </div>
 
             <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750">
               <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Qolgan reja', 'Остаток плана', 'Remaining')}</span>
               <span className="text-lg font-black font-mono text-amber-600 dark:text-amber-400 mt-1 block">
-                {kgKpi ? `${kgKpi.remainingPlan.toLocaleString()} ${localizeUnit('kg', lang)}` : '—'}
+                {kgKpi ? `${kgKpi.remainingPlan.toLocaleString()} ${u}` : '—'}
               </span>
             </div>
 
             <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750">
-              <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Bajarilmaganlar', 'Отстающие позиции', 'Behind Plan')}</span>
-              <span className="text-lg font-black font-mono text-rose-600 dark:text-rose-400 mt-1 block">
-                {kgKpi?.behindCount ?? 0} {t('ta', 'поз.', 'items')}
-              </span>
-              {donaKpi && (
-                <span className="text-[10px] text-slate-400 block">
-                  {t('Dona reja:', 'План (шт):', 'Pcs plan:')} {donaKpi.totalPlan.toLocaleString()} {localizeUnit('dona', lang)}
-                </span>
-              )}
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Holat', 'Статус', 'Status')}</span>
+              <div className="mt-2">{row ? statusBadge(row.status) : '—'}</div>
             </div>
           </div>
 
@@ -213,7 +254,7 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
             <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-5 shadow-sm">
               <h4 className="text-sm font-black text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                 <BarChart3 size={16} className="text-indigo-500" />
-                {t('Reja, taxminiy reja va ishlab chiqarish (kg)', 'План, ориент. план и производство (кг)', 'Plan, estimated plan and production (kg)')}
+                {t('Reja, taxminiy reja va ishlab chiqarish', 'План, ориент. план и производство', 'Plan, estimated plan and production')} · {nameOf(chosen)} ({u})
               </h4>
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -238,84 +279,61 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
                       labelStyle={{ color: '#ffffff', fontWeight: 700, marginBottom: '4px' }}
                     />
                     <Legend />
-                    <Bar dataKey="plannedQty" name={t('Reja (kg)', 'План (кг)', 'Plan (kg)')} fill="#6366f1" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="estimatedQty" name={t('Taxminiy reja (kg)', 'Ориент. план (кг)', 'Estimated plan (kg)')} fill="#f59e0b" fillOpacity={0.55} radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="actualQty" name={t('Amalda (kg)', 'Выполнение (кг)', 'Output (kg)')} fill="#10b981" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="plannedQty" name={t('Reja', 'План', 'Plan')} fill="#6366f1" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="estimatedQty" name={t('Taxminiy reja', 'Ориент. план', 'Estimated plan')} fill="#f59e0b" fillOpacity={0.55} radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="actualQty" name={t('Amalda', 'Выполнение', 'Output')} fill="#10b981" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
           )}
 
-          {/* Product Table */}
+          {/* The product by period */}
           <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl overflow-hidden shadow-sm">
             <div className="p-4 border-b border-slate-200 dark:border-dark-800 flex items-center justify-between">
               <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <Target size={16} className="text-emerald-500" />
-                {t('Mahsulotlar kesimida kunlik reja', 'Дневной план по продукции', 'Daily Plan by Product')}
+                {nameOf(chosen)} — {t('davr bo‘yicha', 'по периодам', 'by period')}
               </h4>
             </div>
-            {rows.length === 0 ? (
-              <div className="p-10 text-center text-xs text-slate-400">
-                {t(
-                  'Tanlangan davr uchun reja yoki tasdiqlangan tayyor mahsulot chiqimi topilmadi.',
-                  'За выбранный период нет планов или подтвержденного выпуска готовой продукции.',
-                  'No plans or verified finished goods output found for this period.'
-                )}
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-dark-800 text-slate-500 font-bold uppercase border-b border-slate-200 dark:border-dark-750">
-                    <tr>
-                      <th className="p-3.5">{t('Mahsulot', 'Продукт', 'Product')}</th>
-                      <th className="p-3.5 text-right">{t('Reja', 'План', 'Plan')}</th>
-                      <th className="p-3.5 text-right text-amber-700 dark:text-amber-300">{t('Taxminiy reja', 'Ориент. план', 'Est. plan')}</th>
-                      <th className="p-3.5 text-right">{t('Haqiqiy natija', 'Факт', 'Actual')}</th>
-                      <th className="p-3.5 text-right">{t('Farq', 'Разница', 'Variance')}</th>
-                      <th className="p-3.5 text-right">{t('Bajarilish %', 'Выполнение %', 'Achievement %')}</th>
-                      <th className="p-3.5 text-right text-amber-700 dark:text-amber-300">{t('Taxminiyga nisbatan', 'К ориент. плану', 'vs estimate')}</th>
-                      <th className="p-3.5 text-center">{t('Holat', 'Статус', 'Status')}</th>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-dark-800 text-slate-500 font-bold uppercase border-b border-slate-200 dark:border-dark-750">
+                  <tr>
+                    <th className="p-3.5">{t('Davr', 'Период', 'Period')}</th>
+                    <th className="p-3.5 text-right">{t('Reja', 'План', 'Plan')}</th>
+                    <th className="p-3.5 text-right text-amber-700 dark:text-amber-300">{t('Taxminiy reja', 'Ориент. план', 'Est. plan')}</th>
+                    <th className="p-3.5 text-right">{t('Haqiqiy natija', 'Факт', 'Actual')}</th>
+                    <th className="p-3.5 text-right">{t('Bajarilish %', 'Выполнение %', 'Achievement %')}</th>
+                    <th className="p-3.5 text-right text-amber-700 dark:text-amber-300">{t('Taxminiyga nisbatan', 'К ориент. плану', 'vs estimate')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
+                  {chartSeries.map((c) => (
+                    <tr key={c.key} className="hover:bg-slate-50/70 dark:hover:bg-dark-800/40">
+                      <td className="p-3.5 font-bold text-slate-900 dark:text-white">{bucketName(c)}</td>
+                      <td className="p-3.5 text-right font-mono">{c.plannedQty > 0 ? qty(c.plannedQty) : '—'}</td>
+                      <td className="p-3.5 text-right font-mono text-amber-700 dark:text-amber-300">{qty(c.estimatedQty)}</td>
+                      <td className="p-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">{qty(c.actualQty)}</td>
+                      <td className="p-3.5 text-right font-mono font-black">{pctOf(c.actualQty, c.plannedQty)}</td>
+                      <td className="p-3.5 text-right font-mono text-amber-700 dark:text-amber-300">{c.from > todayStr ? '—' : pctOf(c.actualQty, c.estimatedQty)}</td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
-                    {rows.map((r, idx) => (
-                      <tr key={`${r.canonicalId}-${r.unit}-${idx}`} className="hover:bg-slate-50/70 dark:hover:bg-dark-800/40">
-                        <td className="p-3.5 font-bold text-slate-900 dark:text-white">
-                          {resolveLocalizedProductName({
-                            productId: r.productId,
-                            rawName: r.productName,
-                            nameUz: r.nameUz,
-                            nameRu: r.nameRu,
-                            nameEn: r.nameEn,
-                            lang,
-                          })}
-                        </td>
-                        <td className="p-3.5 text-right font-mono">
-                          {r.plannedQty > 0 ? `${r.plannedQty.toLocaleString()} ${localizeUnit(r.unit, lang)}` : '—'}
-                        </td>
-                        <td className="p-3.5 text-right font-mono text-amber-700 dark:text-amber-300">
-                          {r.estimatedQty != null ? `${r.estimatedQty.toLocaleString()} ${localizeUnit(r.unit, lang)}` : '—'}
-                        </td>
-                        <td className="p-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                          {r.actualQty != null ? `${r.actualQty.toLocaleString()} ${localizeUnit(r.unit, lang)}` : '—'}
-                        </td>
-                        <td className="p-3.5 text-right font-mono">
-                          {r.variance != null ? `${r.variance > 0 ? '+' : ''}${r.variance.toLocaleString()} ${localizeUnit(r.unit, lang)}` : '—'}
-                        </td>
-                        <td className="p-3.5 text-right font-mono font-black">
-                          {r.achievementPercent != null ? `${r.achievementPercent}%` : '—'}
-                        </td>
-                        <td className="p-3.5 text-right font-mono text-amber-700 dark:text-amber-300">
-                          {r.estAchievementPercent != null ? `${r.estAchievementPercent}%` : '—'}
-                        </td>
-                        <td className="p-3.5 text-center">{statusBadge(r.status)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                  ))}
+                </tbody>
+                {row && (
+                  <tfoot className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900 dark:border-dark-700 dark:bg-dark-850 dark:text-white">
+                    <tr>
+                      <td className="p-3.5">{t('Jami', 'Итого', 'Total')}</td>
+                      <td className="p-3.5 text-right font-mono">{row.plannedQty > 0 ? qty(row.plannedQty) : '—'}</td>
+                      <td className="p-3.5 text-right font-mono text-amber-700 dark:text-amber-300">{qty(row.estimatedQty)}</td>
+                      <td className="p-3.5 text-right font-mono text-emerald-600 dark:text-emerald-400">{qty(row.actualQty)}</td>
+                      <td className="p-3.5 text-right font-mono">{row.achievementPercent != null ? `${row.achievementPercent}%` : '—'}</td>
+                      <td className="p-3.5 text-right font-mono text-amber-700 dark:text-amber-300">{row.estAchievementPercent != null ? `${row.estAchievementPercent}%` : '—'}</td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
           </div>
         </>
       )}

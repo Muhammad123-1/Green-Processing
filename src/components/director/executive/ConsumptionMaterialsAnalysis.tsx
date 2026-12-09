@@ -166,10 +166,6 @@ export default function ConsumptionMaterialsAnalysis({
     return () => controller.abort()
   }, [query, scope, selectedCanonicalId, page, sortOrder, debouncedSearch])
 
-  const totalKg = summary?.totalKg ?? 0
-  const totalDona = summary?.totalDona ?? 0
-  const recordsCount = summary?.count ?? 0
-  const distinctWorkshopsCount = summary?.workshopsCount ?? 0
 
   const allProductsSummary = useMemo<ConsumptionProductSummary[]>(() => {
     return (summary?.products || []).map((g) => {
@@ -222,6 +218,13 @@ export default function ConsumptionMaterialsAnalysis({
     if (!selectedCanonicalId) return null
     return allProductsSummary.find((p) => p.canonicalId === selectedCanonicalId) || null
   }, [allProductsSummary, selectedCanonicalId])
+
+  // one product's page: its own issues only, never every product's
+  const lockedGroup = lockedCanonicalId ? selectedProductSummary : undefined
+  const totalKg = lockedCanonicalId ? (lockedGroup && lockedGroup.unit === 'kg' ? lockedGroup.totalQty : 0) : summary?.totalKg ?? 0
+  const totalDona = lockedCanonicalId ? (lockedGroup && lockedGroup.unit === 'dona' ? lockedGroup.totalQty : 0) : summary?.totalDona ?? 0
+  const recordsCount = lockedCanonicalId ? lockedGroup?.count ?? 0 : summary?.count ?? 0
+  const distinctWorkshopsCount = lockedCanonicalId ? lockedGroup?.workshops.size ?? 0 : summary?.workshopsCount ?? 0
 
   const paginatedRecords: ConsumptionItem[] = loadedRecords
   const filteredTotal = pageData?.total ?? 0
@@ -331,7 +334,7 @@ export default function ConsumptionMaterialsAnalysis({
       {/* 2. Filter Toolbar */}
       <div className="p-3 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
         <div className="flex items-center gap-2 flex-wrap">
-          {selectedCanonicalId ? (
+          {lockedCanonicalId ? null : selectedCanonicalId ? (
             <button
               onClick={() => {
                 setSelectedCanonicalId('')

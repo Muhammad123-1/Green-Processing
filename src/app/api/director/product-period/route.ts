@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/app/actions/auth'
 import { prisma } from '@/lib/prisma'
 import { serverErrorResponse } from '@/lib/apiErrorResponse'
-import { loadRawInventorySource } from '@/lib/inventoryReportService'
+import { loadInventoryReport, loadRawInventorySource } from '@/lib/inventoryReportService'
 import { inventoryMeta } from '@/lib/inventoryReport'
-import { tashkentDate, validDate } from '@/lib/reportPeriod'
+import { resolveReportPeriod, tashkentDate, validDate } from '@/lib/reportPeriod'
 import { MAIN_PRODUCT_IDS, loadDeletedProductIds } from '@/lib/productTier'
 import { productPeriodRows } from '@/lib/productPeriodService'
 
@@ -22,11 +22,19 @@ export async function GET(request: NextRequest) {
 
     if (sp.get('list')) {
       const main = new Set<number>(MAIN_PRODUCT_IDS)
-      const [all, deleted, raw] = await Promise.all([
+      const [all, deleted, raw, report] = await Promise.all([
         prisma.product.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
         loadDeletedProductIds(),
         loadRawInventorySource(),
+        loadInventoryReport(resolveReportPeriod({ period: 'all' })),
       ])
+      // a product the database has nothing for (never received, issued or in stock) is not listed at all
+      const real = (v: unknown) => typeof v === 'number' && Math.abs(v) > 1e-9
+      const withData = new Set(
+        report.items
+          .filter((i: any) => [i.startStock, i.inflow, i.outflow, i.kitchenTransfer, i.endStock].some(real))
+          .map((i: any) => i.canonicalId as string)
+      )
       const firstDate = [raw.arrivals[0]?.date, raw.expenses[0]?.date].filter(Boolean).sort()[0] as string | undefined
       const order = new Map(MAIN_PRODUCT_IDS.map((id, i) => [id, i]))
       // main first (in their fixed order), then secondary; two catalog rows of one inventory product open the same figures, so keep one
@@ -37,7 +45,7 @@ export async function GET(request: NextRequest) {
       const products = []
       for (const p of candidates) {
         const meta = inventoryMeta(p.name)
-        if (seen.has(meta.canonicalId)) continue
+        if (seen.has(meta.canonicalId) || !withData.has(meta.canonicalId)) continue
         seen.add(meta.canonicalId)
         products.push({ id: p.id, name: p.name, unit: meta.unit, canonicalId: meta.canonicalId, tier: main.has(p.id) ? 'MAIN' : 'SECONDARY' })
       }

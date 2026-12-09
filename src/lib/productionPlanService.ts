@@ -308,6 +308,8 @@ export function calculatePlanVsActual(params: {
   /** actual output of the days before the period too, and the days that have a daily report: for the estimate */
   history?: ActualProductionEntry[]
   reportDays?: string[]
+  /** the unit the chart is drawn in (default kg; one dona product: dona) */
+  chartUnit?: string
   year?: number
   month?: number
   productsCatalog?: Array<{ id: number; name: string; unit?: string | null }>
@@ -570,16 +572,17 @@ export function calculatePlanVsActual(params: {
       buckets.push({ key: d, labelUz: lbl, labelRu: lbl, labelEn: lbl, from: d, to: d })
     }
   }
-  const kgKeys = [...accMap.entries()].filter(([, a]) => (a.unit || 'kg').toLowerCase() === 'kg').map(([k]) => k)
+  const chartUnit = (params.chartUnit || 'kg').toLowerCase()
+  const kgKeys = [...accMap.entries()].filter(([, a]) => (a.unit || 'kg').toLowerCase() === chartUnit).map(([k]) => k)
   const chartSeries: PlanVsActualChartPoint[] = buckets.map((bk) => {
     const pSum = roundTo(
       activePlans
-        .filter((p) => p.planDate >= bk.from && p.planDate <= bk.to && p.unit === 'kg')
+        .filter((p) => p.planDate >= bk.from && p.planDate <= bk.to && (p.unit || 'kg').toLowerCase() === chartUnit)
         .reduce((s, p) => dec(s).plus(dec(p.plannedQuantity)).toNumber(), 0),
       2
     )
     const isFuture = bk.from > todayStr
-    const aItems = isFuture ? [] : validActuals.filter((a) => a.date >= bk.from && a.date <= bk.to && a.unit === 'kg')
+    const aItems = isFuture ? [] : validActuals.filter((a) => a.date >= bk.from && a.date <= bk.to && (a.unit || 'kg').toLowerCase() === chartUnit)
     const aSum = isFuture ? null : aItems.length > 0 ? roundTo(aItems.reduce((s, a) => dec(s).plus(dec(a.quantity)).toNumber(), 0), 2) : bk.to < todayStr && pSum > 0 ? 0 : null
     let est: number | null = null
     for (const k of kgKeys) {

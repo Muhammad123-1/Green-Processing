@@ -44,6 +44,7 @@ import DateHierarchyFilter, {
   DateHierarchyFilterValue,
   getDateHierarchyEffectiveRange
 } from '@/components/director/DateHierarchyFilter'
+import PeriodPicker, { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
 import {
   computeRowDefectMetrics,
   doesOutputMatchSelection,
@@ -52,6 +53,8 @@ import {
 import { resolveLocalizedProductName } from '@/lib/productI18n'
 import { tashkentDate } from '@/lib/reportPeriod'
 import { isKgUnit } from '@/lib/units'
+
+const DIRECTOR_PRODUCT_KEY = 'gp.director.productionProduct'
 
 const tBase = {
   uz: {
@@ -195,6 +198,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
   const tnUnit = formatUnit('tn')
   const donaUnit = formatUnit('dona')
   const isDirector = (userRole || '').toUpperCase() === 'DIRECTOR'
+  const pickerLang = (lang === 'ru' || lang === 'en' ? lang : 'uz') as 'uz' | 'ru' | 'en'
   
   const l = {} as typeof tBase.uz;
   for (const key in tBase.uz) {
@@ -252,7 +256,38 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     ...createInitialDateHierarchyValue(),
     mode: 'all'
   }))
-  const effectiveRange = useMemo(() => getDateHierarchyEffectiveRange(dateHierarchy), [dateHierarchy])
+  // the director: the director panel's period chooser and one product at a time (no factory totals)
+  const directorToday = useMemo(() => tashkentDate(), [])
+  const directorPeriod = usePeriodSelection('gp.director.productionPeriod', directorToday, 'month')
+  const effectiveRange = useMemo(
+    () => (isDirector ? directorPeriod.span : getDateHierarchyEffectiveRange(dateHierarchy)),
+    [isDirector, directorPeriod.span, dateHierarchy]
+  )
+  const pickDirectorProduct = useCallback((name: string) => {
+    setSelectedCategory(name)
+    try {
+      localStorage.setItem(DIRECTOR_PRODUCT_KEY, name)
+    } catch {}
+  }, [])
+  useEffect(() => {
+    if (!isDirector) return
+    try {
+      const saved = localStorage.getItem(DIRECTOR_PRODUCT_KEY)
+      if (saved) setSelectedCategory(saved)
+    } catch {}
+  }, [isDirector])
+  useEffect(() => {
+    // no product chosen yet (or a group of products): the first finished product of the period
+    if (!isDirector || finishedGoodsPortfolio.length === 0) return
+    if (selectedCategory === 'all' || categoriesList.some((c) => c.id === selectedCategory)) setSelectedCategory(finishedGoodsPortfolio[0].name)
+  }, [isDirector, finishedGoodsPortfolio, selectedCategory, categoriesList])
+  const directorProducts = useMemo(() => {
+    const list = [...finishedGoodsPortfolio]
+    if (selectedCategory !== 'all' && !list.some((p) => p.name === selectedCategory)) {
+      list.push({ name: selectedCategory, totalKg: 0, totalTonnes: 0, percent: 0 })
+    }
+    return list
+  }, [finishedGoodsPortfolio, selectedCategory])
   const [ordersLoading, setOrdersLoading] = useState(false)
   const ordersAbortRef = useRef<AbortController | null>(null)
   const hasLoadedOnceRef = useRef(false)
@@ -452,6 +487,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
 
   // Filtered orders with single-product & category matching
   const filteredOrders = useMemo(() => {
+    if (isDirector && selectedCategory === 'all') return []
     return orders.filter((o) => {
       if (selectedCategory !== 'all') {
         const hasMatchedOutput = (o.allOutputs || []).some((out: any) =>
@@ -480,11 +516,21 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       }
       return true
     })
-  }, [orders, selectedCategory, statusFilter, searchQuery])
+  }, [orders, selectedCategory, statusFilter, searchQuery, isDirector])
+
+  // orders of the chosen product (any status), for the «all statuses» count
+  const selectionOrderCount = useMemo(() => {
+    if (selectedCategory === 'all') return isDirector ? 0 : orders.length
+    return orders.filter(
+      (o) =>
+        (o.allOutputs || []).some((out: any) => doesOutputMatchSelection(out, selectedCategory)) ||
+        doesOutputMatchSelection({ name: o.productName || o.recipe?.outputProduct?.name || '' }, selectedCategory)
+    ).length
+  }, [orders, selectedCategory, isDirector])
 
   // Scoped KPI summary for currently selected product / category & date range
   const scopedKpiTotals = useMemo(() => {
-    if (selectedCategory === 'all' && statusFilter === 'ALL' && !searchQuery.trim()) {
+    if (!isDirector && selectedCategory === 'all' && statusFilter === 'ALL' && !searchQuery.trim()) {
       const finTonnes = productionSummary?.totalFinishedGoodsTonnes ?? 0
       const rawTonnes = productionSummary?.totalRawConsumedTonnes ?? 0
       const finKg = productionSummary?.totalFinishedGoodsKg ?? finTonnes * 1000
@@ -549,7 +595,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       confirmedDefectPercent,
       packagingDefectDona: Math.round(packagingDefectDona),
     }
-  }, [selectedCategory, statusFilter, searchQuery, filteredOrders, productionSummary])
+  }, [selectedCategory, statusFilter, searchQuery, filteredOrders, productionSummary, isDirector])
 
   const getLocalizedCatName = useCallback((cat: { nameUz: string; nameRu?: string; nameEn?: string }) => {
     if (lang === 'ru') return cat.nameRu || cat.nameUz
@@ -891,13 +937,34 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
         ) : (
           <div className="space-y-5">
             {/* Oraliq muddat va Yil -> Oy -> Hafta -> Kun filtri (real DB ma'lumotlari bilan) */}
-            <DateHierarchyFilter
-              value={dateHierarchy}
-              onChange={(next) => setDateHierarchy(next)}
-              lang={lang}
-              allowAllOption
-              compact
-            />
+            {isDirector ? (
+              <div className="bg-white dark:bg-dark-900/90 border border-slate-200 dark:border-dark-750 p-3 sm:p-4 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <PeriodPicker kind={directorPeriod.kind} sel={directorPeriod.sel} onChoose={directorPeriod.choose} today={directorToday} firstYear={2025} lang={pickerLang} />
+                  <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{periodTitle(directorPeriod.kind, directorPeriod.sel, directorToday, pickerLang)}</span>
+                </div>
+                <select
+                  value={selectedCategory === 'all' ? '' : selectedCategory}
+                  onChange={(e) => e.target.value && pickDirectorProduct(e.target.value)}
+                  className="min-w-[240px] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-800 shadow-sm focus:border-indigo-500 focus:outline-none dark:border-dark-700 dark:bg-dark-850 dark:text-white"
+                >
+                  {selectedCategory === 'all' && <option value="">{formatDual('— Mahsulotni tanlang —', '— Выберите продукт —', '— Choose a product —')}</option>}
+                  {directorProducts.map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {lang === 'ru' ? p.nameRu || p.name : lang === 'en' ? p.nameEn || p.name : p.nameUz || p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <DateHierarchyFilter
+                value={dateHierarchy}
+                onChange={(next) => setDateHierarchy(next)}
+                lang={lang}
+                allowAllOption
+                compact
+              />
+            )}
 
             {/* Executive KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -981,7 +1048,8 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
               </div>
             </div>
 
-            {/* Mahsulot Kategoriyalari - 1 Tugma Bilan Tanlash */}
+            {/* Mahsulot Kategoriyalari - 1 Tugma Bilan Tanlash (not for the director: one product at a time) */}
+            {!isDirector && (
             <div className="bg-white dark:bg-dark-900/90 border border-slate-200 dark:border-dark-750 p-3 sm:p-4 rounded-2xl shadow-sm space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -1045,6 +1113,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                 })}
               </div>
             </div>
+            )}
 
             {/* Filter and Search Bar */}
             <div className="bg-white dark:bg-dark-900/80 border border-slate-200 dark:border-dark-750 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-sm">
@@ -1078,7 +1147,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  {formatDual("Barchasi", "Все", "All")} ({orders.length})
+                  {formatDual("Barchasi", "Все", "All")} ({selectionOrderCount})
                 </button>
                 <button
                   type="button"

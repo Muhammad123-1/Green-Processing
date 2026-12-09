@@ -249,10 +249,12 @@ export default function IncomingMaterialsAnalysis({
   // Effective items: either from props or from fetch
   // Names of suppliers and receivers typed in Cyrillic are shown in Uzbek Latin (the Uzbek interface has no Cyrillic)
   const effectiveItems = useMemo(() => {
-    const list = items && items.length > 0 ? items : fetchedItems
+    const all = items && items.length > 0 ? items : fetchedItems
+    // one product's page: its receipts only (cards, suppliers and the list), never every product's
+    const list = lockedCanonicalId ? all.filter((i) => resolveProductMeta((i.productName || '').trim()).canonicalId === lockedCanonicalId) : all
     if (lang !== 'uz') return list
     return list.map((i) => ({ ...i, supplierName: i.supplierName ? toUzLatin(i.supplierName) : i.supplierName, receivedBy: i.receivedBy ? toUzLatin(i.receivedBy) : i.receivedBy }))
-  }, [items, fetchedItems, lang])
+  }, [items, fetchedItems, lang, lockedCanonicalId])
 
   // 1. Separate totals for KG and DONA
   const totalKg = useMemo(() => {
@@ -593,7 +595,7 @@ export default function IncomingMaterialsAnalysis({
       {/* 2. Filter Toolbar - Category Tabs: Barchasi / Asosiy xomashyo / Ikkilamchi vositalar / KG / Dona */}
       <div className="p-3 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
         <div className="flex items-center gap-2 flex-wrap">
-          {selectedCanonicalId ? (
+          {lockedCanonicalId ? null : selectedCanonicalId ? (
             <button
               onClick={() => {
                 setSelectedCanonicalId('')

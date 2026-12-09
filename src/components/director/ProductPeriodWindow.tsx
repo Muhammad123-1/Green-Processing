@@ -78,6 +78,11 @@ export default function ProductPeriodWindow({
   const periodTitle = titleOf(kind, sel, today, lang)
 
   const total = rows && rows.length > 1 ? totalOf(rows, L('Jami', 'Итого', 'Total')) : null
+  // "as at" label of a stock in the total row: the opening at the start of the day, the closing at its end
+  const asOf = (d: string, end = false) => {
+    const dd = `${Number(d.slice(8, 10))}.${d.slice(5, 7)}.${d.slice(0, 4)}`
+    return end ? L(`${dd} oxiriga`, `на конец ${dd}`, `end of ${dd}`) : L(`${dd} holatiga`, `на ${dd}`, `as at ${dd}`)
+  }
   const single = rows && rows.length === 1 ? rows[0] : null
   const groupName = (id: string) => {
     const g = FINISHED_GROUPS.find((x) => x.id === id)
@@ -189,12 +194,19 @@ export default function ProductPeriodWindow({
                   <tfoot className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900 dark:border-dark-700 dark:bg-dark-850 dark:text-white">
                     <tr>
                       <td className="px-3 py-2.5">{total.label}</td>
-                      <td className="px-3 py-2.5 text-right font-mono">{fmt(total.startStock)}</td>
+                      {/* stock is a state, not a flow: the total's opening is the first day's, its closing the last day's */}
+                      <td className="px-3 py-2.5 text-right font-mono">
+                        {fmt(total.startStock)}
+                        <div className="text-[10px] font-semibold text-slate-400">{asOf(total.from)}</div>
+                      </td>
                       <td className="px-3 py-2.5 text-right font-mono">{fmt(total.inflow)}</td>
                       <td className="px-3 py-2.5 text-right font-mono">{fmt(total.outflow)}</td>
                       <td className="px-3 py-2.5 text-right font-mono">{fmt(total.produced)}</td>
                       <td className="px-3 py-2.5 text-right font-mono text-red-600 dark:text-red-400">{pct(total.brakPercent)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono">{fmt(total.endStock)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono">
+                        {fmt(total.endStock)}
+                        <div className="text-[10px] font-semibold text-slate-400">{asOf(total.to < today ? total.to : today, true)}</div>
+                      </td>
                     </tr>
                   </tfoot>
                 )}

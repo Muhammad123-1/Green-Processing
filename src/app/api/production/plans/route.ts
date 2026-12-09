@@ -46,6 +46,8 @@ export async function GET(request: NextRequest) {
       period: periodParam,
     })
 
+    // one product (the director sees one product at a time): its plan, estimate and output only
+    const productParam = (searchParams.get('product') || '').trim()
     const forceFreshParam = searchParams.get('fresh')
     const forceFresh = forceFreshParam === '1' || forceFreshParam === 'true'
     const todayStr = resolved.today
@@ -68,7 +70,7 @@ export async function GET(request: NextRequest) {
 
     const yearNum = Number(effectiveFrom.slice(0, 4))
     const monthNum = Number(effectiveFrom.slice(5, 7))
-    const cacheKey = `production:plans:${todayStr}:${effectiveFrom}:${effectiveTo}:${resolved.to}:${groupByChart}`
+    const cacheKey = `production:plans:${todayStr}:${effectiveFrom}:${effectiveTo}:${resolved.to}:${groupByChart}:${productParam}`
 
     const computePlansPayload = async (bypassSubCaches: boolean) => {
       const [{ data: plans }, orders, { data: expenses }, { data: products }, { data: translationCatalog }] = await Promise.all([
@@ -136,9 +138,11 @@ export async function GET(request: NextRequest) {
         todayStr,
       })
 
-      const summary = calculatePlanVsActual({
-        plans,
-        actuals,
+      // a day counts as reported when its daily report has finished output (empty auto-created days do not)
+      const reportDays = [...new Set(actuals.filter((a) => a.source.startsWith('ShopExpense:')).map((a) => a.date))]
+      const calc = (planList: typeof plans, actualList: typeof actuals, chartUnit?: string) => calculatePlanVsActual({
+        plans: planList,
+        actuals: actualList,
         from: effectiveFrom,
         to: effectiveTo,
         todayStr,
@@ -147,10 +151,30 @@ export async function GET(request: NextRequest) {
         month: monthNum,
         productsCatalog: products,
         translationCatalog,
-        history: actuals,
-        // a day counts as reported when its daily report has finished output (empty auto-created days do not)
-        reportDays: [...new Set(actuals.filter((a) => a.source.startsWith('ShopExpense:')).map((a) => a.date))],
+        history: actualList,
+        reportDays,
+        chartUnit,
       })
+      const everything = calc(plans, actuals)
+      // the products of the period, the largest (output, else estimate, else plan) first
+      const size = (r: (typeof everything.rows)[number]) => r.actualQty ?? r.estimatedQty ?? r.plannedQty ?? 0
+      const productOptions = [...everything.rows].sort((x, y) => size(y) - size(x)).map((r) => ({
+        canonicalId: r.canonicalId,
+        productId: r.productId,
+        productName: r.productName,
+        nameUz: r.nameUz,
+        nameRu: r.nameRu,
+        nameEn: r.nameEn,
+        unit: r.unit,
+      }))
+      const chosen = productParam ? productOptions.find((o) => o.canonicalId === productParam) : null
+      const summary = productParam
+        ? calc(
+            plans.filter((p) => p.canonicalId === productParam),
+            actuals.filter((a) => a.canonicalId === productParam),
+            chosen?.unit || 'kg'
+          )
+        : everything
 
       const periodPlans = plans
         .filter((p) => p.status === 'ACTIVE' && p.planDate >= effectiveFrom && p.planDate <= effectiveTo)
@@ -169,6 +193,7 @@ export async function GET(request: NextRequest) {
         liveOrders: periodLiveOrders,
         allLiveOrders: liveOrders,
         summary,
+        productOptions,
       }
     }
 
