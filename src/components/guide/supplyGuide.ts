@@ -210,7 +210,7 @@ export const SUPPLY_GUIDE: GuideChapter = {
       id: 'sp-receiving',
       href: '/receiving',
       title: { uz: 'Qabul farqlari va nakladnoy', ru: 'Расхождения приёмки и накладные', en: 'Receiving discrepancies and invoices' },
-      where: { uz: "Menyu → Omborxona → Qabul va nakladnoy → «Farqlar»", ru: 'Меню → Склад → Приёмка и накладные → «Расхождения»', en: 'Menu → Warehouse → Receiving & invoices → Discrepancies' },
+      where: { uz: "Ta'minot sahifasi → sariq «Farqlarni hal qilish» tugmasi (farq bo'lganda chiqadi)", ru: 'Страница «Снабжение» → жёлтая кнопка «Решить расхождения» (появляется при расхождении)', en: 'Supply page → yellow Settle differences button (shown when there is a difference)' },
       intro: {
         uz: "Omborchi yukni tortib qabul qiladi. Hammasi buyurtmaga mos bo'lsa (1% gacha farq), nakladnoy o'zi yaratiladi va xomashyo omborga kiradi. Farq bo'lsa — buyurtmadan kam yoki ko'p, ta'minotchi nakladnoyidan farqli, yaroqsiz qismi bor yoki narx kiritilmagan — yuk «Farqlar»ga tushadi. Uni faqat Ta'minot (yoki rahbariyat) hal qiladi.",
         ru: 'Кладовщик взвешивает и принимает груз. Если всё совпадает с заказом (расхождение до 1%), накладная создаётся сама и сырьё приходуется. Если есть расхождение — меньше или больше заказа, не совпадает с накладной поставщика, есть брак или не указана цена — груз попадает в «Расхождения». Решает его только снабжение (или руководство).',

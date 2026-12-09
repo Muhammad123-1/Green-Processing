@@ -5,6 +5,7 @@ import { AlertTriangle, BarChart3, ClipboardList, Loader2, Package, PackageSearc
 import { PageHeader, PillTabs } from '@/components/common/PageKit'
 import PurchaseOrderModal from '@/components/receiving/PurchaseOrderModal'
 import { toast } from 'sonner'
+import Link from 'next/link'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import DateHierarchyFilter, {
   createInitialDateHierarchyValue,
@@ -64,6 +65,15 @@ export default function SupplyWorkspace({ initialTab = 'requisitions' }: { initi
 
   const [activeTab, setActiveTabState] = useState<SupplyTabId>(initialTab)
   const [ordering, setOrdering] = useState(false)
+  // receiving: what the Zavsklad still has to weigh, and differences Supply has to settle
+  const [receiving, setReceiving] = useState<{ tasks: number; discrepancies: number } | null>(null)
+  const loadReceiving = useCallback(() => {
+    fetch('/api/receiving', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j?.summary && setReceiving({ tasks: j.summary.tasks, discrepancies: j.summary.discrepancies }))
+      .catch(() => {})
+  }, [])
+  useEffect(() => { loadReceiving() }, [loadReceiving])
   useEffect(() => {
     const t = tabFromUrl()
     if (t) setActiveTabState(t)
@@ -151,11 +161,26 @@ export default function SupplyWorkspace({ initialTab = 'requisitions' }: { initi
         />
       </PageHeader>
 
+      {receiving && receiving.discrepancies > 0 && (
+        <div className="flex flex-col gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex items-center gap-3 text-sm text-amber-900 dark:text-amber-200">
+            <AlertTriangle size={18} className="shrink-0 text-amber-600" />
+            <span>
+              {tr(lang, `Zavsklad tortgan ${receiving.discrepancies} ta yukda farq bor — hal qilinmaguncha omborga kirim bo'lmaydi.`, `В ${receiving.discrepancies} принятых грузах расхождение — до решения на склад не приходуется.`, `${receiving.discrepancies} received loads have a difference — not in stock until settled.`)}
+            </span>
+          </div>
+          <Link href="/receiving" className="shrink-0 rounded-xl bg-amber-600 px-4 py-2 text-center text-sm font-bold text-white hover:bg-amber-700">
+            {tr(lang, 'Farqlarni hal qilish', 'Решить расхождения', 'Settle differences')}
+          </Link>
+        </div>
+      )}
+
       {ordering && (
         <PurchaseOrderModal
           onClose={() => setOrdering(false)}
           onDone={(no) => {
             setOrdering(false)
+            loadReceiving()
             toast.success(tr(lang, `${no} saqlandi — Zavsklad qabul topshiriqlarida ko'radi`, `${no} сохранён — Завсклад увидит в задачах приёмки`, `${no} saved`))
           }}
         />
