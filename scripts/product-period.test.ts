@@ -58,3 +58,19 @@ test('group totals keep the output of a day whose brak cannot be measured', asyn
   assert.deepEqual(computeDailyBrak(day).map((b) => [b.id, b.brakKg]), [['tomato', 20]])
   assert.deepEqual(computeDailyGroupTotals(day).map((t) => [t.id, t.rawKg, t.outputKg]), [['tomato', 100, 80], ['lemon', 2, 2.1]])
 })
+
+test('estimated plan: same weekday of the 4 weeks before; days ahead use the latest 4 before today', async () => {
+  const { estimateDailyOutput } = await import('../src/lib/productionPlanService')
+  const e = (date: string, quantity: number) => ({ date, canonicalId: 'prod_x', productName: 'X', quantity, unit: 'kg', source: 't' })
+  // Mondays 9, 16, 23, 30 Nov 2026 with 100, 200, 300, 400 kg; the reports of those days exist
+  const history = [e('2026-11-09', 100), e('2026-11-16', 200), e('2026-11-23', 300), e('2026-11-30', 400)]
+  const reportDays = new Set(['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-01'])
+  const est = estimateDailyOutput({ history, reportDays, from: '2026-12-07', to: '2026-12-14', todayStr: '2026-12-09', keyOf: () => 'k' })
+  const days = est.get('k')!
+  // Mon 7 Dec (before today): 30, 23, 16, 9 Nov -> 250
+  assert.equal(days.get('2026-12-07'), 250)
+  // Mon 14 Dec (ahead): the latest Mondays before today = 7 Dec (no report), 30, 23, 16 Nov -> (400+300+200)/3
+  assert.equal(days.get('2026-12-14'), 300)
+  // Tuesday 8 Dec: 1 Dec has a report with nothing of X -> no estimate entry (0 is not stored)
+  assert.equal(days.has('2026-12-08'), false)
+})

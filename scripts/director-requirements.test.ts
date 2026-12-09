@@ -279,7 +279,9 @@ test('Plan vs Actual: monthly/yearly aggregation, >100% uncapped, no-plan status
   // Units strictly separated: 1000 kg vs 50 dona
   assert.equal(res.kpisByUnit.kg.totalPlan, 1000)
   assert.equal(res.kpisByUnit.dona.totalPlan, 50)
-  assert.equal(res.chartSeries.length, 5)
+  // calendar (Mon–Sun) weeks of November 2026: 1 Nov is a Sunday -> 6 weeks, the first is 1 Nov alone
+  assert.equal(res.chartSeries.length, 6)
+  assert.equal(res.chartSeries[0].to, '2026-11-01')
 })
 
 // ---------------------------------------------------------------------------

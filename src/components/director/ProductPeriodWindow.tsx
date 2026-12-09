@@ -5,23 +5,12 @@
  * brak and what is left. Periods: today, a week of a month, a month, a year (its 12 months) and a span of
  * years. It opens on today; every other period opens on what was chosen for it last time.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react'
+import { Loader2, X } from 'lucide-react'
 import { getLocalizedName } from '@/lib/productTaxonomy'
-import {
-  MONTHS_EN,
-  MONTHS_RU,
-  MONTHS_UZ,
-  FINISHED_GROUPS,
-  defaultSelection,
-  rangesFor,
-  totalOf,
-  weeksOfMonth,
-  type PeriodFigures,
-  type PeriodKind,
-  type PeriodSelection,
-} from '@/lib/productPeriod'
+import { FINISHED_GROUPS, MONTHS_EN, MONTHS_RU, MONTHS_UZ, totalOf, type PeriodFigures } from '@/lib/productPeriod'
+import PeriodPicker, { periodTitle as titleOf, usePeriodSelection } from './PeriodPicker'
 
 const STORE_KEY = 'gp.director.productPeriod'
 
@@ -31,15 +20,6 @@ export interface MatrixProduct {
   unit: string
   canonicalId: string
   tier: 'MAIN' | 'SECONDARY'
-}
-
-function loadSelection(today: string): PeriodSelection {
-  const base = defaultSelection(today)
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null')
-    if (saved && typeof saved === 'object') return { ...base, ...saved }
-  } catch {}
-  return base
 }
 
 export default function ProductPeriodWindow({
@@ -61,25 +41,13 @@ export default function ProductPeriodWindow({
   const fmt = (n: number | null | undefined) =>
     n === null || n === undefined ? '—' : `${n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${unit}`
   const pct = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `${n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%`)
-  const thisYear = Number(today.slice(0, 4))
-  const years = useMemo(() => Array.from({ length: thisYear - firstYear + 1 }, (_, i) => thisYear - i), [thisYear, firstYear])
-
   const [mounted, setMounted] = useState(false)
-  const [kind, setKind] = useState<PeriodKind>('today') // every product opens on today
-  const [sel, setSel] = useState<PeriodSelection>(() => defaultSelection(today))
-  const [menu, setMenu] = useState<PeriodKind | null>(null)
-  const [menuYear, setMenuYear] = useState(thisYear)
-  const [weekMonth, setWeekMonth] = useState<number | null>(null)
-  const [spanFrom, setSpanFrom] = useState(thisYear - 2)
-  const [spanTo, setSpanTo] = useState(thisYear)
+  // every product opens on today; the other periods open on what was chosen under them last time
+  const { kind, sel, choose, ranges } = usePeriodSelection(STORE_KEY, today, 'today')
   const [rows, setRows] = useState<PeriodFigures[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => {
-    setMounted(true)
-    setSel(loadSelection(today))
-  }, [today])
+  useEffect(() => setMounted(true), [])
   const closeRef = useRef(onClose)
   closeRef.current = onClose
   useEffect(() => {
@@ -88,20 +56,6 @@ export default function ProductPeriodWindow({
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // pick a period: remember it for next time (per kind)
-  const choose = (k: PeriodKind, patch?: Partial<PeriodSelection>) => {
-    const next = { ...sel, ...(patch || {}) }
-    setSel(next)
-    setKind(k)
-    setMenu(null)
-    setWeekMonth(null)
-    try {
-      const { week, month, year, years: span } = next
-      localStorage.setItem(STORE_KEY, JSON.stringify({ week, month, year, years: span }))
-    } catch {}
-  }
-
-  const ranges = useMemo(() => rangesFor(kind, sel, today), [kind, sel, today])
   const rangesKey = ranges.map((r) => `${r.from}_${r.to}`).join(',')
 
   useEffect(() => {
@@ -121,58 +75,7 @@ export default function ProductPeriodWindow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.canonicalId, rangesKey])
 
-  const dm = (d: string) => `${Number(d.slice(8, 10))}.${d.slice(5, 7)}`
-  const periodTitle = (() => {
-    if (kind === 'today') return `${L('Bugun', 'Сегодня', 'Today')} · ${dm(today)}.${today.slice(0, 4)}`
-    if (kind === 'week') {
-      const w = weeksOfMonth(sel.week.year, sel.week.month).find((x) => x.week === sel.week.week)
-      return `${MONTHS[sel.week.month - 1]} ${sel.week.year} · ${sel.week.week}-${L('hafta', 'неделя', 'week')}${w ? ` (${dm(w.from)}–${dm(w.to)})` : ''}`
-    }
-    if (kind === 'month') return `${MONTHS[sel.month.month - 1]} ${sel.month.year}`
-    if (kind === 'year') return `${sel.year.year} ${L('yil', 'год', '')}`.trim()
-    return `${Math.min(sel.years.from, sel.years.to)} – ${Math.max(sel.years.from, sel.years.to)}`
-  })()
-
-  const openMenu = (k: PeriodKind) => {
-    if (closeTimer.current) clearTimeout(closeTimer.current)
-    if (menu !== k) {
-      setMenuYear(k === 'week' ? sel.week.year : k === 'month' ? sel.month.year : thisYear)
-      setWeekMonth(null)
-      if (k === 'years') {
-        setSpanFrom(sel.years.from)
-        setSpanTo(sel.years.to)
-      }
-    }
-    setMenu(k)
-  }
-  const leaveMenu = () => {
-    closeTimer.current = setTimeout(() => {
-      setMenu(null)
-      setWeekMonth(null)
-    }, 220)
-  }
-
-  const btn = (active: boolean) =>
-    `flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-bold transition ${
-      active ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-400 dark:border-dark-700 dark:bg-dark-850 dark:text-slate-200'
-    }`
-  const panel = 'absolute left-0 top-full z-20 mt-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-dark-700 dark:bg-dark-900'
-  const item = (active: boolean) =>
-    `flex w-full items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-1.5 text-left text-sm ${
-      active ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-dark-800'
-    }`
-  const YearNav = () => (
-    <div className="mb-1 flex items-center justify-between px-1 pb-1 text-sm font-bold text-slate-700 dark:text-slate-200">
-      <button type="button" disabled={menuYear <= firstYear} onClick={() => { setMenuYear((y) => y - 1); setWeekMonth(null) }} className="rounded-lg p-1 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-dark-800">
-        <ChevronLeft size={16} />
-      </button>
-      {menuYear}
-      <button type="button" disabled={menuYear >= thisYear} onClick={() => { setMenuYear((y) => y + 1); setWeekMonth(null) }} className="rounded-lg p-1 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-dark-800">
-        <ChevronRight size={16} />
-      </button>
-    </div>
-  )
-  const monthAvailable = (m: number) => `${menuYear}-${String(m).padStart(2, '0')}` <= today.slice(0, 7)
+  const periodTitle = titleOf(kind, sel, today, lang)
 
   const total = rows && rows.length > 1 ? totalOf(rows, L('Jami', 'Итого', 'Total')) : null
   const single = rows && rows.length === 1 ? rows[0] : null
@@ -203,116 +106,7 @@ export default function ProductPeriodWindow({
 
         {/* period: click = what was chosen last time; hover = choose another */}
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-3 dark:border-dark-800 sm:px-6">
-          <button type="button" className={btn(kind === 'today')} onClick={() => choose('today')}>
-            {L('Bugun', 'Сегодня', 'Today')}
-          </button>
-
-          {/* Week: month → its weeks */}
-          <div className="relative" onMouseEnter={() => openMenu('week')} onMouseLeave={leaveMenu}>
-            <button type="button" className={btn(kind === 'week')} onClick={() => choose('week')}>
-              {L('Hafta', 'Неделя', 'Week')} <ChevronDown size={14} />
-            </button>
-            {menu === 'week' && (
-              <div className={`${panel} flex`}>
-                <div className="w-44">
-                  <YearNav />
-                  {MONTHS.map((name, i) =>
-                    monthAvailable(i + 1) ? (
-                      <button key={name} type="button" className={item(weekMonth === i + 1 || (kind === 'week' && sel.week.year === menuYear && sel.week.month === i + 1 && weekMonth === null))} onMouseEnter={() => setWeekMonth(i + 1)} onClick={() => setWeekMonth(i + 1)}>
-                        {name} <ChevronRight size={14} className="text-slate-400" />
-                      </button>
-                    ) : null,
-                  )}
-                </div>
-                {weekMonth !== null && (
-                  <div className="ml-2 w-48 border-l border-slate-100 pl-2 dark:border-dark-800">
-                    <div className="px-3 pb-1 pt-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">{MONTHS[weekMonth - 1]}</div>
-                    {weeksOfMonth(menuYear, weekMonth)
-                      .filter((w) => w.from <= today)
-                      .map((w) => (
-                        <button
-                          key={w.week}
-                          type="button"
-                          className={item(kind === 'week' && sel.week.year === menuYear && sel.week.month === weekMonth && sel.week.week === w.week)}
-                          onClick={() => choose('week', { week: { year: menuYear, month: weekMonth, week: w.week } })}
-                        >
-                          {w.week}-{L('hafta', 'неделя', 'week')}
-                          <span className="text-xs text-slate-400">{dm(w.from)}–{dm(w.to)}</span>
-                        </button>
-                      ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Month: one of the year's 12 */}
-          <div className="relative" onMouseEnter={() => openMenu('month')} onMouseLeave={leaveMenu}>
-            <button type="button" className={btn(kind === 'month')} onClick={() => choose('month')}>
-              {L('Oy', 'Месяц', 'Month')} <ChevronDown size={14} />
-            </button>
-            {menu === 'month' && (
-              <div className={`${panel} w-64`}>
-                <YearNav />
-                <div className="grid grid-cols-2 gap-1">
-                  {MONTHS.map((name, i) => (
-                    <button
-                      key={name}
-                      type="button"
-                      disabled={!monthAvailable(i + 1)}
-                      className={`${item(kind === 'month' && sel.month.year === menuYear && sel.month.month === i + 1)} disabled:opacity-30`}
-                      onClick={() => choose('month', { month: { year: menuYear, month: i + 1 } })}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Year: its 12 months */}
-          <div className="relative" onMouseEnter={() => openMenu('year')} onMouseLeave={leaveMenu}>
-            <button type="button" className={btn(kind === 'year')} onClick={() => choose('year')}>
-              {L('Yil', 'Год', 'Year')} <ChevronDown size={14} />
-            </button>
-            {menu === 'year' && (
-              <div className={`${panel} w-36`}>
-                {years.map((y) => (
-                  <button key={y} type="button" className={item(kind === 'year' && sel.year.year === y)} onClick={() => choose('year', { year: { year: y } })}>
-                    {y}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Years: from – to */}
-          <div className="relative" onMouseEnter={() => openMenu('years')} onMouseLeave={leaveMenu}>
-            <button type="button" className={btn(kind === 'years')} onClick={() => choose('years')}>
-              {L('Yillar', 'Годы', 'Years')} <ChevronDown size={14} />
-            </button>
-            {menu === 'years' && (
-              <div className={`${panel} w-60 space-y-2 p-3`}>
-                <div className="flex items-center gap-2">
-                  <select value={spanFrom} onChange={(e) => setSpanFrom(Number(e.target.value))} className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-dark-700 dark:bg-dark-800">
-                    {[...years].reverse().map((y) => <option key={y} value={y}>{y}</option>)}
-                  </select>
-                  <span className="text-slate-400">—</span>
-                  <select value={spanTo} onChange={(e) => setSpanTo(Number(e.target.value))} className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-dark-700 dark:bg-dark-800">
-                    {[...years].reverse().filter((y) => y >= spanFrom).map((y) => <option key={y} value={y}>{y}</option>)}
-                  </select>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => choose('years', { years: { from: spanFrom, to: Math.max(spanFrom, spanTo) } })}
-                  className="w-full rounded-lg bg-emerald-600 py-1.5 text-sm font-bold text-white hover:bg-emerald-700"
-                >
-                  {L("Ko'rsatish", 'Показать', 'Show')}
-                </button>
-              </div>
-            )}
-          </div>
+          <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={today} firstYear={firstYear} lang={lang} />
         </div>
 
         <div className="p-5 sm:p-6">

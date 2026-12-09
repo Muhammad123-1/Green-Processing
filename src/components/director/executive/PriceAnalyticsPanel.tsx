@@ -22,8 +22,8 @@ import {
   YAxis,
 } from 'recharts'
 import { toast } from 'sonner'
-import { getMonthName, getMonthWeeks } from '@/lib/calendarWeeks'
 import { tashkentDate } from '@/lib/reportPeriod'
+import PeriodPicker, { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
 import { localizeUnit } from '@/lib/units'
 
 interface Props {
@@ -33,14 +33,10 @@ interface Props {
 export default function PriceAnalyticsPanel({ lang }: Props) {
   const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
   const todayStr = tashkentDate()
-  const currentYear = Number(todayStr.slice(0, 4))
-  const currentMonth = Number(todayStr.slice(5, 7))
-
-  const [mode, setMode] = useState<'month' | 'year' | 'multiYear'>('year')
-  const [year, setYear] = useState<number>(currentYear)
-  const [month, setMonth] = useState<number>(currentMonth)
-  const [startYear, setStartYear] = useState<number>(2024)
-  const [endYear, setEndYear] = useState<number>(currentYear)
+  const lng = (lang === 'ru' || lang === 'en' ? lang : 'uz') as 'uz' | 'ru' | 'en'
+  // the director panel's period chooser; opens on the month, every period remembers its last choice
+  const { kind, sel, choose, span } = usePeriodSelection('gp.director.pricePeriod', todayStr, 'month')
+  const [firstYear, setFirstYear] = useState<number>(Number(todayStr.slice(0, 4)) - 1)
   const [selectedCanonicalId, setSelectedCanonicalId] = useState<string>('')
   const [selectedProductId, setSelectedProductId] = useState<number | null>(null)
   const [data, setData] = useState<any>(null)
@@ -50,13 +46,15 @@ export default function PriceAnalyticsPanel({ lang }: Props) {
     setLoading(true)
     try {
 
-      const p = new URLSearchParams({
-        mode,
-        year: String(year),
-        month: String(month),
-        startYear: String(startYear),
-        endYear: String(endYear),
-      })
+      // today and a week: each day · month: its weeks · year: its 12 months · years: their months
+      const p =
+        kind === 'today' || kind === 'week'
+          ? new URLSearchParams({ mode: 'range', from: span.from, to: span.to })
+          : kind === 'month'
+            ? new URLSearchParams({ mode: 'month', year: String(sel.month.year), month: String(sel.month.month) })
+            : kind === 'year'
+              ? new URLSearchParams({ mode: 'year', year: String(sel.year.year) })
+              : new URLSearchParams({ mode: 'multiYear', startYear: String(Math.min(sel.years.from, sel.years.to)), endYear: String(Math.max(sel.years.from, sel.years.to)) })
       if (selectedProductId != null) p.set('productId', String(selectedProductId))
       else if (selectedCanonicalId) p.set('canonicalId', selectedCanonicalId)
 
@@ -64,6 +62,7 @@ export default function PriceAnalyticsPanel({ lang }: Props) {
       const json = await res.json()
       if (!res.ok || !json.success) throw new Error(json.error || 'Narx analitikasi yuklanmadi')
       setData(json)
+      if (json.firstYear) setFirstYear(json.firstYear)
       if (!selectedCanonicalId && json.selectedProduct) {
         setSelectedCanonicalId(json.selectedProduct.canonicalId)
         setSelectedProductId(json.selectedProduct.productId ?? null)
@@ -73,7 +72,8 @@ export default function PriceAnalyticsPanel({ lang }: Props) {
     } finally {
       setLoading(false)
     }
-  }, [mode, year, month, startYear, endYear, selectedCanonicalId, selectedProductId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, sel, span.from, span.to, selectedCanonicalId, selectedProductId])
 
   useEffect(() => {
     loadData()
@@ -158,82 +158,8 @@ export default function PriceAnalyticsPanel({ lang }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-dark-800 p-1 rounded-xl font-bold">
-            {[
-              { id: 'month' as const, label: t('Oylik (Haftalar)', 'Месяц (Недели)', 'Monthly (Weeks)') },
-              { id: 'year' as const, label: t('Yillik (12 oy)', 'Год (12 мес)', 'Yearly (12m)') },
-              { id: 'multiYear' as const, label: t('Yillar oralig‘i', 'Несколько лет', 'Multi-Year') },
-            ].map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMode(m.id)}
-                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                  mode === m.id
-                    ? 'bg-white dark:bg-dark-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-
-          {mode !== 'multiYear' ? (
-            <>
-              <select
-                value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
-                className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-2.5 py-1.5 font-bold"
-              >
-                {[2024, 2025, 2026, 2027].map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-              {mode === 'month' && (
-                <select
-                  value={month}
-                  onChange={(e) => setMonth(Number(e.target.value))}
-                  className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-2.5 py-1.5 font-bold"
-                >
-                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                    <option key={m} value={m}>
-                      {getMonthName(m, lang)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <select
-                value={startYear}
-                onChange={(e) => setStartYear(Number(e.target.value))}
-                className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-2.5 py-1.5 font-bold"
-              >
-                {[2023, 2024, 2025, 2026].map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-              <span>—</span>
-              <select
-                value={endYear}
-                onChange={(e) => setEndYear(Number(e.target.value))}
-                className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-2.5 py-1.5 font-bold"
-              >
-                {[2024, 2025, 2026, 2027].map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
+          <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={todayStr} firstYear={firstYear} lang={lng} />
+          <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{periodTitle(kind, sel, todayStr, lng)}</span>
           <button
             type="button"
             onClick={loadData}

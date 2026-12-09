@@ -57,7 +57,7 @@ export const DIRECTOR_GUIDE: GuideChapter = {
         'Detailed figures of one product. Nothing is shown until a product is chosen: pick it in the list at the top right (the page remembers the last choice).',
       ),
       steps: [
-        t("Davrni tanlang: Bugun, Shu hafta, Shu oy, Shu yil yoki Barchasi.", 'Выберите период: Сегодня, Эта неделя, Этот месяц, Этот год или Все.', 'Pick the period: Today, This week, This month, This year or All.'),
+        t("Muddatni direktor panelidagidek tanlang: Bugun, Hafta (oy → hafta), Oy, Yil yoki Yillar. Tugma ustiga olib borsangiz ro'yxat ochiladi; sahifa oxirgi tanlovni eslab qoladi.", 'Выберите срок как на панели директора: Сегодня, Неделя (месяц → неделя), Месяц, Год или Годы. Наведите на кнопку — откроется список; страница запоминает выбор.', 'Pick the period as on the director panel: Today, Week (month → week), Month, Year or Years. Hover a button to open its list; the page remembers the choice.'),
         t("Kartalarda: boshlang'ich qoldiq, kirim, sexga chiqim, ishlab chiqarilgan, brak va qoldiq.", 'Карточки: остаток на начало, приход, расход в цех, выпуск, брак и остаток.', 'Cards: opening stock, receipts, issued, produced, brak and closing stock.'),
         t("Pastda «Kirim», «Chiqim», «Brak» tablari — shu mahsulotning har bir yozuvi, partiyasi va ta'minotchisi bilan.", 'Ниже вкладки «Приход», «Расход», «Брак» — каждая запись продукта с партией и поставщиком.', "Below, the Receipts, Issues and Brak tabs list every record of the product with its batch and supplier."),
       ],
@@ -75,9 +75,9 @@ export const DIRECTOR_GUIDE: GuideChapter = {
         "Two tabs. 'Daily plan' compares the shop plan with actual production. 'Price dynamics' shows how the approved purchase price of raw material changed month by month.",
       ),
       steps: [
-        t("Kunlik Reja: Bugun / Hafta / Oy / Yil / Sana-oraliqni tanlang yoki pastdagi kalendardan kun, hafta yoki oyni bosing.", 'Дневной план: выберите Сегодня / Неделя / Месяц / Год / Дата-диапазон или нажмите день, неделю или месяц в календаре ниже.', 'Daily plan: pick Today / Week / Month / Year / Date-range, or click a day, week or month in the calendar below.'),
-        t("Kartalarda jami reja, haqiqiy natija, bajarilish %, farq, qolgan reja va bajarilmagan mahsulotlar soni. Pastdagi jadvalda — har bir mahsulot.", 'На карточках: общий план, факт, % выполнения, разница, остаток плана и число невыполненных позиций. В таблице ниже — по каждому товару.', 'Cards show total plan, actual, % achieved, difference, remaining plan and items behind. The table below lists each product.'),
-        t("Narxlar: mahsulotni tanlang va Oylik (haftalar) / Yillik (12 oy) / Yillar oralig'i ko'rinishini belgilang.", 'Цены: выберите товар и вид Месячный (недели) / Годовой (12 мес.) / Диапазон лет.', 'Prices: choose a product and the view Monthly (weeks) / Yearly (12 months) / Year range.'),
+        t("Kunlik Reja: muddatni direktor panelidagidek tanlang (Bugun, Hafta (oy → hafta), Oy, Yil yoki Yillar). Kelgusi yil oxirigacha bo'lgan oy va yillarni ham ko'rish mumkin.", 'Дневной план: выберите срок как на панели директора (Сегодня, Неделя, Месяц, Год, Годы). Можно смотреть месяцы и годы до конца следующего года.', 'Daily plan: pick the period as on the director panel (Today, Week, Month, Year, Years). Months and years up to the end of next year can be viewed too.'),
+        t("Kartalarda jami reja, taxminiy reja, haqiqiy natija, bajarilish %, farq, qolgan reja va bajarilmagan mahsulotlar soni. Pastdagi jadvalda — har bir mahsulot.", 'На карточках: общий план, ориент. план, факт, % выполнения, разница, остаток плана и число невыполненных позиций. В таблице ниже — по каждому товару.', 'Cards show total plan, estimated plan, actual, % achieved, difference, remaining plan and items behind. The table below lists each product.'),
+        t("Narxlar: mahsulotni va muddatni tanlang. Bugun va hafta — kunlar bo'yicha, oy — haftalar, yil — 12 oy, yillar — oylar bo'yicha.", 'Цены: выберите товар и срок. Сегодня и неделя — по дням, месяц — по неделям, год — 12 месяцев, годы — по месяцам.', 'Prices: choose a product and the period. Today and a week show days, a month its weeks, a year its 12 months, years their months.'),
       ],
       shots: [
         {
@@ -86,13 +86,11 @@ export const DIRECTOR_GUIDE: GuideChapter = {
           pins: [
             pin(1, 25.6, 16.1, "Sex rejasi bilan haqiqiy ishlab chiqarishni solishtiradi", "Сравнивает план цеха с фактическим производством", "Compares the shop plan with actual production"),
             pin(2, 36.6, 16.1, "Xomashyo xarid narxi oyma-oy qanday o'zgarganini ko'rsatadi", "Показывает, как менялась закупочная цена сырья по месяцам", "Shows how the raw material purchase price changed by month"),
-            pin(3, 34.2, 25.4, "Bugun, hafta, oy, yil yoki o'zingiz tanlagan sana oralig'i", "Сегодня, неделя, месяц, год или свой диапазон дат", "Today, week, month, year or your own date range"),
-            pin(4, 85.8, 25.4, "Hafta, oy va yil rejimida qaysi yil va oy ko'rilishini tanlaydi", "Выбор года и месяца для режимов неделя, месяц и год", "Picks the year and month for week, month and year modes"),
+            pin(3, 34.2, 25.4, "Muddat: bugun, hafta, oy, yil yoki yillar", "Срок: сегодня, неделя, месяц, год или годы", "Period: today, week, month, year or years"),
             pin(5, 93.9, 25.4, "Ma'lumotni bazadan qayta yuklaydi — sex yangi reja yoki natija kiritgan bo'lsa", "Перезагружает данные из базы — если цех внёс новый план или итог", "Reloads the data, e.g. after the shop entered a new plan or result"),
-            pin(6, 50.0, 45.4, "Kalendar: kun, hafta yoki oyni bosing", 'Календарь: нажмите день, неделю или месяц', 'Calendar: click a day, week or month'),
             pin(7, 27.6, 61.8, "Jami reja (sex kiritgan kunlik rejalar yig'indisi)", 'Общий план (сумма дневных планов цеха)', 'Total plan (sum of the shop daily plans)'),
             pin(8, 52.6, 61.8, "Bajarilish %: reja kiritilmagan bo'lsa «—»", '% выполнения: «—», если план не внесён', "% achieved: '—' when no plan was entered"),
-            pin(9, 62.5, 86.7, "Grafik: reja va haqiqiy natija davr bo'laklari bo'yicha", 'График: план и факт по частям периода', 'Chart: plan and actual by period slice'),
+            pin(9, 62.5, 86.7, "Grafik: reja, taxminiy reja va haqiqiy natija davr bo'laklari bo'yicha", 'График: план, ориент. план и факт по частям периода', 'Chart: plan, estimated plan and actual by period slice'),
           ],
         },
         {
@@ -100,8 +98,7 @@ export const DIRECTOR_GUIDE: GuideChapter = {
           caption: t('Mahsulot narxlari dinamikasi', 'Динамика цен товара', 'Product price dynamics'),
           pins: [
             pin(1, 37.5, 25.4, "Mahsulot (qavsda — qabul aktlari soni)", 'Товар (в скобках — число актов приёмки)', 'Product (number of intake acts in brackets)'),
-            pin(2, 75.5, 25.4, "Oylik / Yillik / Yillar oralig'i", 'Месячный / Годовой / Диапазон лет', 'Monthly / Yearly / Year range'),
-            pin(3, 89.7, 25.4, "Qaysi yilning narxlari ko'rsatilishi", "За какой год показывать цены", "Which year of prices to show"),
+            pin(2, 75.5, 25.4, "Muddat: bugun, hafta, oy, yil yoki yillar", 'Срок: сегодня, неделя, месяц, год или годы', 'Period: today, week, month, year or years'),
             pin(4, 27.1, 36.7, "Vaznli o'rtacha narx; «Qamrov» — narxi ma'lum aktlar ulushi", 'Средневзвешенная цена; «Охват» — доля актов с ценой', 'Weighted average price; Coverage is the share of acts with a price'),
             pin(5, 84.2, 48.9, "Narxsiz aktlar soni (ular hisobga kirmaydi)", 'Число актов без цены (в расчёт не входят)', 'Acts without a price (left out of the figure)'),
             pin(6, 59.0, 68.9, "Oylar bo'yicha o'rtacha narx", 'Средняя цена по месяцам', 'Average price by month'),
@@ -110,6 +107,7 @@ export const DIRECTOR_GUIDE: GuideChapter = {
       ],
       tips: [
         t("Reja sex boshlig'i kiritgan kunlik rejalardan olinadi. «Jami reja 0 kg» bo'lsa, shu davrga reja kiritilmagan — bajarilish foizi hisoblanmaydi.", 'План берётся из дневных планов начальника цеха. Если «Общий план 0 кг», за период план не внесён — % выполнения не считается.', "The plan comes from the daily plans the shop manager enters. If 'Total plan 0 kg', no plan was entered for the period and % achieved is not calculated."),
+        t("«Taxminiy reja» — kiritilgan reja emas, hisoblangan mo'ljal: har bir mahsulotning oldingi 4 haftadagi xuddi shu hafta kunidagi o'rtacha ishlab chiqarishi. Kelajakdagi kunlar uchun oxirgi 4 hafta olinadi. «Taxminiyga nisbatan» — haqiqiy natija oxirgi kiritilgan kunlik hisobotgacha bo'lgan taxmin bilan solishtiriladi.", '«Ориентировочный план» — не введённый план, а расчёт: средний выпуск продукта в тот же день недели за 4 предыдущие недели. Для будущих дней берутся последние 4 недели. «К ориент. плану» — факт сравнивается с ориентиром до последнего внесённого дневного отчёта.', "The estimated plan is not an entered plan but a computed target: each product's average output on the same weekday of the previous 4 weeks. Days ahead use the latest 4 weeks. 'vs estimate' compares the actual with the estimate up to the last daily report entered."),
       ],
     },
     {

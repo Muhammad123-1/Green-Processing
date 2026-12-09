@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
   BarChart3,
@@ -21,40 +21,10 @@ import {
   YAxis,
 } from 'recharts'
 import { toast } from 'sonner'
-import DateHierarchyFilter, {
-  createInitialDateHierarchyValue,
-  DateHierarchyFilterValue,
-  getDateHierarchyEffectiveRange,
-} from '@/components/director/DateHierarchyFilter'
-import { getMonthName } from '@/lib/calendarWeeks'
+import PeriodPicker, { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
-import { shiftDate, tashkentDate } from '@/lib/reportPeriod'
+import { tashkentDate } from '@/lib/reportPeriod'
 import { localizeUnit } from '@/lib/units'
-
-function getYearWeeks52(year: number) {
-  const startOfYear = `${year}-01-01`
-  return Array.from({ length: 52 }, (_, i) => {
-    const weekNum = i + 1
-    const from = shiftDate(startOfYear, i * 7)
-    const to = shiftDate(from, 6)
-    const shortLabel = `${from.slice(8, 10)}.${from.slice(5, 7)} – ${to.slice(8, 10)}.${to.slice(5, 7)}`
-    return {
-      weekNum,
-      from,
-      to,
-      labelUz: `${weekNum}-hafta (${shortLabel})`,
-      labelRu: `${weekNum}-я нед. (${shortLabel})`,
-      labelEn: `Week ${weekNum} (${shortLabel})`,
-    }
-  })
-}
-
-function getWeekNumForDate(ymd: string): number {
-  const yearStart = Date.parse(`${ymd.slice(0, 4)}-01-01T00:00:00Z`)
-  const cur = Date.parse(`${ymd}T00:00:00Z`)
-  const diffDays = Math.max(0, Math.floor((cur - yearStart) / 86_400_000))
-  return Math.min(52, Math.floor(diffDays / 7) + 1)
-}
 
 interface Props {
   lang: string
@@ -64,46 +34,21 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
   const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
   const todayStr = tashkentDate()
 
-  const [periodMode, setPeriodMode] = useState<'today' | 'week' | 'month' | 'year' | 'custom'>('month')
-  const [selectedYear, setSelectedYear] = useState(() => Number(todayStr.slice(0, 4)))
-  const [selectedMonth, setSelectedMonth] = useState(() => Number(todayStr.slice(5, 7)))
-  const [selectedWeekNum, setSelectedWeekNum] = useState(() => getWeekNumForDate(todayStr))
-  const [dateFilter, setDateFilter] = useState<DateHierarchyFilterValue>(() => createInitialDateHierarchyValue(todayStr))
+  const lng = (lang === 'ru' || lang === 'en' ? lang : 'uz') as 'uz' | 'ru' | 'en'
+  const thisYear = Number(todayStr.slice(0, 4))
+  // the director panel's period chooser; plans may look ahead to the end of next year
+  const { kind, sel, choose, span } = usePeriodSelection('gp.director.planPeriod', todayStr, 'month')
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-
-  const yearWeeks52 = useMemo(() => getYearWeeks52(selectedYear), [selectedYear])
-  const activeWeekObj = useMemo(
-    () => yearWeeks52.find((w) => w.weekNum === selectedWeekNum) || yearWeeks52[0],
-    [yearWeeks52, selectedWeekNum]
-  )
 
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const p = new URLSearchParams()
-      if (periodMode === 'today') {
-        p.set('period', 'today')
-      } else if (periodMode === 'week') {
-        p.set('from', activeWeekObj.from)
-        p.set('to', activeWeekObj.to)
-        p.set('period', 'custom')
-      } else if (periodMode === 'month') {
-        const mm = String(selectedMonth).padStart(2, '0')
-        const lastDay = new Date(Date.UTC(selectedYear, selectedMonth, 0)).getUTCDate()
-        p.set('from', `${selectedYear}-${mm}-01`)
-        p.set('to', `${selectedYear}-${mm}-${String(lastDay).padStart(2, '0')}`)
-        p.set('period', 'month')
-      } else if (periodMode === 'year') {
-        p.set('from', `${selectedYear}-01-01`)
-        p.set('to', `${selectedYear}-12-31`)
-        p.set('period', 'year')
-      } else {
-        const eff = getDateHierarchyEffectiveRange(dateFilter, todayStr)
-        if (eff.from) p.set('from', eff.from)
-        if (eff.to) p.set('to', eff.to)
-        p.set('period', 'custom')
-      }
+      const p = new URLSearchParams({
+        from: span.from,
+        to: span.to,
+        period: kind === 'month' ? 'month' : kind === 'year' ? 'year' : 'custom',
+      })
 
       const res = await fetch(`/api/production/plans?${p.toString()}`, { cache: 'no-store' })
       const json = await res.json()
@@ -114,7 +59,8 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
     } finally {
       setLoading(false)
     }
-  }, [periodMode, selectedYear, selectedMonth, selectedWeekNum, activeWeekObj, dateFilter, todayStr])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, span.from, span.to])
 
   useEffect(() => {
     loadData()
@@ -159,94 +105,29 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
 
   return (
     <div className="space-y-5">
-      {/* Controls */}
+      {/* Period */}
       <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-dark-800 p-1 rounded-xl text-xs font-bold">
-          {[
-            { id: 'today' as const, label: t('Bugun', 'Сегодня', 'Today') },
-            { id: 'week' as const, label: t('Hafta', 'Неделя', 'Week') },
-            { id: 'month' as const, label: t('Oy', 'Месяц', 'Month') },
-            { id: 'year' as const, label: t('Yil', 'Год', 'Year') },
-            { id: 'custom' as const, label: t('Sana / Oraliq', 'Дата / Период', 'Date / Range') },
-          ].map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setPeriodMode(m.id)}
-              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                periodMode === m.id
-                  ? 'bg-white dark:bg-dark-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={todayStr} firstYear={2025} lang={lng} maxDate={`${thisYear + 1}-12-31`} />
+          <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{periodTitle(kind, sel, todayStr, lng)}</span>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {(periodMode === 'week' || periodMode === 'month' || periodMode === 'year') && (
-            <select
-              aria-label={t('Yil', 'Год', 'Year')}
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-3 py-1.5 font-bold"
-            >
-              {[2024, 2025, 2026, 2027].map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          )}
-          {periodMode === 'week' && (
-            <select
-              aria-label={t('Hafta (52 hafta)', 'Неделя (52 недели)', 'Week (52 weeks)')}
-              value={selectedWeekNum}
-              onChange={(e) => setSelectedWeekNum(Number(e.target.value))}
-              className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-3 py-1.5 font-bold"
-            >
-              {yearWeeks52.map((w) => (
-                <option key={w.weekNum} value={w.weekNum}>
-                  {lang === 'ru' ? w.labelRu : lang === 'en' ? w.labelEn : w.labelUz}
-                </option>
-              ))}
-            </select>
-          )}
-          {periodMode === 'month' && (
-            <select
-              aria-label={t('Oy', 'Месяц', 'Month')}
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(Number(e.target.value))}
-              className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-3 py-1.5 font-bold"
-            >
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m}>
-                  {getMonthName(m, lang)}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            type="button"
-            onClick={loadData}
-            disabled={loading}
-            className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={loadData}
+          disabled={loading}
+          className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400"
+        >
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+        </button>
       </div>
 
-      <DateHierarchyFilter
-        value={dateFilter}
-        onChange={(next) => {
-          setDateFilter(next)
-          setPeriodMode('custom')
-        }}
-        lang={lang}
-        compact
-      />
+      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
+        {t(
+          "«Taxminiy reja» — kiritilgan reja emas: har bir mahsulot uchun oldingi 4 haftaning xuddi shu hafta kunidagi o'rtacha ishlab chiqarishi (kunlik hisobotlardan). Kelajakdagi kunlar uchun oxirgi 4 hafta olinadi.",
+          '«Ориентировочный план» — не введённый план: для каждого продукта средний выпуск в тот же день недели за 4 предыдущие недели (по дневным отчётам). Для будущих дней берутся последние 4 недели.',
+          'The estimated plan is not an entered plan: for each product, the average output on the same weekday of the previous 4 weeks (from the daily reports). Days ahead use the latest 4 weeks.'
+        )}
+      </div>
 
       {loading ? (
         <div className="p-12 text-center text-xs text-slate-400">
@@ -256,7 +137,7 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
       ) : (
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
             <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750">
               <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Jami reja', 'Общий план', 'Total Plan')} ({localizeUnit('kg', lang)})</span>
               <span className="text-lg font-black font-mono text-slate-900 dark:text-white mt-1 block">
@@ -265,6 +146,19 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
               {kgKpi && kgKpi.comparablePlanToDate !== kgKpi.totalPlan && (
                 <span className="text-[10px] text-slate-400 block">
                   {t('Bugungacha:', 'На сегодня:', 'To date:')} {kgKpi.comparablePlanToDate.toLocaleString()} {localizeUnit('kg', lang)}
+                </span>
+              )}
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50">
+              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 uppercase block">{t('Taxminiy reja', 'Ориент. план', 'Estimated plan')} ({localizeUnit('kg', lang)})</span>
+              <span className="text-lg font-black font-mono text-amber-700 dark:text-amber-300 mt-1 block">
+                {kgKpi?.estimatedTotal != null ? `${kgKpi.estimatedTotal.toLocaleString()} ${localizeUnit('kg', lang)}` : '—'}
+              </span>
+              {kgKpi?.estAchievementPercent != null && (
+                <span className="text-[10px] text-amber-700/80 dark:text-amber-300/80 block">
+                  {t('Bajarildi:', 'Выполнено:', 'Done:')} {kgKpi.estAchievementPercent}%
+                  {kgKpi.estimatedToDate !== kgKpi.estimatedTotal ? ` (${t('bugungacha', 'на сегодня', 'to date')})` : ''}
                 </span>
               )}
             </div>
@@ -319,7 +213,7 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
             <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-5 shadow-sm">
               <h4 className="text-sm font-black text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                 <BarChart3 size={16} className="text-indigo-500" />
-                {t('Kunlik reja — ishlab chiqarish (kg)', 'Дневной план — производство (кг)', 'Daily Plan — Production (kg)')}
+                {t('Reja, taxminiy reja va ishlab chiqarish (kg)', 'План, ориент. план и производство (кг)', 'Plan, estimated plan and production (kg)')}
               </h4>
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -345,6 +239,7 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
                     />
                     <Legend />
                     <Bar dataKey="plannedQty" name={t('Reja (kg)', 'План (кг)', 'Plan (kg)')} fill="#6366f1" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="estimatedQty" name={t('Taxminiy reja (kg)', 'Ориент. план (кг)', 'Estimated plan (kg)')} fill="#f59e0b" fillOpacity={0.55} radius={[6, 6, 0, 0]} />
                     <Bar dataKey="actualQty" name={t('Amalda (kg)', 'Выполнение (кг)', 'Output (kg)')} fill="#10b981" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -375,9 +270,11 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
                     <tr>
                       <th className="p-3.5">{t('Mahsulot', 'Продукт', 'Product')}</th>
                       <th className="p-3.5 text-right">{t('Reja', 'План', 'Plan')}</th>
+                      <th className="p-3.5 text-right text-amber-700 dark:text-amber-300">{t('Taxminiy reja', 'Ориент. план', 'Est. plan')}</th>
                       <th className="p-3.5 text-right">{t('Haqiqiy natija', 'Факт', 'Actual')}</th>
                       <th className="p-3.5 text-right">{t('Farq', 'Разница', 'Variance')}</th>
                       <th className="p-3.5 text-right">{t('Bajarilish %', 'Выполнение %', 'Achievement %')}</th>
+                      <th className="p-3.5 text-right text-amber-700 dark:text-amber-300">{t('Taxminiyga nisbatan', 'К ориент. плану', 'vs estimate')}</th>
                       <th className="p-3.5 text-center">{t('Holat', 'Статус', 'Status')}</th>
                     </tr>
                   </thead>
@@ -397,6 +294,9 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
                         <td className="p-3.5 text-right font-mono">
                           {r.plannedQty > 0 ? `${r.plannedQty.toLocaleString()} ${localizeUnit(r.unit, lang)}` : '—'}
                         </td>
+                        <td className="p-3.5 text-right font-mono text-amber-700 dark:text-amber-300">
+                          {r.estimatedQty != null ? `${r.estimatedQty.toLocaleString()} ${localizeUnit(r.unit, lang)}` : '—'}
+                        </td>
                         <td className="p-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
                           {r.actualQty != null ? `${r.actualQty.toLocaleString()} ${localizeUnit(r.unit, lang)}` : '—'}
                         </td>
@@ -405,6 +305,9 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
                         </td>
                         <td className="p-3.5 text-right font-mono font-black">
                           {r.achievementPercent != null ? `${r.achievementPercent}%` : '—'}
+                        </td>
+                        <td className="p-3.5 text-right font-mono text-amber-700 dark:text-amber-300">
+                          {r.estAchievementPercent != null ? `${r.estAchievementPercent}%` : '—'}
                         </td>
                         <td className="p-3.5 text-center">{statusBadge(r.status)}</td>
                       </tr>

@@ -3,7 +3,7 @@ import { getSession } from '@/app/actions/auth'
 import { prisma } from '@/lib/prisma'
 import { getCachedComputed } from '@/lib/erpCache'
 import { resolveProductMeta } from '@/lib/productTaxonomy'
-import { resolveReportPeriod, tashkentDate, ReportInputError } from '@/lib/reportPeriod'
+import { resolveReportPeriod, shiftDate, tashkentDate, ReportInputError } from '@/lib/reportPeriod'
 import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
 import {
   calculatePlanVsActual,
@@ -52,12 +52,19 @@ export async function GET(request: NextRequest) {
     const effectiveFrom = resolved.from || `${todayStr.slice(0, 7)}-01`
     const effectiveTo = resolved.requestedTo
 
-    const groupByChart =
-      periodParam === 'year' || (effectiveFrom.endsWith('-01-01') && effectiveTo.endsWith('-12-31'))
-        ? 'months'
-        : periodParam === 'month' || effectiveFrom.slice(0, 7) === effectiveTo.slice(0, 7)
-          ? 'weeks'
-          : 'days'
+    // chart: years for a span of years, months for a year, calendar weeks for a month, else days
+    const spanDays = Math.round((Date.parse(`${effectiveTo}T00:00:00Z`) - Date.parse(`${effectiveFrom}T00:00:00Z`)) / 86_400_000) + 1
+    const groupByChart: 'years' | 'months' | 'weeks' | 'days' =
+      effectiveFrom.slice(0, 4) !== effectiveTo.slice(0, 4)
+        ? 'years'
+        : periodParam === 'year' || (effectiveFrom.endsWith('-01-01') && effectiveTo.endsWith('-12-31')) || spanDays > 62
+          ? 'months'
+          : periodParam === 'month' && effectiveFrom.slice(0, 7) === effectiveTo.slice(0, 7)
+            ? 'weeks'
+            : 'days'
+    // the estimated plan needs the 4 weeks before the period (or before today, for a period ahead)
+    const historyFrom = shiftDate(effectiveFrom < todayStr ? effectiveFrom : todayStr, -35)
+    const historyTo = resolved.to > todayStr ? todayStr : resolved.to
 
     const yearNum = Number(effectiveFrom.slice(0, 4))
     const monthNum = Number(effectiveFrom.slice(5, 7))
@@ -87,17 +94,17 @@ export async function GET(request: NextRequest) {
           },
         }),
         getCachedComputed(
-          `slice:plans:expenses:${effectiveFrom}:${resolved.to}`,
+          `slice:plans:expenses:${historyFrom}:${historyTo}`,
           ['expenses'],
           () =>
             prisma.shopExpense.findMany({
               where: {
                 date: {
-                  gte: effectiveFrom,
-                  lte: resolved.to,
+                  gte: historyFrom,
+                  lte: historyTo,
                 },
               },
-              select: { id: true, date: true, outputs: true, balances: true, createdAt: true, updatedAt: true, editedAt: true },
+              select: { id: true, date: true, outputs: true, balances: true, matrix: true, materials: true, createdAt: true, updatedAt: true, editedAt: true },
             }),
           { forceFresh: bypassSubCaches, client: prisma }
         ),
@@ -140,6 +147,9 @@ export async function GET(request: NextRequest) {
         month: monthNum,
         productsCatalog: products,
         translationCatalog,
+        history: actuals,
+        // a day counts as reported when its daily report has finished output (empty auto-created days do not)
+        reportDays: [...new Set(actuals.filter((a) => a.source.startsWith('ShopExpense:')).map((a) => a.date))],
       })
 
       const periodPlans = plans

@@ -2,23 +2,26 @@
 
 /**
  * «Umumiy ma'lumotlar»: the factory figures of one main product. Nothing is shown until a product is
- * chosen (top right); then its stock, receipts, issues, production and brak for the chosen period, and
- * the receipts, issues and brak in detail.
+ * chosen (top right); then its stock, receipts, issues, production and brak for the chosen period (the
+ * director panel's period chooser: today, week, month, year, years), and the receipts, issues and brak in
+ * detail.
  */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Boxes, Factory, LayoutGrid, Loader2, PackageSearch, Scale, Trash2, TrendingUp } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { EmptyState, PageHeader, PillTabs, StatCard } from '@/components/common/PageKit'
 import { getLocalizedName } from '@/lib/productTaxonomy'
-import { monthRange, weeksOfMonth, weekOfDate, yearRange, type PeriodFigures } from '@/lib/productPeriod'
+import { totalOf, type PeriodFigures } from '@/lib/productPeriod'
+import { tashkentDate } from '@/lib/reportPeriod'
+import PeriodPicker, { periodTitle, usePeriodSelection } from './PeriodPicker'
 import IncomingMaterialsAnalysis from './executive/IncomingMaterialsAnalysis'
 import ConsumptionMaterialsAnalysis from './executive/ConsumptionMaterialsAnalysis'
 import DefectMaterialsAnalysis from './executive/DefectMaterialsAnalysis'
 import type { MatrixProduct } from './ProductPeriodWindow'
 
-type Period = 'today' | 'week' | 'month' | 'year' | 'all'
 type Section = 'incoming' | 'issued' | 'brak'
 const PRODUCT_KEY = 'gp.director.overviewProduct'
+const PERIOD_KEY = 'gp.director.overviewPeriod'
 
 export default function ProductOverview() {
   const { lang, formatDual } = useLanguage()
@@ -26,7 +29,8 @@ export default function ProductOverview() {
   const [list, setList] = useState<{ today: string; firstYear: number; products: MatrixProduct[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [canonicalId, setCanonicalId] = useState('')
-  const [period, setPeriod] = useState<Period>('month')
+  const today = list?.today || tashkentDate()
+  const { kind, sel, choose, ranges, span } = usePeriodSelection(PERIOD_KEY, today, 'today')
   const [section, setSection] = useState<Section>('incoming')
   const [figures, setFigures] = useState<PeriodFigures | null>(null)
   const [loadingFigures, setLoadingFigures] = useState(false)
@@ -54,35 +58,26 @@ export default function ProductOverview() {
   const product = list?.products.find((p) => p.canonicalId === canonicalId) || null
   const name = (p: MatrixProduct) => getLocalizedName(p.name, lng) || p.name
 
-  const range = useMemo(() => {
-    if (!list) return null
-    const today = list.today
-    const y = Number(today.slice(0, 4))
-    const m = Number(today.slice(5, 7))
-    if (period === 'today') return { from: today, to: today }
-    if (period === 'week') {
-      const w = weekOfDate(today)
-      const wk = weeksOfMonth(w.year, w.month).find((x) => x.week === w.week)!
-      return { from: wk.from, to: wk.to }
-    }
-    if (period === 'month') return monthRange(y, m)
-    if (period === 'year') return yearRange(y)
-    return { from: `${list.firstYear}-01-01`, to: today }
-  }, [list, period])
+  const range = list ? span : null
+  const rangesKey = ranges.map((r) => `${r.from}_${r.to}`).join(',')
 
   useEffect(() => {
-    if (!product || !range) return
+    if (!product || !list) return
     const ctrl = new AbortController()
     setLoadingFigures(true)
     setFigures(null)
-    const q = new URLSearchParams({ canonicalId: product.canonicalId, ranges: `${range.from}_${range.to}` })
+    const q = new URLSearchParams({ canonicalId: product.canonicalId, ranges: rangesKey })
     fetch(`/api/director/product-period?${q}`, { cache: 'no-store', signal: ctrl.signal })
       .then((r) => r.json())
-      .then((j) => setFigures(j.rows?.[0] || null))
+      .then((j) => {
+        const rows = (j.rows || []) as PeriodFigures[]
+        // several periods (a year's months, a span of years): opening of the first, closing of the last, the rest added
+        setFigures(rows.length > 1 ? totalOf(rows, '') : rows[0] || null)
+      })
       .catch(() => {})
       .finally(() => setLoadingFigures(false))
     return () => ctrl.abort()
-  }, [product, range])
+  }, [product, list, rangesKey])
 
   const unit = product?.unit === 'dona' ? formatDual('dona', 'шт', 'pcs') : formatDual('kg', 'кг', 'kg')
   const fmt = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `${n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${unit}`)
@@ -136,18 +131,8 @@ export default function ProductOverview() {
       {list && product && range && (
         <>
           <div className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-dark-750 dark:bg-dark-900 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <PillTabs
-              value={period}
-              onChange={setPeriod}
-              tabs={[
-                { id: 'today' as const, label: formatDual('Bugun', 'Сегодня', 'Today') },
-                { id: 'week' as const, label: formatDual('Shu hafta', 'Эта неделя', 'This week') },
-                { id: 'month' as const, label: formatDual('Shu oy', 'Этот месяц', 'This month') },
-                { id: 'year' as const, label: formatDual('Shu yil', 'Этот год', 'This year') },
-                { id: 'all' as const, label: formatDual('Barchasi', 'Все', 'All') },
-              ]}
-            />
-            <span className="font-mono text-xs text-slate-500">{range.from === range.to ? range.from : `${range.from} — ${range.to}`}</span>
+            <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={list.today} firstYear={list.firstYear} lang={lng} />
+            <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{periodTitle(kind, sel, list.today, lng)}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
@@ -185,9 +170,9 @@ export default function ProductOverview() {
                 { id: 'brak' as const, label: formatDual('Brak', 'Брак', 'Brak'), icon: TrendingUp },
               ]}
             />
-            {section === 'incoming' && <IncomingMaterialsAnalysis key={`in-${canonicalId}-${range.from}`} dateFrom={range.from} dateTo={range.to} lang={lng} lockedCanonicalId={canonicalId} />}
-            {section === 'issued' && <ConsumptionMaterialsAnalysis key={`out-${canonicalId}`} query={consumptionQuery} lang={lng} lockedCanonicalId={canonicalId} />}
-            {section === 'brak' && <DefectMaterialsAnalysis key={`brak-${canonicalId}`} dateFrom={range.from} dateTo={range.to} lang={lng} lockedCanonicalId={canonicalId} />}
+            {section === 'incoming' && <IncomingMaterialsAnalysis key={`in-${canonicalId}-${range.from}-${range.to}`} dateFrom={range.from} dateTo={range.to} lang={lng} lockedCanonicalId={canonicalId} />}
+            {section === 'issued' && <ConsumptionMaterialsAnalysis key={`out-${canonicalId}-${range.from}-${range.to}`} query={consumptionQuery} lang={lng} lockedCanonicalId={canonicalId} />}
+            {section === 'brak' && <DefectMaterialsAnalysis key={`brak-${canonicalId}-${range.from}-${range.to}`} dateFrom={range.from} dateTo={range.to} lang={lng} lockedCanonicalId={canonicalId} />}
           </div>
         </>
       )}

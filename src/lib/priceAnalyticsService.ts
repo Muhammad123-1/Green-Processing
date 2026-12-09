@@ -2,9 +2,10 @@ import { Prisma } from '@prisma/client'
 import { acceptedArrival, inventoryMeta, realNumber } from './inventoryReport'
 import { matchReceiptCost, normalizedName } from './inventoryEvidence'
 import { getMonthSequence, getMonthWeeks, getYearMonths } from './calendarWeeks'
-import { tashkentDate } from './reportPeriod'
+import { shiftDate, tashkentDate } from './reportPeriod'
 
-export type PriceAnalyticsMode = 'month' | 'year' | 'multiYear'
+/** month: its weeks · year: its 12 months · multiYear: the months of the years · range: each day from–to */
+export type PriceAnalyticsMode = 'month' | 'year' | 'multiYear' | 'range'
 
 export interface NormalizedPurchaseReceipt {
   id: string
@@ -198,6 +199,9 @@ export function calculateProductPriceAnalytics(params: {
   month?: number
   startYear?: number
   endYear?: number
+  /** range mode: the first and last day (at most 62 days) */
+  from?: string
+  to?: string
   todayStr?: string
 }) {
   const todayStr = params.todayStr || tashkentDate()
@@ -221,7 +225,12 @@ export function calculateProductPriceAnalytics(params: {
   }
 
   let bucketsDef: RawBucket[] = []
-  if (params.mode === 'month') {
+  if (params.mode === 'range' && params.from && params.to) {
+    const ddmm = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`
+    for (let d = params.from, i = 0; d <= params.to && i < 62; d = shiftDate(d, 1), i++) {
+      bucketsDef.push({ key: d, from: d, to: d, labelUz: ddmm(d), labelRu: ddmm(d), labelEn: ddmm(d) })
+    }
+  } else if (params.mode === 'month') {
     const m = params.month || Number(todayStr.slice(5, 7))
     bucketsDef = getMonthWeeks(params.year, m).map((w) => ({
       key: `${params.year}-${String(m).padStart(2, '0')}-w${w.weekNumber}`,

@@ -29,7 +29,16 @@ export async function GET(request: NextRequest) {
     const currentMonth = Number(todayStr.slice(5, 7))
 
     const modeParam = (searchParams.get('mode') || 'month') as PriceAnalyticsMode
-    const mode: PriceAnalyticsMode = ['month', 'year', 'multiYear'].includes(modeParam) ? modeParam : 'month'
+    const mode: PriceAnalyticsMode = ['month', 'year', 'multiYear', 'range'].includes(modeParam) ? modeParam : 'month'
+    const dayParam = (name: string) => {
+      const v = searchParams.get(name) || ''
+      return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null
+    }
+    const rangeFrom = dayParam('from')
+    const rangeTo = dayParam('to')
+    if (mode === 'range' && (!rangeFrom || !rangeTo || rangeFrom > rangeTo)) {
+      return NextResponse.json({ error: "from/to sana (YYYY-MM-DD) bo'lishi kerak" }, { status: 400 })
+    }
     // Non-numeric params used to produce NaN buckets ("NaN-…") with HTTP 200
     const intParam = (name: string, fallback: number) => {
       const raw = searchParams.get(name)
@@ -115,12 +124,17 @@ export async function GET(request: NextRequest) {
       month,
       startYear,
       endYear,
+      from: rangeFrom ?? undefined,
+      to: rangeTo ?? undefined,
       todayStr,
     })
+    const firstDate = allReceipts.reduce<string | null>((d, r) => (d === null || r.date < d ? r.date : d), null)
 
     return NextResponse.json(
       {
         success: true,
+        today: todayStr,
+        firstYear: firstDate ? Number(firstDate.slice(0, 4)) : currentYear,
         selectedProduct,
         availableProducts,
         analytics,
