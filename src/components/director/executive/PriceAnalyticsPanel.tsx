@@ -26,16 +26,35 @@ import { tashkentDate } from '@/lib/reportPeriod'
 import PeriodPicker, { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
 import { localizeUnit } from '@/lib/units'
 
+const DEMO_KEY = 'gp.director.priceDemo'
+
 interface Props {
   lang: string
+  /** the director's page only: sample data to show how the page works */
+  allowDemo?: boolean
 }
 
-export default function PriceAnalyticsPanel({ lang }: Props) {
+export default function PriceAnalyticsPanel({ lang, allowDemo = false }: Props) {
   const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
   const todayStr = tashkentDate()
   const lng = (lang === 'ru' || lang === 'en' ? lang : 'uz') as 'uz' | 'ru' | 'en'
-  // the director panel's period chooser; opens on the month, every period remembers its last choice
-  const { kind, sel, choose, span } = usePeriodSelection('gp.director.pricePeriod', todayStr, 'month')
+  // monthly (its weeks) or yearly (its 12 months) only; opens on the month, each remembers its last choice
+  const { kind, sel, choose } = usePeriodSelection('gp.director.pricePeriod', todayStr, 'month')
+  // sample data to show how the page works (clearly marked); the real receipts are one click away
+  const [demoChoice, setDemo] = useState<boolean>(() => {
+    try {
+      return typeof window === 'undefined' || localStorage.getItem(DEMO_KEY) !== '0'
+    } catch {
+      return true
+    }
+  })
+  const demo = allowDemo && demoChoice
+  const switchDemo = (v: boolean) => {
+    setDemo(v)
+    try {
+      localStorage.setItem(DEMO_KEY, v ? '1' : '0')
+    } catch {}
+  }
   const [firstYear, setFirstYear] = useState<number>(Number(todayStr.slice(0, 4)) - 1)
   const [selectedCanonicalId, setSelectedCanonicalId] = useState<string>('')
   const [selectedProductId, setSelectedProductId] = useState<number | null>(null)
@@ -46,15 +65,12 @@ export default function PriceAnalyticsPanel({ lang }: Props) {
     setLoading(true)
     try {
 
-      // today and a week: each day · month: its weeks · year: its 12 months · years: their months
+      // month: its weeks · year: its 12 months
       const p =
-        kind === 'today' || kind === 'week'
-          ? new URLSearchParams({ mode: 'range', from: span.from, to: span.to })
-          : kind === 'month'
-            ? new URLSearchParams({ mode: 'month', year: String(sel.month.year), month: String(sel.month.month) })
-            : kind === 'year'
-              ? new URLSearchParams({ mode: 'year', year: String(sel.year.year) })
-              : new URLSearchParams({ mode: 'multiYear', startYear: String(Math.min(sel.years.from, sel.years.to)), endYear: String(Math.max(sel.years.from, sel.years.to)) })
+        kind === 'year'
+          ? new URLSearchParams({ mode: 'year', year: String(sel.year.year) })
+          : new URLSearchParams({ mode: 'month', year: String(sel.month.year), month: String(sel.month.month) })
+      if (demo) p.set('demo', '1')
       if (selectedProductId != null) p.set('productId', String(selectedProductId))
       else if (selectedCanonicalId) p.set('canonicalId', selectedCanonicalId)
 
@@ -73,7 +89,7 @@ export default function PriceAnalyticsPanel({ lang }: Props) {
       setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, sel, span.from, span.to, selectedCanonicalId, selectedProductId])
+  }, [kind, sel, selectedCanonicalId, selectedProductId, demo])
 
   useEffect(() => {
     loadData()
@@ -158,8 +174,26 @@ export default function PriceAnalyticsPanel({ lang }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={todayStr} firstYear={firstYear} lang={lng} />
+          <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={todayStr} firstYear={firstYear} lang={lng} kinds={['month', 'year']} />
           <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{periodTitle(kind, sel, todayStr, lng)}</span>
+          {allowDemo && (
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 font-bold dark:bg-dark-800">
+            <button
+              type="button"
+              onClick={() => switchDemo(true)}
+              className={`rounded-lg px-3 py-1.5 ${demo ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500'}`}
+            >
+              {t('Namuna', 'Пример', 'Sample')}
+            </button>
+            <button
+              type="button"
+              onClick={() => switchDemo(false)}
+              className={`rounded-lg px-3 py-1.5 ${!demo ? 'bg-white text-indigo-600 shadow-sm dark:bg-dark-900' : 'text-slate-500'}`}
+            >
+              {t('Haqiqiy', 'Реальные', 'Real')}
+            </button>
+          </div>
+          )}
           <button
             type="button"
             onClick={loadData}
@@ -170,6 +204,16 @@ export default function PriceAnalyticsPanel({ lang }: Props) {
           </button>
         </div>
       </div>
+
+      {demo && (
+        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
+          {t(
+            "NAMUNA MA'LUMOT — bu haqiqiy narxlar emas. Sahifa qanday ishlashini ko'rsatish uchun to'qib chiqarilgan raqamlar. Haqiqiy xarid narxlarini ko'rish uchun «Haqiqiy» tugmasini bosing.",
+            'ПРИМЕР — это не реальные цены. Придуманные цифры, чтобы показать, как работает страница. Для реальных закупочных цен нажмите «Реальные».',
+            'SAMPLE DATA: these are not real prices, only made-up figures that show how the page works. Press Real for the actual purchase prices.'
+          )}
+        </div>
+      )}
 
       {loading ? (
         <div className="p-12 text-center text-xs text-slate-400">

@@ -20,7 +20,8 @@ export const DIRECTOR_GUIDE: GuideChapter = {
     { topic: 'dir-overview', text: t("Direktor panelida mahsulotni bosing: bugungi boshlang'ich qoldiq, chiqim, ishlab chiqarish, brak va qoldiq", 'На панели директора нажмите на продукт: остаток на начало, расход, выпуск, брак и остаток за сегодня', "On the director panel click a product: today's opening stock, issue, production, brak and closing stock") },
     { topic: 'dir-overview', text: t('Hafta, oy, yil yoki yillar bo\'yicha solishtiring', 'Сравните по неделе, месяцу, году или годам', 'Compare by week, month, year or years') },
     { topic: 'dir-general', text: t("«Umumiy ma'lumotlar»da mahsulotni tanlab, kirim, chiqim va brakni partiyalar bilan ko'ring", 'В «Общих данных» выберите продукт и смотрите приход, расход и брак по партиям', "In Overview pick a product and see its receipts, issues and brak by batch") },
-    { topic: 'dir-analytics', text: t("Analitikada reja va haqiqiy natijani solishtiring", 'В Аналитике сравните план и факт', 'Compare plan and actual in Analytics') },
+    { topic: 'dir-analytics', text: t("Analitikada mahsulotning xarid narxi oyma-oy qanday o'zgarganini ko'ring", 'В Аналитике смотрите, как менялась закупочная цена продукта', "In Analytics see how a product's purchase price changed") },
+    { topic: 'dir-charts', text: t("Grafiklarda muddat va mahsulotni tanlab, uning raqamlarini grafikda ko'ring", 'В Графиках выберите срок и продукт и смотрите его цифры на графиках', 'In Charts pick a period and a product and see its figures as charts') },
   ],
   topics: [
     // ─────────────────────────── Director panel ───────────────────────────
@@ -67,38 +68,25 @@ export const DIRECTOR_GUIDE: GuideChapter = {
     {
       id: 'dir-analytics',
       href: '/director/plan-forecast-actual',
-      title: t('Analitika: reja va narxlar', 'Аналитика: план и цены', 'Analytics: plan and prices'),
+      title: t('Analitika: narxlar dinamikasi', 'Аналитика: динамика цен', 'Analytics: price dynamics'),
       where: t('Menyu → Analitika (/director/plan-forecast-actual)', 'Меню → Аналитика (/director/plan-forecast-actual)', 'Menu → Analytics (/director/plan-forecast-actual)'),
       intro: t(
-        "Ikki tab. «Kunlik Reja» — sex rejasi bilan haqiqiy ishlab chiqarishni solishtiradi. «Mahsulot Narxlari Dinamikasi» — xomashyoning tasdiqlangan xarid narxi oyma-oy qanday o'zgarganini ko'rsatadi.",
-        'Две вкладки. «Дневной план» сравнивает план цеха с фактическим производством. «Динамика цен» показывает, как менялась утверждённая закупочная цена сырья по месяцам.',
-        "Two tabs. 'Daily plan' compares the shop plan with actual production. 'Price dynamics' shows how the approved purchase price of raw material changed month by month.",
+        "Xomashyoning xarid narxi qanday o'zgarganini ko'rsatadi. Bitta mahsulot, oylik (haftalar bo'yicha) yoki yillik (oylar bo'yicha) hisobot.",
+        'Показывает, как менялась закупочная цена сырья. Один продукт, месячный (по неделям) или годовой (по месяцам) отчёт.',
+        'Shows how the purchase price of a raw material changed. One product, as a monthly (by week) or yearly (by month) report.',
       ),
       steps: [
-        t("Kunlik Reja: muddatni direktor panelidagidek tanlang (Bugun, Hafta (oy → hafta), Oy, Yil yoki Yillar). Kelgusi yil oxirigacha bo'lgan oy va yillarni ham ko'rish mumkin. O'ng tomondagi ro'yxatdan bitta mahsulotni tanlang — hamma raqamlar faqat shu mahsulotniki.", 'Дневной план: выберите срок как на панели директора (Сегодня, Неделя, Месяц, Год, Годы). Можно смотреть месяцы и годы до конца следующего года. Справа выберите один продукт — все цифры только по нему.', 'Daily plan: pick the period as on the director panel (Today, Week, Month, Year, Years). Months and years up to the end of next year can be viewed too. Pick one product on the right; every figure is for that product only.'),
-        t("Kartalarda shu mahsulotning rejasi, taxminiy rejasi, haqiqiy natijasi, bajarilish %, farq, qolgan reja va holati. Pastdagi jadvalda — davr bo'laklari (kun, hafta yoki oy) bo'yicha.", 'На карточках: план продукта, ориент. план, факт, % выполнения, разница, остаток плана и статус. В таблице ниже — по частям периода (дни, недели или месяцы).', 'Cards show the plan, estimated plan, actual, % achieved, difference, remaining plan and status. The table below splits the period into days, weeks or months.'),
-        t("Narxlar: mahsulotni va muddatni tanlang. Bugun va hafta — kunlar bo'yicha, oy — haftalar, yil — 12 oy, yillar — oylar bo'yicha.", 'Цены: выберите товар и срок. Сегодня и неделя — по дням, месяц — по неделям, год — 12 месяцев, годы — по месяцам.', 'Prices: choose a product and the period. Today and a week show days, a month its weeks, a year its 12 months, years their months.'),
+        t("Mahsulotni tanlang (qavsda — qabul aktlari soni).", 'Выберите продукт (в скобках — число актов приёмки).', 'Choose a product (number of intake acts in brackets).'),
+        t("«Oy» ustiga olib boring va oyni tanlang — o'sha oyning haftalari chiqadi. «Yil» — o'sha yilning 12 oyi.", 'Наведите на «Месяц» и выберите месяц — покажутся его недели. «Год» — 12 месяцев года.', "Hover Month and pick a month to see its weeks. Year shows the year's 12 months."),
+        t("«Namuna» — sahifa qanday ishlashini ko'rsatish uchun to'qib chiqarilgan raqamlar (sariq ogohlantirish bilan). «Haqiqiy» — haqiqiy xarid narxlari.", '«Пример» — придуманные цифры, чтобы показать работу страницы (с жёлтым предупреждением). «Реальные» — настоящие закупочные цены.', "Sample: made-up figures that show how the page works (with a yellow warning). Real: the actual purchase prices."),
       ],
       shots: [
-        {
-          src: img('analytics'),
-          caption: t('Kunlik reja — reja va haqiqiy natija', 'Дневной план — план и факт', 'Daily plan — plan vs actual'),
-          pins: [
-            pin(1, 25.6, 16.1, "Sex rejasi bilan haqiqiy ishlab chiqarishni solishtiradi", "Сравнивает план цеха с фактическим производством", "Compares the shop plan with actual production"),
-            pin(2, 36.6, 16.1, "Xomashyo xarid narxi oyma-oy qanday o'zgarganini ko'rsatadi", "Показывает, как менялась закупочная цена сырья по месяцам", "Shows how the raw material purchase price changed by month"),
-            pin(3, 34.2, 25.4, "Muddat: bugun, hafta, oy, yil yoki yillar", "Срок: сегодня, неделя, месяц, год или годы", "Period: today, week, month, year or years"),
-            pin(5, 93.9, 25.4, "Ma'lumotni bazadan qayta yuklaydi — sex yangi reja yoki natija kiritgan bo'lsa", "Перезагружает данные из базы — если цех внёс новый план или итог", "Reloads the data, e.g. after the shop entered a new plan or result"),
-            pin(7, 27.6, 61.8, "Jami reja (sex kiritgan kunlik rejalar yig'indisi)", 'Общий план (сумма дневных планов цеха)', 'Total plan (sum of the shop daily plans)'),
-            pin(8, 52.6, 61.8, "Bajarilish %: reja kiritilmagan bo'lsa «—»", '% выполнения: «—», если план не внесён', "% achieved: '—' when no plan was entered"),
-            pin(9, 62.5, 86.7, "Grafik: reja, taxminiy reja va haqiqiy natija davr bo'laklari bo'yicha", 'График: план, ориент. план и факт по частям периода', 'Chart: plan, estimated plan and actual by period slice'),
-          ],
-        },
         {
           src: img('prices'),
           caption: t('Mahsulot narxlari dinamikasi', 'Динамика цен товара', 'Product price dynamics'),
           pins: [
             pin(1, 37.5, 25.4, "Mahsulot (qavsda — qabul aktlari soni)", 'Товар (в скобках — число актов приёмки)', 'Product (number of intake acts in brackets)'),
-            pin(2, 75.5, 25.4, "Muddat: bugun, hafta, oy, yil yoki yillar", 'Срок: сегодня, неделя, месяц, год или годы', 'Period: today, week, month, year or years'),
+            pin(2, 75.5, 25.4, "Muddat: oylik yoki yillik hisobot", 'Срок: месячный или годовой отчёт', 'Period: monthly or yearly report'),
             pin(4, 27.1, 36.7, "Vaznli o'rtacha narx; «Qamrov» — narxi ma'lum aktlar ulushi", 'Средневзвешенная цена; «Охват» — доля актов с ценой', 'Weighted average price; Coverage is the share of acts with a price'),
             pin(5, 84.2, 48.9, "Narxsiz aktlar soni (ular hisobga kirmaydi)", 'Число актов без цены (в расчёт не входят)', 'Acts without a price (left out of the figure)'),
             pin(6, 59.0, 68.9, "Oylar bo'yicha o'rtacha narx", 'Средняя цена по месяцам', 'Average price by month'),
@@ -106,8 +94,27 @@ export const DIRECTOR_GUIDE: GuideChapter = {
         },
       ],
       tips: [
-        t("Reja sex boshlig'i kiritgan kunlik rejalardan olinadi. «Jami reja 0 kg» bo'lsa, shu davrga reja kiritilmagan — bajarilish foizi hisoblanmaydi.", 'План берётся из дневных планов начальника цеха. Если «Общий план 0 кг», за период план не внесён — % выполнения не считается.', "The plan comes from the daily plans the shop manager enters. If 'Total plan 0 kg', no plan was entered for the period and % achieved is not calculated."),
-        t("«Taxminiy reja» — kiritilgan reja emas, hisoblangan mo'ljal: har bir mahsulotning oldingi 4 haftadagi xuddi shu hafta kunidagi o'rtacha ishlab chiqarishi. Kelajakdagi kunlar uchun oxirgi 4 hafta olinadi. «Taxminiyga nisbatan» — haqiqiy natija oxirgi kiritilgan kunlik hisobotgacha bo'lgan taxmin bilan solishtiriladi.", '«Ориентировочный план» — не введённый план, а расчёт: средний выпуск продукта в тот же день недели за 4 предыдущие недели. Для будущих дней берутся последние 4 недели. «К ориент. плану» — факт сравнивается с ориентиром до последнего внесённого дневного отчёта.', "The estimated plan is not an entered plan but a computed target: each product's average output on the same weekday of the previous 4 weeks. Days ahead use the latest 4 weeks. 'vs estimate' compares the actual with the estimate up to the last daily report entered."),
+        t("Namuna ma'lumotlar bazaga yozilmaydi va hech qayerda haqiqiy hisobotga qo'shilmaydi.", 'Примерные данные не пишутся в базу и не попадают в реальные отчёты.', 'Sample data is never stored and never enters a real report.'),
+      ],
+    },
+    {
+      id: 'dir-charts',
+      href: '/director/charts',
+      title: t('Grafiklar', 'Графики', 'Charts'),
+      where: t('Menyu → Grafiklar (/director/charts)', 'Меню → Графики (/director/charts)', 'Menu → Charts (/director/charts)'),
+      intro: t(
+        "Bitta mahsulotning kirim, chiqim, ishlab chiqarish, brak va qoldig'i grafikda. Raqamlar direktor panelidagi mahsulot oynasi bilan bir xil hisoblanadi.",
+        'Приход, расход, выпуск, брак и остаток одного продукта на графиках. Цифры считаются так же, как в окне продукта на панели директора.',
+        "One product's receipts, issues, output, brak and stock as charts, computed the same way as the product window on the director panel.",
+      ),
+      steps: [
+        t("Muddatni tanlang: Hafta (kunlar bo'yicha), Oy (haftalar bo'yicha), Yil (oylar bo'yicha) yoki Yillar.", 'Выберите срок: Неделя (по дням), Месяц (по неделям), Год (по месяцам) или Годы.', 'Pick the period: Week (by day), Month (by week), Year (by month) or Years.'),
+        t("O'ngdagi ro'yxatdan mahsulotni tanlang (asosiy va ikkilamchi alohida).", 'Справа выберите продукт (основные и вторичные отдельно).', 'Choose the product on the right (main and secondary listed apart).'),
+        t("Grafik ustiga sichqonchani olib borsangiz aniq qiymat chiqadi; pastdagi jadvalda xuddi shu raqamlar.", 'Наведите на график — покажется точное значение; в таблице ниже те же цифры.', 'Hover a chart for the exact value; the table below has the same figures.'),
+      ],
+      shots: [],
+      tips: [
+        t("Ma'lumot bo'lmagan bo'lak grafikda bo'sh qoladi (0 deb ko'rsatilmaydi).", 'Часть без данных остаётся на графике пустой (не показывается как 0).', 'A slice with no data stays empty on the chart (it is not shown as 0).'),
       ],
     },
     {

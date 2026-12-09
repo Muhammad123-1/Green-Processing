@@ -9,6 +9,7 @@ import { loadProductTranslationCatalog } from '@/lib/productTranslationsStore'
 import {
   calculateProductPriceAnalytics,
   extractDeduplicatedPurchaseReceipts,
+  generateDemoPurchaseReceipts,
   PriceAnalyticsMode,
 } from '@/lib/priceAnalyticsService'
 import { tashkentDate } from '@/lib/reportPeriod'
@@ -59,6 +60,8 @@ export async function GET(request: NextRequest) {
     const endYear = Math.max(2020, Math.min(2035, endYearRaw))
     const requestedProductId = searchParams.get('productId') ? Number(searchParams.get('productId')) : null
     const requestedCanonicalId = searchParams.get('canonicalId') || null
+    // demo=1: sample receipts that show how the page works (labelled on the page; never stored, never real)
+    const demo = searchParams.get('demo') === '1' && ['DIRECTOR', 'ADMIN'].includes(session.role)
 
     const [arrivals, acts, products, translationCatalog] = await Promise.all([
       prisma.shopArrival.findMany({ orderBy: [{ date: 'asc' }, { id: 'asc' }] }),
@@ -115,8 +118,22 @@ export async function GET(request: NextRequest) {
           (requestedCanonicalId && p.canonicalId === requestedCanonicalId)
       ) || availableProducts[0] || null
 
+    const firstDate = allReceipts.reduce<string | null>((d, r) => (d === null || r.date < d ? r.date : d), null)
+    const firstYear = firstDate ? Number(firstDate.slice(0, 4)) : currentYear
+    const demoReceipts =
+      demo && selectedProduct
+        ? generateDemoPurchaseReceipts({
+            canonicalId: selectedProduct.canonicalId,
+            productId: selectedProduct.productId,
+            productName: selectedProduct.nameRu,
+            unit: selectedProduct.unit,
+            from: `${Math.min(firstYear, currentYear - 1)}-01-01`,
+            to: todayStr,
+          })
+        : null
+
     const analytics = calculateProductPriceAnalytics({
-      receipts: allReceipts,
+      receipts: demoReceipts ?? allReceipts,
       canonicalId: selectedProduct?.canonicalId || requestedCanonicalId || inventoryMeta('Томат').canonicalId,
       productId: selectedProduct?.productId ?? requestedProductId ?? null,
       mode,
@@ -128,13 +145,13 @@ export async function GET(request: NextRequest) {
       to: rangeTo ?? undefined,
       todayStr,
     })
-    const firstDate = allReceipts.reduce<string | null>((d, r) => (d === null || r.date < d ? r.date : d), null)
 
     return NextResponse.json(
       {
         success: true,
         today: todayStr,
-        firstYear: firstDate ? Number(firstDate.slice(0, 4)) : currentYear,
+        firstYear: demo ? Math.min(firstYear, currentYear - 1) : firstYear,
+        demo,
         selectedProduct,
         availableProducts,
         analytics,

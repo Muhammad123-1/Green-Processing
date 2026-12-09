@@ -63,6 +63,7 @@ const navSections = [
       { key: 'director', href: '/director', icon: LayoutDashboard, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'directorOverview', href: '/director/overview', icon: LayoutGrid, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'planForecastActual', href: '/director/plan-forecast-actual', icon: Target, roles: ['ADMIN', 'DIRECTOR'] },
+      { key: 'directorCharts', href: '/director/charts', icon: BarChart3, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'surveys', href: '/surveys', icon: HelpCircle, roles: ['ADMIN', 'QUALITY_CONTROL'] },
     ]
   },
@@ -601,6 +602,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 'directorOverview',
                 'directorDynamics',
                 'planForecastActual',
+                'directorCharts',
                 'archive',
                 'production',
                 'accounting',

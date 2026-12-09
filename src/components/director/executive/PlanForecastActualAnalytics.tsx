@@ -5,15 +5,28 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import PriceAnalyticsPanel from '@/components/director/executive/PriceAnalyticsPanel'
 import DirectorPlanVsActualPanel from '@/components/director/executive/DirectorPlanVsActualPanel'
 
-export default function PlanForecastActualAnalytics() {
+/**
+ * Analitika. The director sees the purchase price dynamics only (the daily plan is not in the director's
+ * menu; it stays in the production pages). Others who open this page also get the daily plan tab.
+ */
+export default function PlanForecastActualAnalytics({ role }: { role?: string }) {
   const { lang, formatDirector } = useLanguage()
-  const [mainView, setMainView] = useState<'dailyPlan' | 'prices'>('dailyPlan')
+  const isDirector = (role || '').toUpperCase() === 'DIRECTOR'
+  const [mainView, setMainView] = useState<'dailyPlan' | 'prices'>('prices')
+
+  if (isDirector) {
+    return (
+      <div className="space-y-6 max-w-[1600px] mx-auto pb-12">
+        <PriceAnalyticsPanel lang={lang} allowDemo />
+      </div>
+    )
+  }
 
   const viewSwitcher = (
     <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-2xl p-2 flex flex-wrap items-center gap-2 shadow-xs">
       {[
-        { id: 'dailyPlan' as const, label: formatDirector('Kunlik Reja', 'Дневной план', 'Daily Plan') },
         { id: 'prices' as const, label: formatDirector('Mahsulot Narxlari Dinamikasi', 'Аналитика цен закупок', 'Purchase Price Analytics') },
+        { id: 'dailyPlan' as const, label: formatDirector('Kunlik Reja', 'Дневной план', 'Daily Plan') },
       ].map((v) => (
         <button
           key={v.id}
@@ -34,11 +47,7 @@ export default function PlanForecastActualAnalytics() {
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto pb-12">
       {viewSwitcher}
-      {mainView === 'prices' ? (
-        <PriceAnalyticsPanel lang={lang} />
-      ) : (
-        <DirectorPlanVsActualPanel lang={lang} />
-      )}
+      {mainView === 'prices' ? <PriceAnalyticsPanel lang={lang} allowDemo /> : <DirectorPlanVsActualPanel lang={lang} />}
     </div>
   )
 }

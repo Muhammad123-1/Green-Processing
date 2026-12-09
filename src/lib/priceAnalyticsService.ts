@@ -332,3 +332,81 @@ export function calculateProductPriceAnalytics(params: {
     receiptsCount: rangeReceipts.length,
   }
 }
+
+/**
+ * Sample (namuna) purchase receipts for showing how the price page works: NOT real data and never stored.
+ * Deterministic per product and day (the same page shows the same numbers): a receipt about every other
+ * day, a price that follows the seasons (dearer in winter) and rises a little each year, and about one
+ * receipt in ten without a price so the coverage figure has something to show.
+ */
+const DEMO_BASE_PRICE: Record<string, number> = {
+  prod_tomato: 12000,
+  prod_iceberg: 15000,
+  prod_iceberg_leaf: 15000,
+  prod_cucumber: 10000,
+  prod_onion: 5000,
+  prod_onion_white: 5000,
+  prod_cabbage: 4000,
+  prod_carrot: 5000,
+  prod_lemon: 25000,
+  prod_mint: 30000,
+  prod_celery: 20000,
+  prod_lollo: 35000,
+  prod_rucola: 40000,
+  prod_spinach: 30000,
+}
+
+function demoRandom(seed: string) {
+  let h = 2166136261
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619)
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507)
+    h = Math.imul(h ^ (h >>> 13), 3266489909)
+    h ^= h >>> 16
+    return (h >>> 0) / 4294967296
+  }
+}
+
+export function generateDemoPurchaseReceipts(params: {
+  canonicalId: string
+  productId: number | null
+  productName: string
+  unit: string
+  from: string
+  to: string
+}): NormalizedPurchaseReceipt[] {
+  const unit = (params.unit || 'kg').toLowerCase()
+  const base = DEMO_BASE_PRICE[params.canonicalId] ?? (unit === 'dona' ? 3000 : 10000)
+  const out: NormalizedPurchaseReceipt[] = []
+  const firstYear = Number(params.from.slice(0, 4))
+  let n = 0
+  for (let d = params.from, guard = 0; d <= params.to && guard < 4000; d = shiftDate(d, 1), guard++) {
+    const rnd = demoRandom(`${params.canonicalId}|${d}`)
+    if (rnd() < 0.45) continue
+    const dayOfYear = Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${d.slice(0, 4)}-01-01T00:00:00Z`)) / 86_400_000)
+    const season = 1 + 0.25 * Math.cos((2 * Math.PI * (dayOfYear - 20)) / 365)
+    const growth = 1 + 0.08 * (Number(d.slice(0, 4)) - firstYear) + 0.08 * (dayOfYear / 365)
+    const noise = 1 + (rnd() - 0.5) * 0.12
+    const price = Math.round((base * season * growth * noise) / 50) * 50
+    const quantity = Math.round(unit === 'dona' ? 200 + rnd() * 1800 : 150 + rnd() * 1350)
+    const priced = rnd() >= 0.1
+    n += 1
+    out.push({
+      id: `demo-${params.canonicalId}-${d}`,
+      date: d,
+      canonicalId: params.canonicalId,
+      productId: params.productId,
+      productName: params.productName,
+      quantity,
+      unit,
+      unitPrice: priced ? price : null,
+      totalValue: priced ? price * quantity : null,
+      hasVerifiedPrice: priced,
+      priceSource: priced ? 'MATCHED_ACT' : 'UNPRICED',
+      actNumber: `N-${String(n).padStart(4, '0')}`,
+      batchNumber: null,
+      supplierName: 'Namuna',
+    })
+  }
+  return out
+}

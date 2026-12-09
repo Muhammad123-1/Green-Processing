@@ -72,6 +72,7 @@ export default function PeriodPicker({
   firstYear,
   lang,
   maxDate,
+  kinds,
 }: {
   kind: PeriodKind
   sel: PeriodSelection
@@ -81,7 +82,10 @@ export default function PeriodPicker({
   lang: Lang
   /** the last day that can be chosen (default today; plans may look ahead) */
   maxDate?: string
+  /** the periods offered (default all five) */
+  kinds?: PeriodKind[]
 }) {
+  const allow = (k: PeriodKind) => !kinds || kinds.includes(k)
   const L = tr(lang)
   const MONTHS = lang === 'ru' ? MONTHS_RU : lang === 'en' ? MONTHS_EN : MONTHS_UZ
   const last = maxDate && maxDate > today ? maxDate : today
@@ -144,10 +148,14 @@ export default function PeriodPicker({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={btn(kind === 'today')} onClick={() => choose('today')}>
-        {L('Bugun', 'Сегодня', 'Today')}
-      </button>
+      {allow('today') && (
+        <button type="button" className={btn(kind === 'today')} onClick={() => choose('today')}>
+          {L('Bugun', 'Сегодня', 'Today')}
+        </button>
+      )}
 
+      {allow('week') && (
+      <>
       {/* Week: month → its weeks */}
       <div className="relative" onMouseEnter={() => openMenu('week')} onMouseLeave={leaveMenu}>
         <button type="button" className={btn(kind === 'week')} onClick={() => choose('week')}>
@@ -186,7 +194,11 @@ export default function PeriodPicker({
           </div>
         )}
       </div>
+      </>
+      )}
 
+      {allow('month') && (
+      <>
       {/* Month: one of the year's 12 */}
       <div className="relative" onMouseEnter={() => openMenu('month')} onMouseLeave={leaveMenu}>
         <button type="button" className={btn(kind === 'month')} onClick={() => choose('month')}>
@@ -211,7 +223,11 @@ export default function PeriodPicker({
           </div>
         )}
       </div>
+      </>
+      )}
 
+      {allow('year') && (
+      <>
       {/* Year: its 12 months */}
       <div className="relative" onMouseEnter={() => openMenu('year')} onMouseLeave={leaveMenu}>
         <button type="button" className={btn(kind === 'year')} onClick={() => choose('year')}>
@@ -227,7 +243,11 @@ export default function PeriodPicker({
           </div>
         )}
       </div>
+      </>
+      )}
 
+      {allow('years') && (
+      <>
       {/* Years: from – to */}
       <div className="relative" onMouseEnter={() => openMenu('years')} onMouseLeave={leaveMenu}>
         <button type="button" className={btn(kind === 'years')} onClick={() => choose('years')}>
@@ -254,6 +274,8 @@ export default function PeriodPicker({
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   )
 }
