@@ -32,6 +32,12 @@ const num = (v: string) => {
 }
 const money = (n: number) => `${Math.round(n).toLocaleString('uz-UZ')} so‘m`
 
+// delivery time is picked, not typed: half-hour steps through the working day
+const TIME_SLOTS = Array.from({ length: (22 - 5) * 2 + 1 }, (_, i) => {
+  const m = 5 * 60 + i * 30
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+})
+
 let nextKey = 1
 const emptyLine = (): Line => ({ key: nextKey++, productId: '', unit: 'kg', quantity: '', price: '' })
 
@@ -51,7 +57,9 @@ export default function PurchaseOrderModal({
   const [suppliers, setSuppliers] = useState<Array<{ id: number; name: string }>>([])
   const [supplierId, setSupplierId] = useState(supplier ? String(supplier.id) : '')
   const [expectedDate, setExpectedDate] = useState(tashkentDate())
-  const [timeRange, setTimeRange] = useState('')
+  const [timeFrom, setTimeFrom] = useState('')
+  const [timeTo, setTimeTo] = useState('')
+  const timeRange = timeFrom ? (timeTo ? `${timeFrom} - ${timeTo}` : timeFrom) : ''
   const [note, setNote] = useState('')
   const [lines, setLines] = useState<Line[]>([emptyLine()])
   const [saving, setSaving] = useState(false)
@@ -150,10 +158,28 @@ export default function PurchaseOrderModal({
               <span className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-400">Kelish sanasi *</span>
               <input type="date" className={input} value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
             </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-400">Vaqti</span>
-              <input className={input} placeholder="09:00 - 12:00" value={timeRange} onChange={(e) => setTimeRange(e.target.value)} />
-            </label>
+            <div className="block">
+              <span className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-400">Vaqti (dan — gacha)</span>
+              <div className="flex items-center gap-2">
+                <select
+                  className={input}
+                  value={timeFrom}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setTimeFrom(v)
+                    if (!v || (timeTo && timeTo <= v)) setTimeTo('')
+                  }}
+                >
+                  <option value="">—</option>
+                  {TIME_SLOTS.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+                <span className="text-slate-400">—</span>
+                <select className={input} value={timeTo} disabled={!timeFrom} onChange={(e) => setTimeTo(e.target.value)}>
+                  <option value="">—</option>
+                  {TIME_SLOTS.filter((t) => t > timeFrom).map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+            </div>
           </div>
 
           <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-dark-750">
