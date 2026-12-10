@@ -47,6 +47,7 @@ import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/Infin
 import AdminImportModal from '@/components/common/AdminImportModal'
 import { SignatureCell, useWarehouseSignature } from './SignatureCell'
 import { getProductName } from '@/lib/productTranslation'
+import StockCountModal from './StockCountModal'
 
 interface RashodContentProps {
   userRole?: string
@@ -86,6 +87,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
 
   // the issues table shows one column set at a time: raw materials & packaging, or gloves & hygiene
   const [columnSet, setColumnSet] = useState<'main' | 'hygiene'>('main')
+  const [countOpen, setCountOpen] = useState(false)
   // Production table columns without kitchen (User requested to remove kitchen from production table)
   const PRODUCTION_EXPENSE_FIELDS = useMemo(
     () => (columnSet === 'hygiene' ? HYGIENE_EXPENSE_FIELDS : MAIN_EXPENSE_FIELDS.filter((f) => f.field !== 'kitchen')),
@@ -939,6 +941,18 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
               ? 'Issued to the shop that day (pcs). Saved with the day’s issues.'
               : "Shu kuni sexga qancha berildi (dona). Kunning chiqimi bilan birga saqlanadi."}
           </span>
+        )}
+        {columnSet === 'hygiene' && !isReadOnly && (
+          <button
+            type="button"
+            onClick={() => setCountOpen(true)}
+            className="ml-auto px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-dark-900 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800 hover:bg-amber-50"
+          >
+            📋 {lang === 'ru' ? 'Пересчёт (инвентаризация)' : lang === 'en' ? 'Stock count' : 'Sanoq (inventarizatsiya)'}
+          </button>
+        )}
+        {countOpen && (
+          <StockCountModal lang={lang === 'ru' || lang === 'en' ? lang : 'uz'} today={getTodayTashkent()} userName={userName} onClose={() => setCountOpen(false)} />
         )}
       </div>
 

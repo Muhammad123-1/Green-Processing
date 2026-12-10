@@ -1,4 +1,5 @@
 import { loadInventoryReport, loadRawInventorySource } from './inventoryReportService'
+import { prisma } from './prisma'
 import { inventoryMeta } from './inventoryReport'
 import { issueBatchesOf, mergeAllocations, type IssueAllocation, type IssueBatch } from './issueBatches'
 import { resolveReportPeriod, shiftDate } from './reportPeriod'
@@ -40,7 +41,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100
 
 interface Move { date: string; type: 'IN' | 'OUT' | 'KITCHEN'; quantity: number }
 
-function productLedger(all: Report, raw: Raw, canonicalId: string, firstDataDate: string | null) {
+function productLedger(all: Report, raw: Raw, canonicalId: string, firstDataDate: string | null, counts: { date: string; quantity: number }[] = []) {
   const moves: Move[] = all.movements.filter((m) => m.productId === canonicalId).map((m) => ({ date: m.date, type: m.type as Move['type'], quantity: m.quantity }))
   if (canonicalId === BOX_ID) {
     const outDays = new Set(moves.filter((m) => m.type === 'OUT').map((m) => m.date))
@@ -82,14 +83,36 @@ function productLedger(all: Report, raw: Raw, canonicalId: string, firstDataDate
   const firstIn = [...moves.filter((m) => m.type === 'IN').map((m) => m.date), ...unknownIn].sort()[0]
   const firstOut = moves.filter((m) => m.type !== 'IN').map((m) => m.date).sort()[0]
   const lateIssues = Boolean(firstIn && firstOut && (Date.parse(firstOut) - Date.parse(firstIn)) / 864e5 > 31)
+  // warehouse counts (end of their day): the stock from the latest count before a date, carried through
+  // the receipts and issues after it
+  const sortedCounts = [...counts].sort((a, b) => a.date.localeCompare(b.date))
+  const countBefore = (date: string) => [...sortedCounts].reverse().find((c) => shiftDate(c.date, 1) <= date) || null
   return {
     firstMove,
     /** an issue (to the shop or the kitchen) was ever recorded: without one, nothing is known of the use */
     issuesRecorded: moves.some((m) => m.type !== 'IN'),
+    counted: sortedCounts.length > 0,
+    /**
+     * The day from which the product's use is written, when that was not from its first receipt (issues
+     * started late, or only counted): before it the issues are unknown. null: written all along.
+     */
+    trackedFrom: ((): string | null => {
+      const hasIssues = moves.some((m) => m.type !== 'IN')
+      if (hasIssues && !lateIssues) return null
+      const starts = [hasIssues ? firstOut : null, sortedCounts.length ? shiftDate(sortedCounts[0].date, 1) : null].filter(Boolean) as string[]
+      return starts.sort()[0] ?? '9999-12-31'
+    })(),
     /** stock at the start of `date` from the ledger, or null */
     at(date: string): number | null {
+      const c = countBefore(date)
+      if (c) {
+        const start = shiftDate(c.date, 1)
+        return unknownBetween(start, date) ? null : ok(c.quantity + net(start, date))
+      }
       if (!firstDataDate || date < firstDataDate || !firstMove) return null
-      if (lateIssues && !anchor) return null
+      // before the first count of a product whose earlier use is unknown: unknown
+      if (lateIssues && (sortedCounts.length || !anchor)) return null
+      if (!moves.some((m) => m.type !== 'IN') && sortedCounts.length) return null
       if (forward && date <= firstMove) return 0
       if (forward && (!anchor || date < anchor.date)) return unknownBetween(firstMove, date) ? null : ok(net(firstMove, date))
       if (!anchor) return null
@@ -108,7 +131,8 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
   const raw = await loadRawInventorySource()
   const firstDataDate = ([raw.arrivals[0]?.date, raw.expenses[0]?.date].filter(Boolean).sort()[0] as string | undefined) ?? null
   const all = await loadInventoryReport(resolveReportPeriod({ period: 'all' }))
-  const ledger = productLedger(all, raw, canonicalId, firstDataDate)
+  const counts = await prisma.stockCount.findMany({ where: { canonicalId }, select: { date: true, quantity: true } })
+  const ledger = productLedger(all, raw, canonicalId, firstDataDate, counts)
   const firstMove = ledger.firstMove
   const groups = FINISHED_GROUPS.filter((g) => g.raw.some((name) => inventoryMeta(name).canonicalId === canonicalId))
   const groupIds = new Set(groups.map((g) => g.id))
@@ -127,7 +151,8 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
     }
     // receipts only (gloves, hygiene, …): how much was used is not written anywhere, so neither are the
     // issues nor the stock; never a made-up 0 or a stock that only grows
-    const noIssues = !ledger.issuesRecorded
+    // a count makes it tracked from that day: the stock is the count, then receipts − issues written since
+    const noIssues = !ledger.issuesRecorded && !ledger.counted
     const report = await loadInventoryReport(resolveReportPeriod({ from, to }))
     const item: any = report.items.find((i: any) => i.canonicalId === canonicalId)
 
@@ -163,8 +188,10 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
     // the report marks a product's receipts/issues unknown when a source row is invalid: keep that
     const flagged = (v: number | null | undefined) => Boolean(item) && (v === null || v === undefined)
     const inflow = ledger.unknownInflow(from, cap2) || flagged(item?.inflow) ? null : ledger.sum(from, cap2, 'IN')
-    const outflow = noIssues || flagged(item?.outflow) ? null : ledger.sum(from, cap2, 'OUT')
-    const kitchen = noIssues || flagged(item?.kitchenTransfer) ? null : ledger.sum(from, cap2, 'KITCHEN')
+    // a range that begins before the product's use was written: its issues are not known
+    const untracked = noIssues || (ledger.trackedFrom !== null && from < ledger.trackedFrom)
+    const outflow = untracked || flagged(item?.outflow) ? null : ledger.sum(from, cap2, 'OUT')
+    const kitchen = untracked || flagged(item?.kitchenTransfer) ? null : ledger.sum(from, cap2, 'KITCHEN')
     const unknownDates = ledger.unknownInflowDates(from, cap2)
     // packaging: the defective ones written on the day's issues (boxes, bags by type), as a share of those issued
     let boxBrak: number | null = null

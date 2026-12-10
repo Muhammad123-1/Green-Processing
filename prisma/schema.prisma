@@ -1792,3 +1792,26 @@ model QualityDecisionAct {
   @@index([incomingActId])
   @@index([actDate])
 }
+
+// -----------------------------------------------------------------------------
+// STOCK COUNTS (inventarizatsiya): what was counted in the warehouse at the end of a day.
+// The director panel carries the stock from the latest count (gloves, hygiene, … whose use was not
+// written before 2026-12-10).
+// -----------------------------------------------------------------------------
+
+model StockCount {
+  id          Int      @id @default(autoincrement())
+  date        String   // YYYY-MM-DD: the count at the end of this day (after the day's issues)
+  canonicalId String
+  productName String
+  quantity    Float
+  unit        String
+  countedBy   String?
+  note        String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([date, canonicalId])
+  @@index([canonicalId])
+}
