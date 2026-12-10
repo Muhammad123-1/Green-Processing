@@ -64,6 +64,17 @@ export async function GET(request: NextRequest) {
         const related = relatedOf(meta.canonicalId)
         products.push({ id: p.id, name: p.name, unit: meta.unit, canonicalId: meta.canonicalId, tier: main.has(p.id) ? 'MAIN' : 'SECONDARY', ...(related.length ? { related } : {}) })
       }
+      // bags issued and found defective without their type (until 2026-12-10): no catalog row, listed on their own
+      if (withData.has('pkg_bag_general') && !seen.has('pkg_bag_general')) {
+        products.push({
+          id: 0,
+          name: 'Пакет',
+          unit: 'dona',
+          canonicalId: 'pkg_bag_general',
+          tier: 'SECONDARY',
+          label: { uz: "Paket (turi noma'lum)", ru: 'Пакет (тип не указан)', en: 'Bags (type not recorded)' },
+        } as any)
+      }
       return NextResponse.json({
         today,
         firstYear: firstDate ? Number(firstDate.slice(0, 4)) : Number(today.slice(0, 4)),

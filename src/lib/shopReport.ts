@@ -215,7 +215,12 @@ export const EXPENSE_FIELDS: ExpenseField[] = [
   { field: 'vinegar', label: 'Уксус', unit: 'кг', aliases: ['Уксус', 'Уксусная кислота'] },
   { field: 'taygeta', label: 'Тайгета 218', unit: 'л', aliases: ['Тайгета 218', 'Тайгета'] },
   { field: 'boxDefect', label: 'Коробки БРАК', unit: 'шт', aliases: ['Коробки БРАК', 'Коробки2 БРАК', 'Коробки 2 БРАК'] },
-  { field: 'bagDefect', label: 'Пакет БРАК', unit: 'шт', aliases: ['Пакет БРАК', 'Пакет 2 БРАК', 'Пакет2 БРАК'] },
+  // defective bags by type (owner, 2026-12-10); until then one «Пакет БРАК» number without the type
+  { field: 'bagDefect30x35', label: 'Пакеты 30×35 БРАК', unit: 'шт', aliases: ['Пакеты 30×35 БРАК', 'Пакеты 30x35 БРАК', 'Пакет 30×35 БРАК'] },
+  { field: 'bagDefect30x30', label: 'Пакеты 30×30 БРАК', unit: 'шт', aliases: ['Пакеты 30×30 БРАК', 'Пакеты 30x30 БРАК', 'Пакет 30×30 БРАК'] },
+  { field: 'bagDefectLemon', label: 'Пакеты для лимона 30×25 БРАК', unit: 'шт', aliases: ['Пакеты для лимона 30×25 БРАК', 'Пакет Лимон 30-25 БРАК'] },
+  { field: 'bagDefectIceberg', label: 'Пакеты для айсберга БРАК', unit: 'шт', aliases: ['Пакеты для айсберга БРАК', 'Пакет Айсберг БРАК'] },
+  { field: 'bagDefectTrash', label: 'Мусорные пакеты БРАК', unit: 'шт', aliases: ['Мусорные пакеты БРАК', 'Мусорный пакет БРАК'] },
   { field: 'ses', label: 'СЕС', unit: 'кг', aliases: ['СЕС', 'SES'] },
   { field: 'kitchen', label: 'КУХНЯ', unit: 'кг', aliases: ['КУХНЯ', 'Кухня', 'Ошхона'] },
   { field: 'lolloRosso', label: 'Lollo Rosso', unit: 'кг', aliases: ['Lollo Rosso', 'Лолло Россо'] },
@@ -225,6 +230,48 @@ export const EXPENSE_FIELDS: ExpenseField[] = [
   { field: 'celery', label: 'Сельдерей', unit: 'кг', aliases: ['Сельдерей'] },
   { field: 'icebergLeaf', label: 'Айсберг (листовой)', unit: 'кг', aliases: ['Айсберг (листовой)', 'Листовой айсберг'] },
 ]
+
+/** a defect column of the issues table (shown in red) */
+export const isDefectField = (field: string) => /Defect/.test(field)
+
+/**
+ * Defective packaging written on a day's issues, and the product each belongs to. Every field is one number
+ * read once (its first alias found): «Коробки2 БРАК» and «Пакет 2 БРАК» repeat the first column on every
+ * day both are written. The boxes are the corrugated ones; the bags until 2026-12-10 carry no type.
+ */
+export const PACKAGING_DEFECTS: { field: string; aliases: string[]; canonicalId: string }[] = [
+  { field: 'boxDefect', aliases: ['Коробки БРАК', 'Коробки2 БРАК', 'Коробки 2 БРАК'], canonicalId: 'pkg_box_corrugated' },
+  { field: 'bagDefect30x35', aliases: ['Пакеты 30×35 БРАК', 'Пакеты 30x35 БРАК', 'Пакет 30×35 БРАК'], canonicalId: 'pkg_bag_30x35' },
+  { field: 'bagDefect30x30', aliases: ['Пакеты 30×30 БРАК', 'Пакеты 30x30 БРАК', 'Пакет 30×30 БРАК'], canonicalId: 'pkg_bag_30x30' },
+  { field: 'bagDefectLemon', aliases: ['Пакеты для лимона 30×25 БРАК', 'Пакет Лимон 30-25 БРАК'], canonicalId: 'pkg_bag_lemon' },
+  { field: 'bagDefectIceberg', aliases: ['Пакеты для айсберга БРАК', 'Пакет Айсберг БРАК'], canonicalId: 'pkg_bag_iceberg' },
+  { field: 'bagDefectTrash', aliases: ['Мусорные пакеты БРАК', 'Мусорный пакет БРАК'], canonicalId: 'pkg_bag_trash' },
+  { field: 'bagDefect', aliases: ['Пакет БРАК', 'Пакет 2 БРАК', 'Пакет2 БРАК'], canonicalId: 'pkg_bag_general' },
+]
+const PACKAGING_DEFECT_KEYS = new Set(PACKAGING_DEFECTS.flatMap((f) => f.aliases.map(normKey)))
+export const isPackagingDefectKey = (key: string) => PACKAGING_DEFECT_KEYS.has(normKey(key))
+
+/** defective packaging of one day by product; `sources` are read in order (the issues row first) */
+export function packagingDefectsOf(sources: Array<Record<string, unknown> | null | undefined>): Map<string, number> {
+  const out = new Map<string, number>()
+  const maps = sources.filter(Boolean).map((m) => {
+    const n = new Map<string, unknown>()
+    for (const [k, v] of Object.entries(m as Record<string, unknown>)) n.set(normKey(k), v)
+    return n
+  })
+  for (const f of PACKAGING_DEFECTS) {
+    let qty = 0
+    for (const m of maps) {
+      for (const a of f.aliases) {
+        const v = toNum(m.get(normKey(a)))
+        if (v > 0) { qty = v; break }
+      }
+      if (qty > 0) break
+    }
+    if (qty > 0) out.set(f.canonicalId, (out.get(f.canonicalId) || 0) + qty)
+  }
+  return out
+}
 
 /** DB record -> flat row used by the Tab 2 table. */
 export function readExpenseRow(rec: {

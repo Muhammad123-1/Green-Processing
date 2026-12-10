@@ -99,3 +99,14 @@ test('issues take their batches from the oldest accepted delivery first; a day m
   const day = mergeAllocations([f.get('b')!, f.get('c')!])
   assert.deepEqual(day.batches.map((b) => `${b.batch}:${b.kg}`), ['1:40', '3:40'])
 })
+
+test('defective packaging: each column once, boxes are the corrugated ones, bags by their type', async () => {
+  const { packagingDefectsOf } = await import('../src/lib/shopReport')
+  const day = packagingDefectsOf([
+    { 'Коробки БРАК': 5, 'Коробки2 БРАК': 5, 'Пакет БРАК': 12, 'Пакет 2 БРАК': 12, 'Пакеты 30×35 БРАК': 3, 'Мусорные пакеты БРАК': '2', Пакет: 900 },
+  ])
+  assert.deepEqual(Object.fromEntries(day), { pkg_box_corrugated: 5, pkg_bag_30x35: 3, pkg_bag_trash: 2, pkg_bag_general: 12 })
+  // the issues row is read first; the daily report's expense only fills what it lacks
+  assert.deepEqual(Object.fromEntries(packagingDefectsOf([{}, { 'Коробки БРАК': 4 }])), { pkg_box_corrugated: 4 })
+  assert.equal(packagingDefectsOf([{ 'Коробки БРАК': 0 }]).size, 0)
+})

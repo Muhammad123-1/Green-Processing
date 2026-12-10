@@ -32,6 +32,7 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import { checkEditPermission, getTodayTashkent, isAfterShiftHours } from '@/lib/auditRules'
 import {
   EXPENSE_FIELDS,
+  isDefectField,
   readExpenseRow,
   KITCHEN_EXPENSE_FIELDS,
   readKitchenExpenseRow,
@@ -918,7 +919,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                 </th>
                 {PRODUCTION_EXPENSE_FIELDS.map((f) => {
                   const green = f.field === 'ses'
-                  const defect = f.field === 'boxDefect' || f.field === 'bagDefect'
+                  const defect = isDefectField(f.field)
                   return (
                     <th
                       key={f.field}
@@ -1045,7 +1046,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
 
                     {/* EXPENSE FIELDS */}
                     {PRODUCTION_EXPENSE_FIELDS.map((f) => {
-                      const defect = f.field === 'boxDefect' || f.field === 'bagDefect'
+                      const defect = isDefectField(f.field)
                       const green = f.field === 'ses'
 
                       return (

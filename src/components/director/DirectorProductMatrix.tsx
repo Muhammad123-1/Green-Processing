@@ -9,8 +9,7 @@ import React, { useEffect, useState } from 'react'
 import { Activity, Boxes, Loader2, RefreshCw } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { PageHeader, PillTabs } from '@/components/common/PageKit'
-import { getLocalizedName } from '@/lib/productTaxonomy'
-import ProductPeriodWindow, { type MatrixProduct } from './ProductPeriodWindow'
+import ProductPeriodWindow, { matrixProductName, type MatrixProduct } from './ProductPeriodWindow'
 
 export default function DirectorProductMatrix() {
   const { lang, formatDual } = useLanguage()
@@ -20,7 +19,7 @@ export default function DirectorProductMatrix() {
   const [open, setOpen] = useState<MatrixProduct | null>(null)
   const [loading, setLoading] = useState(false)
   const [tier, setTier] = useState<'MAIN' | 'SECONDARY'>('MAIN')
-  const name = (p: MatrixProduct) => getLocalizedName(p.name, lng) || p.name
+  const name = (p: MatrixProduct) => matrixProductName(p, lng)
 
   const load = () => {
     setLoading(true)

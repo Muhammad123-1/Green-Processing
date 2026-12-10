@@ -11,11 +11,10 @@ import { BarChart3, Loader2 } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { PageHeader } from '@/components/common/PageKit'
-import { getLocalizedName } from '@/lib/productTaxonomy'
 import { MONTHS_EN, MONTHS_RU, MONTHS_UZ, weeksOfMonth, type PeriodFigures, type PeriodKind, type PeriodSelection } from '@/lib/productPeriod'
 import { shiftDate, tashkentDate } from '@/lib/reportPeriod'
 import PeriodPicker, { periodTitle, usePeriodSelection } from './PeriodPicker'
-import type { MatrixProduct } from './ProductPeriodWindow'
+import { matrixProductName, type MatrixProduct } from './ProductPeriodWindow'
 
 const PRODUCT_KEY = 'gp.director.chartsProduct'
 const PERIOD_KEY = 'gp.director.chartsPeriod'
@@ -117,7 +116,7 @@ export default function ProductCharts() {
   }))
   const has = (k: keyof (typeof data)[number]) => data.some((d) => typeof d[k] === 'number')
 
-  const name = (p: MatrixProduct) => getLocalizedName(p.name, lng) || p.name
+  const name = (p: MatrixProduct) => matrixProductName(p, lng)
   const main = (list?.products || []).filter((p) => p.tier === 'MAIN')
   const secondary = (list?.products || []).filter((p) => p.tier !== 'MAIN')
 

@@ -32,6 +32,7 @@ import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/Infin
 import ShopReportDayForm from './ShopReportDayForm'
 import {
   EXPENSE_FIELDS,
+  isDefectField,
   readExpenseRow,
   GP_FIELDS,
   readGPRow,
@@ -1619,7 +1620,7 @@ export default function ShopReportContent({
                         )}
                       </td>
                       {EXPENSE_FIELDS.map((f) => {
-                        const defect = f.field === 'boxDefect' || f.field === 'bagDefect'
+                        const defect = isDefectField(f.field)
                         const green = f.field === 'ses' || f.field === 'kitchen'
                         return (
                           <td

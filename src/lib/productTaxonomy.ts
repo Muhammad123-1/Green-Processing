@@ -328,6 +328,8 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
       /(?:пакет|paket).*(?:ай[зс]берг|iceberg|aysberg)/i,
       /(?:ай[зс]берг|iceberg|aysberg).*(?:пакет|paket)/i,
     ],
+    // a defective bag («… БРАК») is not an issue of the bag: it is the packaging brak
+    exclude: [/брак/i, /defect/i],
     uz: 'Aysberg uchun paketlar',
     ru: 'Пакеты для салата Айсберг',
     en: 'Iceberg Lettuce Bags',
@@ -341,6 +343,8 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
       /(?:томат|помидор|tomato|tomat).*(?:пакет|paket)/i,
       /(?:пакет|paket).*(?:томат|помидор|tomato|tomat)/i,
     ],
+    // a defective bag («… БРАК») is not an issue of the bag: it is the packaging brak
+    exclude: [/брак/i, /defect/i],
     uz: 'Tomat uchun paketlar',
     ru: 'Пакеты для томатов',
     en: 'Tomato Bags',
@@ -354,6 +358,8 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
       /(?:пакет|paket).*(?:лук|onion|piyoz)/i,
       /(?:лук|onion|piyoz).*(?:пакет|paket)/i,
     ],
+    // a defective bag («… БРАК») is not an issue of the bag: it is the packaging brak
+    exclude: [/брак/i, /defect/i],
     uz: 'Piyoz uchun paketlar',
     ru: 'Пакеты для лука',
     en: 'Onion Bags',
@@ -367,6 +373,8 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
       /(?:пакет|paket).*(?:лимон|lemon|limon)/i,
       /(?:лимон|lemon|limon).*(?:пакет|paket)/i,
     ],
+    // a defective bag («… БРАК») is not an issue of the bag: it is the packaging brak
+    exclude: [/брак/i, /defect/i],
     uz: 'Limon uchun paketlar 30-25',
     ru: 'Пакет для лимона 30-25',
     en: 'Lemon Bags 30-25',
@@ -377,6 +385,8 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   {
     canonicalId: 'pkg_bag_trash',
     match: [/мус[иы]р.*пакет/i, /мусор.*пакет/i],
+    // a defective bag («… БРАК») is not an issue of the bag: it is the packaging brak
+    exclude: [/брак/i, /defect/i],
     uz: 'Chiqindi paketlari',
     ru: 'Мусорные пакеты',
     en: 'Trash Bags',
@@ -387,6 +397,8 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   {
     canonicalId: 'pkg_bag_30x35',
     match: [/30[хx\*]35/i, /30-35/i],
+    // a defective bag («… БРАК») is not an issue of the bag: it is the packaging brak
+    exclude: [/брак/i, /defect/i],
     uz: 'Paketlar 30x35',
     ru: 'Пакеты полиэтиленовые вакуум 30х35',
     en: 'Plastic Bags 30x35',
@@ -397,6 +409,8 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
   {
     canonicalId: 'pkg_bag_30x30',
     match: [/30[хx\*]30/i],
+    // a defective bag («… БРАК») is not an issue of the bag: it is the packaging brak
+    exclude: [/брак/i, /defect/i],
     uz: 'Paketlar 30x30',
     ru: 'Пакеты полиэтиленовые 30х30',
     en: 'Plastic Bags 30x30',

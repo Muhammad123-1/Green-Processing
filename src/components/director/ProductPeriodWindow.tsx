@@ -32,7 +32,12 @@ export interface MatrixProduct {
   tier: 'MAIN' | 'SECONDARY'
   /** finished products whose brak is this raw material's production brak (the Brak tab shows them too) */
   related?: { canonicalId: string; shared: boolean; uz: string; ru: string; en: string }[]
+  /** a name of its own (an inventory product with no catalog row, e.g. bags whose type was not written) */
+  label?: { uz: string; ru: string; en: string }
 }
+
+/** the product's name in the chosen language */
+export const matrixProductName = (p: MatrixProduct, lang: 'uz' | 'ru' | 'en') => (p.label ? p.label[lang] : getLocalizedName(p.name, lang) || p.name)
 
 export default function ProductPeriodWindow({
   product,
@@ -125,7 +130,7 @@ export default function ProductPeriodWindow({
       <div role="dialog" aria-modal="true" className={`my-4 w-full ${section ? 'max-w-6xl' : 'max-w-4xl'} rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-dark-700 dark:bg-dark-900`}>
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-dark-800 sm:px-6">
           <div>
-            <h2 className="text-xl font-black text-slate-900 dark:text-white">{getLocalizedName(product.name, lang) || product.name}</h2>
+            <h2 className="text-xl font-black text-slate-900 dark:text-white">{matrixProductName(product, lang)}</h2>
             <p className="mt-0.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">{periodTitle}</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-dark-800" aria-label="Yopish">

@@ -3,7 +3,7 @@ import { resolveProductMeta } from './productTaxonomy'
 import { resolveAllProductNames, ProductTranslationCatalogMap } from './productI18n'
 import { actualDayReport, acceptedArrival, realNumber } from './inventoryReport'
 import { tashkentDate } from './reportPeriod'
-import { computeDailyBrak, computeDailyGroupTotals, getDayReport, hasReportData } from './shopReport'
+import { computeDailyBrak, computeDailyGroupTotals, getDayReport, hasReportData, isPackagingDefectKey, packagingDefectsOf, PACKAGING_DEFECTS } from './shopReport'
 import { allocateBrakFifo, FifoDayResult, FifoLot } from './brakFifo'
 
 export type DefectStage = 'INCOMING' | 'STORAGE' | 'PROCESSING' | 'PACKAGING'
@@ -571,6 +571,8 @@ export function buildDefectAnalytics(params: {
       const qty = realNumber(rawVal) || 0
       if (qty <= 0) continue
       const lowerKey = keyName.toLowerCase()
+      // defective packaging is read below, per product, from the issues row
+      if (isPackagingDefectKey(keyName)) continue
       if (/брак/i.test(lowerKey)) {
         const cls = classifyProductOrUnlinked(keyName)
         const key = makeDedupeKey(`EXP-${exp.id}`, exp.date, cls.canonicalId, 'PROCESSING', qty)
@@ -605,6 +607,38 @@ export function buildDefectAnalytics(params: {
         rawUsedByProduct.set(cls.canonicalId, (rawUsedByProduct.get(cls.canonicalId) || 0) + qty)
         dayMatRawByProduct.set(cls.canonicalId, (dayMatRawByProduct.get(cls.canonicalId) || 0) + qty)
       }
+    }
+
+    // Defective packaging of the day (boxes, bags by type): the issues row holds it also on the days the
+    // daily report replaces the row's raw materials
+    for (const [canonicalId, qty] of packagingDefectsOf([exp.materials as any, matMap as any])) {
+      const key = makeDedupeKey(`EXP-${exp.id}`, exp.date, canonicalId, 'PROCESSING', qty)
+      if (seenActProductKeys.has(key)) continue
+      seenActProductKeys.add(key)
+      const meta = resolveProductMeta(canonicalId)
+      records.push({
+        id: `exp-brak-${exp.id}-${canonicalId}`,
+        sourceTable: 'ShopExpense',
+        sourceId: exp.id,
+        actNumber: `SEX-${exp.date}`,
+        date: exp.date,
+        time: null,
+        productId: null,
+        canonicalId,
+        rawProductName: PACKAGING_DEFECTS.find((f) => f.canonicalId === canonicalId)?.aliases[0] || meta.ru || canonicalId,
+        category: 'SECONDARY',
+        unit: 'dona',
+        batchNumber: null,
+        supplierName: null,
+        stage: 'PROCESSING',
+        wastageType: 'ACTUAL_DEFECT',
+        quantity: qty,
+        baseQuantity: null,
+        reason: 'Qadoq braki (kunlik chiqim)',
+        notes: null,
+        responsible: null,
+        approvalStatus: report ? 'COMPLETED_DOCUMENT' : 'RECORDED',
+      })
     }
 
     // Daily brak of the production report ("% Брака"): raw material used − finished product, per product.
