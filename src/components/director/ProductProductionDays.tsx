@@ -144,20 +144,15 @@ export default function ProductProductionDays({
           </button>
         </div>
       )}
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        {L(
-          "Partiyalar hisob-kitob (FIFO): sexga berilgan xomashyo eng avval kelgan partiyadan olingan deb hisoblanadi. Brak — o'sha kuni xomashyo ham, tayyor mahsulot ham yozilgan bo'lsa.",
-          'Партии — расчёт (FIFO): выданное в цех сырьё считается взятым из самой ранней партии. Брак — когда в этот день записаны и сырьё, и готовая продукция.',
-          'Batches are a calculation (FIFO): raw issued to the shop is taken from the oldest delivery first. Brak is shown when both the raw used and the output are recorded that day.',
-        )}
-        {anyShared &&
-          ' ' +
-            L(
-              "«Umumiy» — bir nechta xomashyodan bitta tayyor mahsulot: xomashyo ustunida ularning hammasi.",
-              '«Общий» — один готовый продукт из нескольких видов сырья: в столбце сырья — все они.',
-              "'Shared': one finished product of several raw materials; the raw column holds all of them.",
-            )}
-      </p>
+      {anyShared && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {L(
+            "«Umumiy» — bir nechta xomashyodan bitta tayyor mahsulot: xomashyo ustunida ularning hammasi.",
+            '«Общий» — один готовый продукт из нескольких видов сырья: в столбце сырья — все они.',
+            "'Shared': one finished product of several raw materials; the raw column holds all of them.",
+          )}
+        </p>
+      )}
     </div>
   )
 }

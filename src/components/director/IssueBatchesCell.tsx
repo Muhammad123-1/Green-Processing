@@ -155,9 +155,6 @@ export default function IssueBatchesCell({
                 {num(total)} {unit}
               </span>
             </div>
-            <p className="px-3.5 pb-2.5 pt-1 text-[10px] leading-snug text-slate-400 dark:bg-dark-850 bg-slate-50">
-              {L('Hisob-kitob: avval kelgan partiya avval ishlatilgan deb olinadi.', 'Расчёт: раньше пришедшая партия расходуется первой.', 'A calculation: the oldest delivery is used first.')}
-            </p>
           </div>,
           document.body,
         )}
