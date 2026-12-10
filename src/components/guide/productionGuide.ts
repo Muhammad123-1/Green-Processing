@@ -18,12 +18,11 @@ export const PRODUCTION_GUIDE: GuideChapter = {
     { topic: 'daily-plan', text: { uz: "Mijoz zayavkasini (Excel) import qilib, kunlik rejani oching", ru: 'Импортируйте заявку клиента (Excel) и откройте дневной план', en: "Import the customer's order (Excel) to open the daily plan" } },
     { topic: 'daily-plan', text: { uz: "«Reja oynasi»da skladdan qancha xomashyo olinishini va ombor yetishini tekshiring", ru: 'В «Окне плана» проверьте, сколько сырья взять со склада и хватает ли остатка', en: 'In the plan window, check how much raw material to take and whether stock is enough' } },
     { topic: 'daily-plan', text: { uz: "Yetishmasa — «Ta'minotga yuborish» tugmasi bilan xabar bering", ru: 'Если не хватает — сообщите кнопкой «Отправить в снабжение»', en: "If something is short, notify Supply with the 'Send to Supply' button" } },
-    { topic: 'production', text: { uz: "«Ishlab chiqarishni boshlash» bilan liniyaga topshiriq oching", ru: 'Откройте задание на линию кнопкой «Начать производство»', en: "Open a line task with 'Start production'" } },
-    { topic: 'journals', text: { uz: "Jarayon davomida sex jurnallari va kunlik check-listni to'ldiring", ru: 'В течение смены заполняйте цеховые журналы и ежедневный чек-лист', en: 'During the shift, fill in the shop journals and the daily checklist' } },
+    { topic: 'desk', text: { uz: "Kun davomida «Ishlab chiqarish → Bugungi ish»da chiqqan mahsulotni va skladdan olingan xomashyoni yozib boring", ru: 'В течение дня записывайте в «Производство → Работа за день» выпуск и взятое со склада сырьё', en: "Through the day, record output and raw taken in 'Production → Today's work'" } },
+    { topic: 'journals', text: { uz: "Jarayon davomida sex jurnallarini to'ldiring", ru: 'В течение смены заполняйте цеховые журналы', en: 'During the shift, fill in the shop journals' } },
     { topic: 'waste', text: { uz: "Brak va texnologik chiqindini dalolatnoma bilan kiriting", ru: 'Оформите брак и технологические отходы актом', en: 'Record defects and process waste with an act' } },
-    { topic: 'production', text: { uz: "Topshiriqni haqiqiy chiqim bilan yakunlang", ru: 'Завершите задание с фактическим выпуском', en: 'Complete the task with the actual output' } },
-    { topic: 'daily-plan', text: { uz: "Kun oxirida «Kunni yopish» — haqiqiy chiqim va skladdan olinganini kiriting", ru: 'В конце дня «Закрыть день» — внесите фактический выпуск и взятое со склада', en: "At the end of the day, 'Close day': enter actual output and raw taken" } },
-    { topic: 'monitoring', text: { uz: "Natijalarni Monitoring sahifasida kun, hafta, oy bo'yicha ko'ring", ru: 'Смотрите итоги на странице Мониторинг по дням, неделям и месяцам', en: 'Review results on the Monitoring page by day, week or month' } },
+    { topic: 'daily-plan', text: { uz: "Kun oxirida «Kunni yopish» — kun yozuvlari o'zi to'ladi, tekshirib yoping", ru: 'В конце дня «Закрыть день» — записи дня подставятся сами, проверьте и закройте', en: "At the end of the day, 'Close day': the day's records fill in; check and close" } },
+    { topic: 'production', text: { uz: "Natijalarni «Ishlab chiqarish → Tarix» tabida ko'ring", ru: 'Итоги смотрите на вкладке «Производство → История»', en: "Review results on the 'Production → History' tab" } },
   ],
   topics: [
     {
@@ -100,10 +99,46 @@ export const PRODUCTION_GUIDE: GuideChapter = {
       ],
     },
     {
+      id: 'desk',
+      href: '/production',
+      title: { uz: 'Bugungi ish (ish stoli)', ru: 'Работа за день', en: "Today's work (the desk)" },
+      where: { uz: 'Menyu → Ishlab chiqarish → «Bugungi ish» tabi', ru: 'Меню → Производство → вкладка «Работа за день»', en: "Menu → Production → 'Today's work' tab" },
+      intro: {
+        uz: "Kun davomida ishlaydigan oyna. Har bir mahsulot bo'yicha: rejada qancha, qancha chiqdi, yana qancha chiqarish kerak (qoldi), skladdan qancha xomashyo olindi va omborda qancha qoldi. Reja «Kunlik reja»dan olinadi. Kun yopilganda shu yozuvlar yig'indisi o'zi to'ladi.",
+        ru: 'Окно для работы в течение дня. По каждому продукту: сколько по плану, сколько выпущено, сколько ещё выпустить (осталось), сколько сырья взято со склада и сколько осталось на складе. План берётся из «Дневного плана». При закрытии дня суммы этих записей подставляются сами.',
+        en: "The window for the working day. Per product: the plan, what is made, what is still to make, raw taken from the warehouse and what is left in stock. The plan comes from the Daily plan. When the day is closed, these records' totals fill in by themselves.",
+      },
+      steps: [
+        { uz: "Partiya chiqqanda mahsulot kartasidagi «+ Chiqdi»ni bosing, kg ni yozing va «Yozish»ni bosing.", ru: 'Когда партия готова, нажмите «+ Выпуск» на карточке продукта, введите кг и «Записать».', en: "When a batch is done, click '+ Output' on the product card, enter the kg and 'Save'." },
+        { uz: "Skladdan xomashyo olganda «+ Xomashyo» bilan olingan kg ni yozing.", ru: 'Когда берёте сырьё со склада, запишите кг кнопкой «+ Сырьё».', en: "When you take raw material from the warehouse, record the kg with '+ Raw'." },
+        { uz: "Rejada yo'q mahsulot chiqsa, pastdagi «Boshqa mahsulot» ro'yxatidan tanlang.", ru: 'Если выпущен продукт не из плана, выберите его в списке «Другой продукт» ниже.', en: "If a product outside the plan is made, pick it under 'Other product' below." },
+        { uz: "Xato yozuvni pastdagi «Kun yozuvlari» jadvalidan o'chiring (faqat o'zingiz yozganini, kun yopilmaguncha).", ru: 'Ошибочную запись удалите в таблице «Записи дня» ниже (только свою и пока день не закрыт).', en: "Delete a wrong record in the 'Day records' table below (only your own, while the day is open)." },
+      ],
+      shots: [
+        {
+          src: img('desk'),
+          caption: { uz: 'Bugungi ish', ru: 'Работа за день', en: "Today's work" },
+          pins: [
+            { n: 1, x: 23.4, y: 29.4, text: { uz: "Bugungi ish — sahifa shu tabdan ochiladi", ru: 'Работа за день — страница открывается на этой вкладке', en: "Today's work: the page opens on this tab" } },
+            { n: 2, x: 27.2, y: 38.6, text: { uz: "Sana: bugun; o'tgan kunni ham ko'rish mumkin", ru: 'Дата: сегодня; можно открыть и прошлый день', en: 'Date: today; a past day can be opened too' } },
+            { n: 3, x: 91.2, y: 38.6, text: { uz: "Kun oxirida — Kunlik rejada kunni yopish", ru: 'В конце дня — закрыть день в Дневном плане', en: 'At the end of the day, close it in the Daily plan' } },
+            { n: 4, x: 64.6, y: 47.5, text: { uz: "Jami: reja, chiqarildi, yana chiqarish kerak, olingan xomashyo", ru: 'Итого: план, выпущено, осталось выпустить, взято сырья', en: 'Totals: plan, made, still to make, raw taken' } },
+            { n: 5, x: 38.2, y: 67.9, text: { uz: "Mahsulot bo'yicha: chiqdi va yana qancha chiqarish kerak", ru: 'По продукту: выпущено и сколько ещё выпустить', en: 'Per product: made and how much is still to make' } },
+            { n: 6, x: 32.3, y: 76.8, text: { uz: "Olingan xomashyo / rejaga ko'ra kerak; omborda qancha qolgani", ru: 'Взято сырья / нужно по плану; сколько осталось на складе', en: 'Raw taken / needed for the plan; what is left in stock' } },
+            { n: 7, x: 26.5, y: 84.1, text: { uz: "+ Chiqdi: chiqqan tayyor mahsulotni yozish", ru: '+ Выпуск: записать выпущенную продукцию', en: '+ Output: record finished output' } },
+            { n: 8, x: 38.2, y: 84.1, text: { uz: "+ Xomashyo: skladdan olingan xomashyoni yozish", ru: '+ Сырьё: записать взятое со склада сырьё', en: '+ Raw: record raw taken from the warehouse' } },
+          ],
+        },
+      ],
+      tips: [
+        { uz: "Sahifa har daqiqada yangilanadi: boshqa xodim yozgani ham ko'rinadi.", ru: 'Страница обновляется каждую минуту: видны и записи других сотрудников.', en: 'The page refreshes every minute, so other people’s records show up too.' },
+      ],
+    },
+    {
       id: 'production',
       href: '/production',
-      title: { uz: 'Ishlab chiqarish jarayoni', ru: 'Процесс производства', en: 'Production orders' },
-      where: { uz: 'Menyu → Ishlab chiqarish → «Ishlab chiqarish jarayoni» tabi', ru: 'Меню → Производство → вкладка «Выпуск продукции»', en: "Menu → Production → 'Production orders' tab" },
+      title: { uz: 'Ishlab chiqarish tarixi', ru: 'История производства', en: 'Production history' },
+      where: { uz: 'Menyu → Ishlab chiqarish → «Tarix» tabi', ru: 'Меню → Производство → вкладка «История»', en: "Menu → Production → 'History' tab" },
       intro: {
         uz: "Bu yerda liniyaga berilgan har bir topshiriq (buyurtma) va uning natijasi turadi: qancha tayyor mahsulot chiqdi, qancha xomashyo sarflandi va brak foizi. Xomashyo FIFO tartibida — avval kelgan partiyadan — hisobdan chiqariladi.",
         ru: 'Здесь хранится каждое задание на линию и его результат: сколько выпущено готовой продукции, сколько израсходовано сырья и процент брака. Сырьё списывается по FIFO — сначала из партии, пришедшей раньше.',
@@ -122,7 +157,7 @@ export const PRODUCTION_GUIDE: GuideChapter = {
           pins: [
             { n: 1, x: 70.9, y: 17, text: { uz: 'Yangi Retsept (BOM): mahsulot uchun xomashyo sarfi', ru: 'Новый рецепт (BOM): расход сырья на продукт', en: 'New recipe (BOM): raw material per product' } },
             { n: 2, x: 87.3, y: 17, text: { uz: 'Ishlab chiqarishni boshlash: liniyaga yangi topshiriq', ru: 'Начать производство: новое задание на линию', en: 'Start production: a new line task' } },
-            { n: 3, x: 26, y: 29.3, text: { uz: "Tablar: jarayon, kunlik reja (plan) va brak/chiqindi", ru: 'Вкладки: выпуск, дневной план и брак/отходы', en: 'Tabs: orders, daily plan and defects/waste' } },
+            { n: 3, x: 29.6, y: 29.4, text: { uz: "Tablar: bugungi ish, tarix va brak/chiqindi", ru: 'Вкладки: работа за день, история и брак/отходы', en: "Tabs: today's work, history and defects/waste" } },
             { n: 4, x: 31.1, y: 38, text: { uz: "Davr: barchasi, bitta kun yoki oraliq muddat", ru: 'Период: всё, один день или диапазон', en: 'Period: all, a single day or a range' } },
             { n: 5, x: 86.1, y: 38, text: { uz: 'Tezkor davr: bugun, kecha, 7 kun, 30 kun, shu oy, shu yil', ru: 'Быстрый период: сегодня, вчера, 7 дней, 30 дней, месяц, год', en: 'Quick ranges: today, yesterday, 7 days, 30 days, this month, this year' } },
             { n: 6, x: 85.4, y: 53, text: { uz: "Brak va yo'qotishlar: tanlangan davr uchun % va tonna", ru: 'Брак и потери: % и тонны за выбранный период', en: 'Defects and losses: % and tonnes for the period' } },
@@ -183,32 +218,6 @@ export const PRODUCTION_GUIDE: GuideChapter = {
             { n: 2, x: 61.2, y: 48.4, text: { uz: 'Norma chiqishi (retsept qancha mahsulotga)', ru: 'Норма выхода (на сколько продукта рецепт)', en: 'Standard output (how much product the recipe makes)' } },
             { n: 3, x: 65.2, y: 58.4, text: { uz: "Xomashyo qo'shish", ru: 'Добавить сырьё', en: 'Add raw material' } },
             { n: 4, x: 67.2, y: 69.3, text: { uz: "Retseptni saqlaydi — keyingi ishlab chiqarishda brak shu norma bo'yicha tabiiy chiqindidan ajratib hisoblanadi", ru: "Сохраняет рецепт — дальше брак отделяется от естественных отходов по этой норме", en: "Saves the recipe; production waste is then separated from natural scrap by this norm" } },
-          ],
-        },
-      ],
-      tips: [],
-    },
-    {
-      id: 'plans',
-      href: '/production',
-      title: { uz: 'Tayyor mahsulot rejasi', ru: 'План выпуска готовой продукции', en: 'Finished-output plan' },
-      where: { uz: "Ishlab chiqarish → «Kunlik Reja (Plan)» tabi", ru: 'Производство → вкладка «Дневной план»', en: "Production → 'Daily Production Plan' tab" },
-      intro: {
-        uz: "Bu tabda zayavkasiz, qo'lda tayyor mahsulot chiqish rejasini kiritasiz. Faqat tayyor mahsulot rejasi kiritiladi — xomashyo sarfi reja sifatida yozilmaydi. Kiritilgan rejalar oy bo'yicha pastdagi ro'yxatda turadi.",
-        ru: 'На этой вкладке план выпуска готовой продукции вводится вручную, без заявки. Вводится только план готовой продукции — расход сырья планом не записывается. Введённые планы видны в списке за месяц ниже.',
-        en: 'This tab is for entering a finished-output plan by hand, without an order. Only finished output is planned; raw consumption is not recorded as a plan. Saved plans are listed by month below.',
-      },
-      steps: [],
-      shots: [
-        {
-          src: img('plans'),
-          caption: { uz: 'Rejani qo\'lda kiritish', ru: 'Ручной ввод плана', en: 'Entering a plan by hand' },
-          pins: [
-            { n: 1, x: 28.1, y: 47.6, text: { uz: "Reja qaysi kun uchun", ru: "На какой день план", en: "Which day the plan is for" } },
-            { n: 2, x: 51.2, y: 47.6, text: { uz: "Qaysi tayyor mahsulot rejalashtiriladi", ru: "Какой готовый продукт планируется", en: "Which finished product is planned" } },
-            { n: 3, x: 71.7, y: 47.6, text: { uz: "Reja miqdori va o'lchov birligi; izohga smena yoki liniyani yozish mumkin", ru: 'Плановое количество и единица; в комментарии можно указать смену или линию', en: 'Planned quantity and unit; the note can name the shift or line' } },
-            { n: 4, x: 91.8, y: 53.4, text: { uz: "Rejani saqlaydi: u pastdagi ro'yxatga va direktorning Analitika → Kunlik Reja sahifasiga tushadi", ru: "Сохраняет план: он попадает в список ниже и в Аналитику директора → Дневной план", en: "Saves the plan: it goes to the list below and to the director's Analytics → Daily plan" } },
-            { n: 5, x: 33.3, y: 63, text: { uz: "Tanlangan oydagi rejalar ro'yxati", ru: 'Список планов за выбранный месяц', en: 'Plans for the selected month' } },
           ],
         },
       ],
@@ -294,37 +303,6 @@ export const PRODUCTION_GUIDE: GuideChapter = {
       tips: [],
     },
     {
-      id: 'checklist',
-      href: '/production/daily-checklist',
-      title: { uz: 'Yagona kunlik check-list', ru: 'Единый ежедневный чек-лист', en: 'Daily checklist' },
-      where: { uz: 'Menyu → Ishlab chiqarish → Yagona Kunlik Check-list', ru: 'Меню → Производство → Единый ежедневный чек-лист', en: 'Menu → Production → Daily checklist' },
-      intro: {
-        uz: "Sifat nazoratchisining smena bo'yicha check-listi (FSSC 22000 v6 / ISO 22000). Uch bo'limdan iborat: qadoqlash standartlari, texnologik nazorat va CCP, smena yakuni va imzolar. Har bir qator holati «Mos (OK)» yoki muammo sifatida belgilanadi.",
-        ru: 'Сменный чек-лист контролёра качества (FSSC 22000 v6 / ISO 22000). Три раздела: стандарты упаковки, технологический контроль и ККТ, итоги смены и подписи. Каждая строка отмечается «Соответствует (OK)» или как проблема.',
-        en: "The quality inspector's per-shift checklist (FSSC 22000 v6 / ISO 22000). Three sections: packing standards, process control and CCP, end of shift and signatures. Each row is marked OK or as a problem.",
-      },
-      steps: [
-        { uz: "Sana, smena, nazoratchi, liniya, smena boshlig'i va partiya raqamini kiriting.", ru: 'Укажите дату, смену, контролёра, линию, мастера смены и номер партии.', en: 'Enter the date, shift, inspector, line, shift master and batch number.' },
-        { uz: "Bo'limlar bo'yicha har bir qatorning holatini belgilang; jami brak va tayyor mahsulotni yozing.", ru: 'Отметьте статус каждой строки по разделам; укажите общий брак и готовую продукцию.', en: 'Mark each row in every section; enter total defects and finished output.' },
-        { uz: "«Saqlash (Arxivga)»ni bosing — check-list arxivga tushadi.", ru: 'Нажмите «Сохранить (в архив)» — чек-лист попадёт в архив.', en: "Click 'Save (to archive)': the checklist goes into the archive." },
-      ],
-      shots: [
-        {
-          src: img('checklist'),
-          caption: { uz: 'Kunlik check-list', ru: 'Ежедневный чек-лист', en: 'Daily checklist' },
-          pins: [
-            { n: 1, x: 62.2, y: 14.4, text: { uz: "Qo'llanma: check-list qoidalari", ru: 'Руководство: правила чек-листа', en: 'Guide: checklist rules' } },
-            { n: 2, x: 76.7, y: 14.4, text: { uz: "Check-list jurnali va arxiv (saqlanganlar soni)", ru: 'Журнал чек-листов и архив (число сохранённых)', en: 'Checklist journal and archive (saved count)' } },
-            { n: 3, x: 64, y: 19.8, text: { uz: "Check-listni yakunlab arxivga yozadi; jurnaldagi saqlanganlar soni bittaga oshadi", ru: "Завершает чек-лист и пишет в архив; счётчик сохранённых растёт на один", en: "Finishes the checklist and files it in the archive; the saved count goes up by one" } },
-            { n: 4, x: 50, y: 36.7, text: { uz: "Smena ma'lumotlari: sana, smena, nazoratchi, liniya, partiya, brak, tayyor mahsulot", ru: 'Данные смены: дата, смена, контролёр, линия, партия, брак, готовая продукция', en: 'Shift details: date, shift, inspector, line, batch, defects, finished output' } },
-            { n: 5, x: 51.4, y: 52.6, text: { uz: "Bo'limlar: barchasi, qadoqlash, texnologik nazorat & CCP, smena yakuni", ru: 'Разделы: все, упаковка, техконтроль и ККТ, итоги смены', en: 'Sections: all, packing, process control & CCP, end of shift' } },
-            { n: 6, x: 93.8, y: 70.3, text: { uz: 'Qator holati: bosib o\'zgartiriladi', ru: 'Статус строки: меняется нажатием', en: 'Row status: click to change' } },
-          ],
-        },
-      ],
-      tips: [],
-    },
-    {
       id: 'quality-acts',
       href: '/quality-acts',
       title: { uz: 'Rad etish va shartli qabul aktlari: imzo', ru: 'Акты забраковки и условной приёмки: подпись', en: 'Rejection and conditional acts: signing' },
@@ -349,7 +327,7 @@ export const PRODUCTION_GUIDE: GuideChapter = {
       id: 'monitoring',
       href: '/monitoring',
       title: { uz: 'Ishlab chiqarish monitoringi', ru: 'Мониторинг производства', en: 'Production monitoring' },
-      where: { uz: "Menyu → Ishlab chiqarish → Ishlab chiqarish (diagramma belgisi)", ru: 'Меню → Производство → Производство (значок диаграммы)', en: 'Menu → Production → Production (chart icon)' },
+      where: { uz: "Menyu → Ishlab chiqarish (sifat nazorati va ta'minot uchun)", ru: 'Меню → Производство (для контроля качества и снабжения)', en: 'Menu → Production (for quality control and supply)' },
       intro: {
         uz: "Sexdan chiqqan tayyor mahsulot va xomashyo kirimi kun, hafta, oy yoki yil bo'yicha. Jadvalda har bir mahsulotning og'irligi va umumiy ulushi ko'rinadi; natijani Excelga yuklab olish mumkin.",
         ru: 'Выпуск готовой продукции из цеха и приход сырья по дням, неделям, месяцам или годам. В таблице видны вес и доля каждого продукта; результат можно выгрузить в Excel.',

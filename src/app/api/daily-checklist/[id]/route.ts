@@ -3,6 +3,12 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { checkDefectEditPermission, checkDefectDeletePermission } from '@/lib/auditRules'
 
+const num = (v: unknown): number | null => {
+  if (v === '' || v == null) return null
+  const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.'))
+  return Number.isFinite(n) ? n : null
+}
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
@@ -57,7 +63,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       editReason
     } = body
 
-    const newRejectedKg = rejectedKg !== undefined ? parseFloat(rejectedKg) : existing.rejectedKg
+    const newRejectedKg = rejectedKg !== undefined ? num(rejectedKg) : existing.rejectedKg
 
     // Defect & Checklist rules:
     // Once shift is concluded or if reducing rejected kg, only QUALITY_CONTROL or ADMIN/DIRECTOR can edit!
@@ -79,11 +85,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       where: { id: checklistId },
       data: {
         rejectedKg: newRejectedKg,
-        totalOutputBox: totalOutputBox !== undefined ? (totalOutputBox ? parseFloat(totalOutputBox) : null) : undefined,
+        totalOutputBox: totalOutputBox !== undefined ? num(totalOutputBox) : undefined,
         supervisor: supervisor !== undefined ? supervisor : undefined,
         inspector: inspector !== undefined ? inspector : undefined,
         formData: formData !== undefined ? (typeof formData === 'string' ? formData : JSON.stringify(formData)) : undefined,
         status: status !== undefined ? status : undefined,
+        lineName: body.lineName !== undefined ? body.lineName || null : undefined,
+        batchNumber: body.batchNumber !== undefined ? body.batchNumber || null : undefined,
         // Audit log trail
         isEdited: true,
         editReason: editReason?.trim() || existing.editReason || "Smena cheklisti parametrlariga tuzatish kiritildi",

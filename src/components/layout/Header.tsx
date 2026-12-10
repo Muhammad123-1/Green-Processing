@@ -29,11 +29,11 @@ const getPageInfo = (pathname: string, t: any, formatDual: any) => {
     },
     '/inspector/daily-checklist': { 
       title: t('dailyChecklist'), 
-      subtitle: formatDual('Smena yakuni yagona tekshiruv dalolatnomasi', 'Ежедневный сводный акт контроля смены', 'Daily shift end quality summary report') 
+      subtitle: formatDual('Smena yakuni nazorati', 'Контроль смены', 'End-of-shift control') 
     },
     '/production/daily-checklist': { 
       title: t('dailyChecklist'), 
-      subtitle: formatDual('Smena yakuni yagona tekshiruv dalolatnomasi', 'Ежедневный сводный акт контроля смены', 'Daily shift end quality summary report') 
+      subtitle: formatDual('Smena yakuni nazorati', 'Контроль смены', 'End-of-shift control') 
     },
     '/production/journals': { 
       title: t('productionJournals') || 'Sex Nazorati Jurnallari', 

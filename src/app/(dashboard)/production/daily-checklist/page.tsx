@@ -3,8 +3,8 @@ import DailyChecklistContent from '@/components/inspector/DailyChecklistContent'
 import { redirect } from 'next/navigation'
 
 export const metadata = {
-  title: 'Smena Yakuni Check-list | Green Processing ERP',
-  description: 'Ishlab chiqarish smenasi yakuni yagona tekshiruv dalolatnomasi',
+  title: 'Kunlik checklist | Green Processing ERP',
+  description: 'Smena yakuni nazorati',
 }
 
 export default async function ProductionDailyChecklistPage() {

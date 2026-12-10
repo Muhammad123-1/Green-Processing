@@ -32,7 +32,6 @@ import { Archive,
   UtensilsCrossed,
   HeartPulse,
   ClipboardCheck,
-  CheckCircle2,
   Table2,
   FlaskConical,
   Thermometer,
@@ -105,9 +104,10 @@ const navSections = [
       { key: 'dailyPlan', href: '/daily-plan', icon: CalendarCheck, roles: ['ADMIN', 'PRODUCTION', 'SUPPLY', 'WAREHOUSE', 'TECHNOLOGY'] },
       { key: 'production', href: '/production', icon: ChefHat, roles: ['ADMIN', 'DIRECTOR', 'PRODUCTION'] },
       { key: 'productionJournals', href: '/production/journals', icon: ClipboardCheck, roles: ['ADMIN', 'PRODUCTION', 'QUALITY_CONTROL', 'INSPECTOR'] },
-      { key: 'dailyChecklist', href: '/production/daily-checklist', icon: CheckCircle2, roles: ['ADMIN', 'PRODUCTION', 'QUALITY_CONTROL', 'INSPECTOR'] },
+      // daily checklist (/production/daily-checklist) hidden from the menu for now (owner's request 2026-12-10)
       { key: 'shopReport', href: '/shop-report', icon: ClipboardList, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'SUPPLY'] },
-      { key: 'monitoring', href: '/monitoring', icon: BarChart3, roles: ['ADMIN', 'DIRECTOR', 'PRODUCTION', 'QUALITY_CONTROL', 'SUPPLY'] },
+      // one «Ishlab chiqarish» per menu: who has /production (its desk and history) does not get /monitoring too
+      { key: 'monitoring', href: '/monitoring', icon: BarChart3, roles: ['QUALITY_CONTROL', 'SUPPLY'] },
     ]
   },
   {
@@ -640,8 +640,6 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                   isActive = pathname.startsWith('/incoming-acts/disinfection')
                 } else if (item.href === '/incoming-acts') {
                   isActive = pathname === '/incoming-acts' || (pathname.startsWith('/incoming-acts/') && !pathname.startsWith('/incoming-acts/disinfection'))
-                } else if (item.href === '/production/daily-checklist') {
-                  isActive = pathname.startsWith('/production/daily-checklist') || pathname.startsWith('/inspector/daily-checklist')
                 } else if (item.href === '/production/journals') {
                   isActive = pathname.startsWith('/production/journals')
                 } else if (item.href === '/inspector') {

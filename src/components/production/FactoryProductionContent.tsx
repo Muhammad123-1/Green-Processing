@@ -39,6 +39,7 @@ import { localizeUnit } from '@/lib/units'
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
 import ProductionPlanManager from '@/components/production/ProductionPlanManager'
 import ProductionWasteEntry from '@/components/production/ProductionWasteEntry'
+import ProductionDesk from '@/components/production/ProductionDesk'
 import DateHierarchyFilter, {
   createInitialDateHierarchyValue,
   DateHierarchyFilterValue,
@@ -59,7 +60,7 @@ const DIRECTOR_PRODUCT_KEY = 'gp.director.productionProduct'
 const tBase = {
   uz: {
     title: "Ishlab Chiqarish",
-    subtitle: "Zavod ishlab chiqarish jarayoni, partiyalar va liniyalar nazorati",
+    subtitle: "Reja, chiqqan mahsulot va qoldiq — kun davomida",
     btnNewBOM: "Yangi Retsept (BOM)",
     btnProduce: "Ishlab chiqarishni boshlash",
     tabOrders: "Ishlab Chiqarish",
@@ -100,7 +101,7 @@ const tBase = {
   },
   ru: {
     title: "Производство",
-    subtitle: "Производственный процесс, партии и контроль линий",
+    subtitle: "План, выпуск и остаток — в течение дня",
     btnNewBOM: "Новый рецепт (BOM)",
     btnProduce: "Начать производство",
     tabOrders: "Производство",
@@ -141,7 +142,7 @@ const tBase = {
   },
   en: {
     title: "Production",
-    subtitle: "Factory production process, batches and line monitoring",
+    subtitle: "Plan, output and what is left — through the day",
     btnNewBOM: "New Recipe (BOM)",
     btnProduce: "Start Production",
     tabOrders: "Production",
@@ -205,7 +206,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     (l as any)[key] = formatDual((tBase.uz as any)[key] || '', (tBase.ru as any)[key] || '', (tBase.en as any)[key] || '');
   }
 
-  const [activeTab, setActiveTab] = useState<'orders' | 'plans' | 'waste'>('orders')
+  const [activeTab, setActiveTab] = useState<'desk' | 'orders' | 'plans' | 'waste'>('desk')
   const canManagePlans = ['ADMIN', 'PRODUCTION_MANAGER', 'PRODUCTION', 'OPERATOR'].includes((userRole || '').toUpperCase())
   const [recipes, setRecipes] = useState<any[]>([])
   const [products, setProducts] = useState<any[]>([])
@@ -863,7 +864,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
             </div>
           </div>
           
-          {!isDirector && (
+          {!isDirector && activeTab !== 'desk' && (
             <div className="flex flex-wrap items-center gap-3">
               <button 
                 onClick={() => setShowBomModal(true)}
@@ -888,8 +889,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
       {!isDirector && (
         <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-1.5 rounded-2xl shadow-xs">
           {[
-            { id: 'orders' as const, label: formatDual('Ishlab chiqarish jarayoni', 'Выпуск продукции', 'Production Orders') },
-            { id: 'plans' as const, label: formatDual('Kunlik Reja (Plan)', 'Дневной план', 'Daily Production Plan') },
+            { id: 'desk' as const, label: formatDual('Bugungi ish', 'Работа за день', "Today's work") },
+            { id: 'orders' as const, label: formatDual('Tarix', 'История', 'History') },
+            // the daily plan lives on its own page (/daily-plan); the old setting-based plan tab is not shown
             { id: 'waste' as const, label: formatDual('Brak va Texnologik Chiqindi', 'Брак и отходы', 'Defects & Tech Waste') },
           ].map((tab) => (
             <button
@@ -910,7 +912,9 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
 
       {/* Tab Contents */}
       <div className="flex-1 relative">
-        {loading ? (
+        {!isDirector && activeTab === 'desk' ? (
+          <ProductionDesk />
+        ) : loading ? (
           <div className="p-16 flex items-center justify-center">
             <Loader2 className="animate-spin text-indigo-500" size={36} />
           </div>

@@ -9,6 +9,7 @@ import { loadInventoryReport } from './inventoryReportService'
 import { getDayReport, hasReportData } from './shopReport'
 import { resolveProductMeta } from './productTaxonomy'
 import { RECEIVABLE_ORDER_STATUSES } from './goodsReceipt'
+import { deskSums } from './productionDesk'
 import {
   closeLine,
   computeCoverage,
@@ -226,10 +227,13 @@ export async function loadPlanView(date: string) {
   const today = tashkentDate()
   const coverage = await loadCoverage(date > today ? today : date)
   if (!day) return { day: null, lines: [], coverage, requests: [] as SupplyRequestView[] }
-  const [bases, todayReport] = await Promise.all([
+  const [bases, todayReport, deskEntries] = await Promise.all([
     loadBases(date),
     prisma.shopExpense.findUnique({ where: { date }, select: { matrix: true, outputs: true, balances: true } }),
+    prisma.productionDeskEntry.findMany({ where: { date }, select: { groupId: true, kind: true, qty: true } }),
   ])
+  // what the shop wrote down on the production desk during the day (prefill for closing)
+  const desk = deskSums(deskEntries as any)
   // real raw material / output of the day from the production report (prefill for closing; never invented)
   const reportYields = todayReport ? groupYieldsFromDays([reportDayShape(todayReport)]) : {}
   const lines = day.lines.map((l) => {
@@ -245,6 +249,8 @@ export async function loadPlanView(date: string) {
         : {}),
       reportOutputKg: rep?.days ? Math.round(rep.outputKg * 10) / 10 : null,
       reportRawKg: rep?.days ? Math.round(Object.values(rep.rawByMaterial).reduce((a, b) => a + b, 0) * 10) / 10 : null,
+      deskOutputKg: l.groupId && desk[l.groupId]?.outputKg ? desk[l.groupId].outputKg : null,
+      deskRawKg: l.groupId && desk[l.groupId]?.rawKg ? desk[l.groupId].rawKg : null,
     }
   })
   const requests = await loadSupplyRequests(day.id)

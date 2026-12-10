@@ -1728,6 +1728,24 @@ model ProductionPlanLine {
   @@unique([dayId, product])
 }
 
+// Ishlab chiqarish ish stoli: kun davomida yozib boriladigan tayyor mahsulot chiqishi va olingan xomashyo.
+// Kun yopilganda (ProductionPlanLine.actualQty / rawUsedQty) shu yozuvlar yig'indisi taklif qilinadi.
+model ProductionDeskEntry {
+  id          Int      @id @default(autoincrement())
+  date        String   // Ishlab chiqarish sanasi (YYYY-MM-DD, Toshkent)
+  groupId     String   // Reja guruhi: iceberg, tomato, onion, koul, lemon, ...
+  product     String   // Ko'rsatiladigan nom (yozilgan paytdagi)
+  kind        String   // OUTPUT: tayyor mahsulot chiqdi; RAW: skladdan xomashyo olindi
+  qty         Float
+  unit        String   @default("kg")
+  note        String?
+  createdBy   String
+  createdById Int?
+  createdAt   DateTime @default(now())
+
+  @@index([date])
+}
+
 // Ishlab chiqarish Ta'minotga yuborgan xomashyo yetishmovchiligi xabarlari; qoplanish holatini ishlab chiqarish yuritadi
 model PlanSupplyRequest {
   id      Int      @id @default(autoincrement())

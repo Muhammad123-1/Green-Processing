@@ -407,8 +407,9 @@ export default function DailyPlanBoard() {
     const f: typeof form = {}
     for (const l of data.lines) {
       f[l.id] = {
-        actualQty: l.actualQty != null ? String(l.actualQty) : l.reportOutputKg != null ? String(l.reportOutputKg) : '',
-        rawUsedQty: l.rawUsedQty != null ? String(l.rawUsedQty) : l.reportRawKg != null ? String(l.reportRawKg) : '',
+        // closed value, else what the production desk recorded today, else the production report
+        actualQty: l.actualQty != null ? String(l.actualQty) : l.deskOutputKg != null ? String(l.deskOutputKg) : l.reportOutputKg != null ? String(l.reportOutputKg) : '',
+        rawUsedQty: l.rawUsedQty != null ? String(l.rawUsedQty) : l.deskRawKg != null ? String(l.deskRawKg) : l.reportRawKg != null ? String(l.reportRawKg) : '',
         reason: l.reason || '',
       }
     }
