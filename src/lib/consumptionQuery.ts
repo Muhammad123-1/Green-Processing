@@ -6,6 +6,7 @@
  * summary and the rows of one product come from /api/director/consumption, computed here.
  */
 import { resolveProductMeta, type ProductCategory } from './productTaxonomy'
+import type { IssueBatch } from './issueBatches'
 
 export interface ConsumptionItem {
   id: string
@@ -22,6 +23,9 @@ export interface ConsumptionItem {
   kind?: 'OUT' | 'KITCHEN'
   status?: string
   source?: string
+  /** the deliveries it was taken from (FIFO), oldest first; only on a product's page of rows */
+  batches?: IssueBatch[]
+  unallocatedKg?: number
 }
 
 export type ConsumptionScope = 'workshop' | 'kitchen'

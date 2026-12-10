@@ -1,6 +1,6 @@
 import { loadInventoryReport, loadRawInventorySource } from './inventoryReportService'
-import { acceptedArrival, inventoryMeta, realNumber } from './inventoryReport'
-import { allocateBrakFifo, type FifoLot } from './brakFifo'
+import { inventoryMeta } from './inventoryReport'
+import { issueBatchesOf, mergeAllocations, type IssueAllocation, type IssueBatch } from './issueBatches'
 import { resolveReportPeriod, shiftDate } from './reportPeriod'
 import { dailyGroupTotalsOf } from './defectAnalyticsService'
 import { brakPercentOf, FINISHED_GROUPS, type FinishedFigure, type PeriodFigures } from './productPeriod'
@@ -169,13 +169,7 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
   return rows
 }
 
-export interface ProductionDayBatch {
-  batch: string | null
-  supplier: string | null
-  /** arrival day of the delivery */
-  arrivalDate: string
-  kg: number
-}
+export type ProductionDayBatch = IssueBatch
 
 export interface ProductionDayGroup {
   /** FINISHED_GROUPS id */
@@ -214,35 +208,28 @@ export async function productProductionDays(canonicalId: string, from: string, t
   const groupIds = new Set(groups.map((g) => g.id))
   const shared = new Set(groups.filter((g) => g.raw.length > 1).map((g) => g.id))
 
-  // issues to the shop of the whole history: the FIFO queue starts with the first delivery
+  // the shop's issues of the day; the deliveries they came from by FIFO over the whole history (the
+  // kitchen's issues take their share of the queue too)
   const issuedByDay = new Map<string, number>()
+  const outIdsByDay = new Map<string, string[]>()
   for (const m of all.movements) {
     if (m.productId !== canonicalId || m.type !== 'OUT' || m.date > cap) continue
     issuedByDay.set(m.date, (issuedByDay.get(m.date) || 0) + m.quantity)
+    outIdsByDay.set(m.date, [...(outIdsByDay.get(m.date) || []), m.id])
   }
-  const lots: FifoLot[] = []
-  for (const a of raw.arrivals as any[]) {
-    if (!a.date || a.date > cap || !acceptedArrival(a)) continue
-    const qty = realNumber(a.quantity) || 0
-    if (qty <= 0 || inventoryMeta(String(a.nomenclature || '')).canonicalId !== canonicalId) continue
-    lots.push({ key: `arrival:${a.id}`, date: String(a.date), batch: a.batch ? String(a.batch).trim() : null, supplier: a.supplier || null, qty })
-  }
-  const fifo = allocateBrakFifo(
-    lots,
-    [...issuedByDay].map(([date, kg]) => ({ key: date, date, rawKg: kg, brakKg: 0 })),
-  )
+  const fifo = issueBatchesOf(canonicalId, raw.arrivals as any[], all.movements, cap)
 
   const days = new Map<string, ProductionDay>()
   const dayOf = (date: string) => {
     let d = days.get(date)
     if (!d) {
       const issued = issuedByDay.get(date)
-      const f = fifo.get(date)
+      const f = mergeAllocations((outIdsByDay.get(date) || []).map((id) => fifo.get(id)).filter((x): x is IssueAllocation => Boolean(x)))
       d = {
         date,
         issued: issued === undefined ? null : round2(issued),
-        batches: (f?.portions || []).map((p) => ({ batch: p.lot.batch, supplier: p.lot.supplier, arrivalDate: p.lot.date, kg: p.kg })),
-        unallocatedKg: f?.unallocatedKg || 0,
+        batches: f.batches,
+        unallocatedKg: f.unallocatedKg,
         groups: [],
       }
       days.set(date, d)

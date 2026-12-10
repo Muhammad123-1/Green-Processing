@@ -8,8 +8,8 @@
 import React, { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { FINISHED_GROUPS } from '@/lib/productPeriod'
-import { toUzLatin } from '@/lib/cyrillicToUz'
 import type { ProductionDay } from '@/lib/productPeriodService'
+import IssueBatchesCell from './IssueBatchesCell'
 
 const PAGE = 31
 
@@ -50,7 +50,6 @@ export default function ProductProductionDays({
   const num = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString('ru-RU', { maximumFractionDigits: 1 }))
   const qty = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `${num(n)} ${unit}`)
   const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
-  const supplier = (s: string | null) => (s ? (lang === 'uz' ? toUzLatin(s) : s) : L("Ta'minotchi yozilmagan", 'Поставщик не указан', 'No supplier'))
   const groupName = (id: string) => {
     const g = FINISHED_GROUPS.find((x) => x.id === id)
     return g ? L(g.uz, g.ru, g.en) : id
@@ -84,7 +83,7 @@ export default function ProductProductionDays({
             <tr>
               <th className="px-3 py-2.5 text-left">{L('Sana', 'Дата', 'Date')}</th>
               <th className="px-3 py-2.5 text-right">{L('Sexga berildi', 'Выдано в цех', 'Issued')}</th>
-              <th className="px-3 py-2.5 text-left">{L('Qaysi partiyadan (FIFO)', 'Из каких партий (FIFO)', 'From batches (FIFO)')}</th>
+              <th className="px-3 py-2.5 text-left">{L('Partiya (FIFO)', 'Партия (FIFO)', 'Batch (FIFO)')}</th>
               <th className="px-3 py-2.5 text-left">{L('Tayyor mahsulot', 'Готовая продукция', 'Finished product')}</th>
               <th className="px-3 py-2.5 text-right">{L('Xomashyo', 'Сырьё', 'Raw used')}</th>
               <th className="px-3 py-2.5 text-right">{L('Chiqdi', 'Выпуск', 'Output')}</th>
@@ -97,21 +96,7 @@ export default function ProductProductionDays({
                 <td className="whitespace-nowrap px-3 py-2.5 font-semibold">{dmy(d.date)}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono">{qty(d.issued)}</td>
                 <td className="px-3 py-2.5">
-                  <div className="space-y-1">
-                    {d.batches.map((b, i) => (
-                      <div key={i} className="text-xs leading-snug">
-                        <span className="font-bold text-slate-800 dark:text-slate-100">{b.batch ? `№${b.batch}` : L('Partiya yozilmagan', 'Партия не указана', 'No batch')}</span>
-                        <span className="text-slate-500"> · {supplier(b.supplier)} · {dmy(b.arrivalDate)}</span>
-                        <span className="font-mono text-slate-600 dark:text-slate-300"> · {qty(b.kg)}</span>
-                      </div>
-                    ))}
-                    {d.unallocatedKg > 0 && (
-                      <div className="text-xs text-slate-400">
-                        {L('Oldingi qoldiqdan', 'Из прежнего остатка', 'From earlier stock')} · {qty(d.unallocatedKg)}
-                      </div>
-                    )}
-                    {!d.batches.length && !d.unallocatedKg && <span className="text-slate-300">—</span>}
-                  </div>
+                  <IssueBatchesCell batches={d.batches} unallocatedKg={d.unallocatedKg} unit={unit} lang={lang} />
                 </td>
                 <td className="px-3 py-2.5">
                   {d.groups.length ? (

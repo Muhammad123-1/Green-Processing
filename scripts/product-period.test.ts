@@ -74,3 +74,28 @@ test('estimated plan: same weekday of the 4 weeks before; days ahead use the lat
   // Tuesday 8 Dec: 1 Dec has a report with nothing of X -> no estimate entry (0 is not stored)
   assert.equal(days.has('2026-12-08'), false)
 })
+
+test('issues take their batches from the oldest accepted delivery first; a day merges its issues', async () => {
+  const { issueBatchesOf, mergeAllocations } = await import('../src/lib/issueBatches')
+  const ok = 'Принято'
+  const arrivals = [
+    { id: 1, date: '2026-12-01', nomenclature: 'Томат', quantity: 100, batch: '1', supplier: 'A', finalDecision: ok },
+    { id: 2, date: '2026-12-01', nomenclature: 'Томат', quantity: 50, batch: '2', supplier: 'B', finalDecision: 'Отклонено' },
+    { id: 3, date: '2026-12-02', nomenclature: 'Томат', quantity: 80, batch: '3', supplier: 'C', finalDecision: ok },
+  ]
+  const moves = [
+    { id: 'a', date: '2026-12-01', productId: 'prod_tomato', type: 'OUT', quantity: 60 },
+    { id: 'b', date: '2026-12-02', productId: 'prod_tomato', type: 'KITCHEN', quantity: 10 },
+    { id: 'c', date: '2026-12-02', productId: 'prod_tomato', type: 'OUT', quantity: 70 },
+    { id: 'd', date: '2026-12-03', productId: 'prod_tomato', type: 'OUT', quantity: 60 },
+  ]
+  const f = issueBatchesOf('prod_tomato', arrivals, moves, '2026-12-10')
+  assert.deepEqual(f.get('a')!.batches.map((b) => `${b.batch}:${b.kg}`), ['1:60'])
+  // the rejected delivery is never used; the kitchen takes its share of the queue
+  assert.deepEqual(f.get('c')!.batches.map((b) => `${b.batch}:${b.kg}`), ['1:30', '3:40'])
+  // nothing left to take from: unknown batch, not spread over deliveries that were not there
+  assert.deepEqual(f.get('d')!.batches.map((b) => `${b.batch}:${b.kg}`), ['3:40'])
+  assert.equal(f.get('d')!.unallocatedKg, 20)
+  const day = mergeAllocations([f.get('b')!, f.get('c')!])
+  assert.deepEqual(day.batches.map((b) => `${b.batch}:${b.kg}`), ['1:40', '3:40'])
+})

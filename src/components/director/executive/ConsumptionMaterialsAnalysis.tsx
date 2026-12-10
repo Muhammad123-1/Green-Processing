@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { formatBatchNumber } from './IncomingMaterialsAnalysis'
 import { localizeUnit } from '@/lib/units'
+import { toUzLatin } from '@/lib/cyrillicToUz'
 import {
   resolveProductMeta,
   getLocalizedName,
@@ -28,6 +29,8 @@ import {
   ProductCategory,
 } from '@/lib/productTaxonomy'
 import { ScrollSentinel } from '@/components/common/InfiniteScroll'
+import IssueBatchesCell from '../IssueBatchesCell'
+import type { IssueBatch } from '@/lib/issueBatches'
 
 export interface ConsumptionItem {
   id: string
@@ -41,6 +44,9 @@ export interface ConsumptionItem {
   workshop?: string
   targetProducts?: string
   status?: string
+  /** the deliveries it was taken from (FIFO), oldest first */
+  batches?: IssueBatch[]
+  unallocatedKg?: number
 }
 
 interface Props {
@@ -133,6 +139,19 @@ export default function ConsumptionMaterialsAnalysis({
     return () => controller.abort()
   }, [query, scope])
 
+  // the other ledger (kitchen when the workshop is shown, and back): its total on the card that switches to it
+  const otherScope = scope === 'workshop' ? 'kitchen' : 'workshop'
+  const [otherSummary, setOtherSummary] = useState<ConsumptionSummaryResponse | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    setOtherSummary(null)
+    fetch(`/api/director/consumption?${query}&scope=${otherScope}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => json && setOtherSummary(json))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [query, otherScope])
+
   useEffect(() => {
     if (!selectedCanonicalId) {
       setPageData(null)
@@ -224,7 +243,20 @@ export default function ConsumptionMaterialsAnalysis({
   const totalKg = lockedCanonicalId ? (lockedGroup && lockedGroup.unit === 'kg' ? lockedGroup.totalQty : 0) : summary?.totalKg ?? 0
   const totalDona = lockedCanonicalId ? (lockedGroup && lockedGroup.unit === 'dona' ? lockedGroup.totalQty : 0) : summary?.totalDona ?? 0
   const recordsCount = lockedCanonicalId ? lockedGroup?.count ?? 0 : summary?.count ?? 0
-  const distinctWorkshopsCount = lockedCanonicalId ? lockedGroup?.workshops.size ?? 0 : summary?.workshopsCount ?? 0
+  const otherGroup = lockedCanonicalId ? otherSummary?.products.find((p) => p.canonicalId === lockedCanonicalId) : undefined
+  const otherTotal: { qty: number; unit: string } | null = !otherSummary
+    ? null
+    : lockedCanonicalId
+      ? { qty: otherGroup?.totalQty ?? 0, unit: otherGroup?.unit ?? lockedGroup?.unit ?? 'kg' }
+      : { qty: otherSummary.totalKg, unit: 'kg' }
+  const switchScope = (next: 'workshop' | 'kitchen') => {
+    if (scope === next) return
+    setScope(next)
+    setSelectedCanonicalId('')
+    setSearch('')
+    setProductSearch('')
+    setPage(1)
+  }
 
   const paginatedRecords: ConsumptionItem[] = loadedRecords
   const filteredTotal = pageData?.total ?? 0
@@ -251,14 +283,7 @@ export default function ConsumptionMaterialsAnalysis({
         ] as const).map((t) => (
           <button
             key={t.id}
-            onClick={() => {
-              if (scope === t.id) return
-              setScope(t.id)
-              setSelectedCanonicalId('')
-              setSearch('')
-              setProductSearch('')
-              setPage(1)
-            }}
+            onClick={() => switchScope(t.id)}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
               scope === t.id ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
@@ -317,18 +342,29 @@ export default function ConsumptionMaterialsAnalysis({
           </div>
         </div>
 
-        {/* Card 4: Sexlar soni */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
+        {/* Card 4: the other ledger — the kitchen when the workshop is shown, the workshop when the kitchen is */}
+        <button
+          type="button"
+          onClick={() => switchScope(otherScope)}
+          className="p-3.5 rounded-2xl text-left bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs hover:border-blue-400 transition-colors"
+        >
           <div className="flex justify-between items-center text-[11px] font-bold text-slate-500">
-            <span>{lang === 'ru' ? 'Цеха-получатели' : lang === 'en' ? 'Receiving workshops' : 'Qabul qilgan sexlar'}</span>
+            <span>
+              {otherScope === 'kitchen'
+                ? lang === 'ru' ? 'На кухню' : lang === 'en' ? 'To the kitchen' : 'Oshxonaga berildi'
+                : lang === 'ru' ? 'В цех' : lang === 'en' ? 'To the workshop' : 'Sexga berildi'}
+            </span>
             <div className="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center">
-              <Factory size={14} />
+              {otherScope === 'kitchen' ? <ChefHat size={14} /> : <Factory size={14} />}
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-slate-900 dark:text-white font-mono">
-            {distinctWorkshopsCount} {lang === 'ru' ? 'цехов' : lang === 'en' ? 'workshops' : 'ta sex'}
+            {otherTotal ? formatQty(otherTotal.qty, otherTotal.unit) : '…'}
           </div>
-        </div>
+          <div className="mt-0.5 text-[11px] font-bold text-blue-600 dark:text-blue-400">
+            {lang === 'ru' ? 'Показать →' : lang === 'en' ? 'Show →' : "Ko'rish →"}
+          </div>
+        </button>
       </div>
 
       {/* 2. Filter Toolbar */}
@@ -526,7 +562,7 @@ export default function ConsumptionMaterialsAnalysis({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
                 <span className="text-[10px] font-bold text-slate-400 uppercase">
                   {lang === 'ru' ? 'Общий расход' : lang === 'en' ? 'Total used' : 'Jami chiqim hajmi'}
@@ -542,15 +578,6 @@ export default function ConsumptionMaterialsAnalysis({
                 </span>
                 <div className="mt-1 text-lg sm:text-xl font-black font-mono text-slate-900 dark:text-white">
                   {selectedProductSummary?.count || 0} {lang === 'ru' ? 'опер.' : lang === 'en' ? 'ops' : 'ta'}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Цеха' : lang === 'en' ? 'Receiving shops' : 'Qabul qilgan sexlar'}
-                </span>
-                <div className="mt-1 text-lg sm:text-xl font-black font-mono text-slate-900 dark:text-white">
-                  {selectedProductSummary?.workshops.size ?? 0} {lang === 'ru' ? 'шт.' : lang === 'en' ? 'shops' : 'ta'}
                 </div>
               </div>
             </div>
@@ -604,7 +631,9 @@ export default function ConsumptionMaterialsAnalysis({
                       {formatQty(item.quantityKg, item.unit)}
                     </td>
                     <td className="p-3.5 font-mono">
-                      {(() => {
+                      {item.batches ? (
+                        <IssueBatchesCell batches={item.batches} unallocatedKg={item.unallocatedKg} unit={localizeUnit(item.unit || 'kg', lang)} lang={lang} />
+                      ) : (() => {
                         const bInfo = formatBatchNumber(item.batchNumber, item.rawBatch, lang)
                         return bInfo.isMissing ? (
                           <span className="font-medium px-2 py-0.5 rounded-lg text-xs bg-slate-100 dark:bg-dark-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-dark-700 inline-flex items-center">
@@ -649,7 +678,9 @@ export default function ConsumptionMaterialsAnalysis({
                   {lang === 'ru' ? 'Сведения о расходе' : lang === 'en' ? 'Usage details' : 'Chiqim tafsilotlari'}
                 </p>
                 <h3 className="font-mono font-black text-xl text-slate-900 dark:text-white">
-                  {formatBatchNumber(selectedItem.batchNumber, selectedItem.rawBatch, lang).text}
+                  {selectedItem.batches?.length
+                    ? `№${selectedItem.batches[selectedItem.batches.length - 1].batch ?? '—'}`
+                    : formatBatchNumber(selectedItem.batchNumber, selectedItem.rawBatch, lang).text}
                 </h3>
               </div>
               <button
@@ -665,10 +696,12 @@ export default function ConsumptionMaterialsAnalysis({
                 label={lang === 'ru' ? 'Продукт' : lang === 'en' ? 'Product' : 'Mahsulot'}
                 value={`${getLocalizedName(selectedItem.productName, lang)} (${selectedItem.productName})`}
               />
-              <Detail
-                label={lang === 'ru' ? 'Номер партии' : lang === 'en' ? 'Batch No.' : 'Partiya raqami'}
-                value={formatBatchNumber(selectedItem.batchNumber, selectedItem.rawBatch, lang).text}
-              />
+              {!selectedItem.batches && (
+                <Detail
+                  label={lang === 'ru' ? 'Номер партии' : lang === 'en' ? 'Batch No.' : 'Partiya raqami'}
+                  value={formatBatchNumber(selectedItem.batchNumber, selectedItem.rawBatch, lang).text}
+                />
+              )}
               <Detail
                 label={lang === 'ru' ? 'Цех-получатель' : lang === 'en' ? 'Receiving workshop' : 'Qabul qilgan sex'}
                 value={shopName(selectedItem.workshop)}
@@ -679,6 +712,33 @@ export default function ConsumptionMaterialsAnalysis({
                 value={formatQty(selectedItem.quantityKg, selectedItem.unit)}
               />
             </div>
+
+            {selectedItem.batches && (selectedItem.batches.length > 0 || (selectedItem.unallocatedKg || 0) > 0) && (
+              <div className="rounded-2xl border border-slate-200 dark:border-dark-750 overflow-hidden">
+                <div className="px-3.5 py-2 bg-slate-50 dark:bg-dark-850 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  {lang === 'ru' ? 'Из каких партий (FIFO)' : lang === 'en' ? 'From batches (FIFO)' : 'Qaysi partiyalardan (FIFO)'}
+                </div>
+                <div className="divide-y divide-slate-100 dark:divide-dark-800">
+                  {[...selectedItem.batches].reverse().map((b, i) => (
+                    <div key={i} className="flex justify-between gap-3 px-3.5 py-2 text-xs">
+                      <div>
+                        <div className="font-bold text-slate-900 dark:text-white">{b.batch ? `№${b.batch}` : lang === 'ru' ? 'Партия не указана' : lang === 'en' ? 'No batch' : 'Partiya yozilmagan'}</div>
+                        <div className="text-slate-500">
+                          {b.supplier ? (lang === 'uz' ? toUzLatin(b.supplier) : b.supplier) : '—'} · {b.arrivalDate.split('-').reverse().join('.')}
+                        </div>
+                      </div>
+                      <div className="font-mono font-bold text-slate-800 dark:text-slate-100">{formatQty(b.kg, selectedItem.unit)}</div>
+                    </div>
+                  ))}
+                  {(selectedItem.unallocatedKg || 0) > 0 && (
+                    <div className="flex justify-between gap-3 px-3.5 py-2 text-xs">
+                      <div className="text-slate-500">{lang === 'ru' ? 'Из прежнего остатка' : lang === 'en' ? 'From earlier stock' : 'Oldingi qoldiqdan'}</div>
+                      <div className="font-mono font-bold text-slate-800 dark:text-slate-100">{formatQty(selectedItem.unallocatedKg || 0, selectedItem.unit)}</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="mt-6 pt-4 border-t border-slate-100 dark:border-dark-800">
               <a
