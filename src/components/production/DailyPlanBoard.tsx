@@ -126,7 +126,7 @@ function PlanTable({ lines }: { lines: any[] }) {
 
 /**
  * Who gets how much: the request file turned on its side so it fits a screen — restaurants in rows, products
- * across, each restaurant's total on the right. The product totals, % and waste are in the plan table above,
+ * across. The product totals, % and waste are in the plan table above,
  * so they are not repeated here. A restaurant ordered on the Tashkent sheet but made with the regions (Ургенч)
  * is shown greyed and is not in the totals, as in the factory's own working.
  */
@@ -156,12 +156,10 @@ function RestaurantMatrix({ lines }: { lines: any[] }) {
                 {name(l.product)}
               </th>
             ))}
-            <th className="px-3 py-2 text-right">Jami</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
-            const total = r.qty.reduce((a, b) => a + b, 0)
             return (
               <tr key={r.key} className={`border-t border-slate-100 dark:border-dark-800 ${r.withRegions ? 'text-slate-400' : ''}`}>
                 <td className={`${sticky} whitespace-nowrap px-3 py-1.5`}>
@@ -174,7 +172,6 @@ function RestaurantMatrix({ lines }: { lines: any[] }) {
                     {n ? fmt(n) : '—'}
                   </td>
                 ))}
-                <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{fmt(total)}</td>
               </tr>
             )
           })}
