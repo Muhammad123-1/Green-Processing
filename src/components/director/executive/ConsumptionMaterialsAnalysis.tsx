@@ -90,14 +90,6 @@ export default function ConsumptionMaterialsAnalysis({
 }: Props) {
   // Workshop (sex) and kitchen (oshxona) issues are separate lists; the workshop is shown first
   const [scope, setScope] = useState<'workshop' | 'kitchen'>('workshop')
-  // shop names are stored in Uzbek; the standard ones are shown in the chosen language
-  const shopName = (w?: string | null) => {
-    const k = (w || '').trim().toLowerCase()
-    if (!k || k === 'sex' || k === 'tayyorlash sexi') return lang === 'ru' ? 'Цех' : lang === 'en' ? 'Workshop' : (w || 'Sex')
-    if (k === 'ishlab chiqarish') return lang === 'ru' ? 'Производство' : lang === 'en' ? 'Production' : (w as string)
-    if (k === 'oshxona') return lang === 'ru' ? 'Кухня' : lang === 'en' ? 'Kitchen' : (w as string)
-    return w as string
-  }
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'PRIMARY' | 'SECONDARY' | 'kg' | 'dona'>('ALL')
   /** shown for one product only (the «Umumiy ma'lumotlar» page) */
   const [selectedCanonicalIdState, setSelectedCanonicalId] = useState<string>(lockedCanonicalId || '')
@@ -540,7 +532,7 @@ export default function ConsumptionMaterialsAnalysis({
         /* 4. Inside Product: Filtered Records Table */
         <div className="space-y-3">
           <div className="p-4 rounded-3xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-dark-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                   {lang === 'ru' ? 'Расход по выбранному продукту' : lang === 'en' ? 'Usage for the selected product' : 'Tanlangan mahsulot sarfi'}
@@ -561,30 +553,10 @@ export default function ConsumptionMaterialsAnalysis({
                   : (lang === 'ru' ? 'ВЕС' : lang === 'en' ? 'WEIGHT' : 'VAZN')}
               </span>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Общий расход' : lang === 'en' ? 'Total used' : 'Jami chiqim hajmi'}
-                </span>
-                <div className="mt-1 text-lg sm:text-xl font-black font-mono text-blue-600 dark:text-blue-400">
-                  {formatQty(selectedProductSummary?.totalQty || 0, selectedProductSummary?.unit)}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Операций' : lang === 'en' ? 'Operations' : 'Chiqim operatsiyalari'}
-                </span>
-                <div className="mt-1 text-lg sm:text-xl font-black font-mono text-slate-900 dark:text-white">
-                  {selectedProductSummary?.count || 0} {lang === 'ru' ? 'опер.' : lang === 'en' ? 'ops' : 'ta'}
-                </div>
-              </div>
-            </div>
           </div>
 
           <div className="overflow-x-auto rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 shadow-2xs">
-            <table className="w-full min-w-[760px] text-left text-xs">
+            <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="bg-slate-100/80 dark:bg-dark-800 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
                 <tr>
                   <th
@@ -597,7 +569,6 @@ export default function ConsumptionMaterialsAnalysis({
                     </div>
                   </th>
                   <th className="p-3.5">{lang === 'ru' ? 'Наименование' : lang === 'en' ? 'Name' : 'Nomi'}</th>
-                  <th className="p-3.5">{lang === 'ru' ? 'Цех' : lang === 'en' ? 'Workshop' : 'Qabul qilgan sex'}</th>
                   <th className="p-3.5 text-right">{lang === 'ru' ? 'Количество / Вес' : lang === 'en' ? 'Quantity / Weight' : 'Miqdor / Vazn'}</th>
                   <th className="p-3.5">{lang === 'ru' ? 'Номер партии' : lang === 'en' ? 'Batch No.' : 'Partiya raqami'}</th>
                 </tr>
@@ -621,11 +592,6 @@ export default function ConsumptionMaterialsAnalysis({
                           </span>
                         )}
                       </div>
-                    </td>
-                    <td className="p-3.5 text-slate-700 dark:text-slate-300 font-medium">
-                      <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60">
-                        {shopName(item.workshop)}
-                      </span>
                     </td>
                     <td className="p-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
                       {formatQty(item.quantityKg, item.unit)}
@@ -702,10 +668,6 @@ export default function ConsumptionMaterialsAnalysis({
                   value={formatBatchNumber(selectedItem.batchNumber, selectedItem.rawBatch, lang).text}
                 />
               )}
-              <Detail
-                label={lang === 'ru' ? 'Цех-получатель' : lang === 'en' ? 'Receiving workshop' : 'Qabul qilgan sex'}
-                value={shopName(selectedItem.workshop)}
-              />
               <Detail label={lang === 'ru' ? 'Дата' : lang === 'en' ? 'Date' : 'Sana'} value={selectedItem.date} />
               <Detail
                 label={lang === 'ru' ? 'Количество / Вес' : lang === 'en' ? 'Quantity / Weight' : 'Miqdori / Vazni'}

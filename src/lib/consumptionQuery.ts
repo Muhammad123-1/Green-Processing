@@ -58,11 +58,14 @@ type ReportLike = {
   items: Array<{ canonicalId: string; name: string }>
 }
 
-/** The outflow rows of an inventory report (everything that is not an arrival). */
+/**
+ * The outflow rows of an inventory report (everything that is not an arrival). A row of 0 is a blank cell
+ * of the daily report (the kitchen column is written for every product), not an issue: it is left out.
+ */
 export function consumptionItemsFromReport(report: ReportLike): ConsumptionItem[] {
   const names = new Map(report.items.map((i) => [i.canonicalId, i.name]))
   return report.movements
-    .filter((m) => m.type !== 'IN')
+    .filter((m) => m.type !== 'IN' && Math.abs(Number(m.quantity) || 0) > 1e-9)
     .map((m) => ({
       id: m.id,
       type: 'RASXOD',
