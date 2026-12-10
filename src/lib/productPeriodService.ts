@@ -3,6 +3,8 @@ import { inventoryMeta } from './inventoryReport'
 import { issueBatchesOf, mergeAllocations, type IssueAllocation, type IssueBatch } from './issueBatches'
 import { resolveReportPeriod, shiftDate } from './reportPeriod'
 import { dailyGroupTotalsOf } from './defectAnalyticsService'
+import { EXPENSE_FIELDS } from './shopReport'
+import { actualDayReport, realNumber } from './inventoryReport'
 import { brakPercentOf, FINISHED_GROUPS, type FinishedFigure, type PeriodFigures } from './productPeriod'
 
 /**
@@ -35,6 +37,7 @@ type Raw = Awaited<ReturnType<typeof loadRawInventorySource>>
 const BOX_ID = 'pkg_box_corrugated'
 const CONSUMABLE_FIELDS: Record<string, string> = { box: BOX_ID, chlorine: 'chem_sodium_hypochlorite' }
 const round2 = (n: number) => Math.round(n * 100) / 100
+const BOX_DEFECT_FIELD = EXPENSE_FIELDS.find((f) => f.field === 'boxDefect')!
 
 interface Move { date: string; type: 'IN' | 'OUT' | 'KITCHEN'; quantity: number }
 
@@ -151,6 +154,17 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
     const inflow = ledger.unknownInflow(from, cap2) || flagged(item?.inflow) ? null : ledger.sum(from, cap2, 'IN')
     const outflow = flagged(item?.outflow) ? null : ledger.sum(from, cap2, 'OUT')
     const kitchen = flagged(item?.kitchenTransfer) ? null : ledger.sum(from, cap2, 'KITCHEN')
+    // boxes: the defective ones written on the daily reports («Коробки БРАК»), as a share of the boxes issued
+    let boxBrak: number | null = null
+    if (canonicalId === BOX_ID) {
+      for (const exp of raw.expenses as any[]) {
+        if (exp.date < from || exp.date > cap2) continue
+        const mat = (actualDayReport(exp)?.balances?.expense ?? exp.balances?.expense ?? exp.materials) || {}
+        // «Коробки2 БРАК» repeats «Коробки БРАК» (the same number on every day both are written): one field, read once
+        const key = BOX_DEFECT_FIELD.aliases.find((k) => (realNumber((mat as Record<string, unknown>)[k]) || 0) > 0)
+        if (key) boxBrak = (boxBrak || 0) + (realNumber((mat as Record<string, unknown>)[key]) || 0)
+      }
+    }
     rows.push({
       label: from,
       from,
@@ -162,9 +176,9 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
       kitchen,
       // nothing issued to the shop: nothing made of it either
       produced: produced === null && outflow === 0 ? 0 : r2(produced),
-      brakRawKg: r2(brakRawKg),
-      brakKg: r2(brakKg),
-      brakPercent: brakPercentOf(brakKg, brakRawKg),
+      ...(boxBrak !== null
+        ? { brakRawKg: outflow, brakKg: r2(boxBrak), brakPercent: outflow ? brakPercentOf(boxBrak, outflow) : null }
+        : { brakRawKg: r2(brakRawKg), brakKg: r2(brakKg), brakPercent: brakPercentOf(brakKg, brakRawKg) }),
       endStock: stockAt(shiftDate(cap2, 1), item?.endStock ?? item?.expectedClosing),
       finished,
     })

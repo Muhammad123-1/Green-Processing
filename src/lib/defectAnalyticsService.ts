@@ -235,6 +235,9 @@ export function dailyGroupTotalsOf(exp: any) {
   return computeDailyGroupTotals(brakSourceOf(exp))
 }
 
+/** daily report key of defective boxes («Коробки БРАК», «Коробки2 БРАК») */
+export const BOX_DEFECT_KEY = /коробк.*брак|каробк.*брак|короб.*брак/i
+
 export const brakTargetName = (b: { id: string; name: string }) => (b.id === 'koul' ? 'Коул Слоу' : b.name)
 /** the product the analytics files a group's daily production brak under (coleslaw, salad mix, leaf iceberg…) */
 export const brakTargetCanonicalId = (b: { id: string; name: string }) => classifyProductOrUnlinked(brakTargetName(b)).canonicalId
@@ -263,8 +266,9 @@ function classifyProductOrUnlinked(rawName: string): {
     const meta = resolveProductMeta('Пакеты полиэтиленовые')
     return { canonicalId: meta.canonicalId, category: 'SECONDARY', unit: 'dona', wasteTypeLabel: trimmed }
   }
-  if (/коробк.*брак|каробк.*брак|короб.*брак/i.test(lower)) {
-    const meta = resolveProductMeta('Коробки картонные')
+  if (BOX_DEFECT_KEY.test(lower)) {
+    // the factory's boxes are the corrugated ones (owner, 2026-12-10): «Коробки БРАК» and «Коробки2 БРАК» are theirs
+    const meta = resolveProductMeta('Гофрокоробка картонная')
     return { canonicalId: meta.canonicalId, category: 'SECONDARY', unit: 'dona', wasteTypeLabel: trimmed }
   }
 
