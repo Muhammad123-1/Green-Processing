@@ -215,6 +215,7 @@ export const DIRECTOR_GUIDE: GuideChapter = {
       ],
       shots: [],
       tips: [
+        t("Qog'oz aktlar (2025–2026: 32 ta rad etish, 4 ta shartli qabul) rasmlari bilan shu bo'limda, oyma-oy va mahsulotma-mahsulot turadi: rasmni bosing — kattalashadi, «asl» — asl fayl. Matni qo'lyozmadan ko'chirilgan, aniq matn rasmda. Yangi aktlar endi tizimda (kg da) tuziladi va shu ro'yxatga o'zi tushadi.", 'Бумажные акты (2025–2026: 32 забраковки, 4 условные приёмки) с фото — в этом же разделе, по месяцам и продуктам: нажмите фото — увеличится, «оригинал» — исходный файл. Текст переписан с рукописи, точный текст — на фото. Новые акты составляются в системе (в кг) и попадают сюда сами.', "Paper acts (2025–2026: 32 rejections, 4 conditional acceptances) with photos are in the same section, by month and product: click a photo to enlarge, 'original' opens the file. The text is transcribed; the photo is the record. New acts are made in the system (in kg) and appear here by themselves."),
         t("Akt matni o'zgartirilsa, qo'yilgan imzolar bekor bo'ladi va komissiya qayta imzolaydi. Partiya keyin 4/5 bilan qabul qilinsa, akt bekor qilinadi (tarixda qoladi).", 'Если текст акта изменили, подписи снимаются и комиссия подписывает заново. Если партию потом приняли (4/5), акт отменяется (остаётся в истории).', 'Editing the text clears the signatures. If the batch is later accepted (4/5), the act is cancelled but kept in history.'),
       ],
     },

@@ -52,6 +52,8 @@ interface PeriodQualityAct {
   quantity: number | null
   unit: string
   linked: boolean
+  canonicalId?: string
+  names?: { uz: string; ru: string; en: string }
 }
 
 const OPEN_ACT_EVENT = 'gp:open-quality-act'
@@ -84,64 +86,190 @@ function QualityActBadge({ act }: { act?: { id: number; actNumber: string; kind:
   )
 }
 
-/** every conditional-acceptance / rejection act of the period, in the report */
-function PeriodQualityActs({ acts }: { acts: PeriodQualityAct[] }) {
+/** a paper rejection / conditional-acceptance act (2025–2026 archive), photos on R2 */
+interface PaperAct {
+  id: number
+  kind: string
+  actNumber: string | null
+  actDate: string
+  productName: string
+  canonicalId: string
+  names: { uz: string; ru: string; en: string }
+  supplierName: string | null
+  quantity: number | null
+  unit: string | null
+  quantityText: string | null
+  reason: string | null
+  decision: string | null
+  accepted: boolean
+  photos: { url: string; originalUrl?: string; page?: number }[]
+}
+
+type ArchiveRow =
+  | { source: 'paper'; date: string; canonicalId: string; name: string; act: PaperAct }
+  | { source: 'system'; date: string; canonicalId: string; name: string; act: PeriodQualityAct }
+
+const MONTHS_UZ = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr']
+const MONTHS_RU = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/**
+ * Every rejection and conditional-acceptance act of the period, month by month and product by product:
+ * the paper acts (photos) and the acts made in the system (open in the act window).
+ */
+function QualityActsArchive({ acts, paper, onPreviewImage }: { acts: PeriodQualityAct[]; paper: PaperAct[]; onPreviewImage: (url: string) => void }) {
   const { formatDual, lang } = useLanguage()
-  if (!acts.length) return null
-  const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
+  const nameOf = (n: { uz: string; ru: string; en: string } | undefined, raw: string) => (n ? (lang === 'ru' ? n.ru : lang === 'en' ? n.en : n.uz) : translateProductName(raw, lang))
+  const rows: ArchiveRow[] = [
+    ...paper.map((a) => ({ source: 'paper' as const, date: a.actDate, canonicalId: a.canonicalId, name: nameOf(a.names, a.productName), act: a })),
+    ...acts.map((a) => ({ source: 'system' as const, date: a.actDate, canonicalId: a.canonicalId || a.productName, name: nameOf(a.names, a.productName), act: a })),
+  ]
+  if (!rows.length) return null
+  const rejected = rows.filter((r) => r.act.kind === 'REJECTION').length
+  const conditional = rows.length - rejected
+  // known quantities, by the unit written on the act (boxes are not turned into kg)
+  const byUnit = new Map<string, number>()
+  let unknownQty = 0
+  for (const r of rows) {
+    const q = r.act.quantity
+    const u = (r.act.unit || '').toLowerCase()
+    if (q === null || q === undefined || !u) unknownQty++
+    else byUnit.set(u, (byUnit.get(u) || 0) + q)
+  }
+  const unitLabel = (u: string) =>
+    u === 'yashik' ? formatDual('yashik', 'ящ.', 'crates') : u === 'dona' ? formatDual('dona', 'шт', 'pcs') : translateUnit(u, lang)
+  const monthName = (key: string) => {
+    const m = Number(key.slice(5, 7)) - 1
+    return `${(lang === 'ru' ? MONTHS_RU : lang === 'en' ? MONTHS_EN : MONTHS_UZ)[m]} ${key.slice(0, 4)}`
+  }
+  const dm = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`
+  const months = new Map<string, Map<string, ArchiveRow[]>>()
+  for (const r of [...rows].sort((a, b) => b.date.localeCompare(a.date))) {
+    const mk = r.date.slice(0, 7)
+    const pm = months.get(mk) || new Map<string, ArchiveRow[]>()
+    const list = pm.get(r.name) || []
+    list.push(r)
+    pm.set(r.name, list)
+    months.set(mk, pm)
+  }
+
   return (
-    <div className="p-4 sm:p-5 bg-white dark:bg-dark-900 rounded-2xl border border-slate-200 dark:border-dark-750 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-          {formatDual('Shartli qabul va rad etish aktlari', 'Акты условной приёмки и забраковки', 'Conditional acceptance and rejection acts')}
-        </h3>
-        <span className="text-xs font-bold text-slate-500">{acts.length} {formatDual('ta', 'шт', '')}</span>
+    <div className="p-4 sm:p-5 bg-white dark:bg-dark-900 rounded-2xl border border-slate-200 dark:border-dark-750 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+            {formatDual('Rad etish va shartli qabul aktlari', 'Акты забраковки и условной приёмки', 'Rejection and conditional acceptance acts')}
+          </h3>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            {formatDual(
+              "Oyma-oy, mahsulotma-mahsulot. Qog'oz aktlarning matni qo'lyozmadan ko'chirilgan — aniq matn rasmda.",
+              'По месяцам и продуктам. Текст бумажных актов переписан с рукописи — точный текст на фото.',
+              'By month and product. Paper acts are transcribed from handwriting; the photo is the record.'
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+          <span className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900">
+            {formatDual('Rad etilgan', 'Забраковано', 'Rejected')}: {rejected}
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900">
+            {formatDual('Shartli qabul', 'Условно принято', 'Conditional')}: {conditional}
+          </span>
+          {[...byUnit].map(([u, q]) => (
+            <span key={u} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 dark:bg-dark-800 dark:text-slate-200">
+              {q.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} {unitLabel(u)}
+            </span>
+          ))}
+          {unknownQty > 0 && (
+            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 dark:bg-dark-800">
+              {formatDual('miqdori yozilmagan', 'кол-во не указано', 'quantity not written')}: {unknownQty}
+            </span>
+          )}
+        </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-xs">
-          <thead className="text-left text-[10px] uppercase text-slate-400">
-            <tr>
-              <th className="py-1.5 pr-3">{formatDual('Akt', 'Акт', 'Act')}</th>
-              <th className="py-1.5 pr-3">{formatDual('Sana', 'Дата', 'Date')}</th>
-              <th className="py-1.5 pr-3">{formatDual('Mahsulot', 'Продукт', 'Product')}</th>
-              <th className="py-1.5 pr-3">{formatDual('Ta’minotchi', 'Поставщик', 'Supplier')}</th>
-              <th className="py-1.5 pr-3 text-right">{formatDual('Miqdor', 'Кол-во', 'Qty')}</th>
-              <th className="py-1.5">{formatDual('Holati', 'Статус', 'Status')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
-            {acts.map((a) => (
-              <tr key={a.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-dark-800" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_ACT_EVENT, { detail: a.id }))}>
-                <td className="py-2 pr-3 font-mono font-bold">
-                  <span className={a.kind === 'REJECTION' ? 'text-red-600 dark:text-red-300' : 'text-amber-600 dark:text-amber-300'}>{a.actNumber}</span>
-                  <span className="ml-1.5 text-[10px] text-slate-400">{a.kind === 'REJECTION' ? formatDual('rad', 'забраковка', 'rejection') : formatDual('shartli', 'условно', 'conditional')}</span>
-                </td>
-                <td className="py-2 pr-3 font-mono text-slate-500">{dmy(a.actDate)}</td>
-                <td className="py-2 pr-3 font-semibold text-slate-800 dark:text-slate-100">{translateProductName(a.productName, lang)}</td>
-                <td className="py-2 pr-3 text-slate-500">{a.supplierName || '—'}</td>
-                <td className="py-2 pr-3 text-right font-mono">{a.quantity === null ? '—' : `${a.quantity.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${translateUnit(a.unit, lang)}`}</td>
-                <td className="py-2 text-slate-600 dark:text-slate-300">{qaStatus(a.status, formatDual)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+
+      {[...months].map(([mk, products]) => (
+        <div key={mk} className="space-y-2">
+          <div className="text-xs font-black uppercase tracking-wide text-slate-500 border-b border-slate-100 dark:border-dark-800 pb-1">
+            {monthName(mk)} · {[...products.values()].reduce((s, l) => s + l.length, 0)} {formatDual('ta akt', 'актов', 'acts')}
+          </div>
+          {[...products].map(([name, list]) => (
+            <div key={name} className="rounded-xl border border-slate-200 dark:border-dark-750 overflow-hidden">
+              <div className="px-3 py-1.5 bg-slate-50 dark:bg-dark-850 text-xs font-bold text-slate-800 dark:text-slate-100">
+                {name} <span className="font-medium text-slate-400">· {list.length}</span>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-dark-800">
+                {list.map((r) => {
+                  const a = r.act
+                  const isRej = a.kind === 'REJECTION'
+                  return (
+                    <div key={`${r.source}-${a.id}`} className="px-3 py-2.5 flex flex-col lg:flex-row gap-3">
+                      <div className="flex-1 min-w-0 space-y-1 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-bold text-slate-600 dark:text-slate-300">{dm(r.date)}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${isRej ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'}`}>
+                            {isRej ? formatDual('RAD ETILDI', 'ЗАБРАКОВАНО', 'REJECTED') : formatDual('SHARTLI QABUL', 'УСЛОВНО ПРИНЯТО', 'CONDITIONAL')}
+                          </span>
+                          <span className="text-[10px] font-bold text-slate-400">
+                            {r.source === 'paper'
+                              ? `${formatDual("Qog'oz akt", 'Бумажный акт', 'Paper act')}${r.act.actNumber ? ` №${r.act.actNumber}` : ''}`
+                              : `${formatDual('Tizimda', 'В системе', 'In the system')} · ${(r.act as PeriodQualityAct).actNumber}`}
+                          </span>
+                          <span className="text-slate-600 dark:text-slate-300 font-semibold">{a.supplierName || '—'}</span>
+                          <span className="font-mono text-slate-500">
+                            {r.source === 'paper'
+                              ? (r.act as PaperAct).quantityText || '—'
+                              : a.quantity === null
+                              ? '—'
+                              : `${a.quantity.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${translateUnit(a.unit || '', lang)}`}
+                          </span>
+                        </div>
+                        {r.source === 'paper' ? (
+                          <>
+                            {(r.act as PaperAct).reason && <p className="text-slate-700 dark:text-slate-200">{(r.act as PaperAct).reason}</p>}
+                            {(r.act as PaperAct).decision && (
+                              <p className="text-slate-500">
+                                <b>{formatDual('Qaror', 'Решение', 'Decision')}:</b> {(r.act as PaperAct).decision}
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => window.dispatchEvent(new CustomEvent(OPEN_ACT_EVENT, { detail: a.id }))}
+                            className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                          >
+                            📄 {formatDual('Aktni ochish', 'Открыть акт', 'Open the act')} · {qaStatus((r.act as PeriodQualityAct).status, formatDual)}
+                          </button>
+                        )}
+                      </div>
+                      {r.source === 'paper' && (r.act as PaperAct).photos.length > 0 && (
+                        <div className="flex gap-2 shrink-0">
+                          {(r.act as PaperAct).photos.map((ph, i) => (
+                            <div key={i} className="flex flex-col items-center gap-0.5">
+                              <button type="button" onClick={() => onPreviewImage(ph.url)} title={formatDual('Rasmni kattalashtirish', 'Увеличить фото', 'Enlarge')}>
+                                <img src={ph.url} alt={`${name} ${dm(r.date)}`} loading="lazy" className="h-20 w-16 object-cover rounded-lg border border-slate-200 dark:border-dark-700 hover:ring-2 hover:ring-emerald-400" />
+                              </button>
+                              {ph.originalUrl && (
+                                <a href={ph.originalUrl} target="_blank" rel="noreferrer" className="text-[9px] text-slate-400 hover:underline">
+                                  {formatDual('asl', 'оригинал', 'original')}
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }
-
-const MONTHS_UZ = [
-  'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
-  'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr',
-]
-const MONTHS_RU = [
-  'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-  'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
-]
-const MONTHS_EN = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-]
 
 interface InspectorStat {
   name: string
@@ -222,7 +350,7 @@ interface YearlyStats {
   rejectionReasons: { reason: string; count: number }[]
 }
 
-type ReportData = MonthlyStats & YearlyStats & { products: ProductOption[]; firstYear: number; from: string; to: string; qualityActs?: PeriodQualityAct[]; viewerRole?: string }
+type ReportData = MonthlyStats & YearlyStats & { products: ProductOption[]; firstYear: number; from: string; to: string; qualityActs?: PeriodQualityAct[]; paperActs?: PaperAct[]; viewerRole?: string }
 
 function localizeInspectorName(name: string, formatDual: (uz: string, ru: string, en?: string) => string): string {
   const n = (name || '').trim()
@@ -352,7 +480,7 @@ export default function ReportsPage() {
         <MonthlyReport data={report} onPreviewImage={setPreviewImage} />
       ) : null}
 
-      {!loading && report && <PeriodQualityActs acts={report.qualityActs || []} />}
+      {!loading && report && <QualityActsArchive acts={report.qualityActs || []} paper={report.paperActs || []} onPreviewImage={setPreviewImage} />}
       {openActId !== null && (
         <QualityActWindow actId={openActId} userRole={report?.viewerRole || ''} onClose={() => setOpenActId(null)} />
       )}

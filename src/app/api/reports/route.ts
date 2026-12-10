@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { inventoryMeta } from '@/lib/inventoryReport'
 import { getSession } from '@/app/actions/auth'
+import { TAXONOMY_RULES } from '@/lib/productTaxonomy'
+
+/** a product's names by its canonical id (the acts carry the id) */
+function namesOf(canonicalId: string, fallback: string) {
+  const r = TAXONOMY_RULES.find((x) => x.canonicalId === canonicalId)
+  return r ? { uz: r.uz, ru: r.ru, en: r.en } : { uz: fallback, ru: fallback, en: fallback }
+}
 
 function detectRejectionCategory(conclusion: string = '', notes: string = ''): string {
   const text = (conclusion + ' ' + notes).toLowerCase()
@@ -245,11 +252,15 @@ export async function GET(request: NextRequest) {
     // the products that have acts at all (the page's product chooser), most acts first
     const productCount = new Map<string, number>()
     for (const a of allParsedActs) productCount.set(a.canonicalId, (productCount.get(a.canonicalId) || 0) + 1)
+    // the paper rejection / conditional acts (2025–2026 archive): their products are chosen here too
+    const allPaperActs = await prisma.paperQualityAct.findMany({ orderBy: [{ actDate: 'desc' }, { id: 'asc' }] })
+    for (const a of allPaperActs) if (!productCount.has(a.canonicalId)) productCount.set(a.canonicalId, 0)
     const products = [...productCount]
       .filter(([id]) => id && id !== 'unknown')
       .sort((a, b) => b[1] - a[1])
       .map(([canonicalId, count]) => {
-        const raw = allParsedActs.find((a) => a.canonicalId === canonicalId)?.productName || canonicalId
+        const raw = allParsedActs.find((a) => a.canonicalId === canonicalId)?.productName
+        if (!raw) return { canonicalId, count, ...namesOf(canonicalId, canonicalId) }
         const meta = inventoryMeta(raw)
         return { canonicalId, count, uz: meta.uz || raw, ru: meta.ru || raw, en: meta.en || raw }
       })
@@ -379,6 +390,25 @@ export async function GET(request: NextRequest) {
       }
     }
     const viewerRole = (await getSession().catch(() => null))?.role || ''
+    const paperActs = allPaperActs
+      .filter((a) => a.actDate >= from! && a.actDate <= to! && (!product || a.canonicalId === product))
+      .map((a) => ({
+        id: a.id,
+        kind: a.kind,
+        actNumber: a.actNumber,
+        actDate: a.actDate,
+        productName: a.productName,
+        canonicalId: a.canonicalId,
+        names: namesOf(a.canonicalId, a.productName),
+        supplierName: a.supplierName,
+        quantity: a.quantity,
+        unit: a.unit,
+        quantityText: a.quantityText,
+        reason: a.reason,
+        decision: a.decision,
+        accepted: a.accepted,
+        photos: Array.isArray(a.photos) ? (a.photos as { url: string; originalUrl?: string; page?: number }[]) : [],
+      }))
 
     const reasonCounts: Record<string, number> = {}
     rejectedInspections
@@ -439,7 +469,8 @@ export async function GET(request: NextRequest) {
       byInspector,
       rejectedInspections,
       rejectionReasons,
-      qualityActs,
+      qualityActs: qualityActs.map((q) => ({ ...q, names: namesOf(q.canonicalId, q.productName) })),
+      paperActs,
       viewerRole,
     })
   } catch (error) {

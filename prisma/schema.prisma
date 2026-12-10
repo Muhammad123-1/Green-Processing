@@ -1815,3 +1815,33 @@ model StockCount {
   @@unique([date, canonicalId])
   @@index([canonicalId])
 }
+
+// -----------------------------------------------------------------------------
+// PAPER QUALITY ACTS: the rejection («Акт забраковки») and conditional-acceptance acts written on paper
+// before the system had them (2025–2026). Photos are kept on Cloudflare R2; the text is copied from the
+// handwriting (the photo is the record). Shown to the director in the reports next to the electronic acts.
+// -----------------------------------------------------------------------------
+
+model PaperQualityAct {
+  id              Int      @id @default(autoincrement())
+  importKey       String   @unique // the source photo (+ product): a re-run of the import updates, never doubles
+  kind            String   // REJECTION | CONDITIONAL (the batch was taken in spite of the defects)
+  actNumber       String?  // as written on the form (some have none)
+  actDate         String   // YYYY-MM-DD
+  productName     String   // as written
+  canonicalId     String
+  supplierName    String?  // the supplier as the system knows it
+  supplierWritten String?  // as written on the form
+  quantity        Float?   // null: not written
+  unit            String?  // kg | yashik | dona | null (not written)
+  quantityText    String?  // as written
+  reason          String?  // Причины забраковки / обнаружено
+  decision        String?  // Возврат / решение комиссии
+  accepted        Boolean  @default(false) // the batch (or part) was taken
+  photos          Json     @default("[]") // [{ url, originalUrl, page }]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([actDate])
+  @@index([canonicalId])
+}
