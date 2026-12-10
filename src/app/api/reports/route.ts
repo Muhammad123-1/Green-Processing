@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { inventoryMeta } from '@/lib/inventoryReport'
 
 function detectRejectionCategory(conclusion: string = '', notes: string = ''): string {
   const text = (conclusion + ' ' + notes).toLowerCase()
@@ -235,313 +236,172 @@ export async function GET(request: NextRequest) {
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
 
-    const allParsedActs = [...arrivalActs, ...historicalActs]
+    const allParsedActs = [...arrivalActs, ...historicalActs].map((a) => ({
+      ...a,
+      canonicalId: inventoryMeta(a.productName).canonicalId,
+    }))
 
-    // MONTHLY STATS
-    if (type === 'monthly') {
-      const monthActs = allParsedActs.filter(
-        (a) => a.year === year && a.month === month
-      )
-
-      const total = monthActs.length
-      const accepted = monthActs.filter((i) => i.status === 'ACCEPTED').length
-      const rejected = monthActs.filter((i) => i.status === 'REJECTED').length
-      const conditional = monthActs.filter((i) => i.status === 'CONDITIONAL').length
-      const totalQuantity = monthActs.reduce((sum, i) => sum + (i.quantity || 0), 0)
-
-      // By Product
-      const productMap: Record<
-        string,
-        {
-          productId: number
-          name: string
-          count: number
-          totalQuantity: number
-          accepted: number
-          rejected: number
-        }
-      > = {}
-      let pIdx = 1
-      monthActs.forEach((ins) => {
-        const pname = ins.productName
-        if (!productMap[pname]) {
-          productMap[pname] = {
-            productId: pIdx++,
-            name: pname,
-            count: 0,
-            totalQuantity: 0,
-            accepted: 0,
-            rejected: 0,
-          }
-        }
-        productMap[pname].count++
-        productMap[pname].totalQuantity += ins.quantity || 0
-        if (ins.status === 'ACCEPTED') productMap[pname].accepted++
-        if (ins.status === 'REJECTED') productMap[pname].rejected++
+    // the products that have acts at all (the page's product chooser), most acts first
+    const productCount = new Map<string, number>()
+    for (const a of allParsedActs) productCount.set(a.canonicalId, (productCount.get(a.canonicalId) || 0) + 1)
+    const products = [...productCount]
+      .filter(([id]) => id && id !== 'unknown')
+      .sort((a, b) => b[1] - a[1])
+      .map(([canonicalId, count]) => {
+        const raw = allParsedActs.find((a) => a.canonicalId === canonicalId)?.productName || canonicalId
+        const meta = inventoryMeta(raw)
+        return { canonicalId, count, uz: meta.uz || raw, ru: meta.ru || raw, en: meta.en || raw }
       })
-      const byProduct = Object.values(productMap)
-        .map((p) => ({
-          ...p,
-          totalQuantity: Math.round(p.totalQuantity * 10) / 10,
-        }))
-        .sort((a, b) => b.count - a.count)
+    const firstDate = allParsedActs.reduce((min, a) => (a.dateStr && a.dateStr < min ? a.dateStr : min), '9999-99-99')
+    const firstYear = firstDate === '9999-99-99' ? new Date().getFullYear() : Number(firstDate.slice(0, 4))
 
-      // By Supplier
-      const supplierMap: Record<
-        string,
-        {
-          supplierId: number
-          name: string
-          count: number
-          totalQuantity: number
-          accepted: number
-          rejected: number
-        }
-      > = {}
-      let sIdx = 1
-      monthActs.forEach((ins) => {
-        const sname = ins.supplierName
-        if (!supplierMap[sname]) {
-          supplierMap[sname] = {
-            supplierId: sIdx++,
-            name: sname,
-            count: 0,
-            totalQuantity: 0,
-            accepted: 0,
-            rejected: 0,
-          }
-        }
-        supplierMap[sname].count++
-        supplierMap[sname].totalQuantity += ins.quantity || 0
-        if (ins.status === 'ACCEPTED') supplierMap[sname].accepted++
-        if (ins.status === 'REJECTED') supplierMap[sname].rejected++
-      })
-      const bySupplier = Object.values(supplierMap)
-        .map((s) => ({
-          ...s,
-          totalQuantity: Math.round(s.totalQuantity * 10) / 10,
-        }))
-        .sort((a, b) => b.count - a.count)
-
-      // By Inspector
-      const inspectorMap: Record<
-        string,
-        {
-          name: string
-          total: number
-          accepted: number
-          rejected: number
-          conditional: number
-          totalQuantity: number
-        }
-      > = {}
-      monthActs.forEach((ins) => {
-        const inspName = ins.inspector
-        if (!inspectorMap[inspName]) {
-          inspectorMap[inspName] = {
-            name: inspName,
-            total: 0,
-            accepted: 0,
-            rejected: 0,
-            conditional: 0,
-            totalQuantity: 0,
-          }
-        }
-        inspectorMap[inspName].total++
-        inspectorMap[inspName].totalQuantity += ins.quantity || 0
-        if (ins.status === 'ACCEPTED') inspectorMap[inspName].accepted++
-        else if (ins.status === 'REJECTED') inspectorMap[inspName].rejected++
-        else if (ins.status === 'CONDITIONAL') inspectorMap[inspName].conditional++
-      })
-      const byInspector = Object.values(inspectorMap)
-        .map((item) => ({
-          ...item,
-          totalQuantity: Math.round(item.totalQuantity * 10) / 10,
-          acceptRate: item.total > 0 ? Math.round((item.accepted / item.total) * 100) : 0,
-        }))
-        .sort((a, b) => b.total - a.total)
-
-      // Rejected & Conditional Inspections
-      const rejectedInspections = monthActs
-        .filter((ins) => ins.status === 'REJECTED' || ins.status === 'CONDITIONAL')
-        .map((ins) => ({
-          id: ins.id,
-          actNumber: ins.actNumber,
-          inspectionDate: ins.date.toISOString(),
-          supplierName: ins.supplierName,
-          productName: ins.productName,
-          batchNumber: ins.actNumber,
-          quantity: ins.quantity,
-          quantityUnit: ins.quantityUnit,
-          temperature: ins.temperature,
-          temperatureUnit: ins.temperatureUnit,
-          conclusion: ins.conclusion,
-          notes: ins.notes,
-          inspector: ins.inspector,
-          status: ins.status,
-          rating: ins.rating,
-          category: ins.category,
-          images: ins.images,
-        }))
-
-      // Rejection Reasons Breakdown
-      const reasonCounts: Record<string, number> = {}
-      rejectedInspections
-        .filter((r) => r.status === 'REJECTED')
-        .forEach((r) => {
-          reasonCounts[r.category] = (reasonCounts[r.category] || 0) + 1
-        })
-      const rejectionReasons = Object.entries(reasonCounts)
-        .map(([reason, count]) => ({ reason, count }))
-        .sort((a, b) => b.count - a.count)
-
-      return NextResponse.json({
-        total,
-        accepted,
-        rejected,
-        conditional,
-        totalQuantity,
-        acceptRate: total > 0 ? Math.round((accepted / total) * 100) : 0,
-        byProduct,
-        bySupplier,
-        byInspector,
-        rejectedInspections,
-        rejectionReasons,
-      })
+    // the period: from–to (the director's period chooser); the old year/month still works
+    const isDate = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    let from = searchParams.get('from')
+    let to = searchParams.get('to')
+    if (!isDate(from) || !isDate(to)) {
+      if (type === 'yearly') {
+        from = `${year}-01-01`
+        to = `${year}-12-31`
+      } else {
+        from = `${year}-${pad(month)}-01`
+        to = `${year}-${pad(month)}-${pad(new Date(year, month, 0).getDate())}`
+      }
     }
+    if (from! > to!) [from, to] = [to, from]
+    const product = searchParams.get('product') || ''
 
-    // YEARLY STATS
-    if (type === 'yearly') {
-      const yearActs = allParsedActs.filter((a) => a.year === year)
+    const periodActs = allParsedActs.filter(
+      (a) => a.dateStr >= from! && a.dateStr <= to! && (!product || a.canonicalId === product)
+    )
 
-      const MONTHS_SHORT = [
-        'Yan',
-        'Fev',
-        'Mar',
-        'Apr',
-        'May',
-        'Iyun',
-        'Iyul',
-        'Avg',
-        'Sen',
-        'Okt',
-        'Noy',
-        'Dek',
-      ]
+    const total = periodActs.length
+    const accepted = periodActs.filter((i) => i.status === 'ACCEPTED').length
+    const rejected = periodActs.filter((i) => i.status === 'REJECTED').length
+    const conditional = periodActs.filter((i) => i.status === 'CONDITIONAL').length
+    const totalQuantity = Math.round(periodActs.reduce((sum, i) => sum + (i.quantity || 0), 0) * 10) / 10
 
-      const monthlyData = Array.from({ length: 12 }, (_, i) => ({
-        month: i + 1,
-        monthName: MONTHS_SHORT[i],
-        total: 0,
-        accepted: 0,
-        rejected: 0,
-        conditional: 0,
-        quantity: 0,
-        acceptRate: 0,
+    type Tally = { name: string; count: number; totalQuantity: number; accepted: number; rejected: number }
+    const tally = (keyOf: (a: (typeof periodActs)[number]) => string, nameOf: (a: (typeof periodActs)[number]) => string) => {
+      const map = new Map<string, Tally>()
+      for (const a of periodActs) {
+        const key = keyOf(a)
+        const t = map.get(key) || { name: nameOf(a), count: 0, totalQuantity: 0, accepted: 0, rejected: 0 }
+        t.count++
+        t.totalQuantity += a.quantity || 0
+        if (a.status === 'ACCEPTED') t.accepted++
+        if (a.status === 'REJECTED') t.rejected++
+        map.set(key, t)
+      }
+      return [...map.values()]
+        .map((t) => ({ ...t, totalQuantity: Math.round(t.totalQuantity * 10) / 10 }))
+        .sort((a, b) => b.count - a.count)
+    }
+    const byProduct = tally((a) => a.productName, (a) => a.productName).map((t, i) => ({ productId: i + 1, ...t }))
+    const bySupplier = tally((a) => a.supplierName, (a) => a.supplierName).map((t, i) => ({ supplierId: i + 1, ...t }))
+
+    const inspectorMap = new Map<string, { name: string; total: number; accepted: number; rejected: number; conditional: number; totalQuantity: number }>()
+    for (const ins of periodActs) {
+      const t = inspectorMap.get(ins.inspector) || { name: ins.inspector, total: 0, accepted: 0, rejected: 0, conditional: 0, totalQuantity: 0 }
+      t.total++
+      t.totalQuantity += ins.quantity || 0
+      if (ins.status === 'ACCEPTED') t.accepted++
+      else if (ins.status === 'REJECTED') t.rejected++
+      else if (ins.status === 'CONDITIONAL') t.conditional++
+      inspectorMap.set(ins.inspector, t)
+    }
+    const byInspector = [...inspectorMap.values()]
+      .map((item) => ({
+        ...item,
+        totalQuantity: Math.round(item.totalQuantity * 10) / 10,
+        acceptRate: item.total > 0 ? Math.round((item.accepted / item.total) * 100) : 0,
+      }))
+      .sort((a, b) => b.total - a.total)
+
+    const rejectedInspections = periodActs
+      .filter((ins) => ins.status === 'REJECTED' || ins.status === 'CONDITIONAL')
+      .sort((a, b) => b.dateStr.localeCompare(a.dateStr))
+      .map((ins) => ({
+        id: ins.id,
+        actNumber: ins.actNumber,
+        inspectionDate: ins.date.toISOString(),
+        supplierName: ins.supplierName,
+        productName: ins.productName,
+        batchNumber: ins.actNumber,
+        quantity: ins.quantity,
+        quantityUnit: ins.quantityUnit,
+        temperature: ins.temperature,
+        temperatureUnit: ins.temperatureUnit,
+        conclusion: ins.conclusion,
+        notes: ins.notes,
+        inspector: ins.inspector,
+        status: ins.status,
+        rating: ins.rating,
+        category: ins.category,
+        images: ins.images,
       }))
 
-      yearActs.forEach((ins) => {
-        const m = ins.month - 1
-        if (m >= 0 && m < 12) {
-          monthlyData[m].total++
-          monthlyData[m].quantity += ins.quantity || 0
-          if (ins.status === 'ACCEPTED') monthlyData[m].accepted++
-          else if (ins.status === 'REJECTED') monthlyData[m].rejected++
-          else if (ins.status === 'CONDITIONAL') monthlyData[m].conditional++
-        }
+    const reasonCounts: Record<string, number> = {}
+    rejectedInspections
+      .filter((r) => r.status === 'REJECTED')
+      .forEach((r) => {
+        reasonCounts[r.category] = (reasonCounts[r.category] || 0) + 1
       })
+    const rejectionReasons = Object.entries(reasonCounts)
+      .map(([reason, count]) => ({ reason, count }))
+      .sort((a, b) => b.count - a.count)
 
-      monthlyData.forEach((m) => {
-        m.quantity = Math.round(m.quantity * 10) / 10
-        m.acceptRate = m.total > 0 ? Math.round((m.accepted / m.total) * 100) : 0
-      })
-
-      const totalYear = yearActs.length
-      const acceptedYear = yearActs.filter((i) => i.status === 'ACCEPTED').length
-      const rejectedYear = yearActs.filter((i) => i.status === 'REJECTED').length
-      const conditionalYear = yearActs.filter((i) => i.status === 'CONDITIONAL').length
-      const totalQuantityYear = Math.round(yearActs.reduce((s, i) => s + (i.quantity || 0), 0) * 10) / 10
-
-      // By Inspector across year
-      const inspectorMap: Record<
-        string,
-        {
-          name: string
-          total: number
-          accepted: number
-          rejected: number
-          conditional: number
-        }
-      > = {}
-      yearActs.forEach((ins) => {
-        const name = ins.inspector
-        if (!inspectorMap[name]) {
-          inspectorMap[name] = { name, total: 0, accepted: 0, rejected: 0, conditional: 0 }
-        }
-        inspectorMap[name].total++
-        if (ins.status === 'ACCEPTED') inspectorMap[name].accepted++
-        else if (ins.status === 'REJECTED') inspectorMap[name].rejected++
-        else if (ins.status === 'CONDITIONAL') inspectorMap[name].conditional++
-      })
-      const byInspector = Object.values(inspectorMap)
-        .map((i) => ({
-          ...i,
-          acceptRate: i.total > 0 ? Math.round((i.accepted / i.total) * 100) : 0,
-        }))
-        .sort((a, b) => b.total - a.total)
-
-      // Rejected & Conditional Inspections across year
-      const rejectedInspections = yearActs
-        .filter((ins) => ins.status === 'REJECTED' || ins.status === 'CONDITIONAL')
-        .map((ins) => ({
-          id: ins.id,
-          actNumber: ins.actNumber,
-          inspectionDate: ins.date.toISOString(),
-          supplierName: ins.supplierName,
-          productName: ins.productName,
-          batchNumber: ins.actNumber,
-          quantity: ins.quantity,
-          quantityUnit: ins.quantityUnit,
-          temperature: ins.temperature,
-          temperatureUnit: ins.temperatureUnit,
-          conclusion: ins.conclusion,
-          notes: ins.notes,
-          inspector: ins.inspector,
-          status: ins.status,
-          rating: ins.rating,
-          category: ins.category,
-          images: ins.images,
-        }))
-
-      // Rejection categories for year
-      const reasonCounts: Record<string, number> = {}
-      rejectedInspections
-        .filter((r) => r.status === 'REJECTED')
-        .forEach((r) => {
-          reasonCounts[r.category] = (reasonCounts[r.category] || 0) + 1
-        })
-      const rejectionReasons = Object.entries(reasonCounts)
-        .map(([reason, count]) => ({ reason, count }))
-        .sort((a, b) => b.count - a.count)
-
-      return NextResponse.json({
-        year,
-        yearlySummary: {
-          total: totalYear,
-          accepted: acceptedYear,
-          rejected: rejectedYear,
-          conditional: conditionalYear,
-          totalQuantity: totalQuantityYear,
-          acceptRate: totalYear > 0 ? Math.round((acceptedYear / totalYear) * 100) : 0,
-        },
-        monthlyData,
-        byInspector,
-        rejectedInspections,
-        rejectionReasons,
+    // month by month over the period (the chart of a year or of several years)
+    const monthlyData: {
+      key: string
+      year: number
+      month: number
+      total: number
+      accepted: number
+      rejected: number
+      conditional: number
+      quantity: number
+      acceptRate: number
+    }[] = []
+    for (let y = Number(from!.slice(0, 4)), m = Number(from!.slice(5, 7)); `${y}-${pad(m)}` <= to!.slice(0, 7); m === 12 ? (y++, (m = 1)) : m++) {
+      const key = `${y}-${pad(m)}`
+      const acts = periodActs.filter((a) => a.dateStr.slice(0, 7) === key)
+      const acc = acts.filter((a) => a.status === 'ACCEPTED').length
+      monthlyData.push({
+        key,
+        year: y,
+        month: m,
+        total: acts.length,
+        accepted: acc,
+        rejected: acts.filter((a) => a.status === 'REJECTED').length,
+        conditional: acts.filter((a) => a.status === 'CONDITIONAL').length,
+        quantity: Math.round(acts.reduce((sum, a) => sum + (a.quantity || 0), 0) * 10) / 10,
+        acceptRate: acts.length > 0 ? Math.round((acc / acts.length) * 100) : 0,
       })
     }
 
-    return NextResponse.json({ error: 'Unknown type' }, { status: 400 })
+    const acceptRate = total > 0 ? Math.round((accepted / total) * 100) : 0
+    return NextResponse.json({
+      from,
+      to,
+      product: product || null,
+      products,
+      firstYear,
+      total,
+      accepted,
+      rejected,
+      conditional,
+      totalQuantity,
+      acceptRate,
+      yearlySummary: { total, accepted, rejected, conditional, totalQuantity, acceptRate },
+      monthlyData,
+      byProduct,
+      bySupplier,
+      byInspector,
+      rejectedInspections,
+      rejectionReasons,
+    })
   } catch (error) {
     console.error('Reports API error:', error)
     return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })

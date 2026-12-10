@@ -36,6 +36,8 @@ import {
 } from 'recharts'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { translateProductName, translateUnit } from '@/lib/directorLocalization'
+import PeriodPicker, { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
+import { tashkentDate } from '@/lib/reportPeriod'
 
 const MONTHS_UZ = [
   'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
@@ -94,8 +96,15 @@ interface MonthlyStats {
   rejectionReasons: { reason: string; count: number }[]
 }
 
+interface ProductOption {
+  canonicalId: string
+  count: number
+  uz: string
+  ru: string
+  en: string
+}
+
 interface YearlyStats {
-  year: number
   yearlySummary: {
     total: number
     accepted: number
@@ -105,8 +114,10 @@ interface YearlyStats {
     acceptRate: number
   }
   monthlyData: {
+    key: string
+    year: number
     month: number
-    monthName: string
+    monthName?: string
     total: number
     accepted: number
     rejected: number
@@ -118,6 +129,8 @@ interface YearlyStats {
   rejectedInspections: RejectedInspection[]
   rejectionReasons: { reason: string; count: number }[]
 }
+
+type ReportData = MonthlyStats & YearlyStats & { products: ProductOption[]; firstYear: number; from: string; to: string }
 
 function localizeInspectorName(name: string, formatDual: (uz: string, ru: string, en?: string) => string): string {
   const n = (name || '').trim()
@@ -133,34 +146,41 @@ export default function ReportsPage() {
   const { formatDual, formatUnit, lang } = useLanguage()
   const kgUnit = formatUnit('kg')
   const tnUnit = formatUnit('tn')
-  const [viewType, setViewType] = useState<'monthly' | 'yearly'>('monthly')
-  const [year, setYear] = useState(now.getFullYear())
-  const [month, setMonth] = useState(now.getMonth() + 1)
-  const [monthly, setMonthly] = useState<MonthlyStats | null>(null)
-  const [yearly, setYearly] = useState<YearlyStats | null>(null)
+  const lng = (lang === 'ru' || lang === 'en' ? lang : 'uz') as 'uz' | 'ru' | 'en'
+  const today = tashkentDate()
+  // the period chooser of the director's pages (Bugun · Hafta · Oy · Yil · Yillar) and a product
+  const { kind, sel, choose, span } = usePeriodSelection('gp.reports.period', today, 'month')
+  const [product, setProduct] = useState('')
+  const [products, setProducts] = useState<ProductOption[]>([])
+  const [firstYear, setFirstYear] = useState(now.getFullYear() - 1)
+  const [report, setReport] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(false)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
+  // a year or several: month by month; a shorter period: the acts themselves
+  const byMonths = kind === 'year' || kind === 'years'
 
   useEffect(() => {
-    fetchReport()
-  }, [viewType, year, month])
-
-  async function fetchReport() {
+    let alive = true
     setLoading(true)
-    try {
-      const params = new URLSearchParams({ type: viewType, year: String(year), month: String(month) })
-      const res = await fetch(`/api/reports?${params}`)
-      if (res.ok) {
-        const data = await res.json()
-        if (viewType === 'monthly') setMonthly(data)
-        else setYearly(data)
-      }
-    } finally {
-      setLoading(false)
+    const params = new URLSearchParams({ from: span.from, to: span.to })
+    if (product) params.set('product', product)
+    fetch(`/api/reports?${params}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: ReportData | null) => {
+        if (!alive || !data) return
+        setReport(data)
+        if (Array.isArray(data.products)) setProducts(data.products)
+        if (data.firstYear) setFirstYear(data.firstYear)
+      })
+      .catch(() => {})
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
     }
-  }
+  }, [span.from, span.to, product])
 
-  const years = Array.from({ length: 5 }, (_, i) => now.getFullYear() - i)
+  const productName = (p: ProductOption) => (lng === 'ru' ? p.ru : lng === 'en' ? p.en : p.uz)
+  const title = periodTitle(kind, sel, today, lng)
 
   return (
     <div className="space-y-6 animate-enter">
@@ -198,60 +218,27 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Filter Toolbar */}
+      {/* Filter Toolbar: period and product */}
       <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-4 shadow-sm">
         <div className="flex items-center gap-3 flex-wrap justify-between">
           <div className="flex items-center gap-3 flex-wrap">
-            {/* View Switcher */}
-            <div className="flex rounded-xl overflow-hidden border border-slate-200 dark:border-dark-700 p-0.5 bg-slate-100 dark:bg-dark-800">
-              {(['monthly', 'yearly'] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setViewType(t)}
-                  className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                    viewType === t
-                      ? 'bg-white dark:bg-dark-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-                  }`}
-                >
-                  {t === 'monthly'
-                    ? formatDual("Oylik Tahlil", "Ежемесячно", "Monthly Analysis")
-                    : formatDual("Yillik Tahlil (12 oy)", "Годовой отчет (12 мес.)", "Annual Report (12 mos)")}
-                </button>
-              ))}
-            </div>
-
-            {/* Year Selector */}
+            <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={today} firstYear={firstYear} lang={lng} />
             <select
-              className="bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-xs font-bold rounded-xl px-3 py-2 text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-emerald-500"
-              value={year}
-              onChange={(e) => setYear(parseInt(e.target.value))}
+              aria-label={formatDual('Mahsulot tanlash', 'Выбор продукта', 'Select product')}
+              className="bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-xs font-bold rounded-xl px-3 py-2 text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-emerald-500 max-w-[260px]"
+              value={product}
+              onChange={(e) => setProduct(e.target.value)}
             >
-              {years.map((y) => (
-                <option key={y} value={y}>{y} {formatDual("yil", "год", "year")}</option>
+              <option value="">{formatDual('Barcha mahsulotlar', 'Все продукты', 'All products')}</option>
+              {products.map((p) => (
+                <option key={p.canonicalId} value={p.canonicalId}>{productName(p)}</option>
               ))}
             </select>
-
-            {/* Month Selector */}
-            {viewType === 'monthly' && (
-              <select
-                className="bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-xs font-bold rounded-xl px-3 py-2 text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-emerald-500"
-                value={month}
-                onChange={(e) => setMonth(parseInt(e.target.value))}
-              >
-                {MONTHS_UZ.map((_, i) => (
-                  <option key={i + 1} value={i + 1}>
-                    {formatDual(MONTHS_UZ[i], MONTHS_RU[i], MONTHS_EN[i])}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
 
-          <div className="text-xs font-medium text-slate-500">
-            {viewType === 'monthly'
-              ? `${formatDual(MONTHS_UZ[month - 1], MONTHS_RU[month - 1], MONTHS_EN[month - 1])} ${year}`
-              : `${year} — ${formatDual("1 yillik umumiy ko'rsatkichlar", "Годовые сводные данные", "Full-year summary")}`}
+          <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+            {title}
+            {product && products.find((p) => p.canonicalId === product) ? ` · ${productName(products.find((p) => p.canonicalId === product)!)}` : ''}
           </div>
         </div>
       </div>
@@ -261,10 +248,10 @@ export default function ReportsPage() {
         <div className="flex items-center justify-center py-24 bg-white dark:bg-dark-900 rounded-3xl border border-slate-200 dark:border-dark-750">
           <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
         </div>
-      ) : viewType === 'monthly' && monthly ? (
-        <MonthlyReport data={monthly} year={year} month={month} onPreviewImage={setPreviewImage} />
-      ) : viewType === 'yearly' && yearly ? (
-        <YearlyReport data={yearly} onPreviewImage={setPreviewImage} />
+      ) : report && byMonths ? (
+        <YearlyReport data={report} title={title} onPreviewImage={setPreviewImage} />
+      ) : report ? (
+        <MonthlyReport data={report} onPreviewImage={setPreviewImage} />
       ) : null}
 
       {/* Image Lightbox Modal */}
@@ -293,13 +280,9 @@ export default function ReportsPage() {
 
 function MonthlyReport({
   data,
-  year,
-  month,
   onPreviewImage,
 }: {
   data: MonthlyStats
-  year: number
-  month: number
   onPreviewImage: (url: string) => void
 }) {
   const { formatDual, formatUnit, lang } = useLanguage()
@@ -520,7 +503,7 @@ function MonthlyReport({
         {/* List of Rejected / Conditional Acts */}
         {data.rejectedInspections.length === 0 ? (
           <div className="text-center py-8 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
-            {formatDual("Ushbu oyda barcha partiyalar to'liq qabul qilingan! Rad etilgan xomashyo yo'q.", "В этом месяце все партии приняты! Отклонений нет.", "All batches were accepted this month! No rejections.")}
+            {formatDual("Tanlangan davrda barcha partiyalar to'liq qabul qilingan! Rad etilgan xomashyo yo'q.", "За выбранный период все партии приняты! Отклонений нет.", "All batches were accepted in this period! No rejections.")}
           </div>
         ) : (
           <div className="space-y-3">
@@ -685,9 +668,11 @@ function MonthlyReport({
 
 function YearlyReport({
   data,
+  title,
   onPreviewImage,
 }: {
   data: YearlyStats
+  title: string
   onPreviewImage: (url: string) => void
 }) {
   const { formatDual, formatUnit, lang } = useLanguage()
@@ -702,6 +687,13 @@ function YearlyReport({
     acceptRate: 0
   }
   summary.acceptRate = summary.total > 0 ? Math.round((summary.accepted / summary.total) * 100) : 0
+  // a month of the chart: its short name, with the year when the period spans several
+  const shortMonths = lang === 'ru' ? MONTHS_RU : lang === 'en' ? MONTHS_EN : MONTHS_UZ
+  const manyYears = new Set(data.monthlyData.map((m) => m.year)).size > 1
+  const chartData = data.monthlyData.map((m) => ({
+    ...m,
+    monthName: `${shortMonths[m.month - 1].slice(0, 3)}${manyYears ? ` ${String(m.year).slice(2)}` : ''}`,
+  }))
 
   return (
     <div className="space-y-6">
@@ -709,28 +701,28 @@ function YearlyReport({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <StatCard
           icon={<BarChart3 className="text-blue-500" size={20} />}
-          label={formatDual("Yillik Jami Aktlar", "Всего актов за год", "Total Annual Acts")}
+          label={formatDual("Jami aktlar", "Всего актов", "Total acts")}
           value={`${summary.total} ta`}
           subtext={`${(summary.totalQuantity / 1000).toFixed(1)} ${formatUnit('tn')} ${formatDual("kirim", "приход", "received")}`}
           color="blue"
         />
         <StatCard
           icon={<CheckCircle className="text-emerald-500" size={20} />}
-          label={formatDual("Yillik Qabul", "Принято за год", "Annual Accepted")}
+          label={formatDual("Qabul qilindi", "Принято", "Accepted")}
           value={`${summary.accepted} ta`}
           subtext={`${summary.acceptRate}% ${formatDual("qabul darajasi", "уровень приемки", "acceptance rate")}`}
           color="emerald"
         />
         <StatCard
           icon={<XCircle className="text-red-500" size={20} />}
-          label={formatDual("Yillik Rad Etilgan", "Отклонено за год", "Annual Rejected")}
+          label={formatDual("Rad etilgan", "Отклонено", "Rejected")}
           value={`${summary.rejected} ta`}
           subtext={`${summary.total > 0 ? ((summary.rejected / summary.total) * 100).toFixed(1) : 0}% ${formatDual("brak darajasi", "уровень брака", "defect rate")}`}
           color="red"
         />
         <StatCard
           icon={<AlertTriangle className="text-amber-500" size={20} />}
-          label={formatDual("Yillik Shartli", "Условно за год", "Annual Conditional")}
+          label={formatDual("Shartli", "Условно", "Conditional")}
           value={`${summary.conditional} ta`}
           subtext={formatDual("Qayta ishlangan", "Переработано", "Processed")}
           color="amber"
@@ -743,15 +735,15 @@ function YearlyReport({
           <div className="flex items-center gap-2">
             <TrendingUp size={18} className="text-emerald-500" />
             <h3 className="font-black text-slate-900 dark:text-white text-base">
-              {data.year} — {formatDual("Oylik qabul va rad qilish dinamikasi", "Ежемесячная динамика приемки и брака", "Monthly acceptance and defect dynamics")}
+              {title} — {formatDual("Oylik qabul va rad qilish dinamikasi", "Ежемесячная динамика приемки и брака", "Monthly acceptance and defect dynamics")}
             </h3>
           </div>
-          <span className="text-xs text-slate-400 font-medium">12 oy to'liq ko'rsatkichlari</span>
+          <span className="text-xs text-slate-400 font-medium">{data.monthlyData.length} {formatDual("oy ko'rsatkichlari", 'мес. показатели', 'months')}</span>
         </div>
 
         <div className="w-full h-72">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data.monthlyData} margin={{ top: 10, right: 10, left: -20, bottom: 10 }}>
+            <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 10 }}>
               <XAxis dataKey="monthName" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
               <Tooltip

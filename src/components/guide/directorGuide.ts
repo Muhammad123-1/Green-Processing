@@ -175,7 +175,8 @@ export const DIRECTOR_GUIDE: GuideChapter = {
         'Analytical report on raw intake: total acts, accepted, rejected and conditionally accepted, how many acts each inspector filed, rejection reasons and photo evidence.',
       ),
       steps: [
-        t("Oylik tahlil yoki Yillik tahlil (12 oy)ni, so'ng yil va oyni tanlang.", 'Выберите Месячный или Годовой анализ (12 мес.), затем год и месяц.', 'Choose Monthly or Yearly analysis (12 months), then the year and month.'),
+        t("Muddatni direktor panelidagidek tanlang: Bugun · Hafta · Oy · Yil · Yillar. Yil va Yillarda grafik oyma-oy ko'rsatiladi.", 'Выберите период как в панели директора: Сегодня · Неделя · Месяц · Год · Годы. Для Года и Лет график идёт по месяцам.', "Pick the period as on the director's panel: Today · Week · Month · Year · Years. Year and Years show a month-by-month chart."),
+        t("Mahsulotni tanlang — hisobot faqat shu mahsulot aktlari bo'yicha qayta hisoblanadi; «Barcha mahsulotlar» — hammasi.", 'Выберите продукт — отчёт пересчитается только по его актам; «Все продукты» — по всем.', "Pick a product and the report counts only its acts; 'All products' counts them all."),
         t("«Excel Reyestr» — barcha aktlar ro'yxatini Excel faylga yuklaydi; «Chop etish» — sahifani chop etadi.", '«Excel реестр» выгружает список актов в Excel; «Печать» печатает страницу.', "'Excel register' downloads the act list to Excel; 'Print' prints the page."),
         t("Pastda har bir nazoratchi bo'yicha qabul va rad statistikasini ko'ring.", 'Ниже — статистика приёмки и отказов по каждому контролёру.', 'Below, see accept/reject statistics per inspector.'),
       ],
@@ -184,8 +185,8 @@ export const DIRECTOR_GUIDE: GuideChapter = {
           src: img('reports'),
           caption: t('Tahliliy hisobotlar', 'Аналитические отчёты', 'Analytical reports'),
           pins: [
-            pin(1, 28.8, 26.7, "Bitta oyni yoki yil bo'yicha 12 oyni ko'rsatadi", "Показывает один месяц или 12 месяцев года", "Shows one month or the 12 months of a year"),
-            pin(2, 45.1, 26.7, "Hisobot qaysi yil va oy uchun ekanini tanlaydi", "Выбор года и месяца отчёта", "Picks the year and month of the report"),
+            pin(1, 28.8, 26.7, "Muddat: Bugun · Hafta · Oy · Yil · Yillar", "Период: Сегодня · Неделя · Месяц · Год · Годы", "Period: Today · Week · Month · Year · Years"),
+            pin(2, 45.1, 26.7, "Mahsulot: hisobot faqat shu mahsulot bo'yicha", "Продукт: отчёт только по нему", "Product: the report for that product only"),
             pin(3, 83.0, 15.0, "Sahifani hozirgi ko'rinishida printerga chiqaradi", "Печатает страницу в текущем виде", "Prints the page as it looks now"),
             pin(4, 92.2, 15.0, "Barcha xomashyo qabul aktlarini Excel faylga yuklaydi (tanlangan oydan qat'i nazar — butun tarix)", "Выгружает все акты приёмки сырья в Excel (за всё время, не только выбранный месяц)", "Downloads all raw intake acts to Excel (whole history, not just the chosen month)"),
             pin(5, 29.2, 40.0, 'Jami aktlar va xomashyo hajmi', 'Всего актов и объём сырья', 'Total acts and raw volume'),
