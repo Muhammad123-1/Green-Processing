@@ -65,7 +65,15 @@ export async function POST(request: NextRequest) {
     const file = form.get('file')
     if (!(file instanceof File)) throw new PlanError('Fayl tanlanmagan')
     if (!/\.xlsx$/i.test(file.name)) throw new PlanError('Faqat .xlsx fayl')
-    const result = await importPlanFile({ data: await file.arrayBuffer(), fileName: file.name, planDate: String(form.get('planDate') || '') || null, user: session.name || 'user', preview: form.get('preview') === '1' })
+    const result = await importPlanFile({
+      data: await file.arrayBuffer(),
+      fileName: file.name,
+      planDate: String(form.get('planDate') || '') || null,
+      sheet: String(form.get('sheet') || '') || null,
+      mode: form.get('mode') === 'add' ? 'add' : 'replace',
+      user: session.name || 'user',
+      preview: form.get('preview') === '1',
+    })
     return NextResponse.json(result, { status: result.preview ? 200 : 201 })
   } catch (e) {
     return fail(e, 'daily-plan POST')

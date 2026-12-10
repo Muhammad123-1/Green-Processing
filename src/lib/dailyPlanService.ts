@@ -18,6 +18,7 @@ import {
   needsReason,
   overTake,
   parsePlanWorkbook,
+  mergePlanLines,
   rawNeedsFor,
   type YieldBasis,
 } from './dailyPlan'
@@ -145,38 +146,61 @@ async function loadStock(date: string): Promise<Record<string, number | null>> {
   return out
 }
 
-export async function importPlanFile(params: { data: ArrayBuffer; fileName: string; planDate?: string | null; user: string; preview?: boolean }) {
+export async function importPlanFile(params: {
+  data: ArrayBuffer
+  fileName: string
+  planDate?: string | null
+  /** the request workbook: which day's sheet (default: the newest) */
+  sheet?: string | null
+  /** add: the sheet is summed into the day's plan (regions + Tashkent of one day); default replaces it */
+  mode?: 'replace' | 'add'
+  user: string
+  preview?: boolean
+}) {
   const sheets = await readXlsx(params.data)
-  const parsed = parsePlanWorkbook(sheets as any)
-  if (!parsed.lines.length) throw new PlanError("Faylda reja topilmadi: «Данные о заказах» yoki «Сводная» varag'i kerak")
-  const planDate = isYmd(params.planDate) ? params.planDate : parsed.shipDate || tashkentDate()
+  const parsed = parsePlanWorkbook(sheets as any, { sheet: params.sheet })
+  if (!parsed.lines.length) throw new PlanError("Faylda reja topilmadi: «Данные о заказах», «Сводная» yoki kunlik zayavka varag'i (Наименование / Всего) kerak")
+  // the request workbook names the production day; the other files name the shipment day
+  const planDate = isYmd(params.planDate) ? params.planDate : parsed.planDate || parsed.shipDate || tashkentDate()
+  const sourceFile = parsed.sheetName ? `${params.fileName} · ${parsed.sheetName}` : params.fileName
   if (params.preview) {
-    const existing = await prisma.productionPlanDay.findUnique({ where: { planDate }, select: { status: true } })
+    const existing = await prisma.productionPlanDay.findUnique({ where: { planDate }, select: { status: true, sourceFile: true } })
     return {
       preview: true,
       planDate,
       shipDate: parsed.shipDate,
       customer: parsed.customer,
       restaurants: parsed.restaurantsCount,
-      lines: parsed.lines.map((l) => ({ product: l.product, plannedQty: l.plannedQty, unit: l.unit })),
+      lines: parsed.lines.map((l) => ({ product: l.product, plannedQty: l.plannedQty, unit: l.unit, restaurants: l.restaurants })),
+      sheetName: parsed.sheetName ?? null,
+      sheets: (parsed.sheets || []).slice(0, 60),
       existing: existing?.status ?? null,
+      existingSource: existing?.sourceFile ?? null,
     }
   }
 
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.productionPlanDay.findUnique({ where: { planDate } })
+    const existing = await tx.productionPlanDay.findUnique({ where: { planDate }, include: { lines: { orderBy: { id: 'asc' } } } })
     if (existing?.status === 'CLOSED') throw new PlanError(`${planDate} rejasi allaqachon yopilgan`, 409)
+    const adding = params.mode === 'add' && existing
+    const lines = adding
+      ? mergePlanLines(
+          existing.lines.map((l) => ({ product: l.product, groupId: l.groupId, canonicalId: l.canonicalId, unit: l.unit, plannedQty: l.plannedQty, restaurants: Array.isArray(l.restaurants) ? (l.restaurants as any) : [] })),
+          parsed.lines
+        )
+      : parsed.lines
+    const source = adding && existing.sourceFile ? `${existing.sourceFile} + ${parsed.sheetName || params.fileName}` : sourceFile
     const day = existing
       ? await tx.productionPlanDay.update({
           where: { id: existing.id },
-          data: { shipDate: parsed.shipDate, customer: parsed.customer, sourceFile: params.fileName, importedBy: params.user, importedAt: new Date(), supplyNotifiedAt: null, supplyNotifiedBy: null, supplyShortages: Prisma.DbNull },
+          data: { shipDate: parsed.shipDate, customer: parsed.customer, sourceFile: source, importedBy: params.user, importedAt: new Date(), supplyNotifiedAt: null, supplyNotifiedBy: null, supplyShortages: Prisma.DbNull },
         })
       : await tx.productionPlanDay.create({
-          data: { planDate, shipDate: parsed.shipDate, customer: parsed.customer, sourceFile: params.fileName, importedBy: params.user },
+          data: { planDate, shipDate: parsed.shipDate, customer: parsed.customer, sourceFile: source, importedBy: params.user },
         })
     await tx.productionPlanLine.deleteMany({ where: { dayId: day.id } })
     await tx.productionPlanLine.createMany({
-      data: parsed.lines.map((l) => ({
+      data: lines.map((l) => ({
         dayId: day.id,
         product: l.product,
         groupId: l.groupId,
@@ -186,7 +210,7 @@ export async function importPlanFile(params: { data: ArrayBuffer; fileName: stri
         restaurants: l.restaurants as unknown as Prisma.InputJsonValue,
       })),
     })
-    return { preview: false, planDate, shipDate: parsed.shipDate, lines: parsed.lines.length, restaurants: parsed.restaurantsCount, replaced: Boolean(existing) }
+    return { preview: false, planDate, shipDate: parsed.shipDate, lines: lines.length, restaurants: parsed.restaurantsCount, replaced: Boolean(existing) && !adding, added: Boolean(adding) }
   })
 }
 

@@ -17,15 +17,29 @@ export interface PlanImportLine {
   canonicalId: string
   unit: string
   plannedQty: number
-  restaurants: { name: string; code?: string | null; qty: number; packs?: number }[]
+  restaurants: PlanRestaurant[]
+}
+
+export interface PlanRestaurant {
+  name: string
+  code?: string | null
+  qty: number
+  packs?: number
+  /** ordered on this sheet but made with the regions batch (Ургенч on the Tashkent sheet): not in the plan kg */
+  withRegions?: boolean
 }
 
 export interface ParsedPlanFile {
   shipDate: string | null
+  /** the production day the sheet names («30-31.10.2026» → 30.10), when it names one */
+  planDate?: string | null
   customer: string
   lines: PlanImportLine[]
   restaurantsCount: number
-  source: 'ORDERS' | 'SUMMARY' | 'PACKS'
+  source: 'ORDERS' | 'SUMMARY' | 'PACKS' | 'MATRIX'
+  /** MATRIX: the sheet read, and every sheet of the workbook that holds a request (newest first) */
+  sheetName?: string
+  sheets?: { name: string; planDate: string | null; regions: boolean }[]
 }
 
 /** File product name -> production report group (raw material -> finished product). */
@@ -87,7 +101,7 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000
  * Reads the request workbook. The "Данные о заказах" sheet (one row per restaurant and product) is used
  * when present; otherwise the "Сводная" pivot (products x restaurants, "Итого" column).
  */
-export function parsePlanWorkbook(sheets: SheetLike[]): ParsedPlanFile {
+export function parsePlanWorkbook(sheets: SheetLike[], opts: { sheet?: string | null } = {}): ParsedPlanFile {
   let shipDate: string | null = null
   for (const s of sheets) {
     for (let r = 1; r <= Math.min(3, s.rowCount) && !shipDate; r++) {
@@ -155,6 +169,33 @@ export function parsePlanWorkbook(sheets: SheetLike[]): ParsedPlanFile {
   // 3. pivot: products in column 1, restaurants across, "Итого" total column
   const pivot = sheets.find((s) => /сводн/i.test(s.name)) || sheets[0]
   if (!pivot) return { shipDate, customer, lines: [], restaurantsCount: 0, source: 'SUMMARY' }
+  const pivotResult = parsePivotSheet(pivot, shipDate, customer)
+  if (pivotResult.lines.length) return pivotResult
+
+  // 4. the factory's request workbook: one sheet per day, products in rows, restaurants across
+  const matrices = sheets
+    .map((sh, i) => ({ sh, i, m: parseMatrixSheet(sh) }))
+    .filter((x) => x.m)
+    // newest day first; the same day keeps the workbook order (later sheet first)
+    .sort((a, b) => (b.m!.planDate || '').localeCompare(a.m!.planDate || '') || b.i - a.i)
+  if (matrices.length) {
+    const chosen = (opts.sheet && matrices.find((x) => x.sh.name === opts.sheet)) || matrices[0]
+    const m = chosen.m!
+    return {
+      shipDate: m.shipDate || shipDate,
+      planDate: m.planDate,
+      customer: 'KFC',
+      lines: m.lines,
+      restaurantsCount: m.restaurants,
+      source: 'MATRIX',
+      sheetName: chosen.sh.name,
+      sheets: matrices.map((x) => ({ name: x.sh.name, planDate: x.m!.planDate, regions: x.m!.regions })),
+    }
+  }
+  return pivotResult
+}
+
+function parsePivotSheet(pivot: SheetLike, shipDate: string | null, customer: string): ParsedPlanFile {
   let headerRow = 0
   let totalCol = 0
   const names: Record<number, string> = {}
@@ -184,6 +225,27 @@ export function parsePlanWorkbook(sheets: SheetLike[]): ParsedPlanFile {
   return { shipDate, customer, lines, restaurantsCount: Object.keys(names).length, source: 'SUMMARY' }
 }
 
+/**
+ * Adds a second sheet's request to a day's plan (the regions sheet and the Tashkent sheet of the same day):
+ * the same product (by its production group, else its name) is summed and keeps the first name; a restaurant
+ * the first sheet only listed as «made with the regions» is dropped once the regions sheet brings it.
+ */
+export function mergePlanLines(base: PlanImportLine[], added: PlanImportLine[]): PlanImportLine[] {
+  const key = (l: PlanImportLine) => l.groupId || l.product.trim().toLowerCase()
+  const out = base.map((l) => ({ ...l, restaurants: [...(l.restaurants || [])] }))
+  for (const a of added) {
+    const line = out.find((l) => key(l) === key(a))
+    if (!line) {
+      out.push({ ...a, restaurants: [...a.restaurants] })
+      continue
+    }
+    const real = new Set(a.restaurants.filter((r) => !r.withRegions).map((r) => r.name.trim().toLowerCase()))
+    line.restaurants = [...line.restaurants.filter((r) => !(r.withRegions && real.has(r.name.trim().toLowerCase()))), ...a.restaurants]
+    line.plannedQty = round3(line.plannedQty + a.plannedQty)
+  }
+  return out
+}
+
 /** "Микс салат 0,3" -> { name: "Микс салат", kg: 0.3 }; "Сельдерей 0,100гр" -> 0.1 kg; "Мята 200гр" -> 0.2 kg */
 export function packHeader(h: string): { name: string; kg: number } | null {
   const m = h.trim().match(/^(.*?[^\d\s.,])\s*(\d+(?:[.,]\d+)?)\s*(гр|г|кг|kg|g)?\.?\s*$/i)
@@ -191,6 +253,138 @@ export function packHeader(h: string): { name: string; kg: number } | null {
   let kg = Number(m[2].replace(',', '.'))
   if (m[3] && /^г|^g/i.test(m[3]) && kg >= 1) kg = kg / 1000
   return kg > 0 && kg < 50 ? { name: m[1].trim(), kg } : null
+}
+
+/** «30-31.10.2026» → production 30.10, shipment 31.10; «28.10.2026» → both 28.10 */
+export function sheetDateRange(label: string): { planDate: string; shipDate: string } | null {
+  const iso = label.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (iso) return { planDate: iso[0], shipDate: iso[0] }
+  // «30-31.10.2026», «8-9.10.2026», «11,-12,09,2026», «28.10.2026»
+  const m = label.match(/(\d{1,2})[.,]?(?:\s*-\s*(\d{1,2}))?[.,](\d{1,2})[.,](\d{4})/)
+  if (!m) return null
+  const y = m[4]
+  const mo = m[3].padStart(2, '0')
+  const first = m[1].padStart(2, '0')
+  const plan = `${y}-${mo}-${first}`
+  if (!m[2]) return { planDate: plan, shipDate: plan }
+  // «30-01.10-11» style ranges over a month end are not written this way; a smaller second day is the next month
+  const second = Number(m[2])
+  const ship = second >= Number(m[1]) ? `${y}-${mo}-${m[2].padStart(2, '0')}` : nextMonthDay(y, mo, second)
+  return { planDate: plan, shipDate: ship }
+}
+function nextMonthDay(y: string, mo: string, day: number): string {
+  const d = new Date(Date.UTC(Number(y), Number(mo), day))
+  return d.toISOString().slice(0, 10)
+}
+
+const KFC_CODE = /^UZKFCR\d+/i
+
+/**
+ * One day's sheet of the factory's request workbook («Заявка на овощи»): products in rows (column A or B:
+ * Айсберг, Томаты, Лук, Коул Слоу, Лимон), restaurants across with the total in a «Всего» / «Общий итог»
+ * column; the regions sheet has the KFC restaurant codes (UZKFCR…) on the row under the names. Only the
+ * first table of the sheet is read (below it the factory keeps its own working: raw, %, waste, packs).
+ */
+export function parseMatrixSheet(sh: SheetLike): { lines: PlanImportLine[]; restaurants: number; planDate: string | null; shipDate: string | null; regions: boolean } | null {
+  const limit = Math.min(30, sh.rowCount)
+  let first = 0
+  let nameCol = 0
+  for (let r = 1; r <= limit && !first; r++) {
+    const vals = sh.getRow(r).values
+    for (const c of [1, 2, 3]) {
+      if (planGroupOf(text(vals[c]))) {
+        first = r
+        nameCol = c
+        break
+      }
+    }
+  }
+  if (!first) return null
+  // the header: the nearest row above with restaurant names to the right of the product column
+  let header = 0
+  for (let r = first - 1; r >= 1 && !header; r--) {
+    const vals = sh.getRow(r).values
+    const names = vals.filter((v, c) => c > nameCol && text(v) && toNum(v) == null && !KFC_CODE.test(text(v)))
+    if (names.length >= 2) header = r
+  }
+  if (!header) return null
+  const hv = sh.getRow(header).values
+  // restaurants sit left of the last total column (a regions sheet has a subtotal before Ургенч);
+  // columns right of it are the factory's own working («асл қўшилган кг»), not restaurants
+  let totalCol = 0
+  hv.forEach((v, c) => {
+    if (c > nameCol && /всего|итог/i.test(text(v))) totalCol = c
+  })
+  const cols: { col: number; name: string; code: string | null }[] = []
+  hv.forEach((v, c) => {
+    const t = text(v)
+    if (c <= nameCol || !t || (totalCol && c >= totalCol) || /всего|итог/i.test(t)) return
+    cols.push({ col: c, name: t.replace(/\s+/g, ' '), code: null })
+  })
+  if (cols.length < 2) return null
+  // KFC codes on a row between the header and the first product (the regions sheet)
+  let codesRow = false
+  for (let r = header + 1; r < first; r++) {
+    const vals = sh.getRow(r).values
+    for (const c of cols) {
+      const t = text(vals[c.col])
+      if (KFC_CODE.test(t)) {
+        c.code = t.match(KFC_CODE)![0].toUpperCase()
+        codesRow = true
+      }
+    }
+  }
+  let label = sh.name
+  for (let r = 1; r < first; r++) label += ' ' + sh.getRow(r).values.map(text).join(' ')
+  const regions = codesRow || /регион/i.test(label)
+  // the Tashkent sheet lists Ургенч too, but it is made and shipped with the regions: the factory's own
+  // working takes it off the Tashkent total («Всего − Ургенч»)
+  const withRegions = (name: string) => !regions && /ургенч|urgench/i.test(name)
+  // a restaurant named by its code («UZKFCR39-Namangan Avto») keeps the name and gets the code
+  for (const c of cols) if (!c.code && KFC_CODE.test(c.name)) c.code = c.name.match(KFC_CODE)![0].toUpperCase()
+
+  const lines: PlanImportLine[] = []
+  const active = new Set<string>()
+  let end = first
+  for (let r = first; r <= sh.rowCount; r++) {
+    const vals = sh.getRow(r).values
+    const product = text(vals[nameCol]).replace(/\s+/g, ' ')
+    end = r
+    if (!product || /итог/i.test(product) || /итог/i.test(text(vals[1]))) break
+    const restaurants: PlanRestaurant[] = cols
+      .map((c) => ({ name: c.name, code: c.code, qty: toNum(vals[c.col]) || 0, ...(withRegions(c.name) ? { withRegions: true } : {}) }))
+      .filter((x) => x.qty > 0)
+    restaurants.forEach((x) => active.add(x.name))
+    // the plan is what the restaurants ordered (less what goes with the regions); the total column is only a check
+    const sum = round3(restaurants.filter((x) => !x.withRegions).reduce((n, x) => n + x.qty, 0))
+    if (!restaurants.length) continue
+    lines.push({ ...lineFor(product, 'kg'), plannedQty: sum, restaurants })
+  }
+  if (!lines.length) return null
+  // Tajikistan: not in the restaurant table, the factory writes it in its working below
+  // («тожикистон Айсберг 522»); it is made the same day, so it is part of the plan
+  for (let r = end + 1; r <= Math.min(sh.rowCount, end + 40); r++) {
+    const vals = sh.getRow(r).values
+    const label = text(vals[1]).replace(/\s+/g, ' ')
+    if (!/тожик|таджик/i.test(label)) continue
+    const qty = toNum(vals[2])
+    if (qty == null || !(qty > 0)) continue
+    const productName = label.replace(/тожикистон|таджикистан|тожикистан/gi, '').replace(/\s+/g, ' ').trim()
+    const group = planGroupOf(productName)
+    if (!group) continue
+    let line = lines.find((l) => l.groupId === group)
+    if (!line) lines.push((line = { ...lineFor(productName, 'kg'), plannedQty: 0, restaurants: [] }))
+    line.restaurants.push({ name: 'Тожикистон', qty })
+    line.plannedQty = round3(line.plannedQty + qty)
+    active.add('Тожикистон')
+  }
+  // the sheet's day is its name («30.10.2026»): a copied sheet keeps the old label above the table, so the
+  // «30-31.10.2026» label only adds the shipment day when it starts on the same day
+  let labelRange: ReturnType<typeof sheetDateRange> = null
+  for (let r = 1; r < first && !labelRange; r++) for (const v of sh.getRow(r).values) if (!labelRange) labelRange = sheetDateRange(text(v))
+  const nameRange = sheetDateRange(sh.name)
+  const range = nameRange ? (labelRange?.planDate === nameRange.planDate ? labelRange : nameRange) : labelRange
+  return { lines, restaurants: active.size, planDate: range?.planDate ?? null, shipDate: range?.shipDate ?? null, regions }
 }
 
 function parsePackOrderSheet(sh: SheetLike): { lines: PlanImportLine[]; restaurants: number } | null {

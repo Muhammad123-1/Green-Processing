@@ -10,7 +10,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, BarChart3, CalendarCheck, CalendarDays, CalendarX, CheckCircle2, ClipboardList, FileUp, Loader2, Lock, Maximize2, Send, Target, Trash2, Unlock, Warehouse, X } from 'lucide-react'
+import { AlertTriangle, BarChart3, CalendarCheck, CalendarDays, CalendarX, CheckCircle2, ClipboardList, FileUp, Loader2, Lock, Maximize2, Send, Store, Target, Trash2, Unlock, Warehouse, X } from 'lucide-react'
 import { Badge, EmptyState, PageHeader, SectionCard, StatCard, TD, TH, THEAD, TR } from '@/components/common/PageKit'
 import { toast } from 'sonner'
 import { getLocalizedName } from '@/lib/productTaxonomy'
@@ -115,6 +115,78 @@ function PlanTable({ lines }: { lines: any[] }) {
       {lines.some((l) => l.yieldPercent == null) && (
         <p className="mt-2 text-xs text-slate-400">«foiz yo'q» — bu mahsulot oxirgi 45 kunda ishlab chiqarilmagan, skladdan olish miqdorini hisoblab bo'lmaydi.</p>
       )}
+    </div>
+  )
+}
+
+/**
+ * Who gets how much: the request file turned on its side so it fits a screen — restaurants in rows, products
+ * across, totals on both edges. A restaurant ordered on the Tashkent sheet but made with the regions (Ургенч)
+ * is shown greyed and is not in the totals, as in the factory's own working.
+ */
+function RestaurantMatrix({ lines }: { lines: any[] }) {
+  const cols = lines.filter((l) => Array.isArray(l.restaurants) && l.restaurants.length > 0)
+  if (!cols.length) return <p className="text-sm text-slate-500">Bu rejada restoranlar bo'yicha taqsimot yo'q.</p>
+  const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('uz-UZ')
+  const rows: { key: string; name: string; code: string | null; withRegions: boolean; qty: number[] }[] = []
+  cols.forEach((l, i) => {
+    for (const r of l.restaurants as any[]) {
+      const key = `${String(r.name).trim().toLowerCase()}|${r.withRegions ? 'reg' : ''}`
+      let row = rows.find((x) => x.key === key)
+      if (!row) rows.push((row = { key, name: String(r.name).trim(), code: r.code || null, withRegions: Boolean(r.withRegions), qty: cols.map(() => 0) }))
+      row.qty[i] += Number(r.qty) || 0
+    }
+  })
+  const counted = rows.filter((r) => !r.withRegions)
+  const colTotal = cols.map((_, i) => counted.reduce((n, r) => n + r.qty[i], 0))
+  const grand = colTotal.reduce((a, b) => a + b, 0)
+  const sticky = 'sticky left-0 z-10 bg-white dark:bg-dark-900'
+  return (
+    <div className="max-h-[60vh] overflow-auto rounded-2xl border border-slate-200 dark:border-dark-750">
+      <table className="w-full text-sm">
+        <thead className="sticky top-0 z-20 bg-slate-50 dark:bg-dark-850">
+          <tr className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            <th className={`${sticky} !bg-slate-50 px-3 py-2 text-left dark:!bg-dark-850`}>Restoran ({counted.length})</th>
+            {cols.map((l) => (
+              <th key={l.product} className="whitespace-nowrap px-3 py-2 text-right">
+                {name(l.product)}
+              </th>
+            ))}
+            <th className="px-3 py-2 text-right">Jami</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const total = r.qty.reduce((a, b) => a + b, 0)
+            return (
+              <tr key={r.key} className={`border-t border-slate-100 dark:border-dark-800 ${r.withRegions ? 'text-slate-400' : ''}`}>
+                <td className={`${sticky} whitespace-nowrap px-3 py-1.5`}>
+                  <span className={r.withRegions ? '' : 'font-medium text-slate-900 dark:text-white'}>{r.name}</span>
+                  {r.code && !r.name.toUpperCase().includes(r.code) && <span className="ml-1.5 font-mono text-[10px] text-slate-400">{r.code}</span>}
+                  {r.withRegions && <span className="ml-1.5 text-[10px]">regionlar bilan</span>}
+                </td>
+                {r.qty.map((n, i) => (
+                  <td key={i} className={`px-3 py-1.5 text-right tabular-nums ${n ? '' : 'text-slate-300 dark:text-dark-600'}`}>
+                    {n ? fmt(n) : '—'}
+                  </td>
+                ))}
+                <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{fmt(total)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+        <tfoot className="sticky bottom-0 bg-slate-50 dark:bg-dark-850">
+          <tr className="border-t-2 border-slate-200 font-bold dark:border-dark-700">
+            <td className={`${sticky} !bg-slate-50 px-3 py-2 dark:!bg-dark-850`}>Jami, kg</td>
+            {colTotal.map((n, i) => (
+              <td key={i} className="px-3 py-2 text-right tabular-nums text-blue-600">
+                {fmt(n)}
+              </td>
+            ))}
+            <td className="px-3 py-2 text-right tabular-nums">{fmt(grand)}</td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   )
 }
@@ -278,12 +350,14 @@ export default function DailyPlanBoard() {
   }, [load])
 
   // step 1: read the file; the plan date defaults to the shipment date written in it (plans can be days ahead)
-  const upload = async (file: File) => {
+  // the request workbook holds a sheet per day: the newest is read first, another can be picked
+  const upload = async (file: File, sheet?: string) => {
     setBusy(true)
     try {
       const fd = new FormData()
       fd.append('file', file)
       fd.append('preview', '1')
+      if (sheet) fd.append('sheet', sheet)
       const res = await fetch('/api/production/daily-plan', { method: 'POST', body: fd })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error)
@@ -297,17 +371,19 @@ export default function DailyPlanBoard() {
   }
 
   // step 2: save for the chosen date
-  const confirmImport = async () => {
+  const confirmImport = async (mode: 'replace' | 'add' = 'replace') => {
     if (!pending) return
     setBusy(true)
     try {
       const fd = new FormData()
       fd.append('file', pending.file)
       fd.append('planDate', pending.planDate)
+      fd.append('mode', mode)
+      if (pending.preview.sheetName) fd.append('sheet', pending.preview.sheetName)
       const res = await fetch('/api/production/daily-plan', { method: 'POST', body: fd })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error)
-      toast.success(`${dmy(j.planDate)} rejasi yuklandi: ${j.lines} ta mahsulot, ${j.restaurants} ta restoran${j.replaced ? ' (oldingi reja almashtirildi)' : ''}`)
+      toast.success(`${dmy(j.planDate)} rejasi yuklandi: ${j.lines} ta mahsulot, ${j.restaurants} ta restoran${j.added ? " (mavjud rejaga qo'shildi)" : j.replaced ? ' (oldingi reja almashtirildi)' : ''}`)
       setPending(null)
       await load(j.planDate)
       setShowPlan(true) // the plan window opens right after the import
@@ -530,6 +606,14 @@ export default function DailyPlanBoard() {
             )}
           </SectionCard>
 
+          {lines.some((l: any) => Array.isArray(l.restaurants) && l.restaurants.length > 0) && (
+            <SectionCard title="Qaysi restoranga qancha" icon={Store} tone="blue">
+              <div className="p-4 sm:p-5">
+                <RestaurantMatrix lines={lines} />
+              </div>
+            </SectionCard>
+          )}
+
           <SectionCard
             title={`Ombor qoldig'i va rejalar${coverage.planDates.length > 1 ? ` (${coverage.planDates.length} kunlik)` : ''}`}
             icon={Warehouse}
@@ -596,6 +680,12 @@ export default function DailyPlanBoard() {
             {day.customer} zayavkasi · jo'natish {dmy(day.shipDate)} · {day.sourceFile}
           </p>
           <PlanTable lines={lines} />
+          {lines.some((l: any) => Array.isArray(l.restaurants) && l.restaurants.length > 0) && (
+            <>
+              <h4 className="pt-2 font-semibold text-slate-900 dark:text-white">Qaysi restoranga qancha</h4>
+              <RestaurantMatrix lines={lines} />
+            </>
+          )}
           <h4 className="pt-2 font-semibold text-slate-900 dark:text-white">Ombor qoldig'i va barcha ochiq rejalar</h4>
           {short.length > 0 && (
             <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">
@@ -633,31 +723,57 @@ export default function DailyPlanBoard() {
             <label className="text-xs text-slate-500">
               Qaysi kunning rejasi
               <input type="date" value={pending.planDate} onChange={(e) => setPending({ ...pending, planDate: e.target.value })} className={input} />
-              <span className="mt-1 block">Fayldagi jo'natish sanasi avtomatik qo'yildi; kerak bo'lsa o'zgartiring.</span>
+              <span className="mt-1 block">Fayldagi sana avtomatik qo'yildi; kerak bo'lsa o'zgartiring.</span>
             </label>
           </div>
-          <table className="w-full text-sm">
-            <tbody>
-              {pending.preview.lines.map((l: any) => (
-                <tr key={l.product} className="border-t border-slate-100 dark:border-dark-800">
-                  <td className="py-1.5">{name(l.product)}</td>
-                  <td className="py-1.5 text-right font-semibold">{q(l.plannedQty, l.unit)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {coverage.planDates.includes(pending.planDate) && (
-            <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-              <AlertTriangle size={16} /> {dmy(pending.planDate)} uchun reja bor: yangi fayl uni almashtiradi.
-            </div>
+          {pending.preview.sheets?.length > 1 && (
+            <label className="block text-xs text-slate-500">
+              Varaq (faylda {pending.preview.sheets.length} ta kunlik zayavka bor)
+              <select value={pending.preview.sheetName || ''} disabled={busy} onChange={(e) => upload(pending.file, e.target.value)} className={input}>
+                {pending.preview.sheets.map((sh: any) => (
+                  <option key={sh.name} value={sh.name}>
+                    {sh.name} · {sh.regions ? 'Regionlar' : 'Toshkent'}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
-          <button
-            disabled={busy || !pending.planDate}
-            onClick={confirmImport}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {busy ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />} {dmy(pending.planDate)} rejasi sifatida saqlash
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {pending.preview.lines.map((l: any) => (
+              <div key={l.product} className="rounded-xl bg-slate-50 px-3 py-2 text-sm dark:bg-dark-850">
+                <div className="text-xs text-slate-500">{name(l.product)}</div>
+                <div className="font-bold text-blue-600">{q(l.plannedQty, l.unit)}</div>
+              </div>
+            ))}
+          </div>
+          <RestaurantMatrix lines={pending.preview.lines} />
+          {pending.preview.existing === 'CLOSED' ? (
+            <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">
+              <Lock size={16} /> {dmy(pending.planDate)} rejasi yopilgan: boshqa sana tanlang.
+            </div>
+          ) : pending.preview.existing ? (
+            <>
+              <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                <AlertTriangle size={16} className="shrink-0" /> {dmy(pending.planDate)} uchun reja bor ({pending.preview.existingSource || 'fayl'}). Almashtirasizmi yoki ustiga qo'shasizmi (masalan, Regionlar + Toshkent bir kunda)?
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button disabled={busy || !pending.planDate} onClick={() => confirmImport('add')} className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+                  {busy ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />} Rejaga qo'shish
+                </button>
+                <button disabled={busy || !pending.planDate} onClick={() => confirmImport('replace')} className="flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-dark-700 dark:text-slate-200 dark:hover:bg-dark-800">
+                  Almashtirish
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              disabled={busy || !pending.planDate}
+              onClick={() => confirmImport('replace')}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />} {dmy(pending.planDate)} rejasi sifatida saqlash
+            </button>
+          )}
         </Modal>
       )}
 

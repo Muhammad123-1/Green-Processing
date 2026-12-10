@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { closeLine, computeCoverage, computeShortages, lastDayYieldBases, needsReason, overTake, packHeader, parsePlanWorkbook, parseRuDate, planGroupOf, rawNeedsFor } from '../src/lib/dailyPlan'
+import { closeLine, computeCoverage, computeShortages, lastDayYieldBases, mergePlanLines, needsReason, overTake, packHeader, parsePlanWorkbook, parseRuDate, planGroupOf, rawNeedsFor, sheetDateRange } from '../src/lib/dailyPlan'
 
 function sheet(name: string, rows: unknown[][]) {
   return {
@@ -200,4 +200,73 @@ test('coverage: stock against several plan days, net of what is on the way', () 
   assert.equal(enough.allCovered, true)
   assert.equal(enough.coverDays, 1)
   assert.equal(enough.orderKg, 0)
+})
+
+test('request workbook: Tashkent sheet less Ургенч (made with the regions), plus Tajikistan from the working', () => {
+  const tashkent = sheet('30.10.2026', [
+    [],
+    [],
+    [],
+    [],
+    [null, '30-31.10.2026'],
+    ['Наименование', 'Файз', 'Чиланзар', 'Ургенч', 'UZKFCR39-Namangan Avto', 'Всего', 'асл кг'],
+    ['Айсберг', 94, 150, 54, 20, 318, 999],
+    ['Лимон', 4, null, null, null, 4],
+    ['итого по рестор', 98, 150, 54, 20, 322],
+    [],
+    ['Наименование', ' Ташкент', 'грязни склад', '%', 'отход'],
+    ['Айсберг', 264, 352, 0.75, 88],
+    [' тожикистон  Айсберг ', 522, 696, 0.75],
+    ['Огурцы тожикистон', 0],
+  ])
+  const p = parsePlanWorkbook([tashkent] as any)
+  assert.equal(p.source, 'MATRIX')
+  assert.equal(p.planDate, '2026-10-30')
+  assert.equal(p.shipDate, '2026-10-31')
+  const ice = p.lines.find((l) => l.groupId === 'iceberg')!
+  // 94 + 150 + 20 (Ургенч 54 goes with the regions) + Tajikistan 522; the «асл кг» column is not a restaurant
+  assert.equal(ice.plannedQty, 786)
+  assert.deepEqual(ice.restaurants.find((r) => r.name === 'Ургенч'), { name: 'Ургенч', code: null, qty: 54, withRegions: true })
+  assert.equal(ice.restaurants.find((r) => r.name.startsWith('UZKFCR39'))!.code, 'UZKFCR39')
+  assert.equal(ice.restaurants.find((r) => r.name === 'Тожикистон')!.qty, 522)
+  assert.equal(p.lines.find((l) => l.groupId === 'lemon')!.plannedQty, 4)
+  assert.equal(p.lines.some((l) => l.groupId === 'cucumber'), false) // 0 ordered
+})
+
+test('request workbook: regions sheet keeps Ургенч and the KFC codes; the newest sheet is read first', () => {
+  const regions = sheet('28.10.2026', [
+    [],
+    [null, null, 'Самарканд 1', 'Коканд', 'Ургенч', 'Общий итог'],
+    [null, null, 'UZKFCR12', 'UZKFCR14', 'UZKFCR28'],
+    [],
+    [null, 'АЙСБЕРГ', 42, 46, 30, 118],
+  ])
+  const older = sheet('24.10.2026', [['Наименование', 'Файз', 'Чиланзар', 'Всего'], ['Айсберг', 1, 2, 3]])
+  const p = parsePlanWorkbook([regions, older] as any)
+  assert.equal(p.sheetName, '28.10.2026')
+  assert.deepEqual(p.sheets!.map((x) => [x.name, x.regions]), [['28.10.2026', true], ['24.10.2026', false]])
+  assert.equal(p.lines[0].plannedQty, 118)
+  assert.deepEqual(p.lines[0].restaurants.map((r) => r.code), ['UZKFCR12', 'UZKFCR14', 'UZKFCR28'])
+  assert.equal(parsePlanWorkbook([regions, older] as any, { sheet: '24.10.2026' }).lines[0].plannedQty, 3)
+})
+
+test('sheet labels: production day and shipment day', () => {
+  assert.deepEqual(sheetDateRange('30-31.10.2026'), { planDate: '2026-10-30', shipDate: '2026-10-31' })
+  assert.deepEqual(sheetDateRange('11,-12,09,2026'), { planDate: '2026-09-11', shipDate: '2026-09-12' })
+  assert.deepEqual(sheetDateRange('31-1.07.2025'), { planDate: '2025-07-31', shipDate: '2025-08-01' })
+  assert.equal(sheetDateRange('Лист1'), null)
+})
+
+test('adding the regions sheet to the Tashkent plan of the same day', () => {
+  const base = [{ product: 'Айсберг', groupId: 'iceberg', canonicalId: 'x', unit: 'kg', plannedQty: 244, restaurants: [{ name: 'Файз', qty: 244 }, { name: 'Ургенч', qty: 54, withRegions: true }] }]
+  const added = [
+    { product: 'АЙСБЕРГ', groupId: 'iceberg', canonicalId: 'x', unit: 'kg', plannedQty: 84, restaurants: [{ name: 'Коканд', qty: 30 }, { name: 'Ургенч', qty: 54 }] },
+    { product: 'ЛУК', groupId: 'onion', canonicalId: 'y', unit: 'kg', plannedQty: 5, restaurants: [{ name: 'Коканд', qty: 5 }] },
+  ]
+  const m = mergePlanLines(base, added)
+  assert.equal(m.length, 2)
+  assert.equal(m[0].product, 'Айсберг')
+  assert.equal(m[0].plannedQty, 328)
+  assert.deepEqual(m[0].restaurants.map((r) => r.name), ['Файз', 'Коканд', 'Ургенч']) // the greyed Ургенч gives way
+  assert.equal(base[0].restaurants.length, 2) // input untouched
 })
