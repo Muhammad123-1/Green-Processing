@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { inventoryMeta } from '@/lib/inventoryReport'
 import { getSession } from '@/app/actions/auth'
 import { TAXONOMY_RULES } from '@/lib/productTaxonomy'
+import { isFinalQualityAct } from '@/lib/qualityActs'
 
 /** a product's names by its canonical id (the acts carry the id) */
 function namesOf(canonicalId: string, fallback: string) {
@@ -108,14 +109,20 @@ export async function GET(request: NextRequest) {
     const month = parseInt(searchParams.get('month') || String(new Date().getMonth() + 1), 10)
 
     // Load both live shop arrivals and historical incoming raw material acts
-    const [shopArrivals, rawActs] = await Promise.all([
+    const [shopArrivals, rawActs, systemActs] = await Promise.all([
       prisma.shopArrival.findMany({
         orderBy: { date: 'desc' },
       }),
       prisma.incomingRawMaterialAct.findMany({
         orderBy: { actDate: 'desc' },
       }),
+      // the conditional-acceptance / rejection acts made in the system
+      prisma.qualityDecisionAct.findMany({ where: { status: { not: 'CANCELLED' } }, orderBy: [{ actDate: 'desc' }, { id: 'desc' }] }),
     ])
+    // an act counts once quality control, the warehouse and production have all signed it
+    const signedSystemActs = systemActs.filter((q) => isFinalQualityAct(q.status))
+    /** incoming acts whose rejection / conditional act is still being signed: not in the figures yet */
+    const unsignedIncoming = new Set(systemActs.filter((q) => !isFinalQualityAct(q.status) && q.incomingActId).map((q) => q.incomingActId!))
 
     // Map live ShopArrival records (primary real-time supply dataset)
     const arrivalActs = shopArrivals
@@ -183,6 +190,7 @@ export async function GET(request: NextRequest) {
         if (dateStr >= earliestArrivalDateStr) return null
 
         const status = parseActStatus(a)
+        if (status !== 'ACCEPTED' && unsignedIncoming.has(a.id)) return null
         const qty = a.warehouseKg || 0
         const temp =
           typeof a.temperature === 'string'
@@ -225,8 +233,8 @@ export async function GET(request: NextRequest) {
       canonicalId: string
       /** kg counted in the quantity totals (a paper act in crates or pieces adds none) */
       kg: number
-      /** the paper act this row is (or that made this receipt conditional) */
-      paperActId?: number
+      /** the act this row is, or that decided this receipt («paper:3», «system:5») */
+      decisionAct?: string
       /** a paper act's quantity as written («120 yashik»; null when not written) */
       quantityText?: string | null
     }
@@ -236,52 +244,106 @@ export async function GET(request: NextRequest) {
       kg: a.quantity || 0,
     }))
 
-    // the paper rejection / conditional-acceptance acts (2025–2026 archive) are part of the statistics:
-    // a rejected batch is a rejected act of its day; a conditionally taken one makes its receipt of that
-    // day and product conditional (it is not counted twice), or is a conditional act of its own
+    // the rejection / conditional-acceptance acts are part of the statistics: the paper ones (2025–2026
+    // archive) and the signed system ones. A rejected batch is a rejected act of its day (or that day's
+    // rejected receipt of the product, when there is one); a conditionally taken one makes that day's
+    // receipt of the product conditional (it is not counted twice), or is a conditional act of its own.
     const allPaperActs = await prisma.paperQualityAct.findMany({ orderBy: [{ actDate: 'desc' }, { id: 'asc' }] })
-    for (const p of allPaperActs) {
-      const photos = Array.isArray(p.photos) ? (p.photos as { url: string }[]) : []
-      const images = photos.map((ph, i) => ({ id: p.id * 100 + i, url: ph.url, type: 'paper-act' as string | null }))
+    type DecisionAct = {
+      key: string
+      source: 'paper' | 'system'
+      id: number
+      kind: string
+      actNumber: string
+      date: string
+      canonicalId: string
+      productName: string
+      supplierName: string | null
+      quantity: number | null
+      unit: string
+      quantityText: string | null
+      reason: string | null
+      decision: string | null
+      images: { id: number; url: string; type?: string | null }[]
+    }
+    const decisionActs: DecisionAct[] = [
+      ...allPaperActs.map((p) => ({
+        key: `paper:${p.id}`,
+        source: 'paper' as const,
+        id: p.id,
+        kind: p.kind,
+        actNumber: p.actNumber ? `№${p.actNumber} (qog'oz akt)` : "Qog'oz akt",
+        date: p.actDate,
+        canonicalId: p.canonicalId,
+        productName: p.productName,
+        supplierName: p.supplierName,
+        quantity: p.quantity,
+        unit: p.unit || '',
+        quantityText: p.quantityText || null,
+        reason: p.reason,
+        decision: p.decision,
+        images: (Array.isArray(p.photos) ? (p.photos as { url: string }[]) : []).map((ph, i) => ({ id: p.id * 100 + i, url: ph.url, type: 'paper-act' as string | null })),
+      })),
+      ...signedSystemActs.map((q) => {
+        const snap = (q.snapshot || {}) as Record<string, any>
+        const productName = String(snap.productName || '')
+        const quantity = typeof snap.quantity === 'number' ? snap.quantity : null
+        return {
+          key: `system:${q.id}`,
+          source: 'system' as const,
+          id: q.id,
+          kind: q.kind,
+          actNumber: q.actNumber,
+          date: q.actDate,
+          canonicalId: inventoryMeta(productName).canonicalId,
+          productName,
+          supplierName: snap.supplierName ? String(snap.supplierName) : null,
+          quantity,
+          unit: quantity === null ? '' : 'kg',
+          quantityText: null,
+          reason: q.findings,
+          decision: q.kind === 'REJECTION' ? [q.returnText, q.disposalText].filter(Boolean).join('; ') || null : q.decision,
+          images: [] as { id: number; url: string; type?: string | null }[],
+        }
+      }),
+    ]
+    for (const p of decisionActs) {
       const status = p.kind === 'REJECTION' ? ('REJECTED' as const) : ('CONDITIONAL' as const)
       const conclusion = p.decision || (status === 'REJECTED' ? 'RAD ETILDI' : 'SHARTLI QABUL')
       const category = detectRejectionCategory(conclusion, p.reason || '')
-      if (status === 'CONDITIONAL') {
-        const receipt = allParsedActs.find(
-          (a) => a.dateStr === p.actDate && a.canonicalId === p.canonicalId && a.status === 'ACCEPTED' && a.paperActId === undefined
-        )
-        if (receipt) {
-          Object.assign(receipt, { status, rating: 3, conclusion, notes: p.reason || receipt.notes, category, images: [...receipt.images, ...images], paperActId: p.id })
-          continue
-        }
+      const sameBatch = (a: ParsedAct, st: ParsedAct['status']) => a.dateStr === p.date && a.canonicalId === p.canonicalId && a.status === st && a.decisionAct === undefined
+      const receipt = allParsedActs.find((a) => sameBatch(a, status)) || (status === 'CONDITIONAL' ? allParsedActs.find((a) => sameBatch(a, 'ACCEPTED')) : undefined)
+      if (receipt) {
+        Object.assign(receipt, { status, rating: status === 'REJECTED' ? 2 : 3, conclusion, notes: p.reason || receipt.notes, category, images: [...receipt.images, ...p.images], decisionAct: p.key })
+        continue
       }
-      const d = parseActDate(p.actDate)
+      const d = parseActDate(p.date)
       if (!d || isNaN(d.getTime())) continue
       allParsedActs.push({
-        id: 200000 + p.id,
-        source: 'paper',
-        actNumber: p.actNumber ? `№${p.actNumber} (qog'oz akt)` : "Qog'oz akt",
+        id: (p.source === 'paper' ? 200000 : 300000) + p.id,
+        source: p.source,
+        actNumber: p.actNumber,
         date: d,
         year: d.getFullYear(),
         month: d.getMonth() + 1,
-        dateStr: p.actDate,
+        dateStr: p.date,
         productName: p.productName,
         supplierName: p.supplierName || "Noma'lum ta'minotchi",
         quantity: p.quantity ?? 0,
-        quantityUnit: p.unit || '',
+        quantityUnit: p.unit,
         temperature: null,
         temperatureUnit: '°C',
         status,
         rating: status === 'REJECTED' ? 2 : 3,
         conclusion,
         notes: p.reason || '',
-        inspector: "Sifat komissiyasi (qog'oz akt)",
+        inspector: p.source === 'paper' ? "Sifat komissiyasi (qog'oz akt)" : 'Sifat komissiyasi',
         category,
-        images,
+        images: p.images,
         canonicalId: p.canonicalId,
         kg: p.unit === 'kg' ? p.quantity ?? 0 : 0,
-        paperActId: p.id,
-        quantityText: p.quantityText || null,
+        decisionAct: p.key,
+        quantityText: p.source === 'paper' ? p.quantityText || '—' : null,
       })
     }
 
@@ -383,6 +445,7 @@ export async function GET(request: NextRequest) {
         quantityUnit: ins.quantityUnit,
         /** set for a paper act: shown instead of quantity + unit («—» when the act gives none) */
         quantityLabel: ins.source === 'paper' ? ins.quantityText || '—' : undefined,
+        decisionAct: ins.decisionAct,
         temperature: ins.temperature,
         temperatureUnit: ins.temperatureUnit,
         conclusion: ins.conclusion,
@@ -399,11 +462,8 @@ export async function GET(request: NextRequest) {
 
     // the quality decision acts of the period (the reports page is where the director sees them):
     // each tied to its batch row by day and product; acts without a row are listed on their own
-    const qaRows = await prisma.qualityDecisionAct.findMany({
-      where: { actDate: { gte: from!, lte: to! }, status: { not: 'CANCELLED' } },
-      orderBy: [{ actDate: 'desc' }, { id: 'desc' }],
-    })
-    const qualityActs = qaRows
+    const qualityActs = signedSystemActs
+      .filter((q) => q.actDate >= from! && q.actDate <= to!)
       .map((q) => {
         const snap = (q.snapshot || {}) as Record<string, any>
         return {
@@ -422,8 +482,8 @@ export async function GET(request: NextRequest) {
       })
       .filter((q) => !product || q.canonicalId === product)
     for (const row of rejectedInspections) {
-      const cid = inventoryMeta(row.productName).canonicalId
-      const q = qualityActs.find((x) => !x.linked && x.actDate === row.dateStr && x.canonicalId === cid)
+      const own = row.decisionAct?.startsWith('system:') ? Number(row.decisionAct.slice(7)) : null
+      const q = own !== null ? qualityActs.find((x) => x.id === own) : undefined
       if (q) {
         q.linked = true
         row.qualityAct = { id: q.id, actNumber: q.actNumber, kind: q.kind, status: q.status }

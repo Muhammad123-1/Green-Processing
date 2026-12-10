@@ -26,7 +26,8 @@ import {
   Thermometer,
   Users,
   Briefcase,
-  Activity
+  Activity,
+  FileSignature,
 } from 'lucide-react'
 import { logout as serverLogout } from '@/app/actions/auth'
 import { clearClientCache } from '@/lib/clientCache'
@@ -288,6 +289,14 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
     badge?: number
   }
 
+  // the conditional-acceptance / rejection acts: quality control, the warehouse and production sign them
+  const actsItem: NavItem = {
+    label: formatDual('Aktlar', 'Акты', 'Acts'),
+    href: '/quality-acts',
+    icon: FileSignature,
+    active: pathname.startsWith('/quality-acts'),
+  }
+
   const getNavItemsForRole = (): NavItem[] => {
     switch (normalizedRole) {
       case 'DIRECTOR':
@@ -367,6 +376,7 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             icon: ShoppingCart,
             active: pathname.startsWith('/orders')
           },
+          actsItem,
           {
             label: formatDual('Chat', 'Чат', 'Chat'),
             href: '/chat',
@@ -401,7 +411,8 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             href: '/finished-goods',
             icon: Boxes,
             active: pathname.startsWith('/finished-goods')
-          }
+          },
+          actsItem,
         ]
 
       case 'PRODUCTION':
@@ -430,7 +441,8 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             href: '/finished-goods',
             icon: Boxes,
             active: pathname.startsWith('/finished-goods')
-          }
+          },
+          ...(normalizedRole === 'PRODUCTION' ? [actsItem] : []),
         ]
 
       case 'QUALITY_CONTROL':
@@ -447,12 +459,7 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             icon: FileSpreadsheet,
             active: pathname.startsWith('/incoming-acts')
           },
-          {
-            label: formatDual('Brak aktlari', 'Акты брака', 'Reject acts'),
-            href: '/quality-acts',
-            icon: ClipboardCheck,
-            active: pathname.startsWith('/quality-acts')
-          },
+          actsItem,
           {
             label: formatDual('Tekshiruvlar', 'Проверки', 'Inspections'),
             href: '/inspections',

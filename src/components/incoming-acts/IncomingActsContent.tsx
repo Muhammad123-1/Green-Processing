@@ -687,7 +687,7 @@ export default function IncomingActsContent({
           const qj = await qr.json().catch(() => ({}))
           if (!qr.ok) toast.error(qj.error || "Akt tuzilmadi")
           else if (qj.act) {
-            toast.success(`${qj.act.actNumber}: ${qaKind === 'REJECTION' ? "rad etish akti" : "shartli qabul akti"} tayyor — komissiya imzolashi kerak`)
+            toast.success(`${qj.act.actNumber}: ${qaKind === 'REJECTION' ? "rad etish akti" : "shartli qabul akti"} tayyor — sifat nazorati, sklad va ishlab chiqarish imzolaydi`)
             setOpenQualityActId(qj.act.id)
           } else if (hadAct) toast.info("Partiya qabul qilindi: avvalgi akt bekor qilindi")
         }
@@ -1765,8 +1765,8 @@ export default function IncomingActsContent({
                       </div>
                       <div className="text-[11px] text-slate-600 dark:text-slate-400">
                         {activeLang === 'ru'
-                          ? 'Номер, дата, продукция, партия, поставщик, количество и цена заполняются системой из этого акта. Члены комиссии подписывают электронно, директор утверждает.'
-                          : "Raqam, sana, mahsulot, partiya, ta'minotchi, miqdor va narxni tizim shu aktdan o'zi to'ldiradi. Komissiya a'zolari elektron imzo qo'yadi, direktor tasdiqlaydi."}
+                          ? 'Номер, дата, продукция, партия, поставщик, количество и цена заполняются системой из этого акта. Подписывают контроль качества, склад и производство — каждый своей подписью.'
+                          : "Raqam, sana, mahsulot, partiya, ta'minotchi, miqdor va narxni tizim shu aktdan o'zi to'ldiradi. Sifat nazorati, sklad va ishlab chiqarish o'z imzosini qo'yadi."}
                       </div>
                       {area(
                         'findings',

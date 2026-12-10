@@ -5,6 +5,7 @@ import {
   canEditQualityAct,
   canSignSlot,
   contentOf,
+  isFinalQualityAct,
   missingTexts,
   nextActNumber,
   qualityActKindOfRating,
@@ -148,8 +149,8 @@ export async function syncQualityActOfIncoming(incomingActId: number, texts: Par
     throw new QualityActError("Akt raqamini berib bo'lmadi, qayta urinib ko'ring", 409)
   }
 
-  // an approved act is closed: its content stays as the director approved it
-  if (current.status === 'APPROVED') return presentAct(current)
+  // a fully signed act is closed: its content stays as the commission signed it
+  if (isFinalQualityAct(current.status)) return presentAct(current)
   const nextTexts: QualityActTexts = {
     findings: editable && texts.findings !== undefined ? clean(texts.findings) ?? null : current.findings,
     decision: editable && texts.decision !== undefined ? clean(texts.decision) ?? null : current.decision,
@@ -187,7 +188,7 @@ export async function editQualityActTexts(id: number, texts: Partial<QualityActT
   const current = await prisma.qualityDecisionAct.findUnique({ where: { id } })
   if (!current) throw new QualityActError('Akt topilmadi', 404)
   if (current.status === 'CANCELLED') throw new QualityActError('Akt bekor qilingan', 409)
-  if (current.status === 'APPROVED') throw new QualityActError('Direktor tasdiqlagan aktni o\'zgartirib bo\'lmaydi', 409)
+  if (isFinalQualityAct(current.status)) throw new QualityActError("To'liq imzolangan aktni o'zgartirib bo'lmaydi", 409)
   const next: QualityActTexts = {
     findings: texts.findings !== undefined ? clean(texts.findings) ?? null : current.findings,
     decision: texts.decision !== undefined ? clean(texts.decision) ?? null : current.decision,
@@ -215,29 +216,29 @@ export async function signQualityAct(id: number, slot: string, user: ActUser) {
   if (missing.length) throw new QualityActError(`Avval to'ldiring: ${missing.join(', ')}`, 409)
   const signatures = { ...((act.signatures as unknown as Record<string, QualityActSignature>) || {}) }
   if (signatures[slot]) throw new QualityActError('Bu qator allaqachon imzolangan', 409)
-  if (signer.approval) {
-    const left = QUALITY_ACT_SIGNERS.filter((s) => !s.approval && !signatures[s.slot])
-    if (left.length) throw new QualityActError(`Direktor komissiya imzolagandan keyin tasdiqlaydi. Kutilmoqda: ${left.map((s) => s.person).join(', ')}`, 409)
-  }
+  // the signature is the person's own image, uploaded in Settings
+  const account = user.id ? await prisma.user.findUnique({ where: { id: user.id }, select: { signatureUrl: true } }) : null
+  if (!account?.signatureUrl) throw new QualityActError("Avval Sozlamalarda imzoingizni yuklang", 409)
   signatures[slot] = {
     userId: user.id ?? null,
     userName: user.name || user.role || '—',
     role: String(user.role || ''),
     signedAt: new Date().toISOString(),
     hash: hashOf(act.kind as QualityActKind, act.snapshot as unknown as QualityActSnapshot, textsOf(act)),
+    imageUrl: account.signatureUrl,
   }
   const updated = await prisma.qualityDecisionAct.update({
     where: { id },
     data: {
       signatures: signatures as any,
       status: statusOfSignatures(signatures),
-      history: [...((act.history as any[]) || []), event(user, signer.approval ? 'APPROVED' : 'SIGNED', `${signer.person} — ${signer.position[act.kind as QualityActKind]}`)],
+      history: [...((act.history as any[]) || []), event(user, 'SIGNED', `${signer.label.uz} — ${user.name || ''}`)],
     },
   })
   return presentAct(updated)
 }
 
-/** the signer takes the signature back (before the director's approval) */
+/** the signer takes the signature back while the act is not yet signed by the whole commission */
 export async function withdrawQualityActSignature(id: number, slot: string, user: ActUser) {
   const act = await prisma.qualityDecisionAct.findUnique({ where: { id } })
   if (!act) throw new QualityActError('Akt topilmadi', 404)
@@ -247,14 +248,14 @@ export async function withdrawQualityActSignature(id: number, slot: string, user
   const role = String(user.role || '').toUpperCase()
   const own = sig.userId != null && user.id != null ? sig.userId === user.id : sig.role.toUpperCase() === role
   if (!own && role !== 'ADMIN') throw new QualityActError("Faqat imzo qo'ygan kishi qaytarib oladi", 403)
-  if (signatures.director && slot !== 'director') throw new QualityActError('Direktor tasdiqlagan: avval tasdiq qaytarilsin', 409)
+  if (isFinalQualityAct(act.status) && role !== 'ADMIN') throw new QualityActError("Akt to'liq imzolangan: imzoni qaytarib bo'lmaydi", 409)
   delete signatures[slot]
   const updated = await prisma.qualityDecisionAct.update({
     where: { id },
     data: {
       signatures: signatures as any,
       status: statusOfSignatures(signatures),
-      history: [...((act.history as any[]) || []), event(user, 'WITHDRAWN', QUALITY_ACT_SIGNERS.find((s) => s.slot === slot)?.person)],
+      history: [...((act.history as any[]) || []), event(user, 'WITHDRAWN', QUALITY_ACT_SIGNERS.find((s) => s.slot === slot)?.label.uz)],
     },
   })
   return presentAct(updated)

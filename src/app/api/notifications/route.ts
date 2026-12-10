@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { canUserAccessGroup } from '@/lib/chatPermissions'
+import { missingTexts, slotOfRole, type QualityActKind } from '@/lib/qualityActs'
 
 export async function GET(req: NextRequest) {
   try {
@@ -378,6 +379,58 @@ export async function GET(req: NextRequest) {
             actionLabel: 'Yopish', actionLabelRu: 'Закрыть', createdAt: new Date().toISOString(), icon: 'package',
           })
         }
+      }
+    }
+
+    // ---------------------------------------------------------------------------
+    // RAD ETISH / SHARTLI QABUL AKTLARI: faqat sifat nazorati, sklad va ishlab chiqarishga — akt
+    // to'liq imzolanmaguncha har kirganda eslatiladi
+    // ---------------------------------------------------------------------------
+    const mySlot = slotOfRole(userRole)
+    if (mySlot) {
+      const openActs = await prisma.qualityDecisionAct.findMany({
+        where: { status: { in: ['DRAFT', 'SIGNING'] } },
+        select: { id: true, kind: true, findings: true, decision: true, returnText: true, disposalText: true, signatures: true, updatedAt: true },
+      })
+      const ready = openActs.filter((a) => missingTexts(a.kind as QualityActKind, a).length === 0)
+      const toSign = ready.filter((a) => !((a.signatures as Record<string, unknown>) || {})[mySlot])
+      if (toSign.length) {
+        const latest = toSign.reduce((m, a) => (a.updatedAt > m ? a.updatedAt : m), toSign[0].updatedAt)
+        notifications.push({
+          id: `quality-acts-sign-${mySlot}-${toSign.map((a) => a.id).join('-')}`,
+          type: 'DEFECT_ALERT',
+          priority: 'high',
+          title: `${toSign.length} ta akt imzoingizni kutmoqda`,
+          titleRu: `${toSign.length} акт(ов) ждут вашей подписи`,
+          message: "Rad etish / shartli qabul aktiga imzoingizni qo'yib tasdiqlang",
+          messageRu: 'Поставьте подпись на акт забраковки / условной приёмки и подтвердите',
+          source: 'Aktlar',
+          sourceCategory: 'qc',
+          link: '/quality-acts',
+          actionLabel: 'Imzolash',
+          actionLabelRu: 'Подписать',
+          createdAt: latest.toISOString(),
+          icon: 'ShieldAlert',
+        })
+      }
+      const noText = openActs.length - ready.length
+      if (mySlot === 'quality' && noText > 0) {
+        notifications.push({
+          id: `quality-acts-text-${openActs.filter((a) => !ready.includes(a)).map((a) => a.id).join('-')}`,
+          type: 'DEFECT_ALERT',
+          priority: 'high',
+          title: `${noText} ta aktning matni to'ldirilmagan`,
+          titleRu: `В ${noText} акт(ах) не заполнен текст`,
+          message: "Sabab va qarorni yozing — shundan keyin imzolanadi",
+          messageRu: 'Впишите причины и решение — после этого акт подписывается',
+          source: 'Aktlar',
+          sourceCategory: 'qc',
+          link: '/quality-acts',
+          actionLabel: "To'ldirish",
+          actionLabelRu: 'Заполнить',
+          createdAt: new Date().toISOString(),
+          icon: 'ShieldAlert',
+        })
       }
     }
 

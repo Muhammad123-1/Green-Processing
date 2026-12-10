@@ -324,6 +324,26 @@ export const PRODUCTION_GUIDE: GuideChapter = {
       tips: [],
     },
     {
+      id: 'quality-acts',
+      href: '/quality-acts',
+      title: { uz: 'Rad etish va shartli qabul aktlari: imzo', ru: 'Акты забраковки и условной приёмки: подпись', en: 'Rejection and conditional acts: signing' },
+      where: { uz: 'Menyu → Aktlar (/quality-acts)', ru: 'Меню → Акты (/quality-acts)', en: 'Menu → Acts (/quality-acts)' },
+      intro: {
+        uz: "Sifat nazorati partiyani rad etsa yoki shartli qabul qilsa, akt tuziladi. Uni sifat nazorati, sklad va ishlab chiqarish imzolaydi; uchala imzo qo'yilgach akt yopiladi va direktor hisobotiga tushadi. Imzo qo'yilmaguncha har kirganingizda bildirishnoma keladi.",
+        ru: 'Когда контроль качества бракует партию или принимает её условно, составляется акт. Его подписывают контроль качества, склад и производство; после трёх подписей акт закрывается и попадает в отчёты директора. Пока подписи нет, при каждом входе приходит уведомление.',
+        en: "When quality control rejects a batch or accepts it conditionally, an act is made. Quality control, the warehouse and production sign it; after all three signatures the act is closed and reaches the director's reports. Until you sign, a notification comes every time you log in.",
+      },
+      steps: [
+        { uz: "Bir marta: Sozlamalar → «Mening imzoyim» → oq qog'ozdagi imzongiz suratini yuklang (fon o'zi olib tashlanadi).", ru: 'Один раз: Настройки → «Моя подпись» → загрузите фото подписи на белой бумаге (фон убирается сам).', en: "Once: Settings → 'My signature' → upload a photo of your signature on white paper (the background is removed)." },
+        { uz: "Aktlar sahifasida imzongiz yuqorida turadi: uni jadvaldagi o'z ustuningizdagi katakka torting (telefonda katakni bosing).", ru: 'На странице актов ваша подпись вверху: перетащите её в ячейку своего столбца (на телефоне нажмите на ячейку).', en: 'On the acts page your signature is at the top: drag it onto the cell in your column (on a phone, tap the cell).' },
+        { uz: "«Tasdiqlash»ni bosing — imzo faqat shunda saqlanadi. Bir nechta aktga qo'ygan bo'lsangiz, «Hammasini tasdiqlash».", ru: 'Нажмите «Подтвердить» — подпись сохраняется только тогда. Если поставили на несколько актов — «Подтвердить все».', en: "Press 'Confirm'; only then is the signature saved. Several acts: 'Confirm all'." },
+      ],
+      shots: [],
+      tips: [
+        { uz: "Qatorni bossangiz akt to'liq shaklda ochiladi (chop etish ham shu yerda). Uchala imzo qo'yilgan aktni o'zgartirib bo'lmaydi.", ru: 'Нажмите на строку — акт откроется по полной форме (там же печать). Акт с тремя подписями изменить нельзя.', en: 'Click a row to open the full act (print is there too). An act with all three signatures can no longer change.' },
+      ],
+    },
+    {
       id: 'monitoring',
       href: '/monitoring',
       title: { uz: 'Ishlab chiqarish monitoringi', ru: 'Мониторинг производства', en: 'Production monitoring' },

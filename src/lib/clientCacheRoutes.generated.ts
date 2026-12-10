@@ -47,6 +47,7 @@ export const CLIENT_CACHE_ROUTES: ClientCacheRoute[] = [
   { url: "/api/kitchen/feedback", pattern: /^\/api\/kitchen\/feedback\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/kitchen/meal-logs", pattern: /^\/api\/kitchen\/meal-logs\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/kitchen/tasks", pattern: /^\/api\/kitchen\/tasks\/?$/, domains: ["director","operations","production","products","settings"] },
+  { url: "/api/me/signature", pattern: /^\/api\/me\/signature\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/monitoring", pattern: /^\/api\/monitoring\/?$/, domains: ["arrivals","director","expenses","production","products","settings"] },
   { url: "/api/orders", pattern: /^\/api\/orders\/?$/, domains: ["director","operations","production","products","settings","supply"] },
   { url: "/api/production", pattern: /^\/api\/production\/?$/, domains: ["arrivals","director","expenses","inspections","operations","production","products","settings","warehouse"] },

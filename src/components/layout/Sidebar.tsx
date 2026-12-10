@@ -74,7 +74,7 @@ const navSections = [
       { key: 'newInspection', href: '/inspections/new', icon: ClipboardList, roles: ['ADMIN', 'QUALITY_CONTROL'] },
       { key: 'inspections', href: '/inspections', icon: History, roles: ['ADMIN', 'QUALITY_CONTROL'] },
       { key: 'incomingActs', href: '/incoming-acts', icon: FileSpreadsheet, roles: ['ADMIN', 'QUALITY_CONTROL', 'INSPECTOR'] },
-      { key: 'qualityActs', href: '/quality-acts', icon: FileSignature, roles: ['ADMIN', 'QUALITY_CONTROL', 'INSPECTOR', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'TECHNOLOGY', 'PRODUCTION'] },
+      { key: 'qualityActs', href: '/quality-acts', icon: FileSignature, roles: ['ADMIN', 'QUALITY_CONTROL', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'PRODUCTION'] },
       { key: 'disinfectionIncoming', href: '/incoming-acts/disinfection', icon: FlaskConical, roles: ['ADMIN', 'QUALITY_CONTROL', 'INSPECTOR'] },
     ]
   },

@@ -3,8 +3,9 @@
  *   rating 3 → «Акт условной приемки сырья и материалов»
  *   rating 2 → «Акт забраковки»
  * The system fills the act from the incoming act (number, date, product, batch, supplier, quantity,
- * price); the quality controller writes what was found and the commission's decision; the four
- * members sign electronically and the director approves («УТВЕРЖДАЮ»).
+ * price); the quality controller writes what was found and the commission's decision; quality
+ * control, the warehouse and production each put their own signature (the image uploaded in Settings)
+ * and confirm. Only a fully signed act counts in the reports.
  * Pure helpers, shared by the pages and the server (database work: qualityActsService).
  */
 export type QualityActKind = 'CONDITIONAL' | 'REJECTION'
@@ -27,29 +28,40 @@ export const QUALITY_ACT_COMPANY = 'ООО «GREEN PROCESSING»'
 
 export interface QualityActSigner {
   slot: string
-  person: string
+  /** the department, as the acts table heads its column */
+  label: { uz: string; ru: string; en: string }
   position: Record<QualityActKind, string>
-  /** the accounts that may sign this line (ADMIN may sign any) */
+  /** the accounts that sign this line, each with its own signature image */
   roles: string[]
-  /** the director approves the act after the commission */
-  approval?: boolean
 }
 
-/** the commission as printed on the form, then the director's approval */
+/** the commission: quality control, the warehouse, production */
 export const QUALITY_ACT_SIGNERS: QualityActSigner[] = [
-  { slot: 'qualityManager', person: 'Зуфарова Д.А.', position: { CONDITIONAL: 'Менеджер по качеству и ПБ', REJECTION: 'Менеджер по качеству и ПБ' }, roles: ['QUALITY_CONTROL'] },
-  { slot: 'qcSpecialist', person: 'Камбарова А.М.', position: { CONDITIONAL: 'Специалист по контролю качества', REJECTION: 'Специалист по контролю качества' }, roles: ['QUALITY_CONTROL', 'INSPECTOR'] },
-  { slot: 'warehouse', person: 'Мирзаев С.А.', position: { CONDITIONAL: 'Завсклад сырья и готовой продукции', REJECTION: 'Завсклад сырья и готовой продукции' }, roles: ['WAREHOUSE_MANAGER', 'WAREHOUSE'] },
-  { slot: 'technologist', person: 'Бахрамов Ш.К.', position: { CONDITIONAL: 'в.и.о. нач. про-ва / технолог', REJECTION: 'технолог / начальник про-ства' }, roles: ['TECHNOLOGY', 'PRODUCTION'] },
-  { slot: 'director', person: 'С.М. Иминов', position: { CONDITIONAL: 'Директор', REJECTION: 'Директор' }, roles: ['DIRECTOR'], approval: true },
+  { slot: 'quality', label: { uz: 'Sifat nazorati', ru: 'Контроль качества', en: 'Quality control' }, position: { CONDITIONAL: 'Специалист по контролю качества', REJECTION: 'Специалист по контролю качества' }, roles: ['QUALITY_CONTROL'] },
+  { slot: 'warehouse', label: { uz: 'Sklad', ru: 'Склад', en: 'Warehouse' }, position: { CONDITIONAL: 'Завсклад сырья и готовой продукции', REJECTION: 'Завсклад сырья и готовой продукции' }, roles: ['WAREHOUSE_MANAGER', 'WAREHOUSE'] },
+  { slot: 'production', label: { uz: 'Ishlab chiqarish', ru: 'Производство', en: 'Production' }, position: { CONDITIONAL: 'Начальник производства', REJECTION: 'Начальник производства' }, roles: ['PRODUCTION'] },
 ]
-export const COMMISSION_SLOTS = QUALITY_ACT_SIGNERS.filter((s) => !s.approval).map((s) => s.slot)
+export const COMMISSION_SLOTS = QUALITY_ACT_SIGNERS.map((s) => s.slot)
 
+/** the accounts that work with the acts (menu, page, reminders): the three signing departments */
+export const QUALITY_ACT_ROLES = [...new Set(QUALITY_ACT_SIGNERS.flatMap((s) => s.roles))]
+
+/** a signature is the signer's own: only the department's accounts sign its line */
 export function canSignSlot(role: string | null | undefined, slot: string): boolean {
   const r = String(role || '').toUpperCase()
   const signer = QUALITY_ACT_SIGNERS.find((s) => s.slot === slot)
-  if (!signer) return false
-  return r === 'ADMIN' || signer.roles.includes(r)
+  return !!signer && signer.roles.includes(r)
+}
+
+/** the line of the act an account signs (null when it signs none) */
+export function slotOfRole(role: string | null | undefined): string | null {
+  const r = String(role || '').toUpperCase()
+  return QUALITY_ACT_SIGNERS.find((s) => s.roles.includes(r))?.slot || null
+}
+
+/** signed by the whole commission: closed, and counted in the reports */
+export function isFinalQualityAct(status: string | null | undefined): boolean {
+  return status === 'SIGNED' || status === 'APPROVED'
 }
 
 /** who writes the act's text (findings, decision): the quality control */
@@ -78,6 +90,8 @@ export interface QualityActSignature {
   signedAt: string
   /** the content the signature was given to */
   hash: string
+  /** the signer's signature image at the time of signing */
+  imageUrl?: string | null
 }
 
 export interface QualityActTexts {
@@ -145,7 +159,6 @@ export function contentOf(kind: QualityActKind, snapshot: QualityActSnapshot, te
 
 /** the act's status from its signatures */
 export function statusOfSignatures(signatures: Record<string, QualityActSignature>): QualityActStatus {
-  if (signatures.director) return 'APPROVED'
   const signed = COMMISSION_SLOTS.filter((s) => signatures[s]).length
   if (signed === COMMISSION_SLOTS.length) return 'SIGNED'
   return signed > 0 ? 'SIGNING' : 'DRAFT'

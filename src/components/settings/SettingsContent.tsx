@@ -33,6 +33,8 @@ import {
 } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { useSearchParams, useRouter } from 'next/navigation'
+import { QUALITY_ACT_ROLES } from '@/lib/qualityActs'
+import MySignatureCard from './MySignatureCard'
 
 interface SettingItem {
   key: string
@@ -530,6 +532,9 @@ export default function SettingsContent({
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 animate-enter pb-16">
+      {/* the person's own signature for the quality acts (quality control, warehouse, production) */}
+      {QUALITY_ACT_ROLES.includes(String(userRole).toUpperCase()) && <MySignatureCard />}
+
       {/* Hidden file input for signature image uploads */}
       <input
         ref={fileInputRef}

@@ -48,6 +48,8 @@ model User {
   supplierId       Int?
   medicalClearance Boolean  @default(true)
   isActive         Boolean  @default(true)
+  // the person's own signature image (Settings), put on the quality acts they sign
+  signatureUrl     String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

@@ -2,8 +2,8 @@
 
 /**
  * One quality decision act («Акт условной приемки» / «Акт забраковки») laid out as the paper form:
- * the system's data, the controller's text, the commission's electronic signatures and the
- * director's approval. Print gives the same page on paper.
+ * the system's data, the controller's text and the signatures of quality control, the warehouse and
+ * production (each person's own signature image). Print gives the same page on paper.
  */
 import React, { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -16,6 +16,7 @@ import {
   QUALITY_ACT_SIGNERS,
   canEditQualityAct,
   canSignSlot,
+  isFinalQualityAct,
   ruActDate,
   type QualityActKind,
   type QualityActSignature,
@@ -45,14 +46,14 @@ type Lang = 'uz' | 'ru' | 'en'
 export const QUALITY_ACT_STATUS: Record<string, { uz: string; ru: string; en: string; cls: string }> = {
   DRAFT: { uz: 'Imzolanmagan', ru: 'Не подписан', en: 'Not signed', cls: 'bg-slate-100 text-slate-700 dark:bg-dark-800 dark:text-slate-300' },
   SIGNING: { uz: 'Imzolanmoqda', ru: 'Подписывается', en: 'Being signed', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300' },
-  SIGNED: { uz: 'Komissiya imzoladi', ru: 'Комиссия подписала', en: 'Commission signed', cls: 'bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300' },
-  APPROVED: { uz: 'Direktor tasdiqladi', ru: 'Утверждён директором', en: 'Approved by director', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' },
+  SIGNED: { uz: 'Tasdiqlandi', ru: 'Подписан', en: 'Signed', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' },
+  APPROVED: { uz: 'Tasdiqlandi', ru: 'Подписан', en: 'Signed', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' },
   CANCELLED: { uz: 'Bekor qilingan', ru: 'Отменён', en: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300' },
 }
 
 export const QUALITY_ACT_KIND_LABEL: Record<QualityActKind, { uz: string; ru: string; en: string }> = {
-  CONDITIONAL: { uz: 'Shartli qabul akti', ru: 'Акт условной приёмки', en: 'Conditional acceptance act' },
-  REJECTION: { uz: 'Rad etish (brak) akti', ru: 'Акт забраковки', en: 'Rejection act' },
+  CONDITIONAL: { uz: 'Shartli qabul', ru: 'Условная приёмка', en: 'Conditional' },
+  REJECTION: { uz: 'Rad etildi', ru: 'Забраковка', en: 'Rejected' },
 }
 
 const fmtNum = (n: number | null, digits = 1) => (n === null || n === undefined ? '—' : n.toLocaleString('ru-RU', { maximumFractionDigits: digits }))
@@ -69,12 +70,15 @@ export function qualityActPrintHtml(a: QualityActData): string {
   const s = a.snapshot
   const sig = (slot: string) => {
     const x = a.signatures[slot]
-    return x ? `<span class="stamp">✔ Подписано электронно: ${esc(x.userName)}, ${esc(fmtDateTime(x.signedAt))}</span>` : '____________________'
+    if (!x) return '____________________'
+    return x.imageUrl
+      ? `<img class="sigimg" src="${esc(x.imageUrl)}" alt=""><span class="when">${esc(fmtDateTime(x.signedAt))}</span>`
+      : `<span class="stamp">✔ ${esc(x.userName)}, ${esc(fmtDateTime(x.signedAt))}</span>`
   }
   const line = (label: string, value: string) => `<p><b>${esc(label)}:</b> <span class="val">${value}</span></p>`
-  const members = QUALITY_ACT_SIGNERS.filter((x) => !x.approval)
-    .map((m) => `<tr><td>${esc(m.person)} /подпись/</td><td>${sig(m.slot)}</td><td>${esc(m.position[a.kind])}</td></tr>`)
-    .join('')
+  const members = QUALITY_ACT_SIGNERS.map(
+    (m) => `<tr><td>${esc(m.position[a.kind])}</td><td>${sig(m.slot)}</td><td>${esc(a.signatures[m.slot]?.userName || '')}</td></tr>`
+  ).join('')
   const decision =
     a.kind === 'CONDITIONAL'
       ? `<p class="val block">${esc(a.decision || '—')}</p>`
@@ -86,11 +90,11 @@ export function qualityActPrintHtml(a: QualityActData): string {
   .approve{text-align:right;margin:8px 0 16px}.h1{text-align:center;font-weight:bold;font-size:16px;margin:6px 0}
   .date{text-align:center;margin-bottom:14px}p{margin:6px 0}.val{border-bottom:1px solid #000;padding:0 4px}.block{display:block;min-height:20px}
   table.sign{width:100%;margin-top:22px;border-collapse:collapse}table.sign td{padding:8px 4px;vertical-align:bottom}
+  .sigimg{height:42px;vertical-align:middle}.when{font-size:10px;color:#555;margin-left:6px;font-family:Arial,sans-serif}
   .stamp{display:inline-block;border:1.5px solid #0a6b3d;color:#0a6b3d;border-radius:4px;padding:2px 6px;font-size:11px;font-family:Arial,sans-serif}
   .sys{margin-top:18px;font-size:10px;color:#444;font-family:Arial,sans-serif}</style></head><body>
   <table class="head"><tr><td class="brand" rowspan="4">GREEN PROCESSING</td><td class="title" rowspan="4">ДОКУМЕНТАЦИЯ СИСТЕМЫ МЕНЕДЖМЕНТА КАЧЕСТВА И БЕЗОПАСНОСТИ ПИЩЕВЫХ ПРОДУКТОВ</td><td>дата введения:</td><td>${doc.introduced}г</td></tr>
   <tr><td>обозначение:</td><td>${esc(doc.designation)}</td></tr><tr><td>дата планового пересмотра:</td><td>${doc.review}г</td></tr><tr><td>редакция</td><td>${doc.edition}</td></tr></table>
-  <div class="approve">«УТВЕРЖДАЮ»<br>Директор ${esc(QUALITY_ACT_COMPANY)}<br>${sig('director')} С.М. Иминов</div>
   <div class="h1">АКТ № ${esc(a.actNumber)}<br>${esc(doc.title)}</div>
   <div class="date">От «${d.day}» ${d.month} ${d.year} г</div>
   ${line('Наименование предприятия', esc(QUALITY_ACT_COMPANY))}
@@ -178,7 +182,7 @@ export default function QualityActWindow({
 
   if (!mounted) return null
   const doc = act ? QUALITY_ACT_DOC[act.kind] : null
-  const editable = !!act && canEditQualityAct(userRole) && act.status !== 'APPROVED' && act.status !== 'CANCELLED'
+  const editable = !!act && canEditQualityAct(userRole) && !isFinalQualityAct(act.status) && act.status !== 'CANCELLED'
   const dirty =
     !!act &&
     (texts.findings.trim() !== (act.findings || '') ||
@@ -223,15 +227,22 @@ export default function QualityActWindow({
     if (!act) return null
     const signer = QUALITY_ACT_SIGNERS.find((x) => x.slot === slot)!
     const sig = act.signatures[slot]
-    const mayAct = act.status !== 'CANCELLED'
+    const mayAct = act.status !== 'CANCELLED' && !isFinalQualityAct(act.status)
     return (
       <div key={slot} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-dashed border-slate-200 py-2 dark:border-dark-750">
-        <span className="w-36 shrink-0 font-bold">{signer.person}</span>
-        <span className="text-xs text-slate-500">/подпись/</span>
+        <span className="w-56 shrink-0 text-xs">{signer.position[act.kind]}</span>
         <span className="min-w-[230px] flex-1">
           {sig ? (
-            <span className="inline-flex items-center gap-1.5 rounded border-2 border-emerald-700 px-2 py-0.5 font-sans text-xs font-bold text-emerald-700 dark:border-emerald-400 dark:text-emerald-300">
-              <CheckCircle2 size={13} /> {t('Elektron imzo', 'Эл. подпись', 'E-signature')}: {sig.userName} · {fmtDateTime(sig.signedAt)}
+            <span className="inline-flex items-center gap-2 font-sans text-xs text-slate-500">
+              {sig.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={sig.imageUrl} alt="" className="h-10 max-w-[160px] object-contain dark:invert" />
+              ) : (
+                <CheckCircle2 size={14} className="text-emerald-600" />
+              )}
+              <span>
+                <b className="text-slate-800 dark:text-slate-200">{sig.userName}</b> · {fmtDateTime(sig.signedAt)}
+              </span>
             </span>
           ) : mayAct && canSignSlot(userRole, slot) ? (
             <button
@@ -242,7 +253,7 @@ export default function QualityActWindow({
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1 font-sans text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
             >
               {busy === `sign:${slot}` ? <Loader2 size={13} className="animate-spin" /> : <PenLine size={13} />}
-              {signer.approval ? t('Tasdiqlash (imzo)', 'Утвердить (подпись)', 'Approve (sign)') : t('Imzo qo‘yish', 'Подписать', 'Sign')}
+              {t('Imzo qo‘yib tasdiqlash', 'Подписать', 'Sign and confirm')}
             </button>
           ) : (
             <span className="font-sans text-xs text-slate-400">____________________ {t('kutilmoqda', 'ожидается', 'pending')}</span>
@@ -259,7 +270,7 @@ export default function QualityActWindow({
             </button>
           )}
         </span>
-        <span className="text-xs text-slate-600 dark:text-slate-400">{signer.position[act.kind]}</span>
+        <span className="text-xs font-bold text-slate-500">{signer.label[lng]}</span>
       </div>
     )
   }
@@ -302,7 +313,7 @@ export default function QualityActWindow({
           <div className="space-y-4 p-4 sm:p-6">
             {editable && anySigned && dirty && (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-                {t("Matn o'zgarsa, qo'yilgan imzolar bekor bo'ladi va komissiya qayta imzolaydi.", 'Если изменить текст, подписи будут сняты и комиссия подпишет заново.', 'Changing the text clears the signatures; the commission signs again.')}
+                {t("Matn o'zgarsa, imzolar bekor bo'ladi.", 'При изменении текста подписи снимаются.', 'Changing the text clears the signatures.')}
               </div>
             )}
             {act.missing.length > 0 && act.status !== 'CANCELLED' && (
@@ -324,12 +335,6 @@ export default function QualityActWindow({
                 </div>
               </div>
 
-              <div className="mt-3 text-right text-[13px]">
-                <div className="font-bold">«УТВЕРЖДАЮ»</div>
-                <div>Директор {QUALITY_ACT_COMPANY}</div>
-              </div>
-              <div className="mt-1">{sigLine('director')}</div>
-
               <div className="mt-3 text-center text-base font-black">
                 АКТ № {act.actNumber}
                 <div>{doc.title}</div>
@@ -346,9 +351,6 @@ export default function QualityActWindow({
               {field('Цена за единицу', s.pricePerUnit === null ? '—' : `${fmtNum(s.pricePerUnit, 2)} сум/${s.unit}`)}
               {field('Сумма партии', s.totalAmount === null ? '—' : `${fmtNum(s.totalAmount, 0)} сум`)}
               {field('Акт входного контроля №', s.incomingActNumber || '—')}
-              <div className="mt-1 font-sans text-[11px] text-slate-400">
-                {t("Yuqoridagilarni tizim kirim aktidan o'zi to'ldirdi", 'Заполнено системой из акта входного контроля', 'Filled by the system from the incoming act')}
-              </div>
 
               <div className="mt-3 font-bold">
                 3. {act.kind === 'CONDITIONAL' ? 'Причины условной приёмки:' : 'Причины забраковки:'}
@@ -372,7 +374,7 @@ export default function QualityActWindow({
                 </div>
               )}
 
-              <div className="mt-5">{QUALITY_ACT_SIGNERS.filter((x) => !x.approval).map((x) => sigLine(x.slot))}</div>
+              <div className="mt-5">{QUALITY_ACT_SIGNERS.map((x) => sigLine(x.slot))}</div>
             </div>
 
             {act.history.length > 0 && (
