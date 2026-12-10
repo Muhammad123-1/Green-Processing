@@ -150,6 +150,17 @@ export function calculateInventoryReport(source: InventorySource, period: Report
     // A manual daily report expense is the TOTAL issue including kitchen. Flat materials exclude kitchen.
     const reportExpense = report?.balances?.expense
     const expense = readMap(reportExpense ?? b.expense ?? rawMaterials, e.date, `ShopExpense:${e.id}:expense`, true)
+    // a daily report's expense lists only the 12 raw materials: packaging and chemicals (bags, boxes,
+    // chlorine, vinegar, sorbate, benzoate) stay on the issues row, and are read from it
+    const fromRow = new Set<string>()
+    if (reportExpense) {
+      const secondary = Object.fromEntries(Object.entries(rawMaterials).filter(([n]) => inventoryMeta(n).category === 'SECONDARY'))
+      for (const [id, q] of readMap(secondary, e.date, `ShopExpense:${e.id}:materials`, true)) {
+        if (expense.has(id)) continue
+        expense.set(id, q)
+        fromRow.add(id)
+      }
+    }
     if (!kitchen.size && realNumber(e.materials?.['КУХНЯ']) && !reportExpense) {
       issue('UNALLOCATED_KITCHEN', 'Oshxona jami mahsulotlar bo‘yicha ajratilmagan; qoldiq ishonchsiz', { date: e.date, sourceId: `ShopExpense:${e.id}` })
       for (const id of new Set([...expense.keys(), ...start.keys(), ...end.keys()])) { invalidProducts.add(id); if (!period.from || e.date >= period.from) unknownKitchen.add(id) }
@@ -158,11 +169,13 @@ export function calculateInventoryReport(source: InventorySource, period: Report
       const meta = metas.get(id)!
       const total = expense.has(id) ? expense.get(id)! : 0
       const kit = kitchen.has(id) ? kitchen.get(id)! : 0
-      if (total === null || kit === null || total < 0 || kit < 0 || (reportExpense && total < kit)) { issue('INVALID_QUANTITY', 'Sarf yoki oshxona miqdori noto‘g‘ri', { productId: id, date: e.date }); invalidProducts.add(id); if (!period.from || e.date >= period.from) invalidOutflows.add(id); continue }
+      // the issues row does not include the kitchen (the daily report's expense does)
+      const inclusive = Boolean(reportExpense) && !fromRow.has(id)
+      if (total === null || kit === null || total < 0 || kit < 0 || (inclusive && total < kit)) { issue('INVALID_QUANTITY', 'Sarf yoki oshxona miqdori noto‘g‘ri', { productId: id, date: e.date }); invalidProducts.add(id); if (!period.from || e.date >= period.from) invalidOutflows.add(id); continue }
       if (expense.has(id)) { if (!observed.has(id)) observed.set(id, new Set()); observed.get(id)!.add(e.date) }
-      const out = reportExpense ? add(total, -kit) : total
+      const out = inclusive ? add(total, -kit) : total
       for (const [type, quantity] of [['OUT', out], ['KITCHEN', kit]] as const) {
-        movements.push({ id: `expense:${e.id}:${id}:${type}`, date: e.date, productId: id, type, quantity, unit: meta.unit, batch: null, actNumber: null, price: null, status: 'RECORDED', source: `ShopExpense:${e.id}:${reportExpense ? 'balances.report.balances.expense' : 'materials'}`, warehouse: 'Shop ledger (warehouseId mavjud emas)' })
+        movements.push({ id: `expense:${e.id}:${id}:${type}`, date: e.date, productId: id, type, quantity, unit: meta.unit, batch: null, actNumber: null, price: null, status: 'RECORDED', source: `ShopExpense:${e.id}:${inclusive ? 'balances.report.balances.expense' : 'materials'}`, warehouse: 'Shop ledger (warehouseId mavjud emas)' })
       }
     }
   }
