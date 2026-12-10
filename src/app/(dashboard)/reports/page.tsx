@@ -38,6 +38,97 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import { translateProductName, translateUnit } from '@/lib/directorLocalization'
 import PeriodPicker, { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
 import { tashkentDate } from '@/lib/reportPeriod'
+import QualityActWindow from '@/components/quality-acts/QualityActWindow'
+
+/** a quality decision act (Акт условной приемки / забраковки) of the period */
+interface PeriodQualityAct {
+  id: number
+  actNumber: string
+  kind: string
+  status: string
+  actDate: string
+  productName: string
+  supplierName: string
+  quantity: number | null
+  unit: string
+  linked: boolean
+}
+
+const OPEN_ACT_EVENT = 'gp:open-quality-act'
+const qaStatus = (status: string, f: (uz: string, ru: string, en?: string) => string) =>
+  status === 'APPROVED'
+    ? f('Tasdiqlangan', 'Утверждён', 'Approved')
+    : status === 'SIGNED'
+    ? f('Imzolangan', 'Подписан', 'Signed')
+    : status === 'SIGNING'
+    ? f('Imzolanmoqda', 'На подписи', 'Signing')
+    : f('Qoralama', 'Черновик', 'Draft')
+
+/** the act of a batch row: opens it in the act window */
+function QualityActBadge({ act }: { act?: { id: number; actNumber: string; kind: string; status: string } | null }) {
+  const { formatDual } = useLanguage()
+  if (!act) return null
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new CustomEvent(OPEN_ACT_EVENT, { detail: act.id }))}
+      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg border hover:underline ${
+        act.kind === 'REJECTION'
+          ? 'border-red-300 text-red-700 bg-white dark:bg-dark-900 dark:text-red-300 dark:border-red-800'
+          : 'border-amber-300 text-amber-700 bg-white dark:bg-dark-900 dark:text-amber-300 dark:border-amber-800'
+      }`}
+      title={formatDual('Aktni ochish', 'Открыть акт', 'Open the act')}
+    >
+      📄 {act.actNumber} · {qaStatus(act.status, formatDual)}
+    </button>
+  )
+}
+
+/** every conditional-acceptance / rejection act of the period, in the report */
+function PeriodQualityActs({ acts }: { acts: PeriodQualityAct[] }) {
+  const { formatDual, lang } = useLanguage()
+  if (!acts.length) return null
+  const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
+  return (
+    <div className="p-4 sm:p-5 bg-white dark:bg-dark-900 rounded-2xl border border-slate-200 dark:border-dark-750 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+          {formatDual('Shartli qabul va rad etish aktlari', 'Акты условной приёмки и забраковки', 'Conditional acceptance and rejection acts')}
+        </h3>
+        <span className="text-xs font-bold text-slate-500">{acts.length} {formatDual('ta', 'шт', '')}</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-xs">
+          <thead className="text-left text-[10px] uppercase text-slate-400">
+            <tr>
+              <th className="py-1.5 pr-3">{formatDual('Akt', 'Акт', 'Act')}</th>
+              <th className="py-1.5 pr-3">{formatDual('Sana', 'Дата', 'Date')}</th>
+              <th className="py-1.5 pr-3">{formatDual('Mahsulot', 'Продукт', 'Product')}</th>
+              <th className="py-1.5 pr-3">{formatDual('Ta’minotchi', 'Поставщик', 'Supplier')}</th>
+              <th className="py-1.5 pr-3 text-right">{formatDual('Miqdor', 'Кол-во', 'Qty')}</th>
+              <th className="py-1.5">{formatDual('Holati', 'Статус', 'Status')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
+            {acts.map((a) => (
+              <tr key={a.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-dark-800" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_ACT_EVENT, { detail: a.id }))}>
+                <td className="py-2 pr-3 font-mono font-bold">
+                  <span className={a.kind === 'REJECTION' ? 'text-red-600 dark:text-red-300' : 'text-amber-600 dark:text-amber-300'}>{a.actNumber}</span>
+                  <span className="ml-1.5 text-[10px] text-slate-400">{a.kind === 'REJECTION' ? formatDual('rad', 'забраковка', 'rejection') : formatDual('shartli', 'условно', 'conditional')}</span>
+                </td>
+                <td className="py-2 pr-3 font-mono text-slate-500">{dmy(a.actDate)}</td>
+                <td className="py-2 pr-3 font-semibold text-slate-800 dark:text-slate-100">{translateProductName(a.productName, lang)}</td>
+                <td className="py-2 pr-3 text-slate-500">{a.supplierName || '—'}</td>
+                <td className="py-2 pr-3 text-right font-mono">{a.quantity === null ? '—' : `${a.quantity.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${translateUnit(a.unit, lang)}`}</td>
+                <td className="py-2 text-slate-600 dark:text-slate-300">{qaStatus(a.status, formatDual)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
 
 const MONTHS_UZ = [
   'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
@@ -80,6 +171,7 @@ interface RejectedInspection {
   rating?: number | null
   category: string
   images: { id: number; url: string; type?: string | null }[]
+  qualityAct?: { id: number; actNumber: string; kind: string; status: string } | null
 }
 
 interface MonthlyStats {
@@ -130,7 +222,7 @@ interface YearlyStats {
   rejectionReasons: { reason: string; count: number }[]
 }
 
-type ReportData = MonthlyStats & YearlyStats & { products: ProductOption[]; firstYear: number; from: string; to: string }
+type ReportData = MonthlyStats & YearlyStats & { products: ProductOption[]; firstYear: number; from: string; to: string; qualityActs?: PeriodQualityAct[]; viewerRole?: string }
 
 function localizeInspectorName(name: string, formatDual: (uz: string, ru: string, en?: string) => string): string {
   const n = (name || '').trim()
@@ -156,6 +248,12 @@ export default function ReportsPage() {
   const [report, setReport] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(false)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
+  const [openActId, setOpenActId] = useState<number | null>(null)
+  useEffect(() => {
+    const onOpen = (e: Event) => setOpenActId(Number((e as CustomEvent).detail) || null)
+    window.addEventListener(OPEN_ACT_EVENT, onOpen)
+    return () => window.removeEventListener(OPEN_ACT_EVENT, onOpen)
+  }, [])
   // a year or several: month by month; a shorter period: the acts themselves
   const byMonths = kind === 'year' || kind === 'years'
 
@@ -253,6 +351,11 @@ export default function ReportsPage() {
       ) : report ? (
         <MonthlyReport data={report} onPreviewImage={setPreviewImage} />
       ) : null}
+
+      {!loading && report && <PeriodQualityActs acts={report.qualityActs || []} />}
+      {openActId !== null && (
+        <QualityActWindow actId={openActId} userRole={report?.viewerRole || ''} onClose={() => setOpenActId(null)} />
+      )}
 
       {/* Image Lightbox Modal */}
       {previewImage && (
@@ -527,6 +630,7 @@ function MonthlyReport({
                     <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full ${item.status === 'REJECTED' ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'}`}>
                       {item.status === 'REJECTED' ? formatDual("RAD ETILDI", "ОТКЛОНЕНО", "REJECTED") : formatDual("SHARTLI", "УСЛОВНО", "CONDITIONAL")}
                     </span>
+                    <QualityActBadge act={item.qualityAct} />
                     <span className="text-xs text-slate-400 font-mono">
                       {new Date(item.inspectionDate).toLocaleDateString('uz-UZ')}
                     </span>
@@ -828,8 +932,11 @@ function YearlyReport({
                     </h4>
                     <span className="text-xs text-slate-500 font-medium">— {item.supplierName}</span>
                   </div>
-                  <span className="text-xs text-slate-400 font-mono">
-                    {new Date(item.inspectionDate).toLocaleDateString('uz-UZ')}
+                  <span className="flex items-center gap-2">
+                    <QualityActBadge act={item.qualityAct} />
+                    <span className="text-xs text-slate-400 font-mono">
+                      {new Date(item.inspectionDate).toLocaleDateString('uz-UZ')}
+                    </span>
                   </span>
                 </div>
 

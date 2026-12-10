@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { inventoryMeta } from '@/lib/inventoryReport'
+import { getSession } from '@/app/actions/auth'
 
 function detectRejectionCategory(conclusion: string = '', notes: string = ''): string {
   const text = (conclusion + ' ' + notes).toLowerCase()
@@ -340,7 +341,44 @@ export async function GET(request: NextRequest) {
         rating: ins.rating,
         category: ins.category,
         images: ins.images,
+        dateStr: ins.dateStr,
+        /** the conditional-acceptance / rejection act (Акт условной приемки / забраковки) of this batch */
+        qualityAct: null as null | { id: number; actNumber: string; kind: string; status: string },
       }))
+
+    // the quality decision acts of the period (the reports page is where the director sees them):
+    // each tied to its batch row by day and product; acts without a row are listed on their own
+    const qaRows = await prisma.qualityDecisionAct.findMany({
+      where: { actDate: { gte: from!, lte: to! }, status: { not: 'CANCELLED' } },
+      orderBy: [{ actDate: 'desc' }, { id: 'desc' }],
+    })
+    const qualityActs = qaRows
+      .map((q) => {
+        const snap = (q.snapshot || {}) as Record<string, any>
+        return {
+          id: q.id,
+          actNumber: q.actNumber,
+          kind: q.kind,
+          status: q.status,
+          actDate: q.actDate,
+          productName: String(snap.productName || ''),
+          supplierName: String(snap.supplierName || ''),
+          quantity: typeof snap.quantity === 'number' ? snap.quantity : null,
+          unit: String(snap.unit || ''),
+          canonicalId: inventoryMeta(String(snap.productName || '')).canonicalId,
+          linked: false,
+        }
+      })
+      .filter((q) => !product || q.canonicalId === product)
+    for (const row of rejectedInspections) {
+      const cid = inventoryMeta(row.productName).canonicalId
+      const q = qualityActs.find((x) => !x.linked && x.actDate === row.dateStr && x.canonicalId === cid)
+      if (q) {
+        q.linked = true
+        row.qualityAct = { id: q.id, actNumber: q.actNumber, kind: q.kind, status: q.status }
+      }
+    }
+    const viewerRole = (await getSession().catch(() => null))?.role || ''
 
     const reasonCounts: Record<string, number> = {}
     rejectedInspections
@@ -401,6 +439,8 @@ export async function GET(request: NextRequest) {
       byInspector,
       rejectedInspections,
       rejectionReasons,
+      qualityActs,
+      viewerRole,
     })
   } catch (error) {
     console.error('Reports API error:', error)

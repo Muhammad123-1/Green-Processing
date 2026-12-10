@@ -74,7 +74,7 @@ const navSections = [
       { key: 'newInspection', href: '/inspections/new', icon: ClipboardList, roles: ['ADMIN', 'QUALITY_CONTROL'] },
       { key: 'inspections', href: '/inspections', icon: History, roles: ['ADMIN', 'QUALITY_CONTROL'] },
       { key: 'incomingActs', href: '/incoming-acts', icon: FileSpreadsheet, roles: ['ADMIN', 'QUALITY_CONTROL', 'INSPECTOR'] },
-      { key: 'qualityActs', href: '/quality-acts', icon: FileSignature, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'INSPECTOR', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'TECHNOLOGY', 'PRODUCTION'] },
+      { key: 'qualityActs', href: '/quality-acts', icon: FileSignature, roles: ['ADMIN', 'QUALITY_CONTROL', 'INSPECTOR', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'TECHNOLOGY', 'PRODUCTION'] },
       { key: 'disinfectionIncoming', href: '/incoming-acts/disinfection', icon: FlaskConical, roles: ['ADMIN', 'QUALITY_CONTROL', 'INSPECTOR'] },
     ]
   },
@@ -606,9 +606,8 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 'archive',
                 // production is in the product window of the director panel (owner's request 2026-12-10)
                 'accounting',
+                // the conditional-acceptance / rejection acts are in the reports (owner, 2026-12-10)
                 'reports',
-                // the director approves the conditional-acceptance / rejection acts
-                'qualityActs',
                 'chat',
                 'settings',
               ]

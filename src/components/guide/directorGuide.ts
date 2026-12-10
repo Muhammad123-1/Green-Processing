@@ -200,9 +200,9 @@ export const DIRECTOR_GUIDE: GuideChapter = {
     },
     {
       id: 'dir-quality-acts',
-      href: '/quality-acts',
+      href: '/reports',
       title: t('Shartli qabul va rad etish aktlari', 'Акты условной приёмки и забраковки', 'Conditional acceptance & rejection acts'),
-      where: t('Menyu → Shartli qabul / rad aktlari (/quality-acts)', 'Меню → Акты условной приёмки / забраковки (/quality-acts)', 'Menu → Conditional / Rejection Acts (/quality-acts)'),
+      where: t('Menyu → Hisobotlar (/reports) → «Shartli qabul va rad etish aktlari»', 'Меню → Отчёты (/reports) → «Акты условной приёмки и забраковки»', "Menu → Reports (/reports) → 'Conditional acceptance and rejection acts'"),
       intro: t(
         "Sifat nazorati kirim aktida «3 - Shartli» yoki «2 - Rad etilgan» tanlasa, tizim korxona shaklidagi aktni o'zi tuzadi: raqam (УП-/ЗБ-), sana, mahsulot, partiya, ta'minotchi, miqdor, narx va summa kirim aktidan olinadi. Sifat nazorati sabablarni va komissiya qarorini yozadi.",
         'Когда контроль качества ставит в акте входного контроля «3 — Условно» или «2 — Брак», система сама составляет акт по форме предприятия: номер (УП-/ЗБ-), дата, продукция, партия, поставщик, количество, цена и сумма берутся из акта. Контроль качества пишет причины и решение комиссии.',
@@ -211,7 +211,7 @@ export const DIRECTOR_GUIDE: GuideChapter = {
       steps: [
         t("Komissiya a'zolari (sifat menejeri, sifat mutaxassisi, zavsklad, texnolog) o'z hisobidan kirib «Imzo qo'yish»ni bosadi.", 'Члены комиссии (менеджер по качеству, специалист КК, завсклад, технолог) входят под своей учётной записью и нажимают «Подписать».', 'Commission members (quality manager, QC specialist, warehouse head, technologist) sign from their own accounts.'),
         t("Komissiya to'liq imzolagach, direktor «Tasdiqlash (imzo)» bilan aktni tasdiqlaydi. Tasdiqlangan akt o'zgarmaydi.", 'Когда комиссия подписала, директор утверждает акт кнопкой «Утвердить (подпись)». Утверждённый акт не меняется.', "Once the commission has signed, the director approves with 'Approve (sign)'. An approved act no longer changes."),
-        t("«Mening imzoyimni kutayotganlar» — sizning imzoingizni kutayotgan aktlar. «Chop etish» — aktni qog'oz shaklida chiqaradi.", '«Ждут моей подписи» — акты, ждущие вашей подписи. «Печать» выводит акт по бумажной форме.', "'Waiting for my signature' lists the acts waiting for you. 'Print' gives the paper form."),
+        t("Hisobotlarda tanlangan davr va mahsulotning aktlari pastdagi jadvalda turadi; rad / shartli partiya qatoridagi «📄 УП-…» tugmasi o'sha partiyaning aktini ochadi. «Chop etish» — aktni qog'oz shaklida chiqaradi.", 'В отчётах акты выбранного периода и продукта — в таблице внизу; кнопка «📄 УП-…» в строке отклонённой / условной партии открывает её акт. «Печать» выводит акт по бумажной форме.', "In the reports, the period's and product's acts are in the table at the bottom; the '📄 УП-…' button on a rejected / conditional batch opens its act. 'Print' gives the paper form."),
       ],
       shots: [],
       tips: [
