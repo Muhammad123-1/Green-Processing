@@ -26,6 +26,8 @@ export async function GET(req: NextRequest) {
       actionLabelRu: string
       createdAt: string
       icon: string
+      /** an act waiting for this person's signature: not dismissable, reminded of until signed */
+      persistent?: boolean
     }> = []
 
     // ---------------------------------------------------------------------------
@@ -383,13 +385,15 @@ export async function GET(req: NextRequest) {
     }
 
     // ---------------------------------------------------------------------------
-    // RAD ETISH / SHARTLI QABUL AKTLARI: faqat sifat nazorati, sklad va ishlab chiqarishga — akt
-    // to'liq imzolanmaguncha har kirganda eslatiladi
+    // RAD ETISH / SHARTLI QABUL AKTLARI: sifat nazorati, sklad va ishlab chiqarishga (imzo), so'ng
+    // direktorga (tasdiq) — imzolanmaguncha o'chirib bo'lmaydi va qayta-qayta eslatiladi
     // ---------------------------------------------------------------------------
     const mySlot = slotOfRole(userRole)
     if (mySlot) {
+      const isDirector = mySlot === 'director'
       const openActs = await prisma.qualityDecisionAct.findMany({
-        where: { status: { in: ['DRAFT', 'SIGNING'] } },
+        // the departments sign DRAFT / SIGNING acts; the director approves the SIGNED ones
+        where: { status: { in: isDirector ? ['SIGNED'] : ['DRAFT', 'SIGNING'] } },
         select: { id: true, kind: true, findings: true, decision: true, returnText: true, disposalText: true, signatures: true, updatedAt: true },
       })
       const ready = openActs.filter((a) => missingTexts(a.kind as QualityActKind, a).length === 0)
@@ -400,10 +404,14 @@ export async function GET(req: NextRequest) {
           id: `quality-acts-sign-${mySlot}-${toSign.map((a) => a.id).join('-')}`,
           type: 'DEFECT_ALERT',
           priority: 'high',
-          title: `${toSign.length} ta akt imzoingizni kutmoqda`,
-          titleRu: `${toSign.length} акт(ов) ждут вашей подписи`,
-          message: "Rad etish / shartli qabul aktiga imzoingizni qo'yib tasdiqlang",
-          messageRu: 'Поставьте подпись на акт забраковки / условной приёмки и подтвердите',
+          title: isDirector ? `${toSign.length} ta akt tasdig'ingizni kutmoqda` : `${toSign.length} ta akt imzoingizni kutmoqda`,
+          titleRu: isDirector ? `${toSign.length} акт(ов) ждут вашего утверждения` : `${toSign.length} акт(ов) ждут вашей подписи`,
+          message: isDirector
+            ? "Sifat nazorati, sklad va ishlab chiqarish imzoladi — imzoingizni qo'yib tasdiqlang"
+            : "Rad etish / shartli qabul aktiga imzoingizni qo'yib tasdiqlang",
+          messageRu: isDirector
+            ? 'Контроль качества, склад и производство подписали — поставьте подпись и утвердите'
+            : 'Поставьте подпись на акт забраковки / условной приёмки и подтвердите',
           source: 'Aktlar',
           sourceCategory: 'qc',
           link: '/quality-acts',
@@ -411,6 +419,7 @@ export async function GET(req: NextRequest) {
           actionLabelRu: 'Подписать',
           createdAt: latest.toISOString(),
           icon: 'ShieldAlert',
+          persistent: true,
         })
       }
       const noText = openActs.length - ready.length
@@ -430,6 +439,7 @@ export async function GET(req: NextRequest) {
           actionLabelRu: 'Заполнить',
           createdAt: new Date().toISOString(),
           icon: 'ShieldAlert',
+          persistent: true,
         })
       }
     }

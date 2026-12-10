@@ -1,5 +1,7 @@
 'use client'
 
+import { toast } from 'sonner'
+
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { 
@@ -34,7 +36,12 @@ interface NotificationItem {
   actionLabelRu: string
   createdAt: string
   icon: string
+  /** stays until the work is done (an act to sign): cannot be dismissed, and is reminded of */
+  persistent?: boolean
 }
+
+/** how often a persistent notification (an act waiting for a signature) is reminded of on screen */
+const REMIND_EVERY_MS = 15 * 60 * 1000
 
 // Pleasant soft chime using standard Web Audio API (Zero external assets needed)
 function playNotificationChime() {
@@ -104,7 +111,7 @@ export default function NotificationCenter() {
 
         // Chime if new high priority notification arrived
         const activeHigh = items.filter(
-          (n) => n.priority === 'high' && !dismissedIds.has(n.id)
+          (n) => n.priority === 'high' && (n.persistent || !dismissedIds.has(n.id))
         )
         if (activeHigh.length > prevCountRef.current && soundEnabled && prevCountRef.current > 0) {
           playNotificationChime()
@@ -153,9 +160,9 @@ export default function NotificationCenter() {
     })
   }
 
-  // 5. Dismiss all
+  // 5. Dismiss all (a persistent one stays: the act still waits for the signature)
   const dismissAll = () => {
-    const allIds = notifications.map((n) => n.id)
+    const allIds = notifications.filter((n) => !n.persistent).map((n) => n.id)
     setDismissedIds((prev) => {
       const next = new Set([...prev, ...allIds])
       try {
@@ -179,8 +186,25 @@ export default function NotificationCenter() {
 
   // Active (non-dismissed) notifications
   const activeNotifications = useMemo(() => {
-    return notifications.filter((n) => !dismissedIds.has(n.id))
+    return notifications.filter((n) => n.persistent || !dismissedIds.has(n.id))
   }, [notifications, dismissedIds])
+
+  // persistent notifications (acts to sign) are put on screen on arrival and every REMIND_EVERY_MS
+  const lastRemindRef = useRef<number>(0)
+  useEffect(() => {
+    const due = notifications.filter((n) => n.persistent)
+    if (!due.length || Date.now() - lastRemindRef.current < REMIND_EVERY_MS) return
+    lastRemindRef.current = Date.now()
+    for (const n of due) {
+      toast.warning(lang === 'ru' ? n.titleRu : n.title, {
+        id: `remind-${n.link}-${n.title}`,
+        description: lang === 'ru' ? n.messageRu : n.message,
+        duration: 15000,
+        action: { label: lang === 'ru' ? n.actionLabelRu : n.actionLabel, onClick: () => router.push(n.link) },
+      })
+    }
+    if (soundEnabled) playNotificationChime()
+  }, [notifications, lang, router, soundEnabled])
 
   // Filtered by tab
   const displayItems = useMemo(() => {
@@ -419,15 +443,15 @@ export default function NotificationCenter() {
                       </div>
                     </div>
 
-                    {/* Dismiss Button (X ni bosib o'chirmaguncha turaveradi) */}
-                    <button
+                    {/* Dismiss Button (X ni bosib o'chirmaguncha turaveradi); an act to sign cannot be dismissed */}
+                    {!n.persistent && <button
                       onClick={(e) => dismissItem(n.id, e)}
                       className="absolute right-2.5 top-2.5 p-1 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-200/60 dark:hover:bg-dark-750 transition-colors"
                       title={formatDual("O'chirish", "Закрыть", "Dismiss")}
                       aria-label="O'chirish"
                     >
                       <X size={15} />
-                    </button>
+                    </button>}
                   </div>
                 )
               })

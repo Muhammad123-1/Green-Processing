@@ -606,8 +606,10 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 'archive',
                 // production is in the product window of the director panel (owner's request 2026-12-10)
                 'accounting',
-                // the conditional-acceptance / rejection acts are in the reports (owner, 2026-12-10)
+                // the conditional-acceptance / rejection acts: in the reports, and the page where the
+                // director approves them after the three departments (owner, 2026-12-10)
                 'reports',
+                'qualityActs',
                 'chat',
                 'settings',
               ]

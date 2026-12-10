@@ -324,7 +324,8 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             href: '/reports',
             icon: BarChart3,
             active: pathname.startsWith('/reports')
-          }
+          },
+          actsItem,
         ]
 
       case 'SUPPLY':

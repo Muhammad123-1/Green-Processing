@@ -2,14 +2,16 @@
 
 /**
  * One quality decision act («Акт условной приемки» / «Акт забраковки») laid out as the paper form:
- * the system's data, the controller's text and the signatures of quality control, the warehouse and
- * production (each person's own signature image). Print gives the same page on paper.
+ * the system's data, the controller's text, the signatures of quality control, the warehouse and
+ * production (each person's own signature image), the director's approval and the photos taken with
+ * the camera button. Print gives the same page on paper.
  */
 import React, { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CheckCircle2, Loader2, PenLine, Printer, RotateCcw, Save, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import CameraCapture from './CameraCapture'
 import {
   QUALITY_ACT_COMPANY,
   QUALITY_ACT_DOC,
@@ -17,6 +19,9 @@ import {
   canEditQualityAct,
   canSignSlot,
   isFinalQualityAct,
+  isLockedQualityAct,
+  QUALITY_ACT_ROLES,
+  type QualityActPhoto,
   ruActDate,
   type QualityActKind,
   type QualityActSignature,
@@ -36,6 +41,7 @@ export interface QualityActData {
   returnText: string | null
   disposalText: string | null
   signatures: Record<string, QualityActSignature>
+  photos: QualityActPhoto[]
   staleSlots: string[]
   missing: string[]
   history: { at: string; by: string; event: string; note: string | null }[]
@@ -46,8 +52,8 @@ type Lang = 'uz' | 'ru' | 'en'
 export const QUALITY_ACT_STATUS: Record<string, { uz: string; ru: string; en: string; cls: string }> = {
   DRAFT: { uz: 'Imzolanmagan', ru: 'Не подписан', en: 'Not signed', cls: 'bg-slate-100 text-slate-700 dark:bg-dark-800 dark:text-slate-300' },
   SIGNING: { uz: 'Imzolanmoqda', ru: 'Подписывается', en: 'Being signed', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300' },
-  SIGNED: { uz: 'Tasdiqlandi', ru: 'Подписан', en: 'Signed', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' },
-  APPROVED: { uz: 'Tasdiqlandi', ru: 'Подписан', en: 'Signed', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' },
+  SIGNED: { uz: 'Direktorda', ru: 'У директора', en: 'With the director', cls: 'bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300' },
+  APPROVED: { uz: 'Tasdiqlandi', ru: 'Утверждён', en: 'Approved', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' },
   CANCELLED: { uz: 'Bekor qilingan', ru: 'Отменён', en: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300' },
 }
 
@@ -76,7 +82,7 @@ export function qualityActPrintHtml(a: QualityActData): string {
       : `<span class="stamp">✔ ${esc(x.userName)}, ${esc(fmtDateTime(x.signedAt))}</span>`
   }
   const line = (label: string, value: string) => `<p><b>${esc(label)}:</b> <span class="val">${value}</span></p>`
-  const members = QUALITY_ACT_SIGNERS.map(
+  const members = QUALITY_ACT_SIGNERS.filter((m) => !m.approval).map(
     (m) => `<tr><td>${esc(m.position[a.kind])}</td><td>${sig(m.slot)}</td><td>${esc(a.signatures[m.slot]?.userName || '')}</td></tr>`
   ).join('')
   const decision =
@@ -92,9 +98,11 @@ export function qualityActPrintHtml(a: QualityActData): string {
   table.sign{width:100%;margin-top:22px;border-collapse:collapse}table.sign td{padding:8px 4px;vertical-align:bottom}
   .sigimg{height:42px;vertical-align:middle}.when{font-size:10px;color:#555;margin-left:6px;font-family:Arial,sans-serif}
   .stamp{display:inline-block;border:1.5px solid #0a6b3d;color:#0a6b3d;border-radius:4px;padding:2px 6px;font-size:11px;font-family:Arial,sans-serif}
+  .photos{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}.photos img{height:160px;border:1px solid #999}
   .sys{margin-top:18px;font-size:10px;color:#444;font-family:Arial,sans-serif}</style></head><body>
   <table class="head"><tr><td class="brand" rowspan="4">GREEN PROCESSING</td><td class="title" rowspan="4">ДОКУМЕНТАЦИЯ СИСТЕМЫ МЕНЕДЖМЕНТА КАЧЕСТВА И БЕЗОПАСНОСТИ ПИЩЕВЫХ ПРОДУКТОВ</td><td>дата введения:</td><td>${doc.introduced}г</td></tr>
   <tr><td>обозначение:</td><td>${esc(doc.designation)}</td></tr><tr><td>дата планового пересмотра:</td><td>${doc.review}г</td></tr><tr><td>редакция</td><td>${doc.edition}</td></tr></table>
+  <div class="approve">«УТВЕРЖДАЮ»<br>Директор ${esc(QUALITY_ACT_COMPANY)}<br>${sig('director')} ${esc(a.signatures.director?.userName || '')}</div>
   <div class="h1">АКТ № ${esc(a.actNumber)}<br>${esc(doc.title)}</div>
   <div class="date">От «${d.day}» ${d.month} ${d.year} г</div>
   ${line('Наименование предприятия', esc(QUALITY_ACT_COMPANY))}
@@ -109,6 +117,7 @@ export function qualityActPrintHtml(a: QualityActData): string {
   <p class="val block">${esc(a.findings || '—')}</p>
   <p><b>Решение и состав комиссии:</b></p>${decision}
   <table class="sign">${members}</table>
+  ${a.photos.length ? `<div class="photos">${a.photos.map((ph) => `<img src="${esc(ph.url)}" alt="">`).join('')}</div>` : ''}
   <div class="sys">Документ сформирован в системе Green Processing ERP. Электронные подписи поставлены учётными записями пользователей.</div>
   </body></html>`
 }
@@ -162,6 +171,26 @@ export default function QualityActWindow({
       if (!res.ok) throw new Error(j.error || 'Xatolik')
       take(j.act)
       toast.success(ok)
+      onChanged?.()
+    } catch (e: any) {
+      toast.error(e?.message || 'Xatolik')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const canPhotograph = userRole.toUpperCase() === 'ADMIN' || QUALITY_ACT_ROLES.includes(userRole.toUpperCase())
+  const addPhoto = async (file: File) => {
+    if (!act) return
+    setBusy('photo')
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await fetch(`/api/quality-acts/${act.id}/photos`, { method: 'POST', body: form })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(j.error || 'Xatolik')
+      take(j.act)
+      toast.success(t('Rasm saqlandi', 'Фото сохранено', 'Photo saved'))
       onChanged?.()
     } catch (e: any) {
       toast.error(e?.message || 'Xatolik')
@@ -227,7 +256,9 @@ export default function QualityActWindow({
     if (!act) return null
     const signer = QUALITY_ACT_SIGNERS.find((x) => x.slot === slot)!
     const sig = act.signatures[slot]
-    const mayAct = act.status !== 'CANCELLED' && !isFinalQualityAct(act.status)
+    const commissionDone = QUALITY_ACT_SIGNERS.filter((x) => !x.approval).every((x) => act.signatures[x.slot])
+    // the departments sign until all three have; then only the director, and after him nobody
+    const mayAct = act.status !== 'CANCELLED' && !isLockedQualityAct(act.status) && (signer.approval ? commissionDone : !isFinalQualityAct(act.status))
     return (
       <div key={slot} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-dashed border-slate-200 py-2 dark:border-dark-750">
         <span className="w-56 shrink-0 text-xs">{signer.position[act.kind]}</span>
@@ -253,7 +284,7 @@ export default function QualityActWindow({
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1 font-sans text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
             >
               {busy === `sign:${slot}` ? <Loader2 size={13} className="animate-spin" /> : <PenLine size={13} />}
-              {t('Imzo qo‘yib tasdiqlash', 'Подписать', 'Sign and confirm')}
+              {signer.approval ? t('Imzo qo‘yib tasdiqlash (direktor)', 'Утвердить', 'Approve') : t('Imzo qo‘yib tasdiqlash', 'Подписать', 'Sign and confirm')}
             </button>
           ) : (
             <span className="font-sans text-xs text-slate-400">____________________ {t('kutilmoqda', 'ожидается', 'pending')}</span>
@@ -335,6 +366,12 @@ export default function QualityActWindow({
                 </div>
               </div>
 
+              <div className="mt-3 text-right text-[13px]">
+                <div className="font-bold">«УТВЕРЖДАЮ»</div>
+                <div>Директор {QUALITY_ACT_COMPANY}</div>
+              </div>
+              <div className="mt-1">{sigLine('director')}</div>
+
               <div className="mt-3 text-center text-base font-black">
                 АКТ № {act.actNumber}
                 <div>{doc.title}</div>
@@ -374,7 +411,44 @@ export default function QualityActWindow({
                 </div>
               )}
 
-              <div className="mt-5">{QUALITY_ACT_SIGNERS.map((x) => sigLine(x.slot))}</div>
+              <div className="mt-5">{QUALITY_ACT_SIGNERS.filter((x) => !x.approval).map((x) => sigLine(x.slot))}</div>
+            </div>
+
+            {/* photos of the batch / act, taken with the camera button; everybody sees them */}
+            <div className="rounded-xl border border-slate-200 p-3 dark:border-dark-750">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                  {t('Rasmlar', 'Фото', 'Photos')} ({act.photos.length})
+                </span>
+                {canPhotograph && act.status !== 'CANCELLED' && !isLockedQualityAct(act.status) && <CameraCapture busy={busy === 'photo'} onCapture={addPhoto} />}
+              </div>
+              {act.photos.length === 0 ? (
+                <div className="text-xs text-slate-400">—</div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {act.photos.map((ph) => (
+                    <div key={ph.url} className="group relative">
+                      <a href={ph.url} target="_blank" rel="noreferrer" title={`${ph.by} · ${fmtDateTime(ph.at)}`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={ph.url} alt="" className="h-28 w-28 rounded-lg border border-slate-200 object-cover dark:border-dark-700" />
+                      </a>
+                      <div className="mt-0.5 w-28 truncate text-[10px] text-slate-400">
+                        {ph.by} · {fmtDateTime(ph.at)}
+                      </div>
+                      {!isLockedQualityAct(act.status) && (ph.role.toUpperCase() === userRole.toUpperCase() || userRole.toUpperCase() === 'ADMIN') && (
+                        <button
+                          type="button"
+                          onClick={() => call('photo-del', `/api/quality-acts/${act.id}/photos?url=${encodeURIComponent(ph.url)}`, { method: 'DELETE' }, t("Rasm o'chirildi", 'Фото удалено', 'Photo removed'))}
+                          className="absolute right-1 top-1 hidden rounded-md bg-black/60 p-1 text-white group-hover:block"
+                          title={t("O'chirish", 'Удалить', 'Delete')}
+                        >
+                          <X size={12} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {act.history.length > 0 && (

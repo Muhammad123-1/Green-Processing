@@ -1785,7 +1785,8 @@ model QualityDecisionAct {
   decision      String?   // Решение комиссии (условная приемка)
   returnText    String?   // Возврат (забраковка)
   disposalText  String?   // Утилизация (забраковка)
-  signatures    Json      @default("{}") // slot -> { userId, userName, role, signedAt, hash }
+  signatures    Json      @default("{}") // slot -> { userId, userName, role, signedAt, hash, imageUrl }
+  photos        Json      @default("[]") // [{ url, by, role, at }] taken with the system's camera button
   history       Json      @default("[]") // [{ at, by, event, note }]
   createdBy     String?
   createdAt     DateTime  @default(now())

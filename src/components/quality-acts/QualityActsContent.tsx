@@ -3,24 +3,29 @@
 /**
  * The conditional-acceptance and rejection acts as one table. Quality control, the warehouse and
  * production each drag their own signature (uploaded in Settings) onto their cell of an act and press
- * «Tasdiqlash»: only then is the signature saved. An act signed by all three counts in the reports.
+ * «Tasdiqlash»: only then is the signature saved. Signed by all three, the act counts in the reports
+ * and goes to the director, whose approval closes it for good. Photos: the camera button of a row.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Check, FileSignature, Loader2, PenLine, RefreshCw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
-import { QUALITY_ACT_SIGNERS, canSignSlot, isFinalQualityAct, slotOfRole } from '@/lib/qualityActs'
+import { QUALITY_ACT_ROLES, QUALITY_ACT_SIGNERS, canSignSlot, isLockedQualityAct, slotOfRole } from '@/lib/qualityActs'
+import CameraCapture from './CameraCapture'
 import QualityActWindow, { QUALITY_ACT_KIND_LABEL, QUALITY_ACT_STATUS, type QualityActData } from './QualityActWindow'
 
 type Lang = 'uz' | 'ru' | 'en'
 type View = 'open' | 'signed' | 'all'
 const DRAG_TYPE = 'application/x-gp-signature'
 
-/** the lines of an act the user may sign now */
+const COMMISSION = QUALITY_ACT_SIGNERS.filter((s) => !s.approval)
+
+/** the lines of an act the user may sign now: a department's until all three signed, then the director's */
 export function slotsToSign(act: QualityActData, role: string): string[] {
-  if (act.status === 'CANCELLED' || isFinalQualityAct(act.status) || act.missing.length) return []
-  return QUALITY_ACT_SIGNERS.filter((s) => !act.signatures[s.slot] && canSignSlot(role, s.slot)).map((s) => s.slot)
+  if (act.status === 'CANCELLED' || isLockedQualityAct(act.status) || act.missing.length) return []
+  const commissionDone = COMMISSION.every((s) => act.signatures[s.slot])
+  return QUALITY_ACT_SIGNERS.filter((s) => !act.signatures[s.slot] && canSignSlot(role, s.slot) && (s.approval ? commissionDone : true)).map((s) => s.slot)
 }
 
 const fmtDate = (d: string) => d.split('-').reverse().join('.')
@@ -45,6 +50,26 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
   const [placed, setPlaced] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState<Set<number>>(new Set())
   const [dragging, setDragging] = useState(false)
+  const [photoBusy, setPhotoBusy] = useState<number | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+  const canPhotograph = userRole === 'ADMIN' || QUALITY_ACT_ROLES.includes(userRole)
+
+  const addPhoto = async (id: number, file: File) => {
+    setPhotoBusy(id)
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await fetch(`/api/quality-acts/${id}/photos`, { method: 'POST', body: form })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(j.error || 'Xatolik')
+      setActs((list) => list.map((a) => (a.id === id ? j.act : a)))
+      toast.success(t('Rasm saqlandi', 'Фото сохранено', 'Photo saved'))
+    } catch (e: any) {
+      toast.error(e?.message || 'Xatolik')
+    } finally {
+      setPhotoBusy(null)
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -69,15 +94,15 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
 
   const counts = useMemo(
     () => ({
-      open: acts.filter((a) => !isFinalQualityAct(a.status)).length,
-      signed: acts.filter((a) => isFinalQualityAct(a.status)).length,
+      open: acts.filter((a) => !isLockedQualityAct(a.status)).length,
+      signed: acts.filter((a) => isLockedQualityAct(a.status)).length,
       all: acts.length,
       mine: acts.filter((a) => slotsToSign(a, userRole).length > 0).length,
     }),
     [acts, userRole]
   )
   const shown = useMemo(() => {
-    const list = acts.filter((a) => (!kind || a.kind === kind) && (view === 'all' || (view === 'signed') === isFinalQualityAct(a.status)))
+    const list = acts.filter((a) => (!kind || a.kind === kind) && (view === 'all' || (view === 'signed') === isLockedQualityAct(a.status)))
     // waiting for my signature first
     const mine = (a: QualityActData) => (slotsToSign(a, userRole).length > 0 ? 0 : 1)
     return [...list].sort((a, b) => mine(a) - mine(b) || b.actDate.localeCompare(a.actDate) || b.id - a.id)
@@ -168,7 +193,7 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
           <PenLine size={13} /> {t('Imzo', 'Подпись', 'Sign')}
         </button>
       )
-    if (a.missing.length && !isFinalQualityAct(a.status)) return <span className="text-[11px] text-slate-400">{t("matn yo'q", 'нет текста', 'no text')}</span>
+    if (a.missing.length && !isLockedQualityAct(a.status)) return <span className="text-[11px] text-slate-400">{t("matn yo'q", 'нет текста', 'no text')}</span>
     return <span className="text-slate-300 dark:text-slate-600">—</span>
   }
 
@@ -270,7 +295,7 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-dark-750 dark:bg-dark-900">
-        <table className="w-full min-w-[1100px] text-sm">
+        <table className="w-full min-w-[1280px] text-sm">
           <thead className="bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:bg-dark-850">
             <tr>
               <th className="px-3 py-2.5">{t('Akt', 'Акт', 'Act')}</th>
@@ -280,8 +305,9 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
               <th className="px-3 py-2.5">{t("Ta'minotchi", 'Поставщик', 'Supplier')}</th>
               <th className="px-3 py-2.5 text-right">{t('Miqdor', 'Кол-во', 'Qty')}</th>
               <th className="px-3 py-2.5">{t('Sabab', 'Причина', 'Reason')}</th>
+              <th className="px-3 py-2.5">{t('Rasm', 'Фото', 'Photo')}</th>
               {QUALITY_ACT_SIGNERS.map((s) => (
-                <th key={s.slot} className={`px-2 py-2.5 text-center ${s.slot === mySlot ? 'text-emerald-700 dark:text-emerald-400' : ''}`}>
+                <th key={s.slot} className={`px-2 py-2.5 text-center ${s.slot === mySlot ? 'text-emerald-700 dark:text-emerald-400' : ''} ${s.approval ? 'border-l border-slate-200 dark:border-dark-750' : ''}`}>
                   {s.label[lng]}
                 </th>
               ))}
@@ -291,19 +317,19 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
           <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
             {loading && acts.length === 0 ? (
               <tr>
-                <td colSpan={8 + QUALITY_ACT_SIGNERS.length} className="py-14 text-center">
+                <td colSpan={9 + QUALITY_ACT_SIGNERS.length} className="py-14 text-center">
                   <Loader2 className="mx-auto animate-spin text-emerald-600" />
                 </td>
               </tr>
             ) : shown.length === 0 ? (
               <tr>
-                <td colSpan={8 + QUALITY_ACT_SIGNERS.length} className="py-14 text-center text-sm text-slate-400">
+                <td colSpan={9 + QUALITY_ACT_SIGNERS.length} className="py-14 text-center text-sm text-slate-400">
                   {t("Akt yo'q", 'Актов нет', 'No acts')}
                 </td>
               </tr>
             ) : (
               shown.map((a) => {
-                const signedCount = QUALITY_ACT_SIGNERS.filter((s) => a.signatures[s.slot]).length
+                const signedCount = COMMISSION.filter((s) => a.signatures[s.slot]).length
                 const waitsMe = slotsToSign(a, userRole).length > 0
                 return (
                   <tr key={a.id} onClick={() => setOpen(a.id)} className={`cursor-pointer align-middle hover:bg-slate-50 dark:hover:bg-dark-850 ${waitsMe ? 'bg-emerald-50/40 dark:bg-emerald-950/10' : ''}`}>
@@ -322,15 +348,29 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
                         {a.findings || '—'}
                       </span>
                     </td>
+                    <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-1">
+                        {(a.photos || []).slice(0, 3).map((ph) => (
+                          <button key={ph.url} type="button" onClick={() => setPreview(ph.url)} title={ph.by}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={ph.url} alt="" className="h-9 w-9 rounded-lg border border-slate-200 object-cover hover:ring-2 hover:ring-emerald-400 dark:border-dark-700" />
+                          </button>
+                        ))}
+                        {(a.photos || []).length > 3 && <span className="text-[10px] font-bold text-slate-400">+{a.photos.length - 3}</span>}
+                        {canPhotograph && a.status !== 'CANCELLED' && !isLockedQualityAct(a.status) && (
+                          <CameraCapture compact busy={photoBusy === a.id} onCapture={(f) => addPhoto(a.id, f)} />
+                        )}
+                      </div>
+                    </td>
                     {QUALITY_ACT_SIGNERS.map((s) => (
-                      <td key={s.slot} className="px-2 py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                      <td key={s.slot} className={`px-2 py-2 text-center ${s.approval ? 'border-l border-slate-100 dark:border-dark-800' : ''}`} onClick={(e) => e.stopPropagation()}>
                         {a.status === 'CANCELLED' ? <span className="text-slate-300">—</span> : sigCell(a, s.slot)}
                       </td>
                     ))}
                     <td className="px-3 py-2.5">
                       <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${QUALITY_ACT_STATUS[a.status]?.cls || ''}`}>
                         {QUALITY_ACT_STATUS[a.status]?.[lng] || a.status}
-                        {!isFinalQualityAct(a.status) && a.status !== 'CANCELLED' ? ` ${signedCount}/${QUALITY_ACT_SIGNERS.length}` : ''}
+                        {(a.status === 'DRAFT' || a.status === 'SIGNING') ? ` ${signedCount}/${COMMISSION.length}` : ''}
                       </span>
                     </td>
                   </tr>
@@ -349,6 +389,13 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
           <button type="button" onClick={() => confirm(placedIds)} className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-400">
             <Check size={14} /> {t('Hammasini tasdiqlash', 'Подтвердить все', 'Confirm all')}
           </button>
+        </div>
+      )}
+
+      {preview && (
+        <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/80 p-4" onClick={() => setPreview(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={preview} alt="" className="max-h-[90vh] max-w-full rounded-xl object-contain" />
         </div>
       )}
 

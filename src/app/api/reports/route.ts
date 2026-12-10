@@ -303,7 +303,8 @@ export async function GET(request: NextRequest) {
           quantityText: null,
           reason: q.findings,
           decision: q.kind === 'REJECTION' ? [q.returnText, q.disposalText].filter(Boolean).join('; ') || null : q.decision,
-          images: [] as { id: number; url: string; type?: string | null }[],
+          // the photos taken with the acts page's camera button
+          images: (Array.isArray(q.photos) ? (q.photos as { url: string }[]) : []).map((ph, i) => ({ id: q.id * 100 + i, url: ph.url, type: 'act-photo' as string | null })),
         }
       }),
     ]
@@ -477,6 +478,7 @@ export async function GET(request: NextRequest) {
           quantity: typeof snap.quantity === 'number' ? snap.quantity : null,
           unit: String(snap.unit || ''),
           canonicalId: inventoryMeta(String(snap.productName || '')).canonicalId,
+          photos: (Array.isArray(q.photos) ? (q.photos as { url: string }[]) : []).map((ph) => ph.url),
           linked: false,
         }
       })

@@ -6,6 +6,9 @@ import {
   canSignSlot,
   contentOf,
   isFinalQualityAct,
+  isLockedQualityAct,
+  QUALITY_ACT_ROLES,
+  type QualityActPhoto,
   missingTexts,
   nextActNumber,
   qualityActKindOfRating,
@@ -66,6 +69,7 @@ export function presentAct(a: any) {
     returnText: a.returnText,
     disposalText: a.disposalText,
     signatures,
+    photos: (Array.isArray(a.photos) ? a.photos : []) as QualityActPhoto[],
     /** a signature given to other content than the act has now (never expected: edits clear them) */
     staleSlots: Object.entries(signatures).filter(([, s]) => s.hash !== hash).map(([k]) => k),
     missing: missingTexts(a.kind, textsOf(a)),
@@ -93,7 +97,8 @@ export async function syncQualityActOfIncoming(incomingActId: number, texts: Par
 
   // an act of another kind (or none needed): cancelled, kept for the record
   for (const a of open) {
-    if (a.kind === kind) continue
+    // an act the director approved stands whatever happens to the incoming act
+    if (a.kind === kind || isLockedQualityAct(a.status)) continue
     await prisma.qualityDecisionAct.update({
       where: { id: a.id },
       data: {
@@ -216,6 +221,10 @@ export async function signQualityAct(id: number, slot: string, user: ActUser) {
   if (missing.length) throw new QualityActError(`Avval to'ldiring: ${missing.join(', ')}`, 409)
   const signatures = { ...((act.signatures as unknown as Record<string, QualityActSignature>) || {}) }
   if (signatures[slot]) throw new QualityActError('Bu qator allaqachon imzolangan', 409)
+  if (signer.approval) {
+    const left = QUALITY_ACT_SIGNERS.filter((s) => !s.approval && !signatures[s.slot])
+    if (left.length) throw new QualityActError(`Direktor uch bo'lim imzolagandan keyin tasdiqlaydi. Kutilmoqda: ${left.map((s) => s.label.uz).join(', ')}`, 409)
+  }
   // the signature is the person's own image, uploaded in Settings
   const account = user.id ? await prisma.user.findUnique({ where: { id: user.id }, select: { signatureUrl: true } }) : null
   if (!account?.signatureUrl) throw new QualityActError("Avval Sozlamalarda imzoingizni yuklang", 409)
@@ -232,7 +241,7 @@ export async function signQualityAct(id: number, slot: string, user: ActUser) {
     data: {
       signatures: signatures as any,
       status: statusOfSignatures(signatures),
-      history: [...((act.history as any[]) || []), event(user, 'SIGNED', `${signer.label.uz} — ${user.name || ''}`)],
+      history: [...((act.history as any[]) || []), event(user, signer.approval ? 'APPROVED' : 'SIGNED', `${signer.label.uz} — ${user.name || ''}`)],
     },
   })
   return presentAct(updated)
@@ -248,6 +257,7 @@ export async function withdrawQualityActSignature(id: number, slot: string, user
   const role = String(user.role || '').toUpperCase()
   const own = sig.userId != null && user.id != null ? sig.userId === user.id : sig.role.toUpperCase() === role
   if (!own && role !== 'ADMIN') throw new QualityActError("Faqat imzo qo'ygan kishi qaytarib oladi", 403)
+  if (isLockedQualityAct(act.status)) throw new QualityActError("Direktor tasdiqlagan: aktni hech kim o'zgartira olmaydi", 409)
   if (isFinalQualityAct(act.status) && role !== 'ADMIN') throw new QualityActError("Akt to'liq imzolangan: imzoni qaytarib bo'lmaydi", 409)
   delete signatures[slot]
   const updated = await prisma.qualityDecisionAct.update({
@@ -256,6 +266,50 @@ export async function withdrawQualityActSignature(id: number, slot: string, user
       signatures: signatures as any,
       status: statusOfSignatures(signatures),
       history: [...((act.history as any[]) || []), event(user, 'WITHDRAWN', QUALITY_ACT_SIGNERS.find((s) => s.slot === slot)?.label.uz)],
+    },
+  })
+  return presentAct(updated)
+}
+
+/** who may photograph an act: the three departments, the director and ADMIN */
+export function canPhotographQualityAct(role: string | null | undefined): boolean {
+  const r = String(role || '').toUpperCase()
+  return r === 'ADMIN' || QUALITY_ACT_ROLES.includes(r)
+}
+
+/** a photo taken with the system's camera button (until the director approves the act) */
+export async function addQualityActPhoto(id: number, url: string, user: ActUser) {
+  if (!canPhotographQualityAct(user.role)) throw new QualityActError("Rasm qo'shish huquqingiz yo'q", 403)
+  const act = await prisma.qualityDecisionAct.findUnique({ where: { id } })
+  if (!act) throw new QualityActError('Akt topilmadi', 404)
+  if (act.status === 'CANCELLED') throw new QualityActError('Akt bekor qilingan', 409)
+  if (isLockedQualityAct(act.status)) throw new QualityActError("Direktor tasdiqlagan: aktni hech kim o'zgartira olmaydi", 409)
+  const photo: QualityActPhoto = { url, by: user.name || user.role || '—', role: String(user.role || ''), at: new Date().toISOString() }
+  const updated = await prisma.qualityDecisionAct.update({
+    where: { id },
+    data: {
+      photos: [...((act.photos as any[]) || []), photo] as any,
+      history: [...((act.history as any[]) || []), event(user, 'PHOTO')],
+    },
+  })
+  return presentAct(updated)
+}
+
+/** the person who took a photo takes it away (ADMIN any), until the director approves the act */
+export async function removeQualityActPhoto(id: number, url: string, user: ActUser) {
+  const act = await prisma.qualityDecisionAct.findUnique({ where: { id } })
+  if (!act) throw new QualityActError('Akt topilmadi', 404)
+  if (isLockedQualityAct(act.status)) throw new QualityActError("Direktor tasdiqlagan: aktni hech kim o'zgartira olmaydi", 409)
+  const photos = ((act.photos as any[]) || []) as QualityActPhoto[]
+  const photo = photos.find((p) => p.url === url)
+  if (!photo) throw new QualityActError('Rasm topilmadi', 404)
+  const role = String(user.role || '').toUpperCase()
+  if (role !== 'ADMIN' && photo.role.toUpperCase() !== role) throw new QualityActError("Faqat rasmni olgan kishi o'chiradi", 403)
+  const updated = await prisma.qualityDecisionAct.update({
+    where: { id },
+    data: {
+      photos: photos.filter((p) => p.url !== url) as any,
+      history: [...((act.history as any[]) || []), event(user, 'PHOTO_REMOVED')],
     },
   })
   return presentAct(updated)

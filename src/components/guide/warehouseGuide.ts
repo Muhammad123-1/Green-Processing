@@ -370,9 +370,9 @@ export const WAREHOUSE_GUIDE: GuideChapter = {
       title: { uz: 'Rad etish va shartli qabul aktlari: imzo', ru: 'Акты забраковки и условной приёмки: подпись', en: 'Rejection and conditional acts: signing' },
       where: { uz: 'Menyu → Aktlar (/quality-acts)', ru: 'Меню → Акты (/quality-acts)', en: 'Menu → Acts (/quality-acts)' },
       intro: {
-        uz: "Sifat nazorati partiyani rad etsa yoki shartli qabul qilsa, akt tuziladi. Uni sifat nazorati, sklad va ishlab chiqarish imzolaydi; uchala imzo qo'yilgach akt yopiladi va direktor hisobotiga tushadi. Imzo qo'yilmaguncha har kirganingizda bildirishnoma keladi.",
-        ru: 'Когда контроль качества бракует партию или принимает её условно, составляется акт. Его подписывают контроль качества, склад и производство; после трёх подписей акт закрывается и попадает в отчёты директора. Пока подписи нет, при каждом входе приходит уведомление.',
-        en: "When quality control rejects a batch or accepts it conditionally, an act is made. Quality control, the warehouse and production sign it; after all three signatures the act is closed and reaches the director's reports. Until you sign, a notification comes every time you log in.",
+        uz: "Sifat nazorati partiyani rad etsa yoki shartli qabul qilsa, akt tuziladi. Uni sifat nazorati, sklad va ishlab chiqarish imzolaydi, so'ng direktor tasdiqlaydi; tasdiqlangan aktni hech kim o'zgartira olmaydi. Imzo qo'yilmaguncha bildirishnoma o'chmaydi va qayta-qayta eslatadi.",
+        ru: 'Когда контроль качества бракует партию или принимает её условно, составляется акт. Его подписывают контроль качества, склад и производство, затем утверждает директор; утверждённый акт никто не изменит. Пока подписи нет, уведомление не убирается и напоминает снова.',
+        en: "When quality control rejects a batch or accepts it conditionally, an act is made. Quality control, the warehouse and production sign it; then the director approves it, and nobody can change it after that. Until you sign, the notification cannot be dismissed and keeps reminding you.",
       },
       steps: [
         { uz: "Bir marta: Sozlamalar → «Mening imzoyim» → oq qog'ozdagi imzongiz suratini yuklang (fon o'zi olib tashlanadi).", ru: 'Один раз: Настройки → «Моя подпись» → загрузите фото подписи на белой бумаге (фон убирается сам).', en: "Once: Settings → 'My signature' → upload a photo of your signature on white paper (the background is removed)." },
@@ -381,7 +381,8 @@ export const WAREHOUSE_GUIDE: GuideChapter = {
       ],
       shots: [],
       tips: [
-        { uz: "Qatorni bossangiz akt to'liq shaklda ochiladi (chop etish ham shu yerda). Uchala imzo qo'yilgan aktni o'zgartirib bo'lmaydi.", ru: 'Нажмите на строку — акт откроется по полной форме (там же печать). Акт с тремя подписями изменить нельзя.', en: 'Click a row to open the full act (print is there too). An act with all three signatures can no longer change.' },
+        { uz: "Qatordagi kamera tugmasi partiya yoki akt rasmini oladi (telefonda kamera ochiladi) — rasmni hamma ko'radi.", ru: 'Кнопка камеры в строке снимает партию или акт (на телефоне открывается камера) — фото видят все.', en: "The camera button in a row photographs the batch or the act (opens the camera on a phone); everybody sees the photos." },
+        { uz: "Qatorni bossangiz akt to'liq shaklda ochiladi (chop etish ham shu yerda). Uchala imzodan keyin matn o'zgarmaydi, direktor tasdig'idan keyin hech narsa o'zgarmaydi.", ru: 'Нажмите на строку — акт откроется по полной форме (там же печать). После трёх подписей текст не меняется, после утверждения директором — ничего.', en: 'Click a row to open the full act (print is there too). After three signatures the text is fixed; after the director approves, nothing changes.' },
       ],
     },
     {

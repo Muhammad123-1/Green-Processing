@@ -53,6 +53,7 @@ interface PeriodQualityAct {
   linked: boolean
   canonicalId?: string
   names?: { uz: string; ru: string; en: string }
+  photos?: string[]
 }
 
 const OPEN_ACT_EVENT = 'gp:open-quality-act'
@@ -75,7 +76,7 @@ const qaStatus = (status: string, f: (uz: string, ru: string, en?: string) => st
   status === 'APPROVED'
     ? f('Tasdiqlangan', 'Утверждён', 'Approved')
     : status === 'SIGNED'
-    ? f('Imzolangan', 'Подписан', 'Signed')
+    ? f('Direktorda', 'У директора', 'With the director')
     : status === 'SIGNING'
     ? f('Imzolanmoqda', 'На подписи', 'Signing')
     : f('Qoralama', 'Черновик', 'Draft')
@@ -270,6 +271,15 @@ function QualityActsArchive({ acts, paper, onPreviewImage }: { acts: PeriodQuali
                                 </a>
                               )}
                             </div>
+                          ))}
+                        </div>
+                      )}
+                      {r.source === 'system' && ((r.act as PeriodQualityAct).photos || []).length > 0 && (
+                        <div className="flex gap-2 shrink-0">
+                          {((r.act as PeriodQualityAct).photos || []).map((url) => (
+                            <button key={url} type="button" onClick={() => onPreviewImage(url)} title={formatDual('Rasmni kattalashtirish', 'Увеличить фото', 'Enlarge')}>
+                              <img src={url} alt={`${name} ${dm(r.date)}`} loading="lazy" className="h-20 w-16 object-cover rounded-lg border border-slate-200 dark:border-dark-700 hover:ring-2 hover:ring-emerald-400" />
+                            </button>
                           ))}
                         </div>
                       )}

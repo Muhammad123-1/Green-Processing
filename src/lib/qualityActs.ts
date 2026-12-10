@@ -5,7 +5,8 @@
  * The system fills the act from the incoming act (number, date, product, batch, supplier, quantity,
  * price); the quality controller writes what was found and the commission's decision; quality
  * control, the warehouse and production each put their own signature (the image uploaded in Settings)
- * and confirm. Only a fully signed act counts in the reports.
+ * and confirm — the act then counts in the reports — and the director approves («УТВЕРЖДАЮ»): from
+ * then on nobody can change it.
  * Pure helpers, shared by the pages and the server (database work: qualityActsService).
  */
 export type QualityActKind = 'CONDITIONAL' | 'REJECTION'
@@ -33,6 +34,8 @@ export interface QualityActSigner {
   position: Record<QualityActKind, string>
   /** the accounts that sign this line, each with its own signature image */
   roles: string[]
+  /** the director approves the act after the three departments */
+  approval?: boolean
 }
 
 /** the commission: quality control, the warehouse, production */
@@ -40,10 +43,11 @@ export const QUALITY_ACT_SIGNERS: QualityActSigner[] = [
   { slot: 'quality', label: { uz: 'Sifat nazorati', ru: 'Контроль качества', en: 'Quality control' }, position: { CONDITIONAL: 'Специалист по контролю качества', REJECTION: 'Специалист по контролю качества' }, roles: ['QUALITY_CONTROL'] },
   { slot: 'warehouse', label: { uz: 'Sklad', ru: 'Склад', en: 'Warehouse' }, position: { CONDITIONAL: 'Завсклад сырья и готовой продукции', REJECTION: 'Завсклад сырья и готовой продукции' }, roles: ['WAREHOUSE_MANAGER', 'WAREHOUSE'] },
   { slot: 'production', label: { uz: 'Ishlab chiqarish', ru: 'Производство', en: 'Production' }, position: { CONDITIONAL: 'Начальник производства', REJECTION: 'Начальник производства' }, roles: ['PRODUCTION'] },
+  { slot: 'director', label: { uz: 'Direktor', ru: 'Директор', en: 'Director' }, position: { CONDITIONAL: 'Директор', REJECTION: 'Директор' }, roles: ['DIRECTOR'], approval: true },
 ]
-export const COMMISSION_SLOTS = QUALITY_ACT_SIGNERS.map((s) => s.slot)
+export const COMMISSION_SLOTS = QUALITY_ACT_SIGNERS.filter((s) => !s.approval).map((s) => s.slot)
 
-/** the accounts that work with the acts (menu, page, reminders): the three signing departments */
+/** the accounts that work with the acts (menu, page, reminders): the three departments and the director */
 export const QUALITY_ACT_ROLES = [...new Set(QUALITY_ACT_SIGNERS.flatMap((s) => s.roles))]
 
 /** a signature is the signer's own: only the department's accounts sign its line */
@@ -59,9 +63,14 @@ export function slotOfRole(role: string | null | undefined): string | null {
   return QUALITY_ACT_SIGNERS.find((s) => s.roles.includes(r))?.slot || null
 }
 
-/** signed by the whole commission: closed, and counted in the reports */
+/** signed by the three departments: the text is closed and the act counts in the reports */
 export function isFinalQualityAct(status: string | null | undefined): boolean {
   return status === 'SIGNED' || status === 'APPROVED'
+}
+
+/** approved by the director: nobody can change anything any more (signatures, photos, status) */
+export function isLockedQualityAct(status: string | null | undefined): boolean {
+  return status === 'APPROVED'
 }
 
 /** who writes the act's text (findings, decision): the quality control */
@@ -92,6 +101,14 @@ export interface QualityActSignature {
   hash: string
   /** the signer's signature image at the time of signing */
   imageUrl?: string | null
+}
+
+/** a photo of the batch / act taken from the system's camera button */
+export interface QualityActPhoto {
+  url: string
+  by: string
+  role: string
+  at: string
 }
 
 export interface QualityActTexts {
@@ -159,6 +176,7 @@ export function contentOf(kind: QualityActKind, snapshot: QualityActSnapshot, te
 
 /** the act's status from its signatures */
 export function statusOfSignatures(signatures: Record<string, QualityActSignature>): QualityActStatus {
+  if (signatures.director) return 'APPROVED'
   const signed = COMMISSION_SLOTS.filter((s) => signatures[s]).length
   if (signed === COMMISSION_SLOTS.length) return 'SIGNED'
   return signed > 0 ? 'SIGNING' : 'DRAFT'
