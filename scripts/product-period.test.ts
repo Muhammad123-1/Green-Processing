@@ -110,3 +110,26 @@ test('defective packaging: each column once, boxes are the corrugated ones, bags
   assert.deepEqual(Object.fromEntries(packagingDefectsOf([{}, { 'Коробки БРАК': 4 }])), { pkg_box_corrugated: 4 })
   assert.equal(packagingDefectsOf([{ 'Коробки БРАК': 0 }]).size, 0)
 })
+
+test('quality acts: kind by rating, numbering, who signs, status', async () => {
+  const q = await import('../src/lib/qualityActs')
+  assert.equal(q.qualityActKindOfRating(2), 'REJECTION')
+  assert.equal(q.qualityActKindOfRating(3), 'CONDITIONAL')
+  assert.equal(q.qualityActKindOfRating(4), null)
+  assert.equal(q.nextActNumber('REJECTION', 2026, ['ЗБ-2026/001', 'ЗБ-2026/009', 'УП-2026/020', 'ЗБ-2025/050']), 'ЗБ-2026/010')
+  assert.equal(q.nextActNumber('CONDITIONAL', 2027, []), 'УП-2027/001')
+  assert.equal(q.canSignSlot('WAREHOUSE_MANAGER', 'warehouse'), true)
+  assert.equal(q.canSignSlot('QUALITY_CONTROL', 'warehouse'), false)
+  assert.equal(q.canSignSlot('DIRECTOR', 'director'), true)
+  assert.equal(q.canSignSlot('ADMIN', 'technologist'), true)
+  const sig = { userId: 1, userName: 'x', role: 'X', signedAt: '', hash: '' }
+  assert.equal(q.statusOfSignatures({}), 'DRAFT')
+  assert.equal(q.statusOfSignatures({ qualityManager: sig }), 'SIGNING')
+  assert.equal(q.statusOfSignatures({ qualityManager: sig, qcSpecialist: sig, warehouse: sig, technologist: sig }), 'SIGNED')
+  assert.equal(q.statusOfSignatures({ qualityManager: sig, qcSpecialist: sig, warehouse: sig, technologist: sig, director: sig }), 'APPROVED')
+  assert.deepEqual(q.missingTexts('REJECTION', { findings: 'гниль', decision: null, returnText: null, disposalText: null }), ['Возврат или утилизация'])
+  // unknown price stays unknown: no sum is made up
+  const snap = q.snapshotOfIncomingAct({ actNumber: '5', productName: 'ТОМАТ', supplierName: 'A', warehouseKg: 100, pricePerKg: null, decisionRating: 2 })
+  assert.equal(snap.totalAmount, null)
+  assert.equal(q.snapshotOfIncomingAct({ productName: 'ТОМАТ', supplierName: 'A', warehouseKg: '100', pricePerKg: '2500', decisionRating: 3 }).totalAmount, 250000)
+})

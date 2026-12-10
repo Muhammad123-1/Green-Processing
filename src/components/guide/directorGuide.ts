@@ -199,6 +199,26 @@ export const DIRECTOR_GUIDE: GuideChapter = {
       tips: [],
     },
     {
+      id: 'dir-quality-acts',
+      href: '/quality-acts',
+      title: t('Shartli qabul va rad etish aktlari', 'Акты условной приёмки и забраковки', 'Conditional acceptance & rejection acts'),
+      where: t('Menyu → Shartli qabul / rad aktlari (/quality-acts)', 'Меню → Акты условной приёмки / забраковки (/quality-acts)', 'Menu → Conditional / Rejection Acts (/quality-acts)'),
+      intro: t(
+        "Sifat nazorati kirim aktida «3 - Shartli» yoki «2 - Rad etilgan» tanlasa, tizim korxona shaklidagi aktni o'zi tuzadi: raqam (УП-/ЗБ-), sana, mahsulot, partiya, ta'minotchi, miqdor, narx va summa kirim aktidan olinadi. Sifat nazorati sabablarni va komissiya qarorini yozadi.",
+        'Когда контроль качества ставит в акте входного контроля «3 — Условно» или «2 — Брак», система сама составляет акт по форме предприятия: номер (УП-/ЗБ-), дата, продукция, партия, поставщик, количество, цена и сумма берутся из акта. Контроль качества пишет причины и решение комиссии.',
+        "When quality control rates an incoming act '3 - Conditional' or '2 - Rejected', the system drafts the company's form: number (УП-/ЗБ-), date, product, batch, supplier, quantity, price and sum come from the act. Quality control writes the reasons and the commission's decision.",
+      ),
+      steps: [
+        t("Komissiya a'zolari (sifat menejeri, sifat mutaxassisi, zavsklad, texnolog) o'z hisobidan kirib «Imzo qo'yish»ni bosadi.", 'Члены комиссии (менеджер по качеству, специалист КК, завсклад, технолог) входят под своей учётной записью и нажимают «Подписать».', 'Commission members (quality manager, QC specialist, warehouse head, technologist) sign from their own accounts.'),
+        t("Komissiya to'liq imzolagach, direktor «Tasdiqlash (imzo)» bilan aktni tasdiqlaydi. Tasdiqlangan akt o'zgarmaydi.", 'Когда комиссия подписала, директор утверждает акт кнопкой «Утвердить (подпись)». Утверждённый акт не меняется.', "Once the commission has signed, the director approves with 'Approve (sign)'. An approved act no longer changes."),
+        t("«Mening imzoyimni kutayotganlar» — sizning imzoingizni kutayotgan aktlar. «Chop etish» — aktni qog'oz shaklida chiqaradi.", '«Ждут моей подписи» — акты, ждущие вашей подписи. «Печать» выводит акт по бумажной форме.', "'Waiting for my signature' lists the acts waiting for you. 'Print' gives the paper form."),
+      ],
+      shots: [],
+      tips: [
+        t("Akt matni o'zgartirilsa, qo'yilgan imzolar bekor bo'ladi va komissiya qayta imzolaydi. Partiya keyin 4/5 bilan qabul qilinsa, akt bekor qilinadi (tarixda qoladi).", 'Если текст акта изменили, подписи снимаются и комиссия подписывает заново. Если партию потом приняли (4/5), акт отменяется (остаётся в истории).', 'Editing the text clears the signatures. If the batch is later accepted (4/5), the act is cancelled but kept in history.'),
+      ],
+    },
+    {
       id: 'dir-chat',
       href: '/chat',
       title: t('Xodimlar chati', 'Чат сотрудников', 'Staff chat'),

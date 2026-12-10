@@ -448,6 +448,12 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             active: pathname.startsWith('/incoming-acts')
           },
           {
+            label: formatDual('Brak aktlari', 'Акты брака', 'Reject acts'),
+            href: '/quality-acts',
+            icon: ClipboardCheck,
+            active: pathname.startsWith('/quality-acts')
+          },
+          {
             label: formatDual('Tekshiruvlar', 'Проверки', 'Inspections'),
             href: '/inspections',
             icon: ClipboardList,

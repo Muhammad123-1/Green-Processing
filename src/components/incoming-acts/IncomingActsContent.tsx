@@ -37,6 +37,8 @@ import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/Infin
 import { PRODUCT_THEMES, getProductTheme, getRatingText } from '@/lib/incoming-acts/constants'
 import { checkQcActEditPermission, checkQcActDeletePermission } from '@/lib/auditRules'
 import { getProductName } from '@/lib/productTranslation'
+import QualityActWindow from '@/components/quality-acts/QualityActWindow'
+import { qualityActKindOfRating, suggestedFindings, QUALITY_ACT_DOC } from '@/lib/qualityActs'
 
 interface IncomingAct {
   id: number
@@ -162,6 +164,28 @@ export default function IncomingActsContent({
   const [importMode, setImportMode] = useState<'append' | 'replace'>('append')
   const [importReason, setImportReason] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // «Акт условной приемки» / «Акт забраковки» of a 3 / 2 rating: the controller's text (the rest is filled by the system)
+  const emptyQa = { findings: '', decision: '', returnText: '', disposalText: '' }
+  const [qaTexts, setQaTexts] = useState(emptyQa)
+  const [qaExisting, setQaExisting] = useState<{ id: number; actNumber: string; kind: string } | null>(null)
+  const [openQualityActId, setOpenQualityActId] = useState<number | null>(null)
+
+  const loadQualityActOf = async (incomingActId: number) => {
+    try {
+      const res = await fetch(`/api/quality-acts?incomingActId=${incomingActId}`, { cache: 'no-store' })
+      const j = await res.json().catch(() => ({}))
+      return Array.isArray(j.acts) && j.acts.length ? j.acts[0] : null
+    } catch {
+      return null
+    }
+  }
+
+  const openQualityActOf = async (incomingActId: number) => {
+    const qa = await loadQualityActOf(incomingActId)
+    if (qa) setOpenQualityActId(qa.id)
+    else toast.info(activeLang === 'ru' ? 'Акт ещё не составлен' : "Akt hali tuzilmagan")
+  }
 
   // Form State
   const [formData, setFormData] = useState({
@@ -521,6 +545,8 @@ export default function IncomingActsContent({
   // Open Form Create
   const handleOpenCreate = () => {
     setEditingAct(null)
+    setQaTexts(emptyQa)
+    setQaExisting(null)
     const prod = selectedProduct !== 'all' ? selectedProduct : 'САЛАТ АЙСБЕРГ'
     const today = new Date().toISOString().slice(0, 10)
     const isTomat = prod.toUpperCase().includes('ТОМАТ') || prod.toUpperCase().includes('ПОМИДОР')
@@ -569,6 +595,15 @@ export default function IncomingActsContent({
       return
     }
     setEditingAct(act)
+    setQaTexts(emptyQa)
+    setQaExisting(null)
+    if (act.decisionRating === 2 || act.decisionRating === 3) {
+      loadQualityActOf(act.id).then((qa) => {
+        if (!qa) return
+        setQaExisting({ id: qa.id, actNumber: qa.actNumber, kind: qa.kind })
+        setQaTexts({ findings: qa.findings || '', decision: qa.decision || '', returnText: qa.returnText || '', disposalText: qa.disposalText || '' })
+      })
+    }
     setFormData({
       actNumber: act.actNumber || '',
       actDate: act.actDate || new Date().toISOString().slice(0, 10),
@@ -615,6 +650,16 @@ export default function IncomingActsContent({
       return
     }
 
+    const qaKind = qualityActKindOfRating(formData.decisionRating)
+    if (qaKind && !qaTexts.findings.trim()) {
+      toast.error(
+        qaKind === 'REJECTION'
+          ? "Rad etish sabablarini yozing (Причины забраковки)"
+          : "Shartli qabul sabablarini yozing (Причины условной приёмки)"
+      )
+      return
+    }
+
     try {
       setSubmitting(true)
       const url = editingAct ? `/api/incoming-acts/${editingAct.id}` : '/api/incoming-acts'
@@ -630,6 +675,22 @@ export default function IncomingActsContent({
       if (data.success) {
         toast.success(editingAct ? 'Akt yangilandi!' : 'Yangi akt saqlandi!')
         setIsFormOpen(false)
+        // the conditional-acceptance / rejection act follows the rating (made, updated or cancelled)
+        const savedId = data.act?.id ?? editingAct?.id
+        const hadAct = editingAct && (editingAct.decisionRating === 2 || editingAct.decisionRating === 3)
+        if (savedId && (qaKind || hadAct)) {
+          const qr = await fetch('/api/quality-acts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ incomingActId: savedId, ...qaTexts }),
+          })
+          const qj = await qr.json().catch(() => ({}))
+          if (!qr.ok) toast.error(qj.error || "Akt tuzilmadi")
+          else if (qj.act) {
+            toast.success(`${qj.act.actNumber}: ${qaKind === 'REJECTION' ? "rad etish akti" : "shartli qabul akti"} tayyor — komissiya imzolashi kerak`)
+            setOpenQualityActId(qj.act.id)
+          } else if (hadAct) toast.info("Partiya qabul qilindi: avvalgi akt bekor qilindi")
+        }
         fetchActs()
       } else {
         toast.error(data.error || 'Xatolik yuz berdi')
@@ -1667,19 +1728,63 @@ export default function IncomingActsContent({
                   ))}
                 </div>
 
-                {formData.decisionRating === 2 && (
-                  <div className="mt-3 p-3 bg-red-100 dark:bg-red-950/40 border border-red-300 dark:border-red-900/60 rounded-xl">
-                    <label className="block text-red-900 dark:text-red-300 font-bold mb-1">НЕДОПУСК № акта забраковки</label>
-                    <input
-                      type="text"
-                      value={formData.rejectionActNumber}
-                      onChange={e => setFormData({ ...formData, rejectionActNumber: e.target.value })}
-                      placeholder="Brak akti raqami"
-                      className="w-full p-2 bg-white dark:bg-dark-900 border border-red-400 dark:border-red-800 rounded-lg font-mono text-slate-900 dark:text-white"
-                      required
-                    />
-                  </div>
-                )}
+                {(formData.decisionRating === 2 || formData.decisionRating === 3) && (() => {
+                  const kind = formData.decisionRating === 2 ? 'REJECTION' : 'CONDITIONAL'
+                  const red = kind === 'REJECTION'
+                  const area = (key: 'findings' | 'decision' | 'returnText' | 'disposalText', label: string, placeholder: string, chips: string[] = []) => (
+                    <div className="space-y-1">
+                      <label className={`block text-xs font-bold ${red ? 'text-red-900 dark:text-red-300' : 'text-amber-900 dark:text-amber-300'}`}>{label}</label>
+                      <textarea
+                        rows={2}
+                        value={qaTexts[key]}
+                        onChange={e => setQaTexts({ ...qaTexts, [key]: e.target.value })}
+                        placeholder={placeholder}
+                        className="w-full p-2 bg-white dark:bg-dark-900 border border-slate-300 dark:border-dark-700 rounded-lg text-sm text-slate-900 dark:text-white"
+                      />
+                      {chips.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {chips.map(c => (
+                            <button key={c} type="button" onClick={() => setQaTexts({ ...qaTexts, [key]: qaTexts[key] ? `${qaTexts[key]}; ${c}` : c })} className="px-2 py-0.5 rounded bg-white/70 dark:bg-dark-800 text-[11px] text-slate-600 dark:text-slate-300 hover:bg-white">
+                              + {c}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                  const fromCriteria = suggestedFindings(formData)
+                  return (
+                    <div className={`mt-3 p-3 rounded-xl border space-y-3 ${red ? 'bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-900/60' : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-900/60'}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className={`font-black text-sm ${red ? 'text-red-900 dark:text-red-300' : 'text-amber-900 dark:text-amber-300'}`}>
+                          {QUALITY_ACT_DOC[kind].title}
+                        </div>
+                        <span className="font-mono text-xs font-bold text-slate-600 dark:text-slate-300">
+                          № {qaExisting && qaExisting.kind === kind ? qaExisting.actNumber : (activeLang === 'ru' ? 'присвоится автоматически' : 'avtomatik beriladi')}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                        {activeLang === 'ru'
+                          ? 'Номер, дата, продукция, партия, поставщик, количество и цена заполняются системой из этого акта. Члены комиссии подписывают электронно, директор утверждает.'
+                          : "Raqam, sana, mahsulot, partiya, ta'minotchi, miqdor va narxni tizim shu aktdan o'zi to'ldiradi. Komissiya a'zolari elektron imzo qo'yadi, direktor tasdiqlaydi."}
+                      </div>
+                      {area(
+                        'findings',
+                        red ? '3. Причины забраковки *' : '3. Причины условной приёмки (при осмотре обнаружено) *',
+                        'гниль, механические повреждения…',
+                        fromCriteria ? [fromCriteria] : []
+                      )}
+                      {red ? (
+                        <>
+                          {area('returnText', 'Возврат', 'Кому и что возвращается…', [`Партию вернуть поставщику (${formData.supplierName || '…'})`])}
+                          {area('disposalText', 'Утилизация', 'Что утилизируется…', ['Утилизировать с составлением акта', 'Не требуется'])}
+                        </>
+                      ) : (
+                        area('decision', 'Решение комиссии', 'Решение…', ['Партию принять условно с переборкой (сортировкой) в цехе', 'Отходы после сортировки списать по акту'])
+                      )}
+                    </div>
+                  )
+                })()}
               </div>
 
               {/* Quality Criteria */}
@@ -2170,6 +2275,17 @@ export default function IncomingActsContent({
                 <Edit2 className="w-3.5 h-3.5" />
                 Tahrirlash
               </button>
+              {(selectedActForView.decisionRating === 2 || selectedActForView.decisionRating === 3) && (
+                <button
+                  type="button"
+                  onClick={() => openQualityActOf(selectedActForView.id)}
+                  className={`px-4 py-2 rounded-lg font-bold text-white transition ${selectedActForView.decisionRating === 2 ? 'bg-red-600 hover:bg-red-500' : 'bg-amber-600 hover:bg-amber-500'}`}
+                >
+                  {selectedActForView.decisionRating === 2
+                    ? (activeLang === 'ru' ? 'Акт забраковки' : 'Rad etish akti')
+                    : (activeLang === 'ru' ? 'Акт условной приёмки' : 'Shartli qabul akti')}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedActForView(null)}
@@ -2180,6 +2296,9 @@ export default function IncomingActsContent({
             </div>
           </div>
         </div>
+      )}
+      {openQualityActId !== null && (
+        <QualityActWindow actId={openQualityActId} userRole={userRole} onClose={() => setOpenQualityActId(null)} onChanged={fetchActs} />
       )}
     </div>
   )

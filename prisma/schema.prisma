@@ -1765,3 +1765,30 @@ model PurchaseDraft {
 
   @@index([status])
 }
+
+// -----------------------------------------------------------------------------
+// QUALITY DECISION ACTS: «Акт условной приемки» (rating 3) and «Акт забраковки» (rating 2)
+// Filled by the system from the incoming raw material act; the commission signs electronically.
+// -----------------------------------------------------------------------------
+
+model QualityDecisionAct {
+  id            Int       @id @default(autoincrement())
+  kind          String    // CONDITIONAL (Акт условной приемки) | REJECTION (Акт забраковки)
+  actNumber     String    @unique // УП-2026/001, ЗБ-2026/001
+  actDate       String    // YYYY-MM-DD (the incoming act's date)
+  incomingActId Int?      // IncomingRawMaterialAct.id the act was made from
+  status        String    @default("DRAFT") // DRAFT | SIGNING | SIGNED | APPROVED | CANCELLED
+  snapshot      Json      @default("{}") // product, batch, supplier, quantity, price … filled by the system
+  findings      String?   // Причины: при осмотре партии обнаружено
+  decision      String?   // Решение комиссии (условная приемка)
+  returnText    String?   // Возврат (забраковка)
+  disposalText  String?   // Утилизация (забраковка)
+  signatures    Json      @default("{}") // slot -> { userId, userName, role, signedAt, hash }
+  history       Json      @default("[]") // [{ at, by, event, note }]
+  createdBy     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([incomingActId])
+  @@index([actDate])
+}
