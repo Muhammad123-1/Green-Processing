@@ -126,7 +126,8 @@ function PlanTable({ lines }: { lines: any[] }) {
 
 /**
  * Who gets how much: the request file turned on its side so it fits a screen — restaurants in rows, products
- * across, totals on both edges. A restaurant ordered on the Tashkent sheet but made with the regions (Ургенч)
+ * across, each restaurant's total on the right. The product totals, % and waste are in the plan table above,
+ * so they are not repeated here. A restaurant ordered on the Tashkent sheet but made with the regions (Ургенч)
  * is shown greyed and is not in the totals, as in the factory's own working.
  */
 function RestaurantMatrix({ lines }: { lines: any[] }) {
@@ -143,8 +144,6 @@ function RestaurantMatrix({ lines }: { lines: any[] }) {
     }
   })
   const counted = rows.filter((r) => !r.withRegions)
-  const colTotal = cols.map((_, i) => counted.reduce((n, r) => n + r.qty[i], 0))
-  const grand = colTotal.reduce((a, b) => a + b, 0)
   const sticky = 'sticky left-0 z-10 bg-white dark:bg-dark-900'
   return (
     <div className="max-h-[60vh] overflow-auto rounded-2xl border border-slate-200 dark:border-dark-750">
@@ -180,54 +179,6 @@ function RestaurantMatrix({ lines }: { lines: any[] }) {
             )
           })}
         </tbody>
-        <tfoot className="sticky bottom-0 bg-slate-50 dark:bg-dark-850">
-          <tr className="border-t-2 border-slate-200 font-bold dark:border-dark-700">
-            <td className={`${sticky} !bg-slate-50 px-3 py-2 dark:!bg-dark-850`}>Jami, kg</td>
-            {colTotal.map((n, i) => (
-              <td key={i} className="px-3 py-2 text-right tabular-nums text-blue-600">
-                {fmt(n)}
-              </td>
-            ))}
-            <td className="px-3 py-2 text-right tabular-nums">{fmt(grand)}</td>
-          </tr>
-          {cols.some((l) => l.yieldPercent != null) && (
-            <>
-              <tr className="text-xs text-slate-500">
-                <td className={`${sticky} !bg-slate-50 px-3 py-1.5 dark:!bg-dark-850`}>Chiqish % (oxirgi kun)</td>
-                {cols.map((l) => (
-                  <td key={l.product} className="px-3 py-1.5 text-right tabular-nums">
-                    {l.yieldPercent == null ? '—' : `${l.yieldPercent}%`}
-                    {l.yieldDate && <span className="ml-1 text-[10px] text-slate-400">{ddmm(l.yieldDate)}</span>}
-                  </td>
-                ))}
-                <td />
-              </tr>
-              <tr className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                <td className={`${sticky} !bg-slate-50 px-3 py-1.5 dark:!bg-dark-850`}>Skladdan olish</td>
-                {cols.map((l) => (
-                  <td key={l.product} className="px-3 py-1.5 text-right tabular-nums">
-                    {l.plannedRawQty == null ? '—' : fmt(l.plannedRawQty)}
-                  </td>
-                ))}
-                <td className="px-3 py-1.5 text-right tabular-nums">
-                  {cols.every((l) => l.plannedRawQty != null) ? fmt(cols.reduce((n, l) => n + l.plannedRawQty, 0)) : '—'}
-                </td>
-              </tr>
-              <tr className="text-xs text-slate-500">
-                <td className={`${sticky} !bg-slate-50 px-3 py-1.5 dark:!bg-dark-850`}>Otxod</td>
-                {cols.map((l) => (
-                  <td key={l.product} className="px-3 py-1.5 text-right tabular-nums">
-                    {l.wasteQty == null ? '—' : fmt(l.wasteQty)}
-                    {wastePct(l) != null && l.wasteQty > 0 && <span className="ml-1 text-[10px] text-slate-400">{wastePct(l)}%</span>}
-                  </td>
-                ))}
-                <td className="px-3 py-1.5 text-right tabular-nums">
-                  {cols.every((l) => l.wasteQty != null) ? fmt(cols.reduce((n, l) => n + l.wasteQty, 0)) : '—'}
-                </td>
-              </tr>
-            </>
-          )}
-        </tfoot>
       </table>
     </div>
   )
