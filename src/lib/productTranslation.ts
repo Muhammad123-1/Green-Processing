@@ -1,3 +1,5 @@
+import { resolveProductMeta } from './productTaxonomy'
+
 /**
  * Canonical product name translations (Uzbek / Russian / English).
  * Ensures that if the site language is Uzbek, all product names, raw materials,
@@ -117,6 +119,18 @@ export function getProductName(rawName?: string | null, lang: string = 'uz'): st
   if (!trimmed) return ''
 
   if (lang === 'ru') return trimmed
+  const name = dictionaryName(trimmed, lang)
+  // a name this dictionary does not know comes back in Russian: the product taxonomy (the names every
+  // other page shows) has it in Uzbek and English
+  if (/[а-яё]/i.test(name)) {
+    const meta = resolveProductMeta(trimmed)
+    const known = lang === 'en' ? meta.en : meta.uz
+    if (known && !/[а-яё]/i.test(known)) return known
+  }
+  return name
+}
+
+function dictionaryName(trimmed: string, lang: string): string {
 
   const lower = trimmed.toLowerCase()
 
