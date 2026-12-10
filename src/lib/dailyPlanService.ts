@@ -164,14 +164,21 @@ export async function importPlanFile(params: {
   const planDate = isYmd(params.planDate) ? params.planDate : parsed.planDate || parsed.shipDate || tashkentDate()
   const sourceFile = parsed.sheetName ? `${params.fileName} · ${parsed.sheetName}` : params.fileName
   if (params.preview) {
-    const existing = await prisma.productionPlanDay.findUnique({ where: { planDate }, select: { status: true, sourceFile: true } })
+    const [existing, bases] = await Promise.all([
+      prisma.productionPlanDay.findUnique({ where: { planDate }, select: { status: true, sourceFile: true } }),
+      loadBases(planDate),
+    ])
     return {
       preview: true,
       planDate,
       shipDate: parsed.shipDate,
       customer: parsed.customer,
       restaurants: parsed.restaurantsCount,
-      lines: parsed.lines.map((l) => ({ product: l.product, plannedQty: l.plannedQty, unit: l.unit, restaurants: l.restaurants })),
+      // the % of the last day each product was made: raw to take from the warehouse and the waste
+      lines: parsed.lines.map((l) => {
+        const { needs, ...fig } = planFigures(l, bases)
+        return { product: l.product, plannedQty: l.plannedQty, unit: l.unit, restaurants: l.restaurants, needs, ...fig }
+      }),
       sheetName: parsed.sheetName ?? null,
       sheets: (parsed.sheets || []).slice(0, 60),
       existing: existing?.status ?? null,

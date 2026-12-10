@@ -45,6 +45,8 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
 }
 
 const ddmm = (v: string | null | undefined) => (v ? `${v.slice(8, 10)}.${v.slice(5, 7)}` : '')
+/** waste as a share of the raw taken (the factory's «отход = склад × %»); null when the raw is unknown */
+const wastePct = (l: any): number | null => (l.plannedRawQty > 0 && l.wasteQty != null ? Math.round((l.wasteQty / l.plannedRawQty) * 1000) / 10 : null)
 const pct = (n: number | null | undefined) => (n == null ? '—' : `${n > 0 ? '+' : ''}${n}%`)
 
 /** Where the % came from: the last day the product was made, or greens (no %). */
@@ -84,7 +86,10 @@ function PlanTable({ lines }: { lines: any[] }) {
                   <YieldNote l={l} />
                 </td>
                 <td className="py-2 pr-3 text-right font-bold text-slate-900 dark:text-white">{q(l.plannedRawQty)}</td>
-                <td className="py-2 pr-3 text-right text-slate-500">{l.wasteQty ? q(l.wasteQty) : '—'}</td>
+                <td className="py-2 pr-3 text-right text-slate-500">
+                  {l.wasteQty ? q(l.wasteQty) : '—'}
+                  {wastePct(l) != null && l.wasteQty > 0 && <div className="text-[11px] text-slate-400">{wastePct(l)}%</div>}
+                </td>
                 <td className="py-2 pr-3 text-right text-slate-500">{Array.isArray(l.restaurants) ? l.restaurants.length : '—'}</td>
               </tr>
               {/* several raw materials (Коул Слоу: cabbage + carrot, mix salad: three greens) */}
@@ -185,6 +190,43 @@ function RestaurantMatrix({ lines }: { lines: any[] }) {
             ))}
             <td className="px-3 py-2 text-right tabular-nums">{fmt(grand)}</td>
           </tr>
+          {cols.some((l) => l.yieldPercent != null) && (
+            <>
+              <tr className="text-xs text-slate-500">
+                <td className={`${sticky} !bg-slate-50 px-3 py-1.5 dark:!bg-dark-850`}>Chiqish % (oxirgi kun)</td>
+                {cols.map((l) => (
+                  <td key={l.product} className="px-3 py-1.5 text-right tabular-nums">
+                    {l.yieldPercent == null ? '—' : `${l.yieldPercent}%`}
+                    {l.yieldDate && <span className="ml-1 text-[10px] text-slate-400">{ddmm(l.yieldDate)}</span>}
+                  </td>
+                ))}
+                <td />
+              </tr>
+              <tr className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <td className={`${sticky} !bg-slate-50 px-3 py-1.5 dark:!bg-dark-850`}>Skladdan olish</td>
+                {cols.map((l) => (
+                  <td key={l.product} className="px-3 py-1.5 text-right tabular-nums">
+                    {l.plannedRawQty == null ? '—' : fmt(l.plannedRawQty)}
+                  </td>
+                ))}
+                <td className="px-3 py-1.5 text-right tabular-nums">
+                  {cols.every((l) => l.plannedRawQty != null) ? fmt(cols.reduce((n, l) => n + l.plannedRawQty, 0)) : '—'}
+                </td>
+              </tr>
+              <tr className="text-xs text-slate-500">
+                <td className={`${sticky} !bg-slate-50 px-3 py-1.5 dark:!bg-dark-850`}>Otxod</td>
+                {cols.map((l) => (
+                  <td key={l.product} className="px-3 py-1.5 text-right tabular-nums">
+                    {l.wasteQty == null ? '—' : fmt(l.wasteQty)}
+                    {wastePct(l) != null && l.wasteQty > 0 && <span className="ml-1 text-[10px] text-slate-400">{wastePct(l)}%</span>}
+                  </td>
+                ))}
+                <td className="px-3 py-1.5 text-right tabular-nums">
+                  {cols.every((l) => l.wasteQty != null) ? fmt(cols.reduce((n, l) => n + l.wasteQty, 0)) : '—'}
+                </td>
+              </tr>
+            </>
+          )}
         </tfoot>
       </table>
     </div>
@@ -351,13 +393,15 @@ export default function DailyPlanBoard() {
 
   // step 1: read the file; the plan date defaults to the shipment date written in it (plans can be days ahead)
   // the request workbook holds a sheet per day: the newest is read first, another can be picked
-  const upload = async (file: File, sheet?: string) => {
+  const upload = async (file: File, sheet?: string, planDate?: string) => {
     setBusy(true)
     try {
       const fd = new FormData()
       fd.append('file', file)
       fd.append('preview', '1')
       if (sheet) fd.append('sheet', sheet)
+      // the % depends on the day: the last production day before it
+      if (planDate) fd.append('planDate', planDate)
       const res = await fetch('/api/production/daily-plan', { method: 'POST', body: fd })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error)
@@ -722,7 +766,16 @@ export default function DailyPlanBoard() {
             </div>
             <label className="text-xs text-slate-500">
               Qaysi kunning rejasi
-              <input type="date" value={pending.planDate} onChange={(e) => setPending({ ...pending, planDate: e.target.value })} className={input} />
+              <input
+                type="date"
+                value={pending.planDate}
+                disabled={busy}
+                onChange={(e) => {
+                  setPending({ ...pending, planDate: e.target.value })
+                  if (/^20\d\d-\d\d-\d\d$/.test(e.target.value)) upload(pending.file, pending.preview.sheetName || undefined, e.target.value)
+                }}
+                className={input}
+              />
               <span className="mt-1 block">Fayldagi sana avtomatik qo'yildi; kerak bo'lsa o'zgartiring.</span>
             </label>
           </div>
@@ -743,6 +796,15 @@ export default function DailyPlanBoard() {
               <div key={l.product} className="rounded-xl bg-slate-50 px-3 py-2 text-sm dark:bg-dark-850">
                 <div className="text-xs text-slate-500">{name(l.product)}</div>
                 <div className="font-bold text-blue-600">{q(l.plannedQty, l.unit)}</div>
+                <div className="text-[11px] text-slate-500">
+                  {l.yieldSource === 'NO_LOSS' ? "ko'kat: foizsiz" : l.yieldPercent == null ? "foiz yo'q" : `${l.yieldPercent}% · ${ddmm(l.yieldDate)} dagi chiqish`}
+                </div>
+                {l.plannedRawQty != null && (
+                  <div className="text-[11px] text-slate-500">
+                    skladdan <b className="text-slate-700 dark:text-slate-200">{q(l.plannedRawQty)}</b>
+                    {l.wasteQty > 0 && ` · otxod ${q(l.wasteQty)}`}
+                  </div>
+                )}
               </div>
             ))}
           </div>
