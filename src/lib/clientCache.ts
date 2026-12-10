@@ -56,8 +56,11 @@ export function findCacheRoute(pathname: string, routes: ClientCacheRoute[] = CL
   return routes.find((r) => r.pattern.test(pathname)) || null
 }
 
+/** the deploy: an answer cached by older code is not served by newer code (its shape or numbers may differ) */
+const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID || 'dev'
+
 export function signatureFor(route: ClientCacheRoute, epochs: Partial<Record<CacheDomain, number>>, now: number): string {
-  return `${tashkentDate(now)}|${route.domains.map((d) => `${d}:${epochs[d] ?? 0}`).join(',')}`
+  return `${BUILD_ID}|${tashkentDate(now)}|${route.domains.map((d) => `${d}:${epochs[d] ?? 0}`).join(',')}`
 }
 
 export function isFresh(entry: CacheEntry | undefined, viewer: string, sig: string, now: number): entry is CacheEntry {

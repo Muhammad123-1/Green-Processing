@@ -227,6 +227,8 @@ export async function GET(request: NextRequest) {
       kg: number
       /** the paper act this row is (or that made this receipt conditional) */
       paperActId?: number
+      /** a paper act's quantity as written («120 yashik»; null when not written) */
+      quantityText?: string | null
     }
     const allParsedActs: ParsedAct[] = [...arrivalActs, ...historicalActs].map((a) => ({
       ...a,
@@ -279,6 +281,7 @@ export async function GET(request: NextRequest) {
         canonicalId: p.canonicalId,
         kg: p.unit === 'kg' ? p.quantity ?? 0 : 0,
         paperActId: p.id,
+        quantityText: p.quantityText || null,
       })
     }
 
@@ -366,10 +369,8 @@ export async function GET(request: NextRequest) {
     // reasons count every rejected batch of the period, the paper ones too
     const reasonCounts: Record<string, number> = {}
     for (const r of periodActs) if (r.status === 'REJECTED') reasonCounts[r.category] = (reasonCounts[r.category] || 0) + 1
-    /** rejected / conditional rows that are paper acts: listed in their own section, with their photos */
-    const paperActsInPeriod = periodActs.filter((ins) => ins.paperActId !== undefined && ins.status !== 'ACCEPTED').length
     const rejectedInspections = periodActs
-      .filter((ins) => (ins.status === 'REJECTED' || ins.status === 'CONDITIONAL') && ins.paperActId === undefined)
+      .filter((ins) => ins.status === 'REJECTED' || ins.status === 'CONDITIONAL')
       .sort((a, b) => b.dateStr.localeCompare(a.dateStr))
       .map((ins) => ({
         id: ins.id,
@@ -380,6 +381,8 @@ export async function GET(request: NextRequest) {
         batchNumber: ins.actNumber,
         quantity: ins.quantity,
         quantityUnit: ins.quantityUnit,
+        /** set for a paper act: shown instead of quantity + unit («—» when the act gives none) */
+        quantityLabel: ins.source === 'paper' ? ins.quantityText || '—' : undefined,
         temperature: ins.temperature,
         temperatureUnit: ins.temperatureUnit,
         conclusion: ins.conclusion,
@@ -500,7 +503,6 @@ export async function GET(request: NextRequest) {
       byInspector,
       rejectedInspections,
       rejectionReasons,
-      paperActsInPeriod,
       qualityActs: qualityActs.map((q) => ({ ...q, names: namesOf(q.canonicalId, q.productName) })),
       paperActs,
       viewerRole,

@@ -12,7 +12,6 @@ import {
   Calendar,
   FileSpreadsheet,
   Printer,
-  Users,
   Eye,
   X,
   Image as ImageIcon,
@@ -305,6 +304,7 @@ interface RejectedInspection {
   batchNumber: string
   quantity: number
   quantityUnit: string
+  quantityLabel?: string
   temperature?: number | null
   temperatureUnit?: string
   conclusion: string
@@ -329,8 +329,6 @@ interface MonthlyStats {
   byInspector: InspectorStat[]
   rejectedInspections: RejectedInspection[]
   rejectionReasons: { reason: string; count: number }[]
-  /** rejected / conditional paper acts of the period (listed in their own section, with photos) */
-  paperActsInPeriod?: number
 }
 
 interface ProductOption {
@@ -368,14 +366,6 @@ interface YearlyStats {
 }
 
 type ReportData = MonthlyStats & YearlyStats & { products: ProductOption[]; firstYear: number; from: string; to: string; qualityActs?: PeriodQualityAct[]; paperActs?: PaperAct[]; viewerRole?: string }
-
-function localizeInspectorName(name: string, formatDual: (uz: string, ru: string, en?: string) => string): string {
-  const n = (name || '').trim()
-  if (n === 'Sifat Nazorati (QC)') return formatDual('Sifat Nazorati (QC)', 'Контроль качества (QC)', 'Quality Control (QC)')
-  if (n === 'Sifat Nazorati') return formatDual('Sifat Nazorati', 'Контроль качества', 'Quality Control')
-  if (n === 'Sifat Nazoratchisi') return formatDual('Sifat Nazoratchisi', 'Контролер качества', 'QC Inspector')
-  return n
-}
 
 export default function ReportsPage() {
 
@@ -660,56 +650,6 @@ function MonthlyReport({
         </div>
       </div>
 
-      {/* SECTION 1: KIM TOMONIDAN QABUL QILINYAPTI (INSPECTORS ANALYTICS) */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-5 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-dark-800">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center">
-              <Users size={16} />
-            </div>
-            <div>
-              <h3 className="font-black text-slate-900 dark:text-white text-sm">
-                {formatDual("Kim tomonidan qabul qilinyapti (Mas'ul xodimlar)", "Кем принимается (Ответственные сотрудники)", "Who accepted (Responsible inspectors)")}
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                {formatDual("Har bir nazoratchi bo'yicha qabul qilingan va rad etilgan aktlar statistikasi", "Статистика принятых и отклоненных актов по каждому инспектору", "Inspected acts, accept & reject stats per inspector")}
-              </p>
-            </div>
-          </div>
-          <span className="text-xs font-bold px-2.5 py-1 bg-blue-50 dark:bg-blue-950/50 text-blue-600 rounded-lg border border-blue-200 dark:border-blue-800">
-            {data.byInspector.length} {formatDual("nafar nazoratchi", "инспекторов", "inspectors")}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {data.byInspector.map((ins, idx) => (
-            <div key={idx} className="p-4 rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50/50 dark:bg-dark-800/50 hover:shadow-xs transition-all">
-              <div className="flex items-start justify-between gap-2 mb-2">
-                <div className="min-w-0">
-                  <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">{localizeInspectorName(ins.name, formatDual)}</h4>
-                  <span className="text-[10px] text-slate-400">
-                    {ins.total} {formatDual('ta akt rasmiylashtirgan', 'актов оформлено', 'acts documented')}
-                  </span>
-                </div>
-                <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 rounded-md">
-                  {ins.acceptRate}%
-                </span>
-              </div>
-
-              <div className="w-full bg-slate-200 dark:bg-dark-700 h-1.5 rounded-full overflow-hidden mb-3">
-                <div className="h-full bg-emerald-500" style={{ width: `${ins.acceptRate}%` }} />
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-200 dark:border-dark-700">
-                <span className="text-emerald-600">{formatDual('Qabul:', 'Принято:', 'Accepted:')} {ins.accepted}</span>
-                <span className="text-red-500">{formatDual('Rad:', 'Отклонено:', 'Rejected:')} {ins.rejected}</span>
-                {ins.conditional > 0 && <span className="text-amber-500">{formatDual('Shartli:', 'Условно:', 'Cond.:')} {ins.conditional}</span>}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
       {/* SECTION 2: BULOR NEGA RAD ETILDI (REJECTIONS & REASONS WITH PHOTOS) */}
       <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-dark-800">
@@ -749,15 +689,7 @@ function MonthlyReport({
         )}
 
         {/* List of Rejected / Conditional Acts */}
-        {data.rejectedInspections.length === 0 && (data.paperActsInPeriod || 0) > 0 ? (
-          <div className="text-center py-6 bg-amber-50/60 dark:bg-amber-950/20 rounded-xl border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs font-semibold">
-            {formatDual(
-              `Bu davrdagi ${data.paperActsInPeriod} ta rad / shartli akt qog'ozda yozilgan — ular rasmlari bilan pastdagi «Rad etish va shartli qabul aktlari» bo'limida.`,
-              `${data.paperActsInPeriod} актов забраковки / условной приёмки за период — бумажные; они с фото в разделе «Акты забраковки и условной приёмки» ниже.`,
-              `${data.paperActsInPeriod} rejection / conditional acts of the period are on paper; they are below, with photos.`
-            )}
-          </div>
-        ) : data.rejectedInspections.length === 0 ? (
+        {data.rejectedInspections.length === 0 ? (
           <div className="text-center py-8 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
             {formatDual("Tanlangan davrda barcha partiyalar to'liq qabul qilingan! Rad etilgan xomashyo yo'q.", "За выбранный период все партии приняты! Отклонений нет.", "All batches were accepted in this period! No rejections.")}
           </div>
@@ -815,7 +747,7 @@ function MonthlyReport({
                     </span>
                     <span>•</span>
                     <span>
-                      {formatDual("Miqdor:", "Объем:", "Qty:")} <b>{Number(item.quantity).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} {translateUnit(item.quantityUnit, lang)}</b>
+                      {formatDual("Miqdor:", "Объем:", "Qty:")} <b>{item.quantityLabel ?? `${Number(item.quantity).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} ${translateUnit(item.quantityUnit, lang)}`}</b>
                     </span>
                     {item.temperature !== null && item.temperature !== undefined && (
                       <>
@@ -1019,45 +951,6 @@ function YearlyReport({
         </div>
       </div>
 
-      {/* SECTION: YILLIK KIM TOMONIDAN QABUL QILINDI */}
-      {data.byInspector && data.byInspector.length > 0 && (
-        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-5 shadow-sm space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-dark-800">
-            <div className="flex items-center gap-2">
-              <Users size={16} className="text-blue-500" />
-              <h3 className="font-black text-slate-900 dark:text-white text-sm">
-                {formatDual("Yillik: Kim tomonidan qabul qilindi", "За год: Кем принималось", "Annual: Inspector Acceptance Stats")}
-              </h3>
-            </div>
-            <span className="text-xs font-bold text-slate-500">
-              {data.byInspector.length} {formatDual('nafar xodim', 'сотрудников', 'staff')}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {data.byInspector.map((ins, idx) => (
-              <div key={idx} className="p-4 rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50/50 dark:bg-dark-800/50">
-                <div className="flex items-start justify-between gap-1 mb-2">
-                  <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">{localizeInspectorName(ins.name, formatDual)}</h4>
-                  <span className="text-xs font-black text-emerald-600 bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 rounded-md">
-                    {ins.acceptRate}%
-                  </span>
-                </div>
-                <div className="w-full bg-slate-200 dark:bg-dark-700 h-1.5 rounded-full overflow-hidden mb-2">
-                  <div className="h-full bg-emerald-500" style={{ width: `${ins.acceptRate}%` }} />
-                </div>
-                <div className="flex justify-between text-[11px] text-slate-500 font-semibold">
-                  <span>{formatDual('Jami:', 'Всего:', 'Total:')} {ins.total} {formatDual('ta', 'шт', 'acts')}</span>
-                  <span className="text-emerald-600">{formatDual('Qabul:', 'Принято:', 'Accepted:')} {ins.accepted}</span>
-                  <span className="text-red-500">{formatDual('Rad:', 'Отклонено:', 'Rejected:')} {ins.rejected}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* SECTION: YILLIK RAD ETILGAN PARTIYALAR */}
       {data.rejectedInspections && data.rejectedInspections.length > 0 && (
         <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-dark-800">
@@ -1100,7 +993,7 @@ function YearlyReport({
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
                   <div>
-                    {formatDual("Qabul qiluvchi:", "Инспектор:", "Inspector:")} <b>{item.inspector}</b> · {Number(item.quantity).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} {translateUnit(item.quantityUnit, lang)}
+                    {formatDual("Qabul qiluvchi:", "Инспектор:", "Inspector:")} <b>{item.inspector}</b> · {item.quantityLabel ?? `${Number(item.quantity).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} ${translateUnit(item.quantityUnit, lang)}`}
                   </div>
                   {item.images.length > 0 && (
                     <div className="flex items-center gap-1.5">

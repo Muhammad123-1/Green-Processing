@@ -178,7 +178,7 @@ export const DIRECTOR_GUIDE: GuideChapter = {
         t("Muddatni direktor panelidagidek tanlang: Bugun · Hafta · Oy · Yil · Yillar. Yil va Yillarda grafik oyma-oy ko'rsatiladi.", 'Выберите период как в панели директора: Сегодня · Неделя · Месяц · Год · Годы. Для Года и Лет график идёт по месяцам.', "Pick the period as on the director's panel: Today · Week · Month · Year · Years. Year and Years show a month-by-month chart."),
         t("Mahsulotni tanlang — hisobot faqat shu mahsulot aktlari bo'yicha qayta hisoblanadi; «Barcha mahsulotlar» — hammasi.", 'Выберите продукт — отчёт пересчитается только по его актам; «Все продукты» — по всем.', "Pick a product and the report counts only its acts; 'All products' counts them all."),
         t("«Excel Reyestr» — barcha aktlar ro'yxatini Excel faylga yuklaydi; «Chop etish» — sahifani chop etadi.", '«Excel реестр» выгружает список актов в Excel; «Печать» печатает страницу.', "'Excel register' downloads the act list to Excel; 'Print' prints the page."),
-        t("Pastda har bir nazoratchi bo'yicha qabul va rad statistikasini ko'ring.", 'Ниже — статистика приёмки и отказов по каждому контролёру.', 'Below, see accept/reject statistics per inspector.'),
+        t("Rad etilgan va shartli qabul qilingan partiyalar (qog'oz aktlar ham) kartochkalarda, oylik grafikda va «Rad etilgan partiyalar» ro'yxatida rasmi bilan chiqadi.", 'Забракованные и условно принятые партии (и бумажные акты) — в карточках, на месячном графике и в списке отклонённых партий с фото.', 'Rejected and conditionally accepted batches (paper acts too) show in the cards, the monthly chart and the rejected list, with photos.'),
       ],
       shots: [
         {

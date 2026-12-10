@@ -369,7 +369,13 @@ export function resolveCacheDomainsForPrismaWrite(model: string | undefined, arg
     case 'ShopExpense':
       return ['expenses']
     case 'IncomingRawMaterialAct':
+    // the conditional-acceptance / rejection acts (electronic and the paper archive) feed the reports
+    case 'QualityDecisionAct':
+    case 'PaperQualityAct':
       return ['acts']
+    // warehouse counts set the stock of gloves and hygiene in the director's product window
+    case 'StockCount':
+      return ['warehouse']
     case 'Product':
       return ['products']
     case 'Setting': {
