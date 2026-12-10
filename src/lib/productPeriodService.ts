@@ -77,6 +77,11 @@ function productLedger(all: Report, raw: Raw, canonicalId: string, firstDataDate
         .every((d) => anchor!.value - net(d, anchor!.date) >= -0.005),
   )
   const forward = startedLate && !backOk
+  // issues first written more than a month after the first receipt (gloves, hygiene: entered since
+  // 2026-12-10): what was used before is unknown, so without a recorded count the stock is unknown too
+  const firstIn = [...moves.filter((m) => m.type === 'IN').map((m) => m.date), ...unknownIn].sort()[0]
+  const firstOut = moves.filter((m) => m.type !== 'IN').map((m) => m.date).sort()[0]
+  const lateIssues = Boolean(firstIn && firstOut && (Date.parse(firstOut) - Date.parse(firstIn)) / 864e5 > 31)
   return {
     firstMove,
     /** an issue (to the shop or the kitchen) was ever recorded: without one, nothing is known of the use */
@@ -84,6 +89,7 @@ function productLedger(all: Report, raw: Raw, canonicalId: string, firstDataDate
     /** stock at the start of `date` from the ledger, or null */
     at(date: string): number | null {
       if (!firstDataDate || date < firstDataDate || !firstMove) return null
+      if (lateIssues && !anchor) return null
       if (forward && date <= firstMove) return 0
       if (forward && (!anchor || date < anchor.date)) return unknownBetween(firstMove, date) ? null : ok(net(firstMove, date))
       if (!anchor) return null
