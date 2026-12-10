@@ -163,27 +163,6 @@ export default function ProductPeriodWindow({
             )
           )}
 
-          {(() => {
-            const fin = single && !single.future ? single.finished : total?.finished
-            if (!fin || !fin.length || (fin.length === 1 && !fin[0].shared)) return null
-            return (
-              <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{L("Tayyor mahsulot bo'yicha",'По готовой продукции', 'By finished product')}</div>
-                <div className="space-y-1.5">
-                  {fin.map((f) => (
-                    <div key={f.id} className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
-                      <span className="font-bold text-slate-800 dark:text-slate-100">{groupName(f.id)}</span>
-                      <span className="font-mono text-slate-600 dark:text-slate-300">{fmt(f.outputKg)} · <span className="text-red-600 dark:text-red-400">{L('brak', 'брак', 'brak')} {pct(f.brakPercent)}</span></span>
-                    </div>
-                  ))}
-                </div>
-                {fin.some((f) => f.shared) && (
-                  <p className="mt-2 text-xs text-slate-500">{L("Bu mahsulot boshqa xomashyolar bilan birga bitta tayyor mahsulotga ketadi — ishlab chiqarish va brak o'sha tayyor mahsulot bo'yicha.", 'Это сырьё идёт вместе с другим в один готовый продукт — выпуск и брак указаны по нему.', "This raw material goes into one finished product with others; output and brak are that product's.")}</p>
-                )}
-              </div>
-            )
-          })()}
-
           {rows && rows.length > 1 && (
             <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-dark-750">
               <table className="w-full text-sm">
