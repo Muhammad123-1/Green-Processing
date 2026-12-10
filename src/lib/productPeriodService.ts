@@ -1,5 +1,6 @@
 import { loadInventoryReport, loadRawInventorySource } from './inventoryReportService'
-import { inventoryMeta } from './inventoryReport'
+import { acceptedArrival, inventoryMeta, realNumber } from './inventoryReport'
+import { allocateBrakFifo, type FifoLot } from './brakFifo'
 import { resolveReportPeriod, shiftDate } from './reportPeriod'
 import { dailyGroupTotalsOf } from './defectAnalyticsService'
 import { brakPercentOf, FINISHED_GROUPS, type FinishedFigure, type PeriodFigures } from './productPeriod'
@@ -166,4 +167,112 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
     })
   }
   return rows
+}
+
+export interface ProductionDayBatch {
+  batch: string | null
+  supplier: string | null
+  /** arrival day of the delivery */
+  arrivalDate: string
+  kg: number
+}
+
+export interface ProductionDayGroup {
+  /** FINISHED_GROUPS id */
+  id: string
+  /** raw used for the finished product that day (all its raw materials when shared) */
+  rawKg: number | null
+  outputKg: number | null
+  /** only when both are recorded and the output is below the raw, as in the period figures */
+  brakKg: number | null
+  brakPercent: number | null
+  shared: boolean
+}
+
+export interface ProductionDay {
+  date: string
+  /** this product issued to the shop that day */
+  issued: number | null
+  /** the deliveries the issue was taken from, oldest first (a FIFO calculation, not a record) */
+  batches: ProductionDayBatch[]
+  /** issued kg no recorded delivery covers (stock from before the records) */
+  unallocatedKg: number
+  groups: ProductionDayGroup[]
+}
+
+/**
+ * The production days of one product in [from, to], newest first: what was issued to the shop, which
+ * deliveries it came from (FIFO over the accepted arrivals, as the brak by batch), and the finished
+ * products made of it with their brak, read exactly as the period figures read them.
+ */
+export async function productProductionDays(canonicalId: string, from: string, to: string, today: string): Promise<ProductionDay[]> {
+  const raw = await loadRawInventorySource()
+  const all = await loadInventoryReport(resolveReportPeriod({ period: 'all' }))
+  const cap = to > today ? today : to
+  if (from > cap) return []
+  const groups = FINISHED_GROUPS.filter((g) => g.raw.some((name) => inventoryMeta(name).canonicalId === canonicalId))
+  const groupIds = new Set(groups.map((g) => g.id))
+  const shared = new Set(groups.filter((g) => g.raw.length > 1).map((g) => g.id))
+
+  // issues to the shop of the whole history: the FIFO queue starts with the first delivery
+  const issuedByDay = new Map<string, number>()
+  for (const m of all.movements) {
+    if (m.productId !== canonicalId || m.type !== 'OUT' || m.date > cap) continue
+    issuedByDay.set(m.date, (issuedByDay.get(m.date) || 0) + m.quantity)
+  }
+  const lots: FifoLot[] = []
+  for (const a of raw.arrivals as any[]) {
+    if (!a.date || a.date > cap || !acceptedArrival(a)) continue
+    const qty = realNumber(a.quantity) || 0
+    if (qty <= 0 || inventoryMeta(String(a.nomenclature || '')).canonicalId !== canonicalId) continue
+    lots.push({ key: `arrival:${a.id}`, date: String(a.date), batch: a.batch ? String(a.batch).trim() : null, supplier: a.supplier || null, qty })
+  }
+  const fifo = allocateBrakFifo(
+    lots,
+    [...issuedByDay].map(([date, kg]) => ({ key: date, date, rawKg: kg, brakKg: 0 })),
+  )
+
+  const days = new Map<string, ProductionDay>()
+  const dayOf = (date: string) => {
+    let d = days.get(date)
+    if (!d) {
+      const issued = issuedByDay.get(date)
+      const f = fifo.get(date)
+      d = {
+        date,
+        issued: issued === undefined ? null : round2(issued),
+        batches: (f?.portions || []).map((p) => ({ batch: p.lot.batch, supplier: p.lot.supplier, arrivalDate: p.lot.date, kg: p.kg })),
+        unallocatedKg: f?.unallocatedKg || 0,
+        groups: [],
+      }
+      days.set(date, d)
+    }
+    return d
+  }
+  for (const date of issuedByDay.keys()) if (date >= from) dayOf(date)
+  for (const exp of raw.expenses) {
+    if (exp.date < from || exp.date > cap) continue
+    for (const t of dailyGroupTotalsOf(exp)) {
+      if (!groupIds.has(t.id)) continue
+      const d = dayOf(exp.date)
+      let g = d.groups.find((x) => x.id === t.id)
+      if (!g) {
+        g = { id: t.id, rawKg: null, outputKg: null, brakKg: null, brakPercent: null, shared: shared.has(t.id) }
+        d.groups.push(g)
+      }
+      if (t.rawKg > 0) g.rawKg = round2((g.rawKg || 0) + t.rawKg)
+      if (t.outputKg > 0) g.outputKg = round2((g.outputKg || 0) + t.outputKg)
+    }
+  }
+  const order = new Map(groups.map((g, i) => [g.id, i]))
+  for (const d of days.values()) {
+    d.groups.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
+    for (const g of d.groups) {
+      if (g.rawKg && g.outputKg && g.outputKg < g.rawKg) {
+        g.brakKg = round2(g.rawKg - g.outputKg)
+        g.brakPercent = brakPercentOf(g.brakKg, g.rawKg)
+      }
+    }
+  }
+  return [...days.values()].sort((a, b) => b.date.localeCompare(a.date))
 }

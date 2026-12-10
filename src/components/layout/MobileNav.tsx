@@ -311,12 +311,6 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             active: pathname.startsWith('/director/charts')
           },
           {
-            label: formatDual('Ishlab chiqarish', 'Производство', 'Production'),
-            href: '/production',
-            icon: ChefHat,
-            active: pathname.startsWith('/production')
-          },
-          {
             label: formatDual('Moliya', 'Финансы', 'Finance'),
             href: '/accounting',
             icon: DollarSign,

@@ -19,6 +19,7 @@ export const DIRECTOR_GUIDE: GuideChapter = {
   flow: [
     { topic: 'dir-overview', text: t("Direktor panelida mahsulotni bosing: bugungi boshlang'ich qoldiq, chiqim, ishlab chiqarish, brak va qoldiq", 'На панели директора нажмите на продукт: остаток на начало, расход, выпуск, брак и остаток за сегодня', "On the director panel click a product: today's opening stock, issue, production, brak and closing stock") },
     { topic: 'dir-overview', text: t('Hafta, oy, yil yoki yillar bo\'yicha solishtiring', 'Сравните по неделе, месяцу, году или годам', 'Compare by week, month, year or years') },
+    { topic: 'dir-overview', text: t("Oynada Kirim, Chiqim, Ishlab chiqarildi yoki Brakni bosing — har bir yozuv ta'minotchi va partiyasi bilan chiqadi", 'В окне нажмите Приход, Расход, Произведено или Брак — откроется каждая запись с поставщиком и партией', 'In the window click Received, Issued, Produced or Brak to see every record with its supplier and batch') },
     { topic: 'dir-general', text: t("«Umumiy ma'lumotlar»da mahsulotni tanlab, kirim, chiqim va brakni partiyalar bilan ko'ring", 'В «Общих данных» выберите продукт и смотрите приход, расход и брак по партиям', "In Overview pick a product and see its receipts, issues and brak by batch") },
     { topic: 'dir-analytics', text: t("Analitikada mahsulotning xarid narxi oyma-oy qanday o'zgarganini ko'ring", 'В Аналитике смотрите, как менялась закупочная цена продукта', "In Analytics see how a product's purchase price changed") },
     { topic: 'dir-charts', text: t("Grafiklarda muddat va mahsulotni tanlab, uning raqamlarini grafikda ko'ring", 'В Графиках выберите срок и продукт и смотрите его цифры на графиках', 'In Charts pick a period and a product and see its figures as charts') },
@@ -31,15 +32,17 @@ export const DIRECTOR_GUIDE: GuideChapter = {
       title: t('Direktor paneli: asosiy mahsulotlar', 'Панель директора: основные продукты', 'Director panel: main products'),
       where: t('Menyu → Direktor paneli (/director)', 'Меню → Панель директора (/director)', 'Menu → Director panel (/director)'),
       intro: t(
-        "Panel ochilganda asosiy mahsulotlar (Mahsulotlar sahifasidagi «Asosiy») kartalar bo'lib turadi; «Ikkilamchi» tabida qolgan mahsulotlar. Har tabda kg va dona alohida guruh. Kartani bosing — shu mahsulot oynasi ochiladi va faqat uning ma'lumoti chiqadi: boshlang'ich qoldiq, kirim, sexga chiqim, ishlab chiqarilgan, brak (foizda) va yakuniy qoldiq.",
-        'При открытии панели — основные продукты (раздел «Основные» на странице «Продукты») карточками; на вкладке «Вторичные» — остальные. На каждой вкладке кг и штуки отдельными группами. Нажмите на карточку — откроется окно продукта только с его данными: остаток на начало, приход, расход в цех, выпуск, брак (в %) и остаток на конец.',
-        "The panel opens on the main products (the 'Main' list on the Products page) as cards; the 'Secondary' tab holds the rest. Each tab groups kg and pieces separately. Click a card to open that product's window with only its figures: opening stock, receipts, issued to the shop, produced, brak (%) and closing stock.",
+        "Panel ochilganda asosiy mahsulotlar (Mahsulotlar sahifasidagi «Asosiy») kartalar bo'lib turadi; «Ikkilamchi» tabida qolgan mahsulotlar. Har tabda kg va dona alohida guruh. Kartani bosing — shu mahsulot oynasi ochiladi va faqat uning ma'lumoti chiqadi: boshlang'ich qoldiq, kirim, sexga chiqim, ishlab chiqarilgan, brak (foizda) va yakuniy qoldiq. Kirim, chiqim, ishlab chiqarish va brakning har bir yozuvi ham shu oynada.",
+        'При открытии панели — основные продукты (раздел «Основные» на странице «Продукты») карточками; на вкладке «Вторичные» — остальные. На каждой вкладке кг и штуки отдельными группами. Нажмите на карточку — откроется окно продукта только с его данными: остаток на начало, приход, расход в цех, выпуск, брак (в %) и остаток на конец. Каждая запись прихода, расхода, производства и брака — в этом же окне.',
+        "The panel opens on the main products (the 'Main' list on the Products page) as cards; the 'Secondary' tab holds the rest. Each tab groups kg and pieces separately. Click a card to open that product's window with only its figures: opening stock, receipts, issued to the shop, produced, brak (%) and closing stock. Every receipt, issue, production day and brak record is in the same window.",
       ),
       steps: [
         t("Mahsulot kartasini bosing — oyna «Bugun» bilan ochiladi.", 'Нажмите на карточку продукта — окно откроется на «Сегодня».', "Click a product card: the window opens on 'Today'."),
         t("«Hafta» ustiga sichqonchani olib boring: oylar ro'yxati chiqadi; oyni bosing (yoki ustiga olib boring) — yonida shu oyning haftalari chiqadi; haftani tanlang.", 'Наведите на «Неделя»: появится список месяцев; нажмите месяц — рядом появятся его недели; выберите неделю.', "Hover 'Week': the months appear; click (or hover) a month and its weeks open beside it; pick a week."),
         t("«Oy» ustida yilni ‹ › bilan tanlab, 12 oydan birini bosing. «Yil» — tanlangan yilning 12 oyi jadval bo'lib chiqadi. «Yillar» — masalan 2024 dan 2026 gacha, har yil alohida qator va jami.", '«Месяц»: выберите год стрелками ‹ › и один из 12 месяцев. «Год» — 12 месяцев года таблицей. «Годы» — например с 2024 по 2026, строка на каждый год и итог.', "'Month': choose the year with ‹ › and one of the 12 months. 'Year' shows its 12 months as a table. 'Years' shows e.g. 2024 to 2026, one row per year and a total."),
         t("Tugmani o'zini bossangiz, o'tgan safar shu tugmada tanlagan davringiz ochiladi (masalan, noyabrning 4-haftasi).", 'Нажатие на саму кнопку открывает период, выбранный в ней в прошлый раз (например, 4-ю неделю ноября).', 'Clicking the button itself opens the period you chose there last time (e.g. the 4th week of November).'),
+        t("«Kirim», «Chiqim», «Ishlab chiqarildi» yoki «Brak» kartasini bosing (yoki pastdagi «Batafsil» tugmalaridan birini) — oyna kengayib, tanlangan davrning yozuvlari chiqadi. Kirim: sana, ta'minotchi, miqdor, qabul qiluvchi va partiya raqami (qatorni bossangiz — to'liq akt). Chiqim: sex va oshxonaga har bir berilishi. Brak: partiyalar bo'yicha.", 'Нажмите карточку «Приход», «Расход», «Произведено» или «Брак» (или кнопку «Подробно» ниже) — окно расширится и покажет записи за период. Приход: дата, поставщик, количество, принявший и номер партии (нажмите строку — полный акт). Расход: каждая выдача в цех и на кухню. Брак: по партиям.', "Click the Received, Issued, Produced or Brak card (or a Details button below): the window widens and lists the period's records. Receipts: date, supplier, quantity, receiver and batch number (click a row for the full act). Issues: every issue to the shop and kitchen. Brak: by batch."),
+        t("«Ishlab chiqarish» kunma-kun: sexga qancha berildi, u qaysi partiyalardan olingani (FIFO hisob-kitobi: avval kelgan partiya avval ishlatiladi), qaysi tayyor mahsulot qancha chiqdi va brak. Pastdagi jami yuqoridagi kartalar bilan bir xil.", '«Производство» по дням: сколько выдано в цех, из каких партий (расчёт FIFO: раньше пришедшая партия расходуется первой), сколько какой готовой продукции вышло и брак. Итог внизу совпадает с карточками.', "Production day by day: issued to the shop, the batches it came from (a FIFO calculation: the oldest delivery is used first), the finished output and brak. The total at the bottom matches the cards above."),
       ],
       shots: [],
       tips: [
@@ -115,41 +118,6 @@ export const DIRECTOR_GUIDE: GuideChapter = {
       shots: [],
       tips: [
         t("Ma'lumot bo'lmagan bo'lak grafikda bo'sh qoladi (0 deb ko'rsatilmaydi).", 'Часть без данных остаётся на графике пустой (не показывается как 0).', 'A slice with no data stays empty on the chart (it is not shown as 0).'),
-      ],
-    },
-    {
-      id: 'dir-production',
-      href: '/production',
-      title: t('Ishlab chiqarish', 'Производство', 'Production'),
-      where: t('Menyu → Ishlab chiqarish (/production)', 'Меню → Производство (/production)', 'Menu → Production (/production)'),
-      intro: t(
-        "Sexning har kungi ishi: qancha tayyor mahsulot chiqdi, qancha xomashyo sarflandi va brak foizi. Kunni ochsangiz, mahsulot va partiyalar bo'yicha tafsilot chiqadi.",
-        'Ежедневная работа цеха: сколько выпущено готовой продукции, сколько израсходовано сырья и процент брака. Откройте день — будут подробности по товарам и партиям.',
-        'The shop floor day by day: finished output, raw material used and waste percent. Open a day for details by product and batch.',
-      ),
-      steps: [
-        t("Davrni tanlang (Barchasi, Kun bo'yicha, Oraliq yoki tezkor tugmalar).", 'Выберите период (Все, По дням, Диапазон или быстрые кнопки).', 'Pick the period (All, By day, Range or quick buttons).'),
-        t("Mahsulot kategoriyasini bosing — kartalar va jadval faqat shu mahsulot bo'yicha qoladi.", 'Нажмите категорию товара — карточки и таблица останутся только по ней.', 'Click a product category to narrow the cards and table to it.'),
-        t("Jadvalda kunning ko'z (👁) tugmasini bosing — o'sha kunning batafsil hisoboti ochiladi.", 'В таблице нажмите кнопку-глаз (👁) — откроется подробный отчёт за день.', 'In the table click the eye (👁) button to open that day\'s detailed report.'),
-      ],
-      shots: [
-        {
-          src: img('production'),
-          caption: t('Ishlab chiqarish sahifasi', 'Страница производства', 'Production page'),
-          pins: [
-            pin(1, 31.9, 30.2, "Kartalar va jadval qaysi davr bo'yicha chiqishini tanlaydi", "Выбирает период для карточек и таблицы", "Chooses the period for the cards and table"),
-            pin(2, 84.4, 30.2, "Bir bosishda davr: bugun, kecha, oxirgi 7 yoki 30 kun, shu oy, shu yil", "Период в один клик: сегодня, вчера, 7 или 30 дней, этот месяц, этот год", "Period in one click: today, yesterday, last 7 or 30 days, this month, this year"),
-            pin(3, 32.2, 44.4, 'Tayyor mahsulot va sarflangan xomashyo', 'Готовая продукция и израсходованное сырьё', 'Finished goods and raw used'),
-            pin(4, 79.9, 45.2, "Brak va yo'qotishlar; qadoq braki alohida", 'Брак и потери; брак упаковки отдельно', 'Waste and losses; packaging waste separately'),
-            pin(5, 54.9, 63.6, "Bitta mahsulotni tanlasangiz, kartalar va jadval faqat u bo'yicha qoladi; yonidagi son — davrdagi chiqish (tonna)", "Выберите товар — карточки и таблица останутся только по нему; рядом — выпуск за период (т)", "Pick a product to narrow the cards and table to it; the number is output for the period (t)"),
-            pin(6, 46.7, 74.3, 'Mahsulot yoki partiya kodi bo\'yicha qidirish', 'Поиск по товару или коду партии', 'Search by product or batch code'),
-            pin(7, 85.6, 74.3, "Jarayonda — liniyada ishlanmoqda; Chiqarilgan — yakunlangan", "В процессе — на линии; Выпущено — завершено", "In progress: on the line; Released: finished"),
-            pin(8, 94.0, 90.3, "O'sha kunning to'liq hisoboti: mahsulotlar, qaysi partiyadan olingani (FIFO) va brak", "Полный отчёт за день: продукция, из каких партий взято (FIFO) и брак", "Full report for the day: products, which batches were used (FIFO) and waste"),
-          ],
-        },
-      ],
-      tips: [
-        t("Sex ishi haqida batafsil yo'riqnoma «Ishlab chiqarish» bobida.", 'Подробная инструкция по работе цеха — в главе «Производство».', "Detailed shop floor instructions are in the 'Production' chapter."),
       ],
     },
     {

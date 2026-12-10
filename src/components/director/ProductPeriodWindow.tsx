@@ -4,13 +4,23 @@
  * One product, one period: stock at the start, what came in, what went to the shop, what was produced,
  * brak and what is left. Periods: today, a week of a month, a month, a year (its 12 months) and a span of
  * years. It opens on today; every other period opens on what was chosen for it last time.
+ *
+ * Kirim, Chiqim, Ishlab chiqarildi and Brak open their records for the period below the figures: the
+ * receipts with supplier and batch, the issues to the shop and kitchen, the production days (with the
+ * batches used, FIFO) and the brak by batch.
  */
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Loader2, X } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Factory, Loader2, Trash2, X } from 'lucide-react'
 import { getLocalizedName } from '@/lib/productTaxonomy'
 import { FINISHED_GROUPS, MONTHS_EN, MONTHS_RU, MONTHS_UZ, totalOf, type PeriodFigures } from '@/lib/productPeriod'
 import PeriodPicker, { periodTitle as titleOf, usePeriodSelection } from './PeriodPicker'
+import ProductProductionDays from './ProductProductionDays'
+import IncomingMaterialsAnalysis from './executive/IncomingMaterialsAnalysis'
+import ConsumptionMaterialsAnalysis from './executive/ConsumptionMaterialsAnalysis'
+import DefectMaterialsAnalysis from './executive/DefectMaterialsAnalysis'
+
+type Section = 'incoming' | 'issued' | 'production' | 'brak'
 
 const STORE_KEY = 'gp.director.productPeriod'
 
@@ -43,7 +53,16 @@ export default function ProductPeriodWindow({
   const pct = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `${n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%`)
   const [mounted, setMounted] = useState(false)
   // every product opens on today; the other periods open on what was chosen under them last time
-  const { kind, sel, choose, ranges } = usePeriodSelection(STORE_KEY, today, 'today')
+  const { kind, sel, choose, ranges, span } = usePeriodSelection(STORE_KEY, today, 'today')
+  // the records of one figure, for the whole period (up to today)
+  const [section, setSection] = useState<Section | null>(null)
+  const sectionRef = useRef<HTMLDivElement>(null)
+  const detail = span.from <= today ? { from: span.from, to: span.to < today ? span.to : today } : null
+  const more = L('Batafsil', 'Подробно', 'Details')
+  const openSection = (s: Section) => {
+    setSection((cur) => (cur === s ? null : s))
+    setTimeout(() => sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+  }
   const [rows, setRows] = useState<PeriodFigures[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -98,7 +117,7 @@ export default function ProductPeriodWindow({
   if (!mounted) return null
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-950/50 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" className="my-4 w-full max-w-4xl rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-dark-700 dark:bg-dark-900">
+      <div role="dialog" aria-modal="true" className={`my-4 w-full ${section ? 'max-w-6xl' : 'max-w-4xl'} rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-dark-700 dark:bg-dark-900`}>
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-dark-800 sm:px-6">
           <div>
             <h2 className="text-xl font-black text-slate-900 dark:text-white">{getLocalizedName(product.name, lang) || product.name}</h2>
@@ -128,15 +147,17 @@ export default function ProductPeriodWindow({
             ) : (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                 <Figure label={L("Boshlang'ich qoldiq", 'Остаток на начало', 'Opening stock')} value={fmt(single.startStock)} sub={kind === 'today' ? L('Kun boshida', 'На начало дня', 'Start of day') : L('Davr boshida', 'На начало периода', 'Start of period')} tone="slate" />
-                <Figure label={L('Kirim', 'Приход', 'Received')} value={fmt(single.inflow)} sub={L("Ta'minotchilardan keldi", 'От поставщиков', 'From suppliers')} tone="blue" />
+                <Figure label={L('Kirim', 'Приход', 'Received')} value={fmt(single.inflow)} sub={L("Ta'minotchilardan keldi", 'От поставщиков', 'From suppliers')} tone="blue" active={section === 'incoming'} more={more} onClick={() => openSection('incoming')} />
                 <Figure
                   label={L('Chiqim (sexga berildi)', 'Расход (в цех)', 'Issued to the shop')}
                   value={fmt(single.outflow)}
                   sub={single.kitchen ? `${L('Oshxonaga', 'На кухню', 'To kitchen')}: ${fmt(single.kitchen)}` : L('Ishlab chiqarishga', 'В производство', 'To production')}
                   tone="amber"
+                  active={section === 'issued'}
+                  more={more} onClick={() => openSection('issued')}
                 />
-                <Figure label={L('Ishlab chiqarildi', 'Произведено', 'Produced')} value={fmt(single.produced)} sub={sharedLabel(single) || L('Tayyor mahsulot', 'Готовая продукция', 'Finished goods')} tone="emerald" />
-                <Figure label={L('Brak', 'Брак', 'Brak')} value={pct(single.brakPercent)} sub={single.brakKg !== null ? `${fmt(single.brakKg)} · ${sharedOf(single) ? groupName(sharedOf(single)!.id) : L('sexga berilganidan', 'от выданного в цех', 'of the raw issued')}` : L("Ma'lumot yo'q", 'Нет данных', 'No data')} tone="red" />
+                <Figure label={L('Ishlab chiqarildi', 'Произведено', 'Produced')} value={fmt(single.produced)} sub={sharedLabel(single) || L('Tayyor mahsulot', 'Готовая продукция', 'Finished goods')} tone="emerald" active={section === 'production'} more={more} onClick={() => openSection('production')} />
+                <Figure label={L('Brak', 'Брак', 'Brak')} value={pct(single.brakPercent)} sub={single.brakKg !== null ? `${fmt(single.brakKg)} · ${sharedOf(single) ? groupName(sharedOf(single)!.id) : L('sexga berilganidan', 'от выданного в цех', 'of the raw issued')}` : L("Ma'lumot yo'q", 'Нет данных', 'No data')} tone="red" active={section === 'brak'} more={more} onClick={() => openSection('brak')} />
                 <Figure label={L('Yakuniy qoldiq', 'Остаток на конец', 'Closing stock')} value={fmt(single.endStock)} sub={kind === 'today' ? L('Kun oxirida', 'На конец дня', 'End of day') : L('Davr oxirida', 'На конец периода', 'End of period')} tone="indigo" />
               </div>
             )
@@ -213,6 +234,48 @@ export default function ProductPeriodWindow({
               </table>
             </div>
           )}
+
+          {detail && rows && (
+            <div ref={sectionRef} className="mt-5 scroll-mt-4 space-y-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{L('Batafsil', 'Подробно', 'Details')}:</span>
+                {([
+                  { id: 'incoming', label: L('Kirim', 'Приход', 'Receipts'), icon: ArrowDownLeft },
+                  { id: 'issued', label: L('Chiqim', 'Расход', 'Issues'), icon: ArrowUpRight },
+                  { id: 'production', label: L('Ishlab chiqarish', 'Производство', 'Production'), icon: Factory },
+                  { id: 'brak', label: L('Brak', 'Брак', 'Brak'), icon: Trash2 },
+                ] as const).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => openSection(t.id)}
+                    className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-bold transition-colors ${
+                      section === t.id
+                        ? 'border-emerald-500 bg-emerald-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-500 dark:border-dark-700 dark:bg-dark-850 dark:text-slate-200'
+                    }`}
+                  >
+                    <t.icon size={14} /> {t.label}
+                  </button>
+                ))}
+              </div>
+              {section && (
+                <div className="rounded-2xl border border-slate-200 p-3 dark:border-dark-750 sm:p-4">
+                  {section === 'incoming' && <IncomingMaterialsAnalysis key={`in-${product.canonicalId}-${detail.from}-${detail.to}`} dateFrom={detail.from} dateTo={detail.to} lang={lang} lockedCanonicalId={product.canonicalId} />}
+                  {section === 'issued' && (
+                    <ConsumptionMaterialsAnalysis
+                      key={`out-${product.canonicalId}-${detail.from}-${detail.to}`}
+                      query={new URLSearchParams({ period: 'custom', from: detail.from, to: detail.to }).toString()}
+                      lang={lang}
+                      lockedCanonicalId={product.canonicalId}
+                    />
+                  )}
+                  {section === 'production' && <ProductProductionDays canonicalId={product.canonicalId} from={detail.from} to={detail.to} unit={unit} lang={lang} />}
+                  {section === 'brak' && <DefectMaterialsAnalysis key={`brak-${product.canonicalId}-${detail.from}-${detail.to}`} dateFrom={detail.from} dateTo={detail.to} lang={lang} lockedCanonicalId={product.canonicalId} />}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>,
@@ -229,12 +292,19 @@ const TONES: Record<string, string> = {
   indigo: 'text-indigo-600 dark:text-indigo-400',
 }
 
-function Figure({ label, value, sub, tone }: { label: string; value: string; sub: string; tone: string }) {
+function Figure({ label, value, sub, tone, onClick, active, more }: { label: string; value: string; sub: string; tone: string; onClick?: () => void; active?: boolean; more?: string }) {
+  const Box = onClick ? 'button' : 'div'
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-dark-750 dark:bg-dark-850">
+    <Box
+      {...(onClick ? { type: 'button' as const, onClick } : {})}
+      className={`rounded-2xl border bg-white p-4 text-left shadow-sm dark:bg-dark-850 ${
+        active ? 'border-emerald-500 ring-2 ring-emerald-500/30' : 'border-slate-200 dark:border-dark-750'
+      } ${onClick ? 'cursor-pointer transition-colors hover:border-emerald-400' : ''}`}
+    >
       <div className={`text-[11px] font-bold uppercase tracking-wider ${TONES[tone]}`}>{label}</div>
       <div className={`mt-1 text-2xl font-black ${tone === 'red' ? TONES.red : 'text-slate-900 dark:text-white'}`}>{value}</div>
       <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{sub}</div>
-    </div>
+      {onClick && more && <div className="mt-2 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">{more} {active ? '▴' : '▾'}</div>}
+    </Box>
   )
 }

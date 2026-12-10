@@ -6,11 +6,14 @@ import { loadInventoryReport, loadRawInventorySource } from '@/lib/inventoryRepo
 import { inventoryMeta } from '@/lib/inventoryReport'
 import { resolveReportPeriod, tashkentDate, validDate } from '@/lib/reportPeriod'
 import { MAIN_PRODUCT_IDS, loadDeletedProductIds } from '@/lib/productTier'
-import { productPeriodRows } from '@/lib/productPeriodService'
+import { productPeriodRows, productProductionDays } from '@/lib/productPeriodService'
 
 export const dynamic = 'force-dynamic'
 
-/** Director's product window: GET ?list=1 → the products; GET ?canonicalId=…&ranges=a_b,c_d → figures per range (productPeriodService). */
+/**
+ * Director's product window: GET ?list=1 → the products; GET ?canonicalId=…&ranges=a_b,c_d → figures per range;
+ * GET ?canonicalId=…&production=a_b → its production days in that range (productPeriodService).
+ */
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession()
@@ -58,6 +61,14 @@ export async function GET(request: NextRequest) {
 
     const canonicalId = sp.get('canonicalId') || ''
     if (!canonicalId) return NextResponse.json({ error: 'Mahsulot tanlanmagan' }, { status: 400 })
+    const production = sp.get('production')
+    if (production) {
+      // the product's production days in one range: issued, the deliveries it came from, finished and brak
+      const [from, to] = production.split('_')
+      if (!from || !to || !validDate(from) || !validDate(to) || from > to) return NextResponse.json({ error: 'Muddat tanlanmagan' }, { status: 400 })
+      const days = await productProductionDays(canonicalId, from, to, today)
+      return NextResponse.json({ canonicalId, today, days })
+    }
     const ranges = (sp.get('ranges') || '')
       .split(',')
       .map((r) => r.split('_'))

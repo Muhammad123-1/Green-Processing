@@ -604,7 +604,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 'planForecastActual',
                 'directorCharts',
                 'archive',
-                'production',
+                // production is in the product window of the director panel (owner's request 2026-12-10)
                 'accounting',
                 'reports',
                 'chat',
