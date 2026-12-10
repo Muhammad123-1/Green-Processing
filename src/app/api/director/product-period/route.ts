@@ -7,6 +7,9 @@ import { inventoryMeta } from '@/lib/inventoryReport'
 import { resolveReportPeriod, tashkentDate, validDate } from '@/lib/reportPeriod'
 import { MAIN_PRODUCT_IDS, loadDeletedProductIds } from '@/lib/productTier'
 import { productPeriodRows, productProductionDays } from '@/lib/productPeriodService'
+import { BRAK_GROUPS } from '@/lib/shopReport'
+import { brakTargetCanonicalId } from '@/lib/defectAnalyticsService'
+import { FINISHED_GROUPS } from '@/lib/productPeriod'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,13 +47,22 @@ export async function GET(request: NextRequest) {
       const candidates = all
         .filter((p) => main.has(p.id) || !deleted.has(p.id))
         .sort((a, b) => (main.has(a.id) ? order.get(a.id)! : 1e6) - (main.has(b.id) ? order.get(b.id)! : 1e6) || a.name.length - b.name.length)
+      // the window's brak of a raw material is that of the finished products made of it; the brak analytics
+      // files those under the finished product (coleslaw, salad mix, leaf iceberg), so its Brak tab reads them too
+      const relatedOf = (canonicalId: string) =>
+        FINISHED_GROUPS.filter((g) => g.raw.some((n) => inventoryMeta(n).canonicalId === canonicalId)).flatMap((g) => {
+          const b = BRAK_GROUPS.find((x) => x.id === g.id)
+          const id = b ? brakTargetCanonicalId(b) : null
+          return id && id !== canonicalId ? [{ canonicalId: id, shared: g.raw.length > 1, uz: g.uz, ru: g.ru, en: g.en }] : []
+        })
       const seen = new Set<string>()
       const products = []
       for (const p of candidates) {
         const meta = inventoryMeta(p.name)
         if (seen.has(meta.canonicalId) || !withData.has(meta.canonicalId)) continue
         seen.add(meta.canonicalId)
-        products.push({ id: p.id, name: p.name, unit: meta.unit, canonicalId: meta.canonicalId, tier: main.has(p.id) ? 'MAIN' : 'SECONDARY' })
+        const related = relatedOf(meta.canonicalId)
+        products.push({ id: p.id, name: p.name, unit: meta.unit, canonicalId: meta.canonicalId, tier: main.has(p.id) ? 'MAIN' : 'SECONDARY', ...(related.length ? { related } : {}) })
       }
       return NextResponse.json({
         today,

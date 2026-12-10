@@ -30,6 +30,8 @@ export interface MatrixProduct {
   unit: string
   canonicalId: string
   tier: 'MAIN' | 'SECONDARY'
+  /** finished products whose brak is this raw material's production brak (the Brak tab shows them too) */
+  related?: { canonicalId: string; shared: boolean; uz: string; ru: string; en: string }[]
 }
 
 export default function ProductPeriodWindow({
@@ -256,7 +258,7 @@ export default function ProductPeriodWindow({
                     />
                   )}
                   {section === 'production' && <ProductProductionDays canonicalId={product.canonicalId} from={detail.from} to={detail.to} unit={unit} lang={lang} />}
-                  {section === 'brak' && <DefectMaterialsAnalysis key={`brak-${product.canonicalId}-${detail.from}-${detail.to}`} dateFrom={detail.from} dateTo={detail.to} lang={lang} lockedCanonicalId={product.canonicalId} />}
+                  {section === 'brak' && <DefectMaterialsAnalysis key={`brak-${product.canonicalId}-${detail.from}-${detail.to}`} dateFrom={detail.from} dateTo={detail.to} lang={lang} lockedCanonicalId={product.canonicalId} relatedCanonicalIds={product.related} />}
                 </div>
               )}
             </div>

@@ -236,6 +236,8 @@ export function dailyGroupTotalsOf(exp: any) {
 }
 
 export const brakTargetName = (b: { id: string; name: string }) => (b.id === 'koul' ? 'Коул Слоу' : b.name)
+/** the product the analytics files a group's daily production brak under (coleslaw, salad mix, leaf iceberg…) */
+export const brakTargetCanonicalId = (b: { id: string; name: string }) => classifyProductOrUnlinked(brakTargetName(b)).canonicalId
 
 function classifyProductOrUnlinked(rawName: string): {
   canonicalId: string

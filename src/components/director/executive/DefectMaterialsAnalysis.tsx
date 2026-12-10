@@ -49,9 +49,11 @@ interface Props {
   lang?: string
   /** shown for one product only (the «Umumiy ma'lumotlar» page) */
   lockedCanonicalId?: string
+  /** with lockedCanonicalId: the finished products made of it, whose production brak is its brak */
+  relatedCanonicalIds?: { canonicalId: string; shared: boolean; uz: string; ru: string; en: string }[]
 }
 
-export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', lang = 'uz', lockedCanonicalId }: Props) {
+export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', lang = 'uz', lockedCanonicalId, relatedCanonicalIds }: Props) {
   const t = (uz: string, ru: string, en: string) => (lang === 'ru' ? ru : lang === 'en' ? en : uz)
 
   const [data, setData] = useState<any>(null)
@@ -87,16 +89,23 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
     loadAnalytics()
   }, [loadAnalytics])
 
-  const products: DefectLevel1Product[] = useMemo(
-    () => (data?.products || []).filter((p: DefectLevel1Product) => !lockedCanonicalId || p.canonicalId === lockedCanonicalId),
-    [data, lockedCanonicalId],
+  // one product: itself, then the finished products made of it (their production brak is its brak)
+  const lockedIds = useMemo(
+    () => (lockedCanonicalId ? [lockedCanonicalId, ...(relatedCanonicalIds || []).map((r) => r.canonicalId)] : null),
+    [lockedCanonicalId, relatedCanonicalIds],
   )
-  // one product: open its batches straight away
+  const sharedIds = useMemo(() => new Set((relatedCanonicalIds || []).filter((r) => r.shared).map((r) => r.canonicalId)), [relatedCanonicalIds])
+  const products: DefectLevel1Product[] = useMemo(() => {
+    const all: DefectLevel1Product[] = data?.products || []
+    if (!lockedIds) return all
+    return lockedIds.flatMap((id) => all.filter((p) => p.canonicalId === id))
+  }, [data, lockedIds])
+  // one product: open its batches straight away (the one chosen stays chosen)
   useEffect(() => {
-    if (lockedCanonicalId) setSelectedProduct(products[0] || null)
+    if (lockedCanonicalId) setSelectedProduct((prev) => products.find((p) => p.canonicalId === prev?.canonicalId) || products[0] || null)
   }, [lockedCanonicalId, products])
-  // one product: its own figures only, never the factory total
-  const lockedProduct = lockedCanonicalId ? products[0] || null : null
+  // one product: the figures of the one shown, never the factory total
+  const lockedProduct = lockedCanonicalId ? selectedProduct : null
   const kpis = lockedCanonicalId
     ? lockedProduct
       ? {
@@ -281,7 +290,23 @@ export default function DefectMaterialsAnalysis({ dateFrom = '', dateTo = '', la
           <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
               {lockedCanonicalId ? (
-                selectedProduct ? <span className="px-2.5 py-1 rounded-lg font-bold bg-indigo-600 text-white">{getProductLabel(selectedProduct)}</span> : null
+                products.map((p) => (
+                  <button
+                    key={p.canonicalId}
+                    type="button"
+                    onClick={() => setSelectedProduct(p)}
+                    className={`px-2.5 py-1 rounded-lg font-bold ${
+                      selectedProduct?.canonicalId === p.canonicalId ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-dark-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {(() => {
+                      // a finished product made of it: named as in the product window
+                      const r = relatedCanonicalIds?.find((x) => x.canonicalId === p.canonicalId)
+                      return r ? t(r.uz, r.ru, r.en) : getProductLabel(p)
+                    })()}
+                    {sharedIds.has(p.canonicalId) && <span className="font-normal opacity-80"> · {t('umumiy', 'общий', 'shared')}</span>}
+                  </button>
+                ))
               ) : selectedProduct ? (
                 <>
                   <button
