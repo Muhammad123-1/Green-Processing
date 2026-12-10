@@ -32,6 +32,7 @@ import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/Infin
 import ShopReportDayForm from './ShopReportDayForm'
 import {
   EXPENSE_FIELDS,
+  MAIN_EXPENSE_FIELDS,
   isDefectField,
   readExpenseRow,
   GP_FIELDS,
@@ -1534,7 +1535,7 @@ export default function ShopReportContent({
                       ? (lang === 'ru' ? 'Число (мес.)' : lang === 'en' ? 'Day (month)' : 'Sana (oy)')
                       : (lang === 'ru' ? 'Число' : lang === 'en' ? 'Day' : 'Sana')}
                   </th>
-                  {EXPENSE_FIELDS.map((f) => (
+                  {MAIN_EXPENSE_FIELDS.map((f) => (
                     <th
                       key={f.field}
                       className={`p-1.5 sm:p-2 border-r border-amber-300 min-w-[78px] sm:min-w-[90px] text-center leading-tight ${f.field === 'ses' || f.field === 'kitchen' ? 'bg-[#92D050] text-black' : 'text-slate-900'}`}
@@ -1550,7 +1551,7 @@ export default function ShopReportContent({
               <tbody className="divide-y divide-amber-200/70 bg-[#FFFBF0] text-slate-900">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={EXPENSE_FIELDS.length + 2} className="p-12 text-center text-sm text-slate-400">
+                    <td colSpan={MAIN_EXPENSE_FIELDS.length + 2} className="p-12 text-center text-sm text-slate-400">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Loader2 className="animate-spin text-amber-500" size={32} />
                         <span className="font-bold text-slate-500 text-sm">
@@ -1564,7 +1565,7 @@ export default function ShopReportContent({
                   </tr>
                 ) : expensesPagination.displayedItems.length === 0 ? (
                   <tr>
-                    <td colSpan={EXPENSE_FIELDS.length + 2} className="p-8 text-center text-sm text-slate-500">
+                    <td colSpan={MAIN_EXPENSE_FIELDS.length + 2} className="p-8 text-center text-sm text-slate-500">
                       {expFilter ? "Bu sanada chiqim yo'q. \"+ Qo'shish\" orqali yangi kun kiriting." : "Ma'lumot yo'q"}
                     </td>
                   </tr>
@@ -1619,7 +1620,7 @@ export default function ShopReportContent({
                           </div>
                         )}
                       </td>
-                      {EXPENSE_FIELDS.map((f) => {
+                      {MAIN_EXPENSE_FIELDS.map((f) => {
                         const defect = isDefectField(f.field)
                         const green = f.field === 'ses' || f.field === 'kitchen'
                         return (

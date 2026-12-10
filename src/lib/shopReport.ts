@@ -197,6 +197,8 @@ export interface ExpenseField {
   label: string
   unit: string
   aliases: string[] // first alias is the canonical key written to the DB
+  /** a column set of its own on the issues page (gloves & hygiene) */
+  group?: 'hygiene'
 }
 
 export const EXPENSE_FIELDS: ExpenseField[] = [
@@ -229,7 +231,29 @@ export const EXPENSE_FIELDS: ExpenseField[] = [
   { field: 'mint', label: 'Мята', unit: 'кг', aliases: ['Мята'] },
   { field: 'celery', label: 'Сельдерей', unit: 'кг', aliases: ['Сельдерей'] },
   { field: 'icebergLeaf', label: 'Айсберг (листовой)', unit: 'кг', aliases: ['Айсберг (листовой)', 'Листовой айсберг'] },
+  // gloves, hygiene and disinfectants issued to the shop (owner, 2026-12-10): until then their use was
+  // written nowhere, so their stock could not be known. Shown as their own column set on the issues page.
+  { field: 'glovesL', label: 'Перчатки нитриловые (L)', unit: 'шт', aliases: ['Перчатки нитриловые (L)'], group: 'hygiene' },
+  { field: 'glovesM', label: 'Перчатки нитриловые (M)', unit: 'шт', aliases: ['Перчатки нитриловые (M)'], group: 'hygiene' },
+  { field: 'mask', label: 'Маска гигиеническая', unit: 'шт', aliases: ['Маска гигиеническая'], group: 'hygiene' },
+  { field: 'capWhite', label: 'Шапочка одноразовая белая', unit: 'шт', aliases: ['Шапочка одноразовая белая'], group: 'hygiene' },
+  { field: 'capGreen', label: 'Шапочка одноразовая зеленая', unit: 'шт', aliases: ['Шапочка одноразовая зеленая'], group: 'hygiene' },
+  { field: 'coat', label: 'Халат медицинский', unit: 'шт', aliases: ['Халат медицинский'], group: 'hygiene' },
+  { field: 'shoeCovers', label: 'Бахилы', unit: 'шт', aliases: ['Бахилы'], group: 'hygiene' },
+  { field: 'sleevesWhite', label: 'Нарукавники белые', unit: 'шт', aliases: ['Нарукавники белые'], group: 'hygiene' },
+  { field: 'sleevesBlack', label: 'Нарукавники черные', unit: 'шт', aliases: ['Нарукавники черные'], group: 'hygiene' },
+  { field: 'paperTowels', label: 'Полотенца бумажные', unit: 'шт', aliases: ['Полотенца бумажные'], group: 'hygiene' },
+  { field: 'toiletPaper', label: 'Туалетная бумага', unit: 'шт', aliases: ['Туалетная бумага'], group: 'hygiene' },
+  { field: 'napkins', label: 'Салфетки бумажные столовые', unit: 'шт', aliases: ['Салфетки бумажные столовые'], group: 'hygiene' },
+  { field: 'sumaBac', label: 'Suma Bac', unit: 'шт', aliases: ['Suma Bac'], group: 'hygiene' },
+  { field: 'solides', label: 'Solides', unit: 'шт', aliases: ['Solides'], group: 'hygiene' },
+  { field: 'alcoplus', label: 'Антисептик Alcoplus', unit: 'шт', aliases: ['Антисептик Alcoplus'], group: 'hygiene' },
 ]
+
+/** the issues of gloves, hygiene and disinfectants: their own column set */
+export const HYGIENE_EXPENSE_FIELDS = EXPENSE_FIELDS.filter((f) => f.group === 'hygiene')
+/** the issues table's own columns (raw materials, packaging, chemicals, brak) */
+export const MAIN_EXPENSE_FIELDS = EXPENSE_FIELDS.filter((f) => f.group !== 'hygiene')
 
 /** a defect column of the issues table (shown in red) */
 export const isDefectField = (field: string) => /Defect/.test(field)

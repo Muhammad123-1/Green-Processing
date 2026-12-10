@@ -32,6 +32,8 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import { checkEditPermission, getTodayTashkent, isAfterShiftHours } from '@/lib/auditRules'
 import {
   EXPENSE_FIELDS,
+  HYGIENE_EXPENSE_FIELDS,
+  MAIN_EXPENSE_FIELDS,
   isDefectField,
   readExpenseRow,
   KITCHEN_EXPENSE_FIELDS,
@@ -82,10 +84,12 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
   // Section switcher: Production vs Kitchen
   const [activeSection, setActiveSection] = useState<'production' | 'kitchen'>('production')
 
+  // the issues table shows one column set at a time: raw materials & packaging, or gloves & hygiene
+  const [columnSet, setColumnSet] = useState<'main' | 'hygiene'>('main')
   // Production table columns without kitchen (User requested to remove kitchen from production table)
   const PRODUCTION_EXPENSE_FIELDS = useMemo(
-    () => EXPENSE_FIELDS.filter((f) => f.field !== 'kitchen'),
-    []
+    () => (columnSet === 'hygiene' ? HYGIENE_EXPENSE_FIELDS : MAIN_EXPENSE_FIELDS.filter((f) => f.field !== 'kitchen')),
+    [columnSet]
   )
 
   // Kitchen Outbound states
@@ -906,6 +910,36 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
             <span>Excel Export</span>
           </button>
         </div>
+      </div>
+
+      {/* COLUMN SET: raw materials & packaging / gloves & hygiene (same days, same save) */}
+      <div className="flex flex-wrap items-center gap-2">
+        {([
+          ['main', lang === 'ru' ? 'Сырьё и упаковка' : lang === 'en' ? 'Raw materials & packaging' : 'Xomashyo va qadoq'],
+          ['hygiene', lang === 'ru' ? 'Перчатки и гигиена' : lang === 'en' ? 'Gloves & hygiene' : "Qo'lqop va gigiyena"],
+        ] as const).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setColumnSet(k)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+              columnSet === k
+                ? 'bg-amber-500 text-white shadow-sm'
+                : 'bg-white dark:bg-dark-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-dark-700 hover:border-amber-400'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        {columnSet === 'hygiene' && (
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            {lang === 'ru'
+              ? 'Сколько выдано в цех за день (шт). Сохраняется вместе с расходом дня.'
+              : lang === 'en'
+              ? 'Issued to the shop that day (pcs). Saved with the day’s issues.'
+              : "Shu kuni sexga qancha berildi (dona). Kunning chiqimi bilan birga saqlanadi."}
+          </span>
+        )}
       </div>
 
       {/* THE EDITABLE CHIQIM MATRIX TABLE */}
