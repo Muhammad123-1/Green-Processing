@@ -112,7 +112,7 @@ export default function ProductPeriodWindow({
   const single = rows && rows.length === 1 ? rows[0] : null
   const recordsStart = (d: string) => `${L('Hisob boshlangan kun', 'Начало учёта', 'Records begin')}: ${Number(d.slice(8, 10))}.${d.slice(5, 7)}.${d.slice(0, 4)}`
   // years before the records began say nothing: the table starts at the first year with figures
-  const shownRows = rows && kind === 'years' ? rows.slice(Math.max(0, Math.min(rows.findIndex((r) => r.future || r.startStock !== null || r.inflow !== null || r.outflow !== null || r.endStock !== null || r.produced !== null), rows.length - 1))) : rows
+  const shownRows = rows && kind === 'years' ? rows.slice(Math.max(0, Math.min(rows.findIndex((r) => r.future || Boolean(r.inflowUnknownDates?.length) || r.startStock !== null || r.inflow !== null || r.outflow !== null || r.endStock !== null || r.produced !== null), rows.length - 1))) : rows
   const groupName = (id: string) => {
     const g = FINISHED_GROUPS.find((x) => x.id === id)
     return g ? L(g.uz, g.ru, g.en) : id
@@ -145,6 +145,32 @@ export default function ProductPeriodWindow({
 
         <div className="p-5 sm:p-6">
           {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</div>}
+          {rows && (() => {
+            // why figures are «—»: the data is missing at its source, said once above the figures
+            const noIssues = rows.some((r) => r.issuesNotRecorded)
+            const missing = [...new Set(rows.flatMap((r) => r.inflowUnknownDates || []))].sort()
+            if (!noIssues && !missing.length) return null
+            const dd = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
+            return (
+              <div className="mb-4 space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                {noIssues && (
+                  <div>
+                    {L(
+                      "Bu mahsulotning sexga yoki oshxonaga berilishi tizimda hech qachon yozilmagan — chiqim va qoldiqni hisoblab bo'lmaydi («—»).",
+                      'Выдача этого продукта в цех или на кухню в системе ни разу не записана — расход и остаток посчитать нельзя («—»).',
+                      'Issues of this product to the shop or kitchen were never recorded: issued and stock cannot be counted («—»).'
+                    )}
+                  </div>
+                )}
+                {missing.length > 0 && (
+                  <div>
+                    {L('Miqdori yozilmagan kirimlar', 'Приходы без количества', 'Receipts without a quantity')}: {missing.map(dd).join(', ')}.{' '}
+                    {L("Shu davrlarning kirimi «—».", 'Приход этих периодов — «—».', "Those periods' receipts are «—».")}
+                  </div>
+                )}
+              </div>
+            )
+          })()}
           {!rows && !error && (
             <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-400">
               <Loader2 size={18} className="animate-spin" /> {L('Yuklanmoqda…', 'Загрузка…', 'Loading…')}

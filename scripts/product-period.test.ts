@@ -133,3 +133,12 @@ test('quality acts: kind by rating, numbering, who signs, status', async () => {
   assert.equal(snap.totalAmount, null)
   assert.equal(q.snapshotOfIncomingAct({ productName: 'ТОМАТ', supplierName: 'A', warehouseKg: '100', pricePerKg: '2500', decisionRating: 3 }).totalAmount, 250000)
 })
+
+test('total: a month whose receipt has no quantity keeps the total unknown, never a partial sum', async () => {
+  const { totalOf } = await import('../src/lib/productPeriod')
+  const row = (from: string, inflow: number | null, extra: object = {}) => ({ label: from, from, to: from, startStock: null, inflow, outflow: null, kitchen: null, produced: null, brakRawKg: null, brakKg: null, brakPercent: null, endStock: null, ...extra })
+  const t = totalOf([row('2026-01-01', null, { inflowUnknownDates: ['2026-01-31'], issuesNotRecorded: true }), row('2026-07-01', 60, { issuesNotRecorded: true })], 'Jami')!
+  assert.equal(t.inflow, null)
+  assert.equal(t.issuesNotRecorded, true)
+  assert.deepEqual(t.inflowUnknownDates, ['2026-01-31'])
+})

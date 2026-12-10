@@ -79,6 +79,8 @@ function productLedger(all: Report, raw: Raw, canonicalId: string, firstDataDate
   const forward = startedLate && !backOk
   return {
     firstMove,
+    /** an issue (to the shop or the kitchen) was ever recorded: without one, nothing is known of the use */
+    issuesRecorded: moves.some((m) => m.type !== 'IN'),
     /** stock at the start of `date` from the ledger, or null */
     at(date: string): number | null {
       if (!firstDataDate || date < firstDataDate || !firstMove) return null
@@ -92,6 +94,7 @@ function productLedger(all: Report, raw: Raw, canonicalId: string, firstDataDate
       return round2(moves.reduce((n, m) => (m.type === type && m.date >= from && m.date <= to ? n + m.quantity : n), 0))
     },
     unknownInflow: (from: string, to: string) => unknownIn.some((d) => d >= from && d <= to),
+    unknownInflowDates: (from: string, to: string) => unknownIn.filter((d) => d >= from && d <= to),
   }
 }
 
@@ -116,6 +119,9 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
       rows.push(blank(from, to))
       continue
     }
+    // receipts only (gloves, hygiene, …): how much was used is not written anywhere, so neither are the
+    // issues nor the stock; never a made-up 0 or a stock that only grows
+    const noIssues = !ledger.issuesRecorded
     const report = await loadInventoryReport(resolveReportPeriod({ from, to }))
     const item: any = report.items.find((i: any) => i.canonicalId === canonicalId)
 
@@ -151,8 +157,9 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
     // the report marks a product's receipts/issues unknown when a source row is invalid: keep that
     const flagged = (v: number | null | undefined) => Boolean(item) && (v === null || v === undefined)
     const inflow = ledger.unknownInflow(from, cap2) || flagged(item?.inflow) ? null : ledger.sum(from, cap2, 'IN')
-    const outflow = flagged(item?.outflow) ? null : ledger.sum(from, cap2, 'OUT')
-    const kitchen = flagged(item?.kitchenTransfer) ? null : ledger.sum(from, cap2, 'KITCHEN')
+    const outflow = noIssues || flagged(item?.outflow) ? null : ledger.sum(from, cap2, 'OUT')
+    const kitchen = noIssues || flagged(item?.kitchenTransfer) ? null : ledger.sum(from, cap2, 'KITCHEN')
+    const unknownDates = ledger.unknownInflowDates(from, cap2)
     // packaging: the defective ones written on the day's issues (boxes, bags by type), as a share of those issued
     let boxBrak: number | null = null
     if (PACKAGING_DEFECTS.some((f) => f.canonicalId === canonicalId)) {
@@ -166,18 +173,20 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
       label: from,
       from,
       to,
-      startStock,
-      ...(openDate !== from ? { startStockDate: openDate } : {}),
+      startStock: noIssues ? null : startStock,
+      ...(openDate !== from && !noIssues ? { startStockDate: openDate } : {}),
       inflow,
       outflow,
       kitchen,
-      // nothing issued to the shop: nothing made of it either
-      produced: produced === null && outflow === 0 ? 0 : r2(produced),
+      // not made into a finished product at all (packaging, hygiene, …): nothing to show; nothing issued: nothing made
+      produced: groups.length === 0 ? null : produced === null && outflow === 0 ? 0 : r2(produced),
       ...(boxBrak !== null
         ? { brakRawKg: outflow, brakKg: r2(boxBrak), brakPercent: outflow ? brakPercentOf(boxBrak, outflow) : null }
         : { brakRawKg: r2(brakRawKg), brakKg: r2(brakKg), brakPercent: brakPercentOf(brakKg, brakRawKg) }),
-      endStock: stockAt(shiftDate(cap2, 1), item?.endStock ?? item?.expectedClosing),
+      endStock: noIssues ? null : stockAt(shiftDate(cap2, 1), item?.endStock ?? item?.expectedClosing),
       finished,
+      ...(noIssues ? { issuesNotRecorded: true } : {}),
+      ...(unknownDates.length ? { inflowUnknownDates: unknownDates } : {}),
     })
   }
   return rows

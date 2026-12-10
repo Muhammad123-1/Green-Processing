@@ -128,6 +128,10 @@ export interface PeriodFigures {
   finished?: FinishedFigure[]
   /** the range lies after today: nothing has happened yet */
   future?: boolean
+  /** the product's issues are not recorded anywhere (gloves, hygiene, …): issued and stock are unknown */
+  issuesNotRecorded?: boolean
+  /** receipts of the range recorded without a quantity (their days) */
+  inflowUnknownDates?: string[]
 }
 
 /** finished products of several periods added up */
@@ -153,7 +157,7 @@ export const brakPercentOf = (brakKg: number | null, rawKg: number | null) =>
 /** one row for several consecutive periods: start of the first, end of the last, the rest added up */
 export function totalOf(rows: PeriodFigures[], label: string): PeriodFigures | null {
   // a period before the product was first received or issued is unknown as a whole; the total starts after it
-  const real = rows.filter((r) => !r.future && !(r.startStock === null && r.inflow === null && r.outflow === null && r.endStock === null && r.produced === null))
+  const real = rows.filter((r) => !r.future && (Boolean(r.inflowUnknownDates?.length) || !(r.startStock === null && r.inflow === null && r.outflow === null && r.endStock === null && r.produced === null)))
   if (!real.length) return null
   const sum = (k: 'inflow' | 'outflow' | 'kitchen' | 'produced' | 'brakRawKg' | 'brakKg') => real.reduce<number | null>((n, r) => add(n, r[k]), 0)
   const brakKg = sum('brakKg')
@@ -173,5 +177,7 @@ export function totalOf(rows: PeriodFigures[], label: string): PeriodFigures | n
     brakPercent: brakPercentOf(brakKg, brakRawKg),
     endStock: real[real.length - 1].endStock,
     finished: mergeFinished(real.map((r) => r.finished)),
+    ...(real.some((r) => r.issuesNotRecorded) ? { issuesNotRecorded: true } : {}),
+    ...(real.some((r) => r.inflowUnknownDates?.length) ? { inflowUnknownDates: real.flatMap((r) => r.inflowUnknownDates || []) } : {}),
   }
 }
