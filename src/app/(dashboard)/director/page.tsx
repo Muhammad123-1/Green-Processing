@@ -3,7 +3,7 @@ import { getSession } from '@/app/actions/auth'
 import DirectorProductMatrix from '@/components/director/DirectorProductMatrix'
 
 // Director panel: the main products as a matrix; a product opens its window (today / week / month /
-// year / years). The factory figures per product are on «Umumiy ma'lumotlar» (/director/overview).
+// year / years) with its receipts, issues, production and brak records.
 export default async function DirectorPage() {
   const session = await getSession()
   if (!session || !['DIRECTOR', 'ADMIN'].includes(session.role)) redirect('/')

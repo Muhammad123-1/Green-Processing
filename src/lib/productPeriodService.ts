@@ -142,7 +142,9 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
     const produced = finished.some((f) => f.outputKg > 0) ? finished.reduce((n, f) => n + f.outputKg, 0) : null
     const brakRawKg = finished.some((f) => f.brakRawKg > 0) ? finished.reduce((n, f) => n + f.brakRawKg, 0) : null
     const brakKg = brakRawKg === null ? null : finished.reduce((n, f) => n + f.brakKg, 0)
-    const startStock = stockAt(from, item?.startStock ?? item?.expectedOpening)
+    // nothing is known before the records begin: a range that starts earlier opens on their first day
+    const openDate = firstDataDate && from < firstDataDate ? firstDataDate : from
+    const startStock = openDate === from ? stockAt(from, item?.startStock ?? item?.expectedOpening) : ledger.at(openDate)
     const cap2 = to > today ? today : to
     // the report marks a product's receipts/issues unknown when a source row is invalid: keep that
     const flagged = (v: number | null | undefined) => Boolean(item) && (v === null || v === undefined)
@@ -154,6 +156,7 @@ export async function productPeriodRows(canonicalId: string, ranges: string[][],
       from,
       to,
       startStock,
+      ...(openDate !== from ? { startStockDate: openDate } : {}),
       inflow,
       outflow,
       kitchen,

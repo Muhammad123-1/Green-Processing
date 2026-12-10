@@ -1,11 +1,7 @@
 import { redirect } from 'next/navigation'
-import { getSession } from '@/app/actions/auth'
-import ProductOverview from '@/components/director/ProductOverview'
 
-export const metadata = { title: "Umumiy ma'lumotlar | Green Processing" }
-
-export default async function DirectorOverviewPage() {
-  const session = await getSession()
-  if (!session || !['DIRECTOR', 'ADMIN'].includes(session.role)) redirect('/')
-  return <ProductOverview />
+// «Umumiy ma'lumotlar» is gone: a product's receipts, issues, production and brak are in its window on the
+// director panel (owner's request 2026-12-10). Old links land there.
+export default function DirectorOverviewPage() {
+  redirect('/director')
 }

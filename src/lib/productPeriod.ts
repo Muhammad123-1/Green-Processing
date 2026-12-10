@@ -111,6 +111,8 @@ export interface PeriodFigures {
   to: string
   /** stock at the start of the first day */
   startStock: number | null
+  /** the range begins before the records: startStock is the stock on the first recorded day, this day */
+  startStockDate?: string
   inflow: number | null
   /** issued to the shop (production) */
   outflow: number | null
@@ -161,6 +163,7 @@ export function totalOf(rows: PeriodFigures[], label: string): PeriodFigures | n
     from: real[0].from,
     to: real[real.length - 1].to,
     startStock: real[0].startStock,
+    ...(real[0].startStockDate ? { startStockDate: real[0].startStockDate } : {}),
     inflow: sum('inflow'),
     outflow: sum('outflow'),
     kitchen: sum('kitchen'),

@@ -103,6 +103,9 @@ export default function ProductPeriodWindow({
     return end ? L(`${dd} oxiriga`, `на конец ${dd}`, `end of ${dd}`) : L(`${dd} holatiga`, `на ${dd}`, `as at ${dd}`)
   }
   const single = rows && rows.length === 1 ? rows[0] : null
+  const recordsStart = (d: string) => `${L('Hisob boshlangan kun', 'Начало учёта', 'Records begin')}: ${Number(d.slice(8, 10))}.${d.slice(5, 7)}.${d.slice(0, 4)}`
+  // years before the records began say nothing: the table starts at the first year with figures
+  const shownRows = rows && kind === 'years' ? rows.slice(Math.max(0, Math.min(rows.findIndex((r) => r.future || r.startStock !== null || r.inflow !== null || r.outflow !== null || r.endStock !== null || r.produced !== null), rows.length - 1))) : rows
   const groupName = (id: string) => {
     const g = FINISHED_GROUPS.find((x) => x.id === id)
     return g ? L(g.uz, g.ru, g.en) : id
@@ -146,7 +149,7 @@ export default function ProductPeriodWindow({
               <div className="py-12 text-center text-sm text-slate-500">{L("Bu davr hali kelmagan — ma'lumot yo'q.", 'Этот период ещё не наступил.', 'This period has not come yet.')}</div>
             ) : (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                <Figure label={L("Boshlang'ich qoldiq", 'Остаток на начало', 'Opening stock')} value={fmt(single.startStock)} sub={kind === 'today' ? L('Kun boshida', 'На начало дня', 'Start of day') : L('Davr boshida', 'На начало периода', 'Start of period')} tone="slate" />
+                <Figure label={L("Boshlang'ich qoldiq", 'Остаток на начало', 'Opening stock')} value={fmt(single.startStock)} sub={single.startStockDate ? recordsStart(single.startStockDate) : kind === 'today' ? L('Kun boshida', 'На начало дня', 'Start of day') : L('Davr boshida', 'На начало периода', 'Start of period')} tone="slate" />
                 <Figure label={L('Kirim', 'Приход', 'Received')} value={fmt(single.inflow)} sub={L("Ta'minotchilardan keldi", 'От поставщиков', 'From suppliers')} tone="blue" active={section === 'incoming'} more={more} onClick={() => openSection('incoming')} />
                 <Figure
                   label={L('Chiqim (sexga berildi)', 'Расход (в цех)', 'Issued to the shop')}
@@ -178,10 +181,13 @@ export default function ProductPeriodWindow({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
-                  {rows.map((r) => (
+                  {(shownRows || rows).map((r) => (
                     <tr key={r.from} className={r.future ? 'text-slate-300 dark:text-slate-600' : 'text-slate-700 dark:text-slate-200'}>
                       <td className="px-3 py-2 font-semibold">{kind === 'year' ? MONTHS[Number(r.from.slice(5, 7)) - 1] : r.from.slice(0, 4)}</td>
-                      <td className="px-3 py-2 text-right font-mono">{r.future ? '' : fmt(r.startStock)}</td>
+                      <td className="px-3 py-2 text-right font-mono">
+                        {r.future ? '' : fmt(r.startStock)}
+                        {!r.future && r.startStockDate && <div className="text-[10px] font-semibold text-slate-400">{asOf(r.startStockDate)}</div>}
+                      </td>
                       <td className="px-3 py-2 text-right font-mono">{r.future ? '' : fmt(r.inflow)}</td>
                       <td className="px-3 py-2 text-right font-mono">{r.future ? '' : fmt(r.outflow)}</td>
                       <td className="px-3 py-2 text-right font-mono">{r.future ? '' : fmt(r.produced)}</td>
@@ -197,7 +203,7 @@ export default function ProductPeriodWindow({
                       {/* stock is a state, not a flow: the total's opening is the first day's, its closing the last day's */}
                       <td className="px-3 py-2.5 text-right font-mono">
                         {fmt(total.startStock)}
-                        <div className="text-[10px] font-semibold text-slate-400">{asOf(total.from)}</div>
+                        <div className="text-[10px] font-semibold text-slate-400">{asOf(total.startStockDate || total.from)}</div>
                       </td>
                       <td className="px-3 py-2.5 text-right font-mono">{fmt(total.inflow)}</td>
                       <td className="px-3 py-2.5 text-right font-mono">{fmt(total.outflow)}</td>

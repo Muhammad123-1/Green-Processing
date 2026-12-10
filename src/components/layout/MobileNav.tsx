@@ -299,12 +299,6 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             active: pathname === '/director'
           },
           {
-            label: formatDual("Umumiy", 'Общие', 'Overview'),
-            href: '/director/overview',
-            icon: BarChart3,
-            active: pathname.startsWith('/director/overview')
-          },
-          {
             label: formatDual('Grafiklar', 'Графики', 'Charts'),
             href: '/director/charts',
             icon: BarChart3,

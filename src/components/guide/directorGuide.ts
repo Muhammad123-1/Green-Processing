@@ -20,7 +20,6 @@ export const DIRECTOR_GUIDE: GuideChapter = {
     { topic: 'dir-overview', text: t("Direktor panelida mahsulotni bosing: bugungi boshlang'ich qoldiq, chiqim, ishlab chiqarish, brak va qoldiq", 'На панели директора нажмите на продукт: остаток на начало, расход, выпуск, брак и остаток за сегодня', "On the director panel click a product: today's opening stock, issue, production, brak and closing stock") },
     { topic: 'dir-overview', text: t('Hafta, oy, yil yoki yillar bo\'yicha solishtiring', 'Сравните по неделе, месяцу, году или годам', 'Compare by week, month, year or years') },
     { topic: 'dir-overview', text: t("Oynada Kirim, Chiqim, Ishlab chiqarildi yoki Brakni bosing — har bir yozuv ta'minotchi va partiyasi bilan chiqadi", 'В окне нажмите Приход, Расход, Произведено или Брак — откроется каждая запись с поставщиком и партией', 'In the window click Received, Issued, Produced or Brak to see every record with its supplier and batch') },
-    { topic: 'dir-general', text: t("«Umumiy ma'lumotlar»da mahsulotni tanlab, kirim, chiqim va brakni partiyalar bilan ko'ring", 'В «Общих данных» выберите продукт и смотрите приход, расход и брак по партиям', "In Overview pick a product and see its receipts, issues and brak by batch") },
     { topic: 'dir-analytics', text: t("Analitikada mahsulotning xarid narxi oyma-oy qanday o'zgarganini ko'ring", 'В Аналитике смотрите, как менялась закупочная цена продукта', "In Analytics see how a product's purchase price changed") },
     { topic: 'dir-charts', text: t("Grafiklarda muddat va mahsulotni tanlab, uning raqamlarini grafikda ko'ring", 'В Графиках выберите срок и продукт и смотрите его цифры на графиках', 'In Charts pick a period and a product and see its figures as charts') },
   ],
@@ -49,24 +48,6 @@ export const DIRECTOR_GUIDE: GuideChapter = {
         t("Qoldiq kunlik hisobotdan olinadi; kunlik hisobotlar boshlanishidan (2026-yil iyul) oldingi davrlarda u birinchi yozilgan qoldiqdan kirim va chiqimlar bo'yicha orqaga hisoblanadi. Brak — sexga berilgan xomashyodan tayyor mahsulotga aylanmagan qismi (foizda). «—» — ma'lumot yo'q, 0 emas.", 'Остаток — из дневного отчёта; для периодов до начала дневных отчётов (июль 2026) он считается назад от первого записанного остатка по приходам и расходам. Брак — часть выданного в цех сырья, не ставшая готовой продукцией (в %). «—» — нет данных, а не 0.', "Stock comes from the daily report; before the daily reports began (July 2026) it is worked back from the first recorded stock through the receipts and issues. Brak is the part of the raw issued to the shop that did not become finished goods (%). '—' means no data, not 0."),
         t("«Ishlab chiqarildi» — shu xomashyodan qilingan tayyor mahsulot. Karam va sabzi birga Koul Slou, lollo rosso, rukola va shpinat birga Miks salat bo'ladi — ularda ishlab chiqarish va brak o'sha umumiy mahsulot bo'yicha ko'rsatiladi; aysbergning kesilgani va listovoyi «Ishlab chiqarish» ro'yxatida kunma-kun alohida.", '«Произведено» — готовая продукция из этого сырья. Капуста и морковь вместе дают Коул Слоу, лолло россо, руккола и шпинат — Микс салат: выпуск и брак показаны по этому общему продукту; нарезанный и листовой айсберг — по дням отдельно в списке «Производство».', "'Produced' is the finished product made of this raw material. Cabbage and carrot make one coleslaw, lollo rosso, rucola and spinach one salad mix: output and brak are that shared product's; cut and leaf iceberg are listed apart, day by day, under Production."),
       ],
-    },
-    {
-      id: 'dir-general',
-      href: '/director/overview',
-      title: t("Umumiy ma'lumotlar", 'Общие данные', 'Overview'),
-      where: t("Menyu → Umumiy ma'lumotlar (/director/overview)", 'Меню → Общие данные (/director/overview)', 'Menu → Overview (/director/overview)'),
-      intro: t(
-        "Bitta mahsulotning batafsil ma'lumoti. Mahsulot tanlanmaguncha hech narsa chiqmaydi: yuqori o'ng burchakdagi ro'yxatdan mahsulotni tanlang (sahifa oxirgi tanlovni eslab qoladi).",
-        'Подробные данные одного продукта. Пока продукт не выбран, ничего не показывается: выберите его в списке справа вверху (страница запоминает последний выбор).',
-        'Detailed figures of one product. Nothing is shown until a product is chosen: pick it in the list at the top right (the page remembers the last choice).',
-      ),
-      steps: [
-        t("Muddatni direktor panelidagidek tanlang: Bugun, Hafta (oy → hafta), Oy, Yil yoki Yillar. Tugma ustiga olib borsangiz ro'yxat ochiladi; sahifa oxirgi tanlovni eslab qoladi.", 'Выберите срок как на панели директора: Сегодня, Неделя (месяц → неделя), Месяц, Год или Годы. Наведите на кнопку — откроется список; страница запоминает выбор.', 'Pick the period as on the director panel: Today, Week (month → week), Month, Year or Years. Hover a button to open its list; the page remembers the choice.'),
-        t("Kartalarda: boshlang'ich qoldiq, kirim, sexga chiqim, ishlab chiqarilgan, brak va qoldiq.", 'Карточки: остаток на начало, приход, расход в цех, выпуск, брак и остаток.', 'Cards: opening stock, receipts, issued, produced, brak and closing stock.'),
-        t("Pastda «Kirim», «Chiqim», «Brak» tablari — shu mahsulotning har bir yozuvi, partiyasi va ta'minotchisi bilan.", 'Ниже вкладки «Приход», «Расход», «Брак» — каждая запись продукта с партией и поставщиком.', "Below, the Receipts, Issues and Brak tabs list every record of the product with its batch and supplier."),
-      ],
-      shots: [],
-      tips: [],
     },
     {
       id: 'dir-analytics',
