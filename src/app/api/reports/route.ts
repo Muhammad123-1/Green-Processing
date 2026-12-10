@@ -10,53 +10,27 @@ function namesOf(canonicalId: string, fallback: string) {
   return r ? { uz: r.uz, ru: r.ru, en: r.en } : { uz: fallback, ru: fallback, en: fallback }
 }
 
+/**
+ * The kind of defect a rejection is about, read from its text: the acts are written in Uzbek (Latin and
+ * Cyrillic) and Russian, so each kind lists its words in all three. The first kind that matches wins.
+ */
+const REJECTION_CATEGORIES: [string, RegExp][] = [
+  ['Harorat rejimi buzilishi', /harorat|erigan|sovutgich|muzlatish|температур|ҳарорат/],
+  ["Mog'orlash va chirish", /mog['`‘ʻ]?or|моғор|могор|chiri|чири|плесен|плесн|гнил/],
+  ['Zararkunandalar shikasti', /hasharot|hashorat|ҳашарот|хашарот|qurt|zararkunanda|parazit|вредител|насеком|гусениц|konasi/],
+  ['Nekroz va kasallik', /nekroz|некроз|kuygan|куйган|заболеван|kasallik/],
+  ['Kristallanish (shaffof barg)', /ki?ri?stal|кристал|shaffof|шаффоф/],
+  ['Yumshoqlik va pishmaganlik', /yumsho[qg]|юмшоқ|юмшок|мягк|pishmagan|пишмаган|переспел|плотност/],
+  ['Eskirgan mahsulot', /eski|эски|jigarrang|жигаранг|залежал/],
+  ['Standart kalibr va shakl nomuvofiqligi', /kalibr|калибр|o['`‘ʻ]?lcham|ўлчам|mayda|diametr|форма качан|маленьк|рыхл|удлин/],
+  ['Ifloslanish va shira', /(^|[\s,.])(kir|кир)([\s,.]|$)|shira|шира|дори қолдиқ|dori qoldiq/],
+  ['Qadoq, etiketka va material nuqsoni', /etiket|этикет|kley|клей|qadoq|упаков|korobkasiz|yupqa|teshil/],
+  ["Hujjatlar / Sertifikat yo'qligi", /sertifikat|hujjat|karantin|документ/],
+]
+
 function detectRejectionCategory(conclusion: string = '', notes: string = ''): string {
-  const text = (conclusion + ' ' + notes).toLowerCase()
-  if (
-    text.includes('harorat') ||
-    text.includes('erigan') ||
-    text.includes('sovutgich') ||
-    text.includes('muzlatish') ||
-    text.includes('температур')
-  ) {
-    return 'Harorat rejimi buzilishi'
-  }
-  if (
-    text.includes("mog'or") ||
-    text.includes('chiri') ||
-    text.includes('chirigan') ||
-    text.includes('плесен') ||
-    text.includes('гнил')
-  ) {
-    return "Mog'orlash va chirish"
-  }
-  if (
-    text.includes('hashorat') ||
-    text.includes('qurt') ||
-    text.includes('zararkunanda') ||
-    text.includes('parazit') ||
-    text.includes('вредител')
-  ) {
-    return 'Zararkunandalar shikasti'
-  }
-  if (
-    text.includes('kalibr') ||
-    text.includes("o'lcham") ||
-    text.includes('mayda') ||
-    text.includes('diametr') ||
-    text.includes('калибр')
-  ) {
-    return 'Standart kalibr nomuvofiqligi'
-  }
-  if (
-    text.includes('sertifikat') ||
-    text.includes('hujjat') ||
-    text.includes('karantin') ||
-    text.includes('документ')
-  ) {
-    return "Hujjatlar / Sertifikat yo'qligi"
-  }
-  return 'Boshqa sifat kamchiliklari'
+  const text = `${conclusion} ${notes}`.toLowerCase()
+  return REJECTION_CATEGORIES.find(([, rx]) => rx.test(text))?.[0] || 'Boshqa sifat kamchiliklari'
 }
 
 function parseActDate(dateStr: string | null | undefined): Date | null {
@@ -244,16 +218,74 @@ export async function GET(request: NextRequest) {
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
 
-    const allParsedActs = [...arrivalActs, ...historicalActs].map((a) => ({
+    type ParsedAct = Omit<(typeof arrivalActs)[number], 'source' | 'quantityUnit' | 'status'> & {
+      source: string
+      quantityUnit: string
+      status: 'ACCEPTED' | 'REJECTED' | 'CONDITIONAL'
+      canonicalId: string
+      /** kg counted in the quantity totals (a paper act in crates or pieces adds none) */
+      kg: number
+      /** the paper act this row is (or that made this receipt conditional) */
+      paperActId?: number
+    }
+    const allParsedActs: ParsedAct[] = [...arrivalActs, ...historicalActs].map((a) => ({
       ...a,
       canonicalId: inventoryMeta(a.productName).canonicalId,
+      kg: a.quantity || 0,
     }))
+
+    // the paper rejection / conditional-acceptance acts (2025–2026 archive) are part of the statistics:
+    // a rejected batch is a rejected act of its day; a conditionally taken one makes its receipt of that
+    // day and product conditional (it is not counted twice), or is a conditional act of its own
+    const allPaperActs = await prisma.paperQualityAct.findMany({ orderBy: [{ actDate: 'desc' }, { id: 'asc' }] })
+    for (const p of allPaperActs) {
+      const photos = Array.isArray(p.photos) ? (p.photos as { url: string }[]) : []
+      const images = photos.map((ph, i) => ({ id: p.id * 100 + i, url: ph.url, type: 'paper-act' as string | null }))
+      const status = p.kind === 'REJECTION' ? ('REJECTED' as const) : ('CONDITIONAL' as const)
+      const conclusion = p.decision || (status === 'REJECTED' ? 'RAD ETILDI' : 'SHARTLI QABUL')
+      const category = detectRejectionCategory(conclusion, p.reason || '')
+      if (status === 'CONDITIONAL') {
+        const receipt = allParsedActs.find(
+          (a) => a.dateStr === p.actDate && a.canonicalId === p.canonicalId && a.status === 'ACCEPTED' && a.paperActId === undefined
+        )
+        if (receipt) {
+          Object.assign(receipt, { status, rating: 3, conclusion, notes: p.reason || receipt.notes, category, images: [...receipt.images, ...images], paperActId: p.id })
+          continue
+        }
+      }
+      const d = parseActDate(p.actDate)
+      if (!d || isNaN(d.getTime())) continue
+      allParsedActs.push({
+        id: 200000 + p.id,
+        source: 'paper',
+        actNumber: p.actNumber ? `№${p.actNumber} (qog'oz akt)` : "Qog'oz akt",
+        date: d,
+        year: d.getFullYear(),
+        month: d.getMonth() + 1,
+        dateStr: p.actDate,
+        productName: p.productName,
+        supplierName: p.supplierName || "Noma'lum ta'minotchi",
+        quantity: p.quantity ?? 0,
+        quantityUnit: p.unit || '',
+        temperature: null,
+        temperatureUnit: '°C',
+        status,
+        rating: status === 'REJECTED' ? 2 : 3,
+        conclusion,
+        notes: p.reason || '',
+        inspector: "Sifat komissiyasi (qog'oz akt)",
+        category,
+        images,
+        canonicalId: p.canonicalId,
+        kg: p.unit === 'kg' ? p.quantity ?? 0 : 0,
+        paperActId: p.id,
+      })
+    }
 
     // the products that have acts at all (the page's product chooser), most acts first
     const productCount = new Map<string, number>()
     for (const a of allParsedActs) productCount.set(a.canonicalId, (productCount.get(a.canonicalId) || 0) + 1)
-    // the paper rejection / conditional acts (2025–2026 archive): their products are chosen here too
-    const allPaperActs = await prisma.paperQualityAct.findMany({ orderBy: [{ actDate: 'desc' }, { id: 'asc' }] })
+    // the paper acts' products are chosen here too
     for (const a of allPaperActs) if (!productCount.has(a.canonicalId)) productCount.set(a.canonicalId, 0)
     const products = [...productCount]
       .filter(([id]) => id && id !== 'unknown')
@@ -292,7 +324,7 @@ export async function GET(request: NextRequest) {
     const accepted = periodActs.filter((i) => i.status === 'ACCEPTED').length
     const rejected = periodActs.filter((i) => i.status === 'REJECTED').length
     const conditional = periodActs.filter((i) => i.status === 'CONDITIONAL').length
-    const totalQuantity = Math.round(periodActs.reduce((sum, i) => sum + (i.quantity || 0), 0) * 10) / 10
+    const totalQuantity = Math.round(periodActs.reduce((sum, i) => sum + (i.kg || 0), 0) * 10) / 10
 
     type Tally = { name: string; count: number; totalQuantity: number; accepted: number; rejected: number }
     const tally = (keyOf: (a: (typeof periodActs)[number]) => string, nameOf: (a: (typeof periodActs)[number]) => string) => {
@@ -301,7 +333,7 @@ export async function GET(request: NextRequest) {
         const key = keyOf(a)
         const t = map.get(key) || { name: nameOf(a), count: 0, totalQuantity: 0, accepted: 0, rejected: 0 }
         t.count++
-        t.totalQuantity += a.quantity || 0
+        t.totalQuantity += a.kg || 0
         if (a.status === 'ACCEPTED') t.accepted++
         if (a.status === 'REJECTED') t.rejected++
         map.set(key, t)
@@ -317,7 +349,7 @@ export async function GET(request: NextRequest) {
     for (const ins of periodActs) {
       const t = inspectorMap.get(ins.inspector) || { name: ins.inspector, total: 0, accepted: 0, rejected: 0, conditional: 0, totalQuantity: 0 }
       t.total++
-      t.totalQuantity += ins.quantity || 0
+      t.totalQuantity += ins.kg || 0
       if (ins.status === 'ACCEPTED') t.accepted++
       else if (ins.status === 'REJECTED') t.rejected++
       else if (ins.status === 'CONDITIONAL') t.conditional++
@@ -331,8 +363,13 @@ export async function GET(request: NextRequest) {
       }))
       .sort((a, b) => b.total - a.total)
 
+    // reasons count every rejected batch of the period, the paper ones too
+    const reasonCounts: Record<string, number> = {}
+    for (const r of periodActs) if (r.status === 'REJECTED') reasonCounts[r.category] = (reasonCounts[r.category] || 0) + 1
+    /** rejected / conditional rows that are paper acts: listed in their own section, with their photos */
+    const paperActsInPeriod = periodActs.filter((ins) => ins.paperActId !== undefined && ins.status !== 'ACCEPTED').length
     const rejectedInspections = periodActs
-      .filter((ins) => ins.status === 'REJECTED' || ins.status === 'CONDITIONAL')
+      .filter((ins) => (ins.status === 'REJECTED' || ins.status === 'CONDITIONAL') && ins.paperActId === undefined)
       .sort((a, b) => b.dateStr.localeCompare(a.dateStr))
       .map((ins) => ({
         id: ins.id,
@@ -410,12 +447,6 @@ export async function GET(request: NextRequest) {
         photos: Array.isArray(a.photos) ? (a.photos as { url: string; originalUrl?: string; page?: number }[]) : [],
       }))
 
-    const reasonCounts: Record<string, number> = {}
-    rejectedInspections
-      .filter((r) => r.status === 'REJECTED')
-      .forEach((r) => {
-        reasonCounts[r.category] = (reasonCounts[r.category] || 0) + 1
-      })
     const rejectionReasons = Object.entries(reasonCounts)
       .map(([reason, count]) => ({ reason, count }))
       .sort((a, b) => b.count - a.count)
@@ -444,7 +475,7 @@ export async function GET(request: NextRequest) {
         accepted: acc,
         rejected: acts.filter((a) => a.status === 'REJECTED').length,
         conditional: acts.filter((a) => a.status === 'CONDITIONAL').length,
-        quantity: Math.round(acts.reduce((sum, a) => sum + (a.quantity || 0), 0) * 10) / 10,
+        quantity: Math.round(acts.reduce((sum, a) => sum + (a.kg || 0), 0) * 10) / 10,
         acceptRate: acts.length > 0 ? Math.round((acc / acts.length) * 100) : 0,
       })
     }
@@ -469,6 +500,7 @@ export async function GET(request: NextRequest) {
       byInspector,
       rejectedInspections,
       rejectionReasons,
+      paperActsInPeriod,
       qualityActs: qualityActs.map((q) => ({ ...q, names: namesOf(q.canonicalId, q.productName) })),
       paperActs,
       viewerRole,

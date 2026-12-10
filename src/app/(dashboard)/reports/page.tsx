@@ -57,6 +57,21 @@ interface PeriodQualityAct {
 }
 
 const OPEN_ACT_EVENT = 'gp:open-quality-act'
+/** the rejection kinds the reports API names (Uzbek), in Russian and English */
+const REASON_LABELS: Record<string, [string, string]> = {
+  'Harorat rejimi buzilishi': ['Нарушение температурного режима', 'Temperature breach'],
+  "Mog'orlash va chirish": ['Плесень и гниль', 'Mould and rot'],
+  'Zararkunandalar shikasti': ['Вредители, насекомые', 'Pests and insects'],
+  'Nekroz va kasallik': ['Некроз и болезни', 'Necrosis and disease'],
+  'Kristallanish (shaffof barg)': ['Кристаллизация (прозрачный лист)', 'Glassy (transparent) leaves'],
+  'Yumshoqlik va pishmaganlik': ['Мягкость, незрелость', 'Softness, unripeness'],
+  'Eskirgan mahsulot': ['Залежалая продукция', 'Stale produce'],
+  'Standart kalibr va shakl nomuvofiqligi': ['Несоответствие калибра и формы', 'Size and shape off standard'],
+  'Ifloslanish va shira': ['Загрязнение, тля', 'Dirt and aphids'],
+  'Qadoq, etiketka va material nuqsoni': ['Дефект упаковки, этикетки, материала', 'Packaging, label or material defect'],
+  "Hujjatlar / Sertifikat yo'qligi": ['Нет документов / сертификата', 'Missing documents'],
+  'Boshqa sifat kamchiliklari': ['Прочие дефекты качества', 'Other quality defects'],
+}
 const qaStatus = (status: string, f: (uz: string, ru: string, en?: string) => string) =>
   status === 'APPROVED'
     ? f('Tasdiqlangan', 'Утверждён', 'Approved')
@@ -314,6 +329,8 @@ interface MonthlyStats {
   byInspector: InspectorStat[]
   rejectedInspections: RejectedInspection[]
   rejectionReasons: { reason: string; count: number }[]
+  /** rejected / conditional paper acts of the period (listed in their own section, with photos) */
+  paperActsInPeriod?: number
 }
 
 interface ProductOption {
@@ -710,7 +727,7 @@ function MonthlyReport({
             </div>
           </div>
           <span className="text-xs font-bold px-2.5 py-1 bg-red-50 dark:bg-red-950/50 text-red-600 rounded-lg border border-red-200 dark:border-red-800 shrink-0">
-            {data.rejectedInspections.length} {formatDual("ta rad / shartli partiya", "отклоненных партий", "rejected batches")}
+            {data.rejected + data.conditional} {formatDual("ta rad / shartli partiya", "отклонённых / условных партий", "rejected / conditional batches")}
           </span>
         </div>
 
@@ -723,7 +740,7 @@ function MonthlyReport({
             <div className="flex flex-wrap gap-2">
               {data.rejectionReasons.map((r, idx) => (
                 <div key={idx} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-xs font-bold text-red-800 dark:text-red-300">
-                  <span>{r.reason}</span>
+                  <span>{REASON_LABELS[r.reason] ? formatDual(r.reason, REASON_LABELS[r.reason][0], REASON_LABELS[r.reason][1]) : r.reason}</span>
                   <span className="bg-red-200 dark:bg-red-900 px-1.5 py-0.2 rounded-md text-[10px]">{r.count} ta</span>
                 </div>
               ))}
@@ -732,7 +749,15 @@ function MonthlyReport({
         )}
 
         {/* List of Rejected / Conditional Acts */}
-        {data.rejectedInspections.length === 0 ? (
+        {data.rejectedInspections.length === 0 && (data.paperActsInPeriod || 0) > 0 ? (
+          <div className="text-center py-6 bg-amber-50/60 dark:bg-amber-950/20 rounded-xl border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs font-semibold">
+            {formatDual(
+              `Bu davrdagi ${data.paperActsInPeriod} ta rad / shartli akt qog'ozda yozilgan — ular rasmlari bilan pastdagi «Rad etish va shartli qabul aktlari» bo'limida.`,
+              `${data.paperActsInPeriod} актов забраковки / условной приёмки за период — бумажные; они с фото в разделе «Акты забраковки и условной приёмки» ниже.`,
+              `${data.paperActsInPeriod} rejection / conditional acts of the period are on paper; they are below, with photos.`
+            )}
+          </div>
+        ) : data.rejectedInspections.length === 0 ? (
           <div className="text-center py-8 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
             {formatDual("Tanlangan davrda barcha partiyalar to'liq qabul qilingan! Rad etilgan xomashyo yo'q.", "За выбранный период все партии приняты! Отклонений нет.", "All batches were accepted in this period! No rejections.")}
           </div>
