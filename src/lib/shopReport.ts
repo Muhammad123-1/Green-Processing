@@ -214,7 +214,8 @@ export const EXPENSE_FIELDS: ExpenseField[] = [
   { field: 'chlorine', label: 'Хлор', unit: 'кг', aliases: ['Хлор', 'Гипохлорит'] },
   { field: 'sorbat', label: 'Сорбат', unit: 'кг', aliases: ['Сорбат', 'Сорбат калия'] },
   { field: 'benzoat', label: 'Бензоат', unit: 'кг', aliases: ['Бензоат', 'Бензоат натрия'] },
-  { field: 'vinegar', label: 'Уксус', unit: 'кг', aliases: ['Уксус', 'Уксусная кислота'] },
+  // one item: the shop's «Уксус» is the received «КИСЛОТА УКСУСНАЯ», written under that name (owner, 2026-12-10)
+  { field: 'vinegar', label: 'КИСЛОТА УКСУСНАЯ', unit: 'кг', aliases: ['КИСЛОТА УКСУСНАЯ', 'Уксус', 'Уксусная кислота'] },
   { field: 'taygeta', label: 'Тайгета 218', unit: 'л', aliases: ['Тайгета 218', 'Тайгета'] },
   { field: 'boxDefect', label: 'Коробки БРАК', unit: 'шт', aliases: ['Коробки БРАК', 'Коробки2 БРАК', 'Коробки 2 БРАК'] },
   // defective bags by type (owner, 2026-12-10); until then one «Пакет БРАК» number without the type

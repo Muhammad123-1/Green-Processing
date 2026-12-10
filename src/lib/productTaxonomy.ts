@@ -224,7 +224,7 @@ export const TAXONOMY_RULES: TaxonomyRule[] = [
     canonicalId: 'chem_acetic_acid',
     match: [/уксусн.*кислот/i, /кислота.*уксусн/i, /^уксус$/i, /^vinegar$/i, /^acetic/i],
     uz: 'Sirka kislotasi',
-    ru: 'Уксусная кислота',
+    ru: 'Кислота уксусная',
     en: 'Acetic Acid',
     category: 'SECONDARY',
     unit: 'kg',
