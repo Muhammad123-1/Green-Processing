@@ -13,6 +13,35 @@ import IssueBatchesCell from './IssueBatchesCell'
 
 const PAGE = 31
 
+/**
+ * A day's products of one raw material in one line (owner, 2026-12-10: iceberg's cut and leaf as one
+ * «Aysberg»): raw, output and brak summed, the brak's share of the raw that has a brak. Shared products
+ * (one product of several raw materials) keep their own line.
+ */
+function oneLine(d: ProductionDay, canonicalId: string): ProductionDay {
+  // the iceberg's window: every day is «Aysberg», also a day with only one of the two
+  const iceberg = canonicalId === 'prod_iceberg' && d.groups.length > 0 && d.groups.every((g) => g.id === 'iceberg' || g.id === 'leaf')
+  if (iceberg && d.groups.length === 1) return { ...d, groups: [{ ...d.groups[0], id: 'iceberg+leaf' }] }
+  if (d.groups.length < 2 || d.groups.some((g) => g.shared)) return d
+  const sum = (k: 'rawKg' | 'outputKg' | 'brakKg') =>
+    d.groups.some((g) => g[k] !== null) ? Math.round(d.groups.reduce((n, g) => n + (g[k] || 0), 0) * 100) / 100 : null
+  const brakKg = sum('brakKg')
+  const brakBase = d.groups.reduce((n, g) => n + (g.brakKg !== null ? g.rawKg || 0 : 0), 0)
+  return {
+    ...d,
+    groups: [
+      {
+        id: iceberg ? 'iceberg+leaf' : d.groups.map((g) => g.id).join('+'),
+        rawKg: sum('rawKg'),
+        outputKg: sum('outputKg'),
+        brakKg,
+        brakPercent: brakKg !== null && brakBase > 0 ? Math.round((brakKg / brakBase) * 1000) / 10 : null,
+        shared: false,
+      },
+    ],
+  }
+}
+
 export default function ProductProductionDays({
   canonicalId,
   from,
@@ -41,7 +70,7 @@ export default function ProductProductionDays({
       .then(async (r) => {
         const j = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`)
-        setDays(j.days as ProductionDay[])
+        setDays((j.days as ProductionDay[]).map((d) => oneLine(d, canonicalId)))
       })
       .catch((e) => e?.name !== 'AbortError' && setError(e?.message || 'Xatolik'))
     return () => ctrl.abort()
@@ -51,8 +80,14 @@ export default function ProductProductionDays({
   const qty = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `${num(n)} ${unit}`)
   const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
   const groupName = (id: string) => {
-    const g = FINISHED_GROUPS.find((x) => x.id === id)
-    return g ? L(g.uz, g.ru, g.en) : id
+    if (id === 'iceberg+leaf' || id === 'leaf+iceberg') return L('Aysberg', 'Айсберг', 'Iceberg')
+    return id
+      .split('+')
+      .map((part) => {
+        const g = FINISHED_GROUPS.find((x) => x.id === part)
+        return g ? L(g.uz, g.ru, g.en) : part
+      })
+      .join(' + ')
   }
 
   if (error) return <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</div>
