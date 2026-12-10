@@ -65,14 +65,14 @@ export const CONTROL_POINTS: ControlPoint[] = [
   {
     n: 4, okKey: 'dezTempOk', discKey: 'dezTempDisc', actKey: 'dezTempAct', kind: 'CCP-2', source: 'disinfectionTemp',
     title: { uz: 'Dezinfeksiya eritmasi harorati', ru: 'Температура дезраствора' },
-    norm: { uz: '+1…+3 °C', ru: '+1…+3 °C' }, freq: { uz: 'Har 2 soat', ru: 'Каждые 2 часа' },
-    readings: SLOTS6.map((label, i) => ({ key: `dezTemp${i + 1}`, label, unit: '°C', min: 1, max: 3 })),
+    norm: { uz: '+2…+6 °C', ru: '+2…+6 °C' }, freq: { uz: 'Har 2 soat', ru: 'Каждые 2 часа' },
+    readings: SLOTS6.map((label, i) => ({ key: `dezTemp${i + 1}`, label, unit: '°C', min: 2, max: 6 })),
   },
   {
     n: 5, okKey: 'dezChlorineOk', discKey: 'dezChlorineDisc', actKey: 'dezChlorineAct', kind: 'CCP-1', source: 'disinfectionPpm',
     title: { uz: 'Faol xlor', ru: 'Активный хлор' },
-    norm: { uz: '300 mg/l', ru: '300 мг/л' }, freq: { uz: 'Har 2 soat', ru: 'Каждые 2 часа' },
-    readings: SLOTS6.map((label, i) => ({ key: `dezChlorine${i + 1}`, label, unit: 'mg/l' })),
+    norm: { uz: '50…100 ppm', ru: '50…100 ppm' }, freq: { uz: 'Har 2 soat', ru: 'Каждые 2 часа' },
+    readings: SLOTS6.map((label, i) => ({ key: `dezChlorine${i + 1}`, label, unit: 'ppm', min: 50, max: 100 })),
   },
   {
     n: 6, okKey: 'preservativeOk', discKey: 'preservativeDisc', actKey: 'preservativeAct', kind: 'OPRP',
@@ -234,7 +234,7 @@ export function fillSlots(slotLabels: string[], entries: { time: string; value: 
   return out
 }
 
-/** up to 3 decimals: chlorine is logged as 0.03 mg/l, temperatures as 2.4 */
+/** up to 3 decimals: chlorine is logged as 0.03 ppm, temperatures as 2.4 */
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000)
 
 /**
@@ -290,9 +290,9 @@ export function journalRowsFor(p: ControlPoint, j: DayJournals): { label: string
     case 'rawTemp':
       return j.rawTemp.map((r) => ({ label: `${r.time} ${r.temp == null ? '—' : fmt(r.temp) + '°C'}`, ok: r.ok }))
     case 'disinfectionTemp':
-      return j.disinfection.map((r) => ({ label: `${r.time} ${r.temp == null ? '—' : fmt(r.temp) + '°C'}`, ok: r.temp == null || (r.temp >= 1 && r.temp <= 3) }))
+      return j.disinfection.map((r) => ({ label: `${r.time} ${r.temp == null ? '—' : fmt(r.temp) + '°C'}`, ok: r.temp == null || (r.temp >= 2 && r.temp <= 6) }))
     case 'disinfectionPpm':
-      return j.disinfection.map((r) => ({ label: `${r.time} ${r.ppm == null ? '—' : fmt(r.ppm) + ' mg/l'}`, ok: r.ok }))
+      return j.disinfection.map((r) => ({ label: `${r.time} ${r.ppm == null ? '—' : fmt(r.ppm) + ' ppm'}`, ok: r.ok }))
     case 'calibration':
       return j.calibration.map((r) => ({ label: `${r.time} ${shortProduct(r.product)} ${r.mm == null ? '' : fmt(r.mm) + ' mm'}`.trim(), ok: r.ok }))
     case 'fsscWeight':

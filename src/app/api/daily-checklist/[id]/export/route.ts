@@ -88,7 +88,10 @@ export async function GET(req: Request, { params }: Params) {
       row(19, form.cleaningOk === true ? 'Соғлом / Чисто: [✓]' : form.cleaningOk === false ? 'Соғлом / Чисто: [✗]' : '—', 'cleaning')
       row(20, `Калибр / Размер:\n[ ${v(form.cuttingSize)} ] мм (mm)`, 'cutting')
       row(21, six('dezTemp', '°C'), 'dezTemp')
-      row(22, six('dezChlorine', 'mg'), 'dezChlorine')
+      row(22, six('dezChlorine', 'ppm'), 'dezChlorine')
+      // the norms the shop's disinfection journal works by (the template still printed +1…+3 °C and 300 mg/l)
+      ws.getCell('B21').value = 'Дезинфекция ваннаси / Ванна дезинфекции / Bath\nUZB: +2°C … +6°C\nRUS: +2°C … +6°C\nENG: +2°C … +6°C'
+      ws.getCell('B22').value = 'Дезинфекция ваннаси / Ванна дезинфекции / Bath\nUZB: 50 … 100 ppm\nRUS: 50 … 100 ppm\nENG: 50 … 100 ppm'
       row(23, `Коул-Слоу Доза:\n[ ${v(form.preservative)} ] г/кг (g/kg)`, 'preservative')
       row(24, form.residualChlorineOk === true ? '[✓] 0 mg/l (OK)' : form.residualChlorineOk === false ? '[✗] Хлор бор / Есть' : '—', 'residualChlorine')
       row(25, form.dryingOk === true ? 'Салфетка: [✓] Қуруқ / Dry' : form.dryingOk === false ? 'Салфетка: [✗] Нам / Wet' : '—', 'drying')

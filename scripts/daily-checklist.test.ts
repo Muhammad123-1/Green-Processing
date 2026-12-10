@@ -78,11 +78,12 @@ test('journals fill the readings and the worst weight is taken', () => {
 test('status is suggested from the norm and the journal flags', () => {
   const j = emptyJournals()
   assert.equal(suggestStatus(point(4), { dezTemp1: '+2' }, j), true)
-  assert.equal(suggestStatus(point(4), { dezTemp1: '+2', dezTemp2: '3,5' }, j), false)
+  assert.equal(suggestStatus(point(4), { dezTemp1: '+2', dezTemp2: '6,5' }, j), false)
   assert.equal(suggestStatus(point(10), { weight1kg: '1012' }, j), false)
   assert.equal(suggestStatus(point(10), { weight500g: '505' }, j), true)
-  // no numeric norm for chlorine: the journal's own flag decides
-  assert.equal(suggestStatus(point(5), { dezChlorine1: '300' }, j), null)
+  // chlorine: the journal's norm, 50…100 ppm
+  assert.equal(suggestStatus(point(5), { dezChlorine1: '80' }, j), true)
+  assert.equal(suggestStatus(point(5), { dezChlorine1: '300' }, j), false)
   j.disinfection = [{ time: '10:00', ppm: 0.03, temp: 2, ok: false }]
   assert.equal(suggestStatus(point(5), {}, j), false)
   // ticks: metal detector passes only when all three test pieces were detected
