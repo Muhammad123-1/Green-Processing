@@ -3,6 +3,7 @@ import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import { getSession } from '@/app/actions/auth'
 import { prisma } from '@/lib/prisma'
 import { detectItemUnit } from '@/lib/units'
+import { resolveProductMeta } from '@/lib/productTaxonomy'
 
 const PAGE_SIZE_MAX = 100
 
@@ -34,6 +35,8 @@ export async function GET(request: NextRequest) {
     const dateFrom = searchParams.get('dateFrom')?.trim() || ''
     const dateTo = searchParams.get('dateTo')?.trim() || ''
     const product = searchParams.get('product')?.trim().toLowerCase() || ''
+    /** one product's receipts (the director's product window), by its canonical id */
+    const canonicalId = searchParams.get('canonicalId')?.trim() || ''
     const supplier = searchParams.get('supplier')?.trim().toLowerCase() || ''
     const status = searchParams.get('status') || ''
     const unitFilter = searchParams.get('unit')?.trim().toLowerCase() || ''
@@ -226,6 +229,10 @@ export async function GET(request: NextRequest) {
 
     // Now filter unified records based on user's active filters
     let filteredRecords = unified
+
+    if (canonicalId) {
+      filteredRecords = filteredRecords.filter((r) => resolveProductMeta(String(r.productName || '').trim()).canonicalId === canonicalId)
+    }
 
     if (product) {
       filteredRecords = filteredRecords.filter((r) =>

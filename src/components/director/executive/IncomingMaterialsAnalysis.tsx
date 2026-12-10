@@ -210,13 +210,22 @@ export default function IncomingMaterialsAnalysis({
     async function load() {
       setLoading(true)
       try {
-        const params = new URLSearchParams({ page: '1', pageSize: '100' })
-        if (dateFrom) params.set('dateFrom', dateFrom)
-        if (dateTo) params.set('dateTo', dateTo)
-        const res = await fetch(`/api/director/incoming-analysis?${params}`, { cache: 'no-store' })
-        const json = await res.json()
-        if (!cancelled && json?.records) {
-          const mapped: IncomingItem[] = json.records.map((r: any) => ({
+        // every page of the range (a year has far more than 100 receipts); one product's window asks
+        // the server for that product only, so its receipts are never cut off by the page size
+        const records: any[] = []
+        for (let page = 1; page <= 200; page++) {
+          const params = new URLSearchParams({ page: String(page), pageSize: '100' })
+          if (dateFrom) params.set('dateFrom', dateFrom)
+          if (dateTo) params.set('dateTo', dateTo)
+          if (lockedCanonicalId) params.set('canonicalId', lockedCanonicalId)
+          const res = await fetch(`/api/director/incoming-analysis?${params}`, { cache: 'no-store' })
+          const json = await res.json()
+          if (cancelled || !Array.isArray(json?.records)) break
+          records.push(...json.records)
+          if (page >= Number(json?.pagination?.totalPages || 1)) break
+        }
+        if (!cancelled) {
+          const mapped: IncomingItem[] = records.map((r: any) => ({
             id: String(r.id),
             type: 'PRIXOD',
             productName: r.productName,
@@ -244,7 +253,7 @@ export default function IncomingMaterialsAnalysis({
     return () => {
       cancelled = true
     }
-  }, [items, dateFrom, dateTo])
+  }, [items, dateFrom, dateTo, lockedCanonicalId])
 
   // Effective items: either from props or from fetch
   // Names of suppliers and receivers typed in Cyrillic are shown in Uzbek Latin (the Uzbek interface has no Cyrillic)
@@ -792,81 +801,6 @@ export default function IncomingMaterialsAnalysis({
       ) : (
         /* 4. Inside Product: Key Stats & Filtered Records Table (Sorted Ascending - Requirement 3) */
         <div className="space-y-3">
-          {/* Product KPI Statistics */}
-          <div className="p-4 rounded-3xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-dark-800 pb-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${
-                      selectedProductSummary?.category === 'PRIMARY'
-                        ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
-                    }`}
-                  >
-                    {getTrilingualInfo(selectedProductSummary?.meta.uz, lang).categoryLabel}
-                  </span>
-                </div>
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
-                  {selectedProductSummary?.name}
-                </h2>
-              </div>
-              <span
-                className={`text-xs font-black uppercase px-2.5 py-1 rounded-xl ${
-                  selectedProductSummary?.unit === 'dona'
-                    ? 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800'
-                    : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-                }`}
-              >
-                {selectedProductSummary?.unit === 'dona'
-                  ? (lang === 'ru' ? 'ШТ' : lang === 'en' ? 'PCS' : 'DONA')
-                  : (lang === 'ru' ? 'ВЕС' : lang === 'en' ? 'WEIGHT' : 'VAZN')}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Общий объем' : lang === 'en' ? 'Total volume' : 'Jami qabul miqdori'}
-                </span>
-                <div className="mt-1 text-lg sm:text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">
-                  {formatQty(selectedProductSummary?.totalQty || 0, selectedProductSummary?.unit)}
-                </div>
-                {selectedProductSummary?.unit === 'kg' && (
-                  <span className="text-[10px] text-slate-400 font-medium">
-                    {((selectedProductSummary?.totalQty || 0) / 1000).toFixed(2)} {localizeUnit('tn', lang)}
-                  </span>
-                )}
-              </div>
-
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Партий' : lang === 'en' ? 'Batches' : 'Partiyalar soni'}
-                </span>
-                <div className="mt-1 text-lg sm:text-xl font-black font-mono text-slate-900 dark:text-white">
-                  {selectedProductSummary?.count || 0} {lang === 'ru' ? 'партий' : lang === 'en' ? 'batches' : 'ta partiya'}
-                </div>
-                <span className="text-[10px] text-slate-400 font-medium">
-                  {lang === 'ru' ? 'Поступлений' : lang === 'en' ? 'Consolidated batches' : 'Birlashtirilgan partiyalar'}
-                </span>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-dark-800 border border-slate-200/70 dark:border-dark-700/70">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">
-                  {lang === 'ru' ? 'Поставщики' : lang === 'en' ? 'Suppliers' : 'Yetkazib beruvchilar'}
-                </span>
-                <div className="mt-1 text-lg sm:text-xl font-black font-mono text-slate-900 dark:text-white">
-                  {selectedProductSummary?.suppliers.size || 0} {lang === 'ru' ? 'шт' : lang === 'en' ? '' : 'ta'}
-                </div>
-                <span className="text-[10px] text-slate-400 font-medium truncate block">
-                  {selectedProductSummary?.suppliers.size
-                    ? Array.from(selectedProductSummary.suppliers).slice(0, 3).join(', ')
-                    : (lang === 'ru' ? 'Склад' : lang === 'en' ? 'Warehouse' : 'Ombor')}
-                </span>
-              </div>
-            </div>
-          </div>
-
           {/* Filtered Records Table for Selected Product */}
           <div className="overflow-x-auto rounded-3xl border border-slate-200 dark:border-dark-750 bg-white dark:bg-dark-900 shadow-2xs">
             <div className="p-3 bg-slate-50/70 dark:bg-dark-800/50 border-b border-slate-100 dark:border-dark-800 flex items-center justify-between text-xs">
