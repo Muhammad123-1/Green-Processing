@@ -42,7 +42,8 @@ async function main() {
         const meta = await sharp(raw).metadata()
         // the 2026 photos were taken sideways: turn them upright for reading
         let img = sharp(raw).rotate()
-        if ((meta.width || 0) > (meta.height || 0)) img = sharp(await img.toBuffer()).rotate(270)
+        // (a.rotate: the turn a sideways photo needs, when it is not the usual 270°)
+        if ((meta.width || 0) > (meta.height || 0)) img = sharp(await img.toBuffer()).rotate(a.rotate ?? 270)
         const view = await img.resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer()
         const base = `quality-acts/paper/${a.date.slice(0, 4)}/${a.date}_act-${a.no || 'nn'}_${path.basename(rel, '.jpg').replace(/[^0-9a-z-]+/gi, '_')}`
         u = { url: await put(`${base}.jpg`, view), originalUrl: await put(`${base}_original.jpg`, raw) }

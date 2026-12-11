@@ -38,7 +38,6 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import { localizeUnit } from '@/lib/units'
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
 import ProductionPlanManager from '@/components/production/ProductionPlanManager'
-import ProductionWasteEntry from '@/components/production/ProductionWasteEntry'
 import ProductionDesk from '@/components/production/ProductionDesk'
 import DateHierarchyFilter, {
   createInitialDateHierarchyValue,
@@ -206,7 +205,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
     (l as any)[key] = formatDual((tBase.uz as any)[key] || '', (tBase.ru as any)[key] || '', (tBase.en as any)[key] || '');
   }
 
-  const [activeTab, setActiveTab] = useState<'desk' | 'orders' | 'plans' | 'waste'>('desk')
+  const [activeTab, setActiveTab] = useState<'desk' | 'orders' | 'plans'>('desk')
   const canManagePlans = ['ADMIN', 'PRODUCTION_MANAGER', 'PRODUCTION', 'OPERATOR'].includes((userRole || '').toUpperCase())
   const [recipes, setRecipes] = useState<any[]>([])
   const [products, setProducts] = useState<any[]>([])
@@ -892,7 +891,7 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
             { id: 'desk' as const, label: formatDual('Bugungi ish', 'Работа за день', "Today's work") },
             { id: 'orders' as const, label: formatDual('Tarix', 'История', 'History') },
             // the daily plan lives on its own page (/daily-plan); the old setting-based plan tab is not shown
-            { id: 'waste' as const, label: formatDual('Brak va Texnologik Chiqindi', 'Брак и отходы', 'Defects & Tech Waste') },
+            // no hand-entered defect act: the defect is the gap between raw taken and output, calculated by itself
           ].map((tab) => (
             <button
               key={tab.id}
@@ -936,8 +935,6 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
               setShowProdModal(true)
             }}
           />
-        ) : !isDirector && activeTab === 'waste' ? (
-          <ProductionWasteEntry products={products} lang={lang} userName={userName} />
         ) : (
           <div className="space-y-5">
             {/* Oraliq muddat va Yil -> Oy -> Hafta -> Kun filtri (real DB ma'lumotlari bilan) */}

@@ -60,6 +60,7 @@ export const CLIENT_CACHE_ROUTES: ClientCacheRoute[] = [
   { url: "/api/purchase-orders", pattern: /^\/api\/purchase-orders\/?$/, domains: ["arrivals","director","finance","operations","production","products","settings","supply"] },
   { url: "/api/quality-acts", pattern: /^\/api\/quality-acts\/?$/, domains: ["acts","director","operations","production","products","settings"] },
   { url: "/api/quality-acts/[id]", pattern: /^\/api\/quality-acts\/[^\/]+\/?$/, domains: ["acts","director","operations","production","products","settings"] },
+  { url: "/api/quality-acts/paper", pattern: /^\/api\/quality-acts\/paper\/?$/, domains: ["acts","director","operations","production","products","settings"] },
   { url: "/api/recipes", pattern: /^\/api\/recipes\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/reports", pattern: /^\/api\/reports\/?$/, domains: ["acts","arrivals","director","operations","production","products","settings"] },
   { url: "/api/reports/excel", pattern: /^\/api\/reports\/excel\/?$/, domains: ["acts","arrivals","director","production","products","settings"] },

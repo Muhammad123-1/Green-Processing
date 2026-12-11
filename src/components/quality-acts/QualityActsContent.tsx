@@ -16,7 +16,21 @@ import CameraCapture from './CameraCapture'
 import QualityActWindow, { QUALITY_ACT_KIND_LABEL, QUALITY_ACT_STATUS, type QualityActData } from './QualityActWindow'
 
 type Lang = 'uz' | 'ru' | 'en'
-type View = 'open' | 'signed' | 'all'
+type View = 'open' | 'signed' | 'all' | 'paper'
+
+/** an act written on paper before the system had them (photos + the text copied from them) */
+interface PaperAct {
+  id: number
+  kind: 'CONDITIONAL' | 'REJECTION'
+  actNumber: string | null
+  actDate: string
+  productName: string
+  supplier: string | null
+  quantityText: string | null
+  reason: string | null
+  decision: string | null
+  photos: { url: string; originalUrl: string }[]
+}
 const DRAG_TYPE = 'application/x-gp-signature'
 
 const COMMISSION = QUALITY_ACT_SIGNERS.filter((s) => !s.approval)
@@ -53,6 +67,21 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
   const [photoBusy, setPhotoBusy] = useState<number | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const canPhotograph = userRole === 'ADMIN' || QUALITY_ACT_ROLES.includes(userRole)
+  const [paper, setPaper] = useState<PaperAct[] | null>(null)
+  const [paperYear, setPaperYear] = useState('')
+  useEffect(() => {
+    if (paper) return
+    fetch('/api/quality-acts/paper', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((j) => {
+        const list: PaperAct[] = j.acts || []
+        setPaper(list)
+        if (list.length) setPaperYear(list[0].actDate.slice(0, 4))
+      })
+      .catch(() => setPaper([]))
+  }, [paper])
+  const paperYears = useMemo(() => [...new Set((paper || []).map((p) => p.actDate.slice(0, 4)))], [paper])
+  const paperShown = useMemo(() => (paper || []).filter((p) => (!paperYear || p.actDate.startsWith(paperYear)) && (!kind || p.kind === kind)), [paper, paperYear, kind])
 
   const addPhoto = async (id: number, file: File) => {
     setPhotoBusy(id)
@@ -270,6 +299,7 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
           {tab('open', t('Imzolanmoqda', 'На подписи', 'Signing'), counts.open)}
           {tab('signed', t('Tasdiqlangan', 'Подписаны', 'Signed'), counts.signed)}
           {tab('all', t('Hammasi', 'Все', 'All'), counts.all)}
+          {tab('paper', t("Qog'oz aktlar", 'Бумажные акты', 'Paper acts'), paper ? paper.length : 0)}
         </div>
         <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-dark-850">
           {(
@@ -289,11 +319,86 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
             </button>
           ))}
         </div>
+        {view === 'paper' && paperYears.length > 1 && (
+          <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-dark-850">
+            {paperYears.map((y) => (
+              <button
+                key={y}
+                type="button"
+                onClick={() => setPaperYear(y)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${paperYear === y ? 'bg-white text-slate-900 shadow-sm dark:bg-dark-700 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'}`}
+              >
+                {y}
+              </button>
+            ))}
+          </div>
+        )}
         <button type="button" onClick={load} title={t('Yangilash', 'Обновить', 'Refresh')} className="ml-auto rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-dark-800">
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
         </button>
       </div>
 
+      {view === 'paper' ? (
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-dark-750 dark:bg-dark-900">
+          <table className="w-full min-w-[1100px] text-sm">
+            <thead className="bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:bg-dark-850">
+              <tr>
+                <th className="px-3 py-2.5">{t('Akt', 'Акт', 'Act')}</th>
+                <th className="px-3 py-2.5">{t('Sana', 'Дата', 'Date')}</th>
+                <th className="px-3 py-2.5">{t('Turi', 'Вид', 'Kind')}</th>
+                <th className="px-3 py-2.5">{t('Mahsulot', 'Продукт', 'Product')}</th>
+                <th className="px-3 py-2.5">{t("Ta'minotchi", 'Поставщик', 'Supplier')}</th>
+                <th className="px-3 py-2.5">{t('Miqdor', 'Кол-во', 'Qty')}</th>
+                <th className="px-3 py-2.5">{t('Sabab', 'Причина', 'Reason')}</th>
+                <th className="px-3 py-2.5">{t('Qaror', 'Решение', 'Decision')}</th>
+                <th className="px-3 py-2.5">{t('Rasm', 'Фото', 'Photo')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
+              {paper === null ? (
+                <tr>
+                  <td colSpan={9} className="py-14 text-center">
+                    <Loader2 className="mx-auto animate-spin text-emerald-600" />
+                  </td>
+                </tr>
+              ) : paperShown.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-14 text-center text-sm text-slate-400">
+                    {t("Akt yo'q", 'Актов нет', 'No acts')}
+                  </td>
+                </tr>
+              ) : (
+                paperShown.map((p) => (
+                  <tr key={p.id} className="align-top hover:bg-slate-50 dark:hover:bg-dark-850">
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-bold text-slate-900 dark:text-white">{p.actNumber ? `№ ${p.actNumber}` : '—'}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-xs">{fmtDate(p.actDate)}</td>
+                    <td className="px-3 py-2.5">
+                      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${p.kind === 'REJECTION' ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'}`}>
+                        {QUALITY_ACT_KIND_LABEL[p.kind][lng]}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 font-semibold text-slate-800 dark:text-slate-100">{p.productName}</td>
+                    <td className="px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300">{p.supplier || '—'}</td>
+                    <td className="max-w-[170px] px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300">{p.quantityText || '—'}</td>
+                    <td className="max-w-[260px] px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300">{p.reason || '—'}</td>
+                    <td className="max-w-[220px] px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300">{p.decision || '—'}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-1">
+                        {p.photos.map((ph) => (
+                          <button key={ph.url} type="button" onClick={() => setPreview(ph.url)}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={ph.url} alt="" className="h-10 w-10 rounded-lg border border-slate-200 object-cover hover:ring-2 hover:ring-emerald-400 dark:border-dark-700" />
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-dark-750 dark:bg-dark-900">
         <table className="w-full min-w-[1280px] text-sm">
           <thead className="bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:bg-dark-850">
@@ -380,6 +485,7 @@ export default function QualityActsContent({ userRole }: { userRole: string }) {
           </tbody>
         </table>
       </div>
+      )}
 
       {placedIds.length > 1 && (
         <div className="sticky bottom-20 z-20 mx-auto flex w-fit items-center gap-3 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm text-white shadow-xl md:bottom-4 dark:bg-white dark:text-slate-900">

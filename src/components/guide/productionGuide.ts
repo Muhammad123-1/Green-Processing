@@ -20,7 +20,6 @@ export const PRODUCTION_GUIDE: GuideChapter = {
     { topic: 'daily-plan', text: { uz: "Yetishmasa — «Ta'minotga yuborish» tugmasi bilan xabar bering", ru: 'Если не хватает — сообщите кнопкой «Отправить в снабжение»', en: "If something is short, notify Supply with the 'Send to Supply' button" } },
     { topic: 'desk', text: { uz: "Kun davomida «Ishlab chiqarish → Bugungi ish»da chiqqan mahsulotni va skladdan olingan xomashyoni yozib boring", ru: 'В течение дня записывайте в «Производство → Работа за день» выпуск и взятое со склада сырьё', en: "Through the day, record output and raw taken in 'Production → Today's work'" } },
     { topic: 'journals', text: { uz: "Jarayon davomida sex jurnallarini to'ldiring", ru: 'В течение смены заполняйте цеховые журналы', en: 'During the shift, fill in the shop journals' } },
-    { topic: 'waste', text: { uz: "Brak va texnologik chiqindini dalolatnoma bilan kiriting", ru: 'Оформите брак и технологические отходы актом', en: 'Record defects and process waste with an act' } },
     { topic: 'daily-plan', text: { uz: "Kun oxirida «Kunni yopish» — kun yozuvlari o'zi to'ladi, tekshirib yoping", ru: 'В конце дня «Закрыть день» — записи дня подставятся сами, проверьте и закройте', en: "At the end of the day, 'Close day': the day's records fill in; check and close" } },
     { topic: 'production', text: { uz: "Natijalarni «Ishlab chiqarish → Tarix» tabida ko'ring", ru: 'Итоги смотрите на вкладке «Производство → История»', en: "Review results on the 'Production → History' tab" } },
   ],
@@ -73,13 +72,13 @@ export const PRODUCTION_GUIDE: GuideChapter = {
         },
         {
           src: img('daily-plan-lower'),
-          caption: { uz: "Ombor qoldig'i va oy bo'yicha reja/haqiqiy", ru: 'Остатки склада и план/факт за месяц', en: 'Stock on hand and plan vs actual for the month' },
+          caption: { uz: "Ombor qoldig'i va oxirgi haftaning rejalari", ru: 'Остатки склада и планы за последнюю неделю', en: "Stock on hand and the last week's plans" },
           pins: [
             { n: 1, x: 88.6, y: 31.6, text: { uz: "Yetishmovchilikni Ta'minotga yuboradi: u Ta'minotning «Buyurtmalar» sahifasida xarid qoralamasi bo'lib chiqadi", ru: 'Отправляет нехватку в снабжение: она появится черновиком закупки на странице «Заказы» снабжения', en: "Sends the shortage to Supply: it appears as a purchase draft on Supply's Orders page" } },
             { n: 2, x: 46.8, y: 39.4, text: { uz: "Yo'lda: Ta'minot buyurtma qilgan, lekin ombor hali qabul qilmagan xomashyo", ru: 'В пути: сырьё, заказанное снабжением, но ещё не принятое складом', en: 'On the way: raw material Supply has ordered but the warehouse has not received yet' } },
             { n: 3, x: 76.4, y: 44.6, text: { uz: "Qizil — necha kunga yetishi va qaysi kundan boshlab yetmasligi", ru: 'Красный — на сколько дней хватит и с какого дня не хватает', en: 'Red: how many days it covers and the day it runs out' } },
             { n: 4, x: 78.4, y: 56.3, text: { uz: "Yashil — barcha ochiq rejalarga yetadi", ru: 'Зелёный — хватает на все открытые планы', en: 'Green: enough for every open plan' } },
-            { n: 5, x: 33, y: 84.9, text: { uz: "Oy bo'yicha reja va haqiqiy natija, holati bilan; qatorni bossangiz, o'sha kun ochiladi", ru: 'План и факт за месяц со статусом; нажмите строку, чтобы открыть этот день', en: 'Plan and actual for the month with status; click a row to open that day' } },
+            { n: 5, x: 33, y: 84.9, text: { uz: "Oxirgi 7 kun va ertangi kun rejalari; bugungi kun ko'k rangda. Qatorni bossangiz, o'sha kun ochiladi", ru: 'Планы за последние 7 дней и на завтра; сегодня выделено синим. Нажмите строку, чтобы открыть этот день', en: "Plans for the last 7 days and tomorrow; today is in blue. Click a row to open that day" } },
           ],
         },
         {
@@ -104,15 +103,15 @@ export const PRODUCTION_GUIDE: GuideChapter = {
       title: { uz: 'Bugungi ish (ish stoli)', ru: 'Работа за день', en: "Today's work (the desk)" },
       where: { uz: 'Menyu → Ishlab chiqarish → «Bugungi ish» tabi', ru: 'Меню → Производство → вкладка «Работа за день»', en: "Menu → Production → 'Today's work' tab" },
       intro: {
-        uz: "Kun davomida ishlaydigan oyna. Har bir mahsulot bo'yicha: rejada qancha, qancha chiqdi, yana qancha chiqarish kerak (qoldi), skladdan qancha xomashyo olindi va omborda qancha qoldi. Reja «Kunlik reja»dan olinadi. Kun yopilganda shu yozuvlar yig'indisi o'zi to'ladi.",
-        ru: 'Окно для работы в течение дня. По каждому продукту: сколько по плану, сколько выпущено, сколько ещё выпустить (осталось), сколько сырья взято со склада и сколько осталось на складе. План берётся из «Дневного плана». При закрытии дня суммы этих записей подставляются сами.',
-        en: "The window for the working day. Per product: the plan, what is made, what is still to make, raw taken from the warehouse and what is left in stock. The plan comes from the Daily plan. When the day is closed, these records' totals fill in by themselves.",
+        uz: "Kun davomida ishlaydigan oyna. Har bir mahsulot bo'yicha: rejada qancha, qancha chiqdi, yana qancha chiqarish kerak (qoldi) va skladdan qancha xomashyo olindi. Reja «Kunlik reja»dan olinadi. Kun yopilganda shu yozuvlar yig'indisi o'zi to'ladi.",
+        ru: 'Окно для работы в течение дня. По каждому продукту: сколько по плану, сколько выпущено, сколько ещё выпустить (осталось) и сколько сырья взято со склада. План берётся из «Дневного плана». При закрытии дня суммы этих записей подставляются сами.',
+        en: "The window for the working day. Per product: the plan, what is made, what is still to make and raw taken from the warehouse. The plan comes from the Daily plan. When the day is closed, these records' totals fill in by themselves.",
       },
       steps: [
         { uz: "Partiya chiqqanda mahsulot kartasidagi «+ Chiqdi»ni bosing, kg ni yozing va «Yozish»ni bosing.", ru: 'Когда партия готова, нажмите «+ Выпуск» на карточке продукта, введите кг и «Записать».', en: "When a batch is done, click '+ Output' on the product card, enter the kg and 'Save'." },
         { uz: "Skladdan xomashyo olganda «+ Xomashyo» bilan olingan kg ni yozing.", ru: 'Когда берёте сырьё со склада, запишите кг кнопкой «+ Сырьё».', en: "When you take raw material from the warehouse, record the kg with '+ Raw'." },
-        { uz: "Rejada yo'q mahsulot chiqsa, pastdagi «Boshqa mahsulot» ro'yxatidan tanlang.", ru: 'Если выпущен продукт не из плана, выберите его в списке «Другой продукт» ниже.', en: "If a product outside the plan is made, pick it under 'Other product' below." },
-        { uz: "Xato yozuvni pastdagi «Kun yozuvlari» jadvalidan o'chiring (faqat o'zingiz yozganini, kun yopilmaguncha).", ru: 'Ошибочную запись удалите в таблице «Записи дня» ниже (только свою и пока день не закрыт).', en: "Delete a wrong record in the 'Day records' table below (only your own, while the day is open)." },
+        { uz: "Rejada yo'q mahsulot chiqsa, «Boshqa mahsulot»dan tanlang yoki yangi nomini yozib «Qo'shish»ni bosing. Qo'shilgan mahsulot ish stolida doim turadi va uni olib tashlab bo'lmaydi.", ru: 'Если выпущен продукт не из плана, выберите его в «Другой продукт» или впишите новое название и нажмите «Добавить». Добавленный продукт всегда остаётся на столе, убрать его нельзя.', en: "If a product outside the plan is made, pick it under 'Other product' or type a new name and click 'Add'. An added product stays on the desk for good and cannot be removed." },
+        { uz: "Xato yozuvni «Kun yozuvlari» jadvalida savatcha bilan o'chiring: sababini yozish majburiy. Yozuv bazada sababi bilan qoladi, hisobga kirmaydi va uni hech kim butunlay o'chira olmaydi.", ru: 'Ошибочную запись удалите корзиной в таблице «Записи дня»: причина обязательна. Запись остаётся в базе с причиной, не учитывается, и полностью её не удалит никто.', en: "Remove a wrong record with the bin in the 'Day records' table; a reason is required. The record stays in the database with its reason, stops counting, and nobody can erase it." },
       ],
       shots: [
         {
@@ -124,7 +123,7 @@ export const PRODUCTION_GUIDE: GuideChapter = {
             { n: 3, x: 91.2, y: 38.6, text: { uz: "Kun oxirida — Kunlik rejada kunni yopish", ru: 'В конце дня — закрыть день в Дневном плане', en: 'At the end of the day, close it in the Daily plan' } },
             { n: 4, x: 64.6, y: 47.5, text: { uz: "Jami: reja, chiqarildi, yana chiqarish kerak, olingan xomashyo", ru: 'Итого: план, выпущено, осталось выпустить, взято сырья', en: 'Totals: plan, made, still to make, raw taken' } },
             { n: 5, x: 38.2, y: 67.9, text: { uz: "Mahsulot bo'yicha: chiqdi va yana qancha chiqarish kerak", ru: 'По продукту: выпущено и сколько ещё выпустить', en: 'Per product: made and how much is still to make' } },
-            { n: 6, x: 32.3, y: 76.8, text: { uz: "Olingan xomashyo / rejaga ko'ra kerak; omborda qancha qolgani", ru: 'Взято сырья / нужно по плану; сколько осталось на складе', en: 'Raw taken / needed for the plan; what is left in stock' } },
+            { n: 6, x: 32.3, y: 76.8, text: { uz: "Shu mahsulot uchun skladdan olingan xomashyo", ru: 'Сырьё, взятое со склада для этого продукта', en: 'Raw material taken from the warehouse for this product' } },
             { n: 7, x: 26.5, y: 84.1, text: { uz: "+ Chiqdi: chiqqan tayyor mahsulotni yozish", ru: '+ Выпуск: записать выпущенную продукцию', en: '+ Output: record finished output' } },
             { n: 8, x: 38.2, y: 84.1, text: { uz: "+ Xomashyo: skladdan olingan xomashyoni yozish", ru: '+ Сырьё: записать взятое со склада сырьё', en: '+ Raw: record raw taken from the warehouse' } },
           ],
@@ -157,7 +156,7 @@ export const PRODUCTION_GUIDE: GuideChapter = {
           pins: [
             { n: 1, x: 70.9, y: 17, text: { uz: 'Yangi Retsept (BOM): mahsulot uchun xomashyo sarfi', ru: 'Новый рецепт (BOM): расход сырья на продукт', en: 'New recipe (BOM): raw material per product' } },
             { n: 2, x: 87.3, y: 17, text: { uz: 'Ishlab chiqarishni boshlash: liniyaga yangi topshiriq', ru: 'Начать производство: новое задание на линию', en: 'Start production: a new line task' } },
-            { n: 3, x: 29.6, y: 29.4, text: { uz: "Tablar: bugungi ish, tarix va brak/chiqindi", ru: 'Вкладки: работа за день, история и брак/отходы', en: "Tabs: today's work, history and defects/waste" } },
+            { n: 3, x: 29.6, y: 29.4, text: { uz: "Tablar: bugungi ish va tarix. Brak alohida kiritilmaydi — olingan xomashyo bilan chiqqan mahsulot farqidan o'zi hisoblanadi", ru: 'Вкладки: работа за день и история. Брак отдельно не вводится — считается сам из разницы взятого сырья и выпуска', en: "Tabs: today's work and history. Defects are not entered by hand: they come from the gap between raw taken and output" } },
             { n: 4, x: 31.1, y: 38, text: { uz: "Davr: barchasi, bitta kun yoki oraliq muddat", ru: 'Период: всё, один день или диапазон', en: 'Period: all, a single day or a range' } },
             { n: 5, x: 86.1, y: 38, text: { uz: 'Tezkor davr: bugun, kecha, 7 kun, 30 kun, shu oy, shu yil', ru: 'Быстрый период: сегодня, вчера, 7 дней, 30 дней, месяц, год', en: 'Quick ranges: today, yesterday, 7 days, 30 days, this month, this year' } },
             { n: 6, x: 85.4, y: 53, text: { uz: "Brak va yo'qotishlar: tanlangan davr uchun % va tonna", ru: 'Брак и потери: % и тонны за выбранный период', en: 'Defects and losses: % and tonnes for the period' } },
@@ -222,41 +221,6 @@ export const PRODUCTION_GUIDE: GuideChapter = {
         },
       ],
       tips: [],
-    },
-    {
-      id: 'waste',
-      href: '/production',
-      title: { uz: 'Brak va texnologik chiqindi', ru: 'Брак и технологические отходы', en: 'Defects and process waste' },
-      where: { uz: "Ishlab chiqarish → «Brak va Texnologik Chiqindi» tabi", ru: 'Производство → вкладка «Брак и отходы»', en: "Production → 'Defects & Tech Waste' tab" },
-      intro: {
-        uz: "Olingan xomashyo bilan tayyor mahsulot orasidagi farq shu yerda dalolatnoma bilan rasmiylashtiriladi: qanchasi tasdiqlangan brak, qanchasi texnologik chiqindi (tozalash, kesish) va qanchasi qayta ishlatiladi. Izohlanmagan qoldiq avtomatik brak deb yozilmaydi — u «Tasdiqlanmagan farq» bo'lib qoladi.",
-        ru: 'Разница между взятым сырьём и готовой продукцией оформляется здесь актом: сколько подтверждённого брака, сколько технологических отходов (очистка, нарезка) и сколько пойдёт в повторное использование. Необъяснённый остаток не записывается в брак автоматически — он остаётся «Неподтверждённой разницей».',
-        en: "The gap between raw taken and finished output is recorded here as an act: how much is confirmed defect, how much process waste (peeling, cutting) and how much can be reused. An unexplained remainder is not written off as a defect automatically; it stays as 'Unconfirmed difference'.",
-      },
-      steps: [
-        { uz: 'Sana, xomashyo mahsuloti va partiya raqamini tanlang.', ru: 'Выберите дату, сырьё и номер партии.', en: 'Choose the date, raw material and batch number.' },
-        { uz: "Ishlab chiqarishga olingan va tayyor chiqqan miqdorni kiriting.", ru: 'Введите количество, взятое в производство, и выпущенное.', en: 'Enter the amount taken into production and the amount produced.' },
-        { uz: "Farqni brak, texnologik chiqindi va qayta foydalaniladigan qismga ajrating, sababini yozing.", ru: 'Разделите разницу на брак, технологические отходы и повторно используемое, укажите причину.', en: 'Split the gap into defect, process waste and reusable parts, and give the reason.' },
-        { uz: '«Dalolatnomani saqlash»ni bosing.', ru: 'Нажмите «Сохранить акт».', en: "Click 'Save act'." },
-      ],
-      shots: [
-        {
-          src: img('waste'),
-          caption: { uz: 'Brak dalolatnomasi', ru: 'Акт брака', en: 'Defect act' },
-          pins: [
-            { n: 1, x: 49.3, y: 47.6, text: { uz: 'Xomashyo mahsuloti va partiya raqami', ru: 'Сырьё и номер партии', en: 'Raw material and batch number' } },
-            { n: 2, x: 30, y: 55, text: { uz: "Shu partiyadan liniyaga berilgan xomashyo, kg", ru: "Сколько сырья этой партии отдано на линию, кг", en: "Raw material from this batch given to the line, kg" } },
-            { n: 3, x: 49.3, y: 55, text: { uz: "Undan chiqqan tayyor mahsulot, kg", ru: "Сколько готовой продукции из него вышло, кг", en: "Finished goods made from it, kg" } },
-            { n: 4, x: 68.5, y: 55, text: { uz: "Yaroqsiz deb tasdiqlangan qism, kg", ru: "Часть, подтверждённая как брак, кг", en: "Part confirmed as waste, kg" } },
-            { n: 5, x: 87.6, y: 55, text: { uz: "Tozalash va kesishdagi tabiiy chiqindi, kg", ru: "Естественные отходы при очистке и нарезке, кг", en: "Natural scrap from cleaning and cutting, kg" } },
-            { n: 6, x: 58.9, y: 70.7, text: { uz: "Avtomatik hisob: jami farq, chiqish %, brak %, chiqindi % va tasdiqlanmagan farq", ru: 'Автоматический расчёт: общая разница, выход %, брак %, отходы % и неподтверждённая разница', en: 'Automatic totals: overall gap, yield %, defect %, waste % and unconfirmed difference' } },
-            { n: 7, x: 90.1, y: 77.9, text: { uz: "Aktni saqlaydi — u direktor panelidagi brak tahlilida akt raqami bilan chiqadi", ru: "Сохраняет акт — он появляется в анализе брака на панели директора с номером", en: "Saves the act; it shows in the director panel's waste analysis with its number" } },
-          ],
-        },
-      ],
-      tips: [
-        { uz: "Saqlangan dalolatnoma direktor panelidagi brak tahlilida akt raqami bilan ko'rinadi.", ru: 'Сохранённый акт виден в анализе брака на панели директора с номером акта.', en: "A saved act shows in the director panel's defect analysis under its act number." },
-      ],
     },
     {
       id: 'journals',

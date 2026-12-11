@@ -230,7 +230,7 @@ export async function loadPlanView(date: string) {
   const [bases, todayReport, deskEntries] = await Promise.all([
     loadBases(date),
     prisma.shopExpense.findUnique({ where: { date }, select: { matrix: true, outputs: true, balances: true } }),
-    prisma.productionDeskEntry.findMany({ where: { date }, select: { groupId: true, kind: true, qty: true } }),
+    prisma.productionDeskEntry.findMany({ where: { date, deletedAt: null }, select: { groupId: true, kind: true, qty: true } }),
   ])
   // what the shop wrote down on the production desk during the day (prefill for closing)
   const desk = deskSums(deskEntries as any)

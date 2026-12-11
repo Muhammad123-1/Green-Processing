@@ -20,6 +20,41 @@ export interface DeskEntry {
   createdBy: string
   createdById: number | null
   createdAt: string | Date
+  /** set when the entry was removed: it stays (with who and why) but no longer counts */
+  deletedAt?: string | Date | null
+  deletedBy?: string | null
+  deleteReason?: string | null
+}
+
+/** a product the shop added to the desk itself (kept in Settings, never removed) */
+export interface DeskProduct {
+  groupId: string
+  uz: string
+  ru: string
+  createdBy?: string
+  createdAt?: string
+}
+
+export const DESK_PRODUCTS_SETTING_KEY = 'PRODUCTION_DESK_PRODUCTS_V1'
+
+/** the saved list from the Settings value (bad JSON -> empty) */
+export function parseDeskProducts(value: string | null | undefined): DeskProduct[] {
+  try {
+    const list = JSON.parse(value || '[]')
+    return Array.isArray(list) ? list.filter((p) => p && typeof p.groupId === 'string' && typeof p.uz === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** a new product's key: a known plan group when the name is one, otherwise custom-<slug> */
+export function deskProductKey(name: string): string | null {
+  const n = name.trim().toLowerCase()
+  if (!n) return null
+  const known = DESK_PRODUCTS.find((p) => p.uz.toLowerCase() === n || p.ru.toLowerCase() === n)
+  if (known) return known.groupId
+  const slug = n.replace(/[^a-z0-9а-яёўқғҳ]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 40)
+  return slug ? `custom-${slug}` : null
 }
 
 export interface DeskPlanLine {
@@ -46,11 +81,19 @@ export const DESK_PRODUCTS: { groupId: string; uz: string; ru: string }[] = [
   { groupId: 'mint', uz: 'Yalpiz', ru: 'Мята' },
 ]
 
-export const deskProductName = (groupId: string, lang: 'uz' | 'ru' = 'uz') => DESK_PRODUCTS.find((p) => p.groupId === groupId)?.[lang] ?? groupId
+export const deskProductName = (groupId: string, lang: 'uz' | 'ru' = 'uz', saved: DeskProduct[] = []) =>
+  DESK_PRODUCTS.find((p) => p.groupId === groupId)?.[lang] ?? saved.find((p) => p.groupId === groupId)?.[lang] ?? groupId
 
-export const isDeskGroup = (g: unknown): g is string => typeof g === 'string' && DESK_PRODUCTS.some((p) => p.groupId === g)
+export const isDeskGroup = (g: unknown, saved: DeskProduct[] = []): g is string =>
+  typeof g === 'string' && (DESK_PRODUCTS.some((p) => p.groupId === g) || saved.some((p) => p.groupId === g))
 
 const r1 = (n: number) => Math.round(n * 10) / 10
+
+/** the reason a removal needs: at least 3 letters */
+export const parseDeleteReason = (v: unknown): string | null => {
+  const s = String(v ?? '').trim().slice(0, 300)
+  return s.replace(/[^\p{L}]/gu, '').length >= 3 ? s : null
+}
 
 /** Quantity typed by a person: "12,5" -> 12.5; anything not a positive number -> null. */
 export function parseDeskQty(v: unknown): number | null {
@@ -83,7 +126,8 @@ export interface DeskRow {
 export function deskRows(
   plan: DeskPlanLine[],
   entries: DeskEntry[],
-  stockByCanonical: Record<string, number | null> = {}
+  stockByCanonical: Record<string, number | null> = {},
+  saved: DeskProduct[] = []
 ): { rows: DeskRow[]; totals: { plannedQty: number; producedQty: number; leftQty: number; rawTakenQty: number } } {
   const rows = new Map<string, DeskRow>()
   const blank = (groupId: string, product: string, unit = 'kg'): DeskRow => ({
@@ -111,6 +155,7 @@ export function deskRows(
     rows.set(g, row)
   }
   for (const e of entries) {
+    if (e.deletedAt) continue
     const row = rows.get(e.groupId) ?? blank(e.groupId, e.product, e.unit)
     if (e.kind === 'OUTPUT') row.producedQty = r1(row.producedQty + e.qty)
     else row.rawTakenQty = r1(row.rawTakenQty + e.qty)
@@ -118,6 +163,8 @@ export function deskRows(
     if (!row.lastAt || at > row.lastAt) row.lastAt = at
     rows.set(e.groupId, row)
   }
+  // the products the shop added stay on the desk every day
+  for (const p of saved) if (!rows.has(p.groupId)) rows.set(p.groupId, blank(p.groupId, p.ru))
   for (const row of rows.values()) {
     if (row.plannedQty != null) {
       row.leftQty = r1(Math.max(0, row.plannedQty - row.producedQty))
@@ -143,9 +190,10 @@ export function deskRows(
 }
 
 /** Sums by plan group, for closing the day. */
-export function deskSums(entries: Pick<DeskEntry, 'groupId' | 'kind' | 'qty'>[]): Record<string, { outputKg: number; rawKg: number }> {
+export function deskSums(entries: (Pick<DeskEntry, 'groupId' | 'kind' | 'qty'> & { deletedAt?: unknown })[]): Record<string, { outputKg: number; rawKg: number }> {
   const out: Record<string, { outputKg: number; rawKg: number }> = {}
   for (const e of entries) {
+    if (e.deletedAt) continue
     const s = (out[e.groupId] ||= { outputKg: 0, rawKg: 0 })
     if (e.kind === 'OUTPUT') s.outputKg = r1(s.outputKg + e.qty)
     else s.rawKg = r1(s.rawKg + e.qty)
@@ -156,6 +204,6 @@ export function deskSums(entries: Pick<DeskEntry, 'groupId' | 'kind' | 'qty'>[])
 const role = (r?: string | null) => String(r || '').trim().toUpperCase()
 /** Production writes the desk; the director and admin may too. */
 export const canWriteDesk = (r?: string | null) => ['PRODUCTION', 'ADMIN', 'DIRECTOR'].includes(role(r))
-/** An entry is removed by whoever wrote it, or by the director / admin. */
+/** A wrong entry is struck out (with a reason) by whoever wrote it, or by the director / admin. */
 export const canDeleteDeskEntry = (r: string | null | undefined, userId: number | null | undefined, entry: { createdById: number | null }) =>
   ['ADMIN', 'DIRECTOR'].includes(role(r)) || (userId != null && entry.createdById === userId)

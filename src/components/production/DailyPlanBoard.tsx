@@ -20,6 +20,16 @@ import { localizeUnit } from '@/lib/units'
 
 const dmy = (v: unknown) => String(v || '').slice(0, 10).split('-').reverse().join('.')
 const name = (n: string) => getLocalizedName(n, 'uz')
+
+/** Tashkent's today ± days, YYYY-MM-DD */
+const tashkentDay = (offset = 0) => {
+  const t = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date()) + 'T00:00:00Z')
+  t.setUTCDate(t.getUTCDate() + offset)
+  return t.toISOString().slice(0, 10)
+}
+/** the plans list: the last week and tomorrow */
+const planWeek = () => ({ from: tashkentDay(-7), to: tashkentDay(1) })
+const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba']
 const input =
   'w-full rounded-xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500'
 const card = 'rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-dark-750 dark:bg-dark-900 sm:p-5'
@@ -307,7 +317,7 @@ export default function DailyPlanBoard() {
   const kgUnit = formatUnit('kg')
   const [date, setDate] = useState<string>('')
   const [data, setData] = useState<any>(null)
-  const [history, setHistory] = useState<any[]>([])
+  const [history, setHistory] = useState<any[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [showPlan, setShowPlan] = useState(false)
@@ -323,7 +333,7 @@ export default function DailyPlanBoard() {
     try {
       const [res, hist] = await Promise.all([
         fetch(`/api/production/daily-plan${d ? `?date=${d}` : ''}`, { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/production/daily-plan?history=1', { cache: 'no-store' }).then((r) => r.json()),
+        fetch(`/api/production/daily-plan?history=1&from=${planWeek().from}&to=${planWeek().to}`, { cache: 'no-store' }).then((r) => r.json()),
       ])
       if (res.error) throw new Error(res.error)
       setData(res)
@@ -624,47 +634,57 @@ export default function DailyPlanBoard() {
         </>
       )}
 
-      <SectionCard title="Reja / haqiqiy — oy bo'yicha" icon={BarChart3} tone="indigo" flush>
-        {history.length === 0 ? (
-          <EmptyState icon={BarChart3} title="Bu oyda reja yo'q" />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className={THEAD}>
-                <tr className="text-left">
-                  <th className={TH}>Sana</th>
-                  <th className={`${TH} text-right`}>Reja</th>
-                  <th className={`${TH} text-right`}>Haqiqiy</th>
-                  <th className={`${TH} text-right`}>Bajarilish</th>
-                  <th className={`${TH} text-right`}>Skladdan (reja → olindi)</th>
-                  <th className={`${TH} text-right`}>Ko'p olindi</th>
-                  <th className={`${TH} text-right`}>Brak</th>
-                  <th className={`${TH} text-center`}>Holat</th>
+      <SectionCard title="Rejalar — oxirgi hafta va ertaga" icon={BarChart3} tone="indigo" flush>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className={THEAD}>
+              <tr className="text-left">
+                <th className={TH}>Sana</th>
+                <th className={TH}>Mahsulotlar</th>
+                <th className={`${TH} text-right`}>Reja jami</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history === null && (
+                <tr>
+                  <td colSpan={3} className="py-10 text-center">
+                    <Loader2 className="mx-auto animate-spin text-indigo-500" size={22} />
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {history.map((h) => (
+              )}
+              {history !== null && Array.from({ length: 9 }, (_, i) => tashkentDay(1 - i)).map((d) => {
+                const h = history.find((x) => x.planDate === d)
+                const isToday = d === tashkentDay(0)
+                const label = d === tashkentDay(1) ? 'Ertaga' : isToday ? 'Bugun' : WEEKDAYS[new Date(d + 'T00:00:00Z').getUTCDay()]
+                return (
                   <tr
-                    key={h.planDate}
-                    onClick={() => load(h.planDate)}
-                    className={`${TR} cursor-pointer hover:bg-slate-50 dark:hover:bg-dark-850 ${h.planDate === date ? 'bg-blue-50/60 dark:bg-blue-950/20' : ''}`}
+                    key={d}
+                    onClick={() => h && load(d)}
+                    className={`${TR} ${h ? 'cursor-pointer' : ''} ${
+                      isToday ? 'bg-blue-100 hover:bg-blue-100 dark:bg-blue-950/50' : d === date && h ? 'bg-slate-50 dark:bg-dark-850' : h ? 'hover:bg-slate-50 dark:hover:bg-dark-850' : ''
+                    }`}
                   >
-                    <td className={`${TD} font-mono font-semibold text-slate-900 dark:text-white`}>{dmy(h.planDate)}</td>
-                    <td className={`${TD} text-right`}>{q(h.plannedQty)}</td>
-                    <td className={`${TD} text-right`}>{q(h.actualQty)}</td>
-                    <td className={`${TD} text-right font-semibold ${h.completionPercent == null ? '' : h.completionPercent < 99 ? 'text-red-600' : h.completionPercent > 101 ? 'text-blue-600' : 'text-emerald-600'}`}>
-                      {h.completionPercent == null ? '—' : `${h.completionPercent}%`}
+                    <td className={`${TD} whitespace-nowrap`}>
+                      <div className={`font-mono font-semibold ${isToday ? 'text-blue-700 dark:text-blue-300' : 'text-slate-900 dark:text-white'}`}>{dmy(d)}</div>
+                      <div className={`text-xs ${isToday ? 'font-bold text-blue-600 dark:text-blue-400' : 'text-slate-500'}`}>{label}</div>
                     </td>
-                    <td className={`${TD} text-right`}>{h.plannedRawQty == null ? '—' : `${q(h.plannedRawQty)} → ${q(h.rawUsedQty)}`}</td>
-                    <td className={`${TD} text-right font-semibold ${h.overTakePercent > 0 ? 'text-red-600' : h.overTakePercent < 0 ? 'text-emerald-600' : ''}`}>{pct(h.overTakePercent)}</td>
-                    <td className={`${TD} text-right`}>{h.brakQty == null ? '—' : `${q(h.brakQty)} (${h.brakPercent ?? '—'}%)`}</td>
-                    <td className={`${TD} text-center`}>{h.status === 'CLOSED' ? <Badge tone="emerald" icon={Lock}>Yopilgan</Badge> : <Badge tone="amber">Ochiq</Badge>}</td>
+                    <td className={`${TD} text-xs text-slate-600 dark:text-slate-300`}>
+                      {h ? (
+                        [...h.lines]
+                          .sort((a: any, b: any) => b.plannedQty - a.plannedQty)
+                          .map((l: any) => `${name(l.product)} ${q(l.plannedQty)}`)
+                          .join(' · ')
+                      ) : (
+                        <span className="text-slate-400">Reja yo'q</span>
+                      )}
+                    </td>
+                    <td className={`${TD} whitespace-nowrap text-right font-bold ${isToday ? 'text-blue-700 dark:text-blue-300' : 'text-slate-900 dark:text-white'}`}>{h ? q(h.plannedQty) : '—'}</td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       </SectionCard>
 
       {showPlan && day && (

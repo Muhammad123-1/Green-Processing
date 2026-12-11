@@ -1742,6 +1742,11 @@ model ProductionDeskEntry {
   createdBy   String
   createdById Int?
   createdAt   DateTime @default(now())
+  // an entry is never erased: a removal keeps it with who removed it and why (it stops counting)
+  deletedAt    DateTime?
+  deletedBy    String?
+  deletedById  Int?
+  deleteReason String?
 
   @@index([date])
 }

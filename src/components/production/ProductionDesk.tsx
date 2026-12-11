@@ -10,11 +10,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { ArrowRight, CalendarDays, CheckCircle2, Clock, Loader2, Package, Plus, Target, Trash2, Truck, Warehouse } from 'lucide-react'
+import { ArrowRight, CalendarDays, CheckCircle2, Clock, Loader2, Package, Plus, Target, Trash2, Truck } from 'lucide-react'
 import { Badge, EmptyState, SectionCard, StatCard, TD, TH, THEAD, TR } from '@/components/common/PageKit'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { getLocalizedName } from '@/lib/productTaxonomy'
-import { DESK_PRODUCTS, deskProductName, type DeskEntry, type DeskKind, type DeskRow } from '@/lib/productionDesk'
+import { DESK_PRODUCTS, deskProductName, parseDeleteReason, type DeskEntry, type DeskKind, type DeskProduct, type DeskRow } from '@/lib/productionDesk'
 
 interface DeskData {
   date: string
@@ -23,6 +23,7 @@ interface DeskData {
   rows: DeskRow[]
   totals: { plannedQty: number; producedQty: number; leftQty: number; rawTakenQty: number }
   entries: DeskEntry[]
+  products: DeskProduct[]
   can: { write: boolean }
   me: number | null
 }
@@ -73,6 +74,9 @@ const TXT = {
     log: 'Kun yozuvlari', noEntries: "Hali yozuv yo'q", colTime: 'Vaqt', colProduct: 'Mahsulot', colKind: 'Turi', colQty: 'Miqdor', colWho: 'Kim',
     kOut: 'Tayyor mahsulot', kRaw: 'Xomashyo', saved: 'Yozildi', deleted: "O'chirildi", confirmDel: "Yozuv o'chirilsinmi?",
     pickProduct: 'Mahsulotni tanlang', empty: "Rejada mahsulot yo'q",
+    newProduct: 'Yangi mahsulot nomi', add: "Qo'shish", addedStays: "Qo'shilgan mahsulot ish stolida doim turadi, uni olib tashlab bo'lmaydi.",
+    reason: "O'chirish sababi (majburiy)", doDelete: "O'chirish", needReason: "O'chirish sababini yozing", deletedBy: "O'chirdi:",
+    delStays: "Yozuv bazada sababi bilan saqlanib qoladi va hisobga kirmaydi; uni hech kim butunlay o'chira olmaydi.",
   },
   ru: {
     plan: 'План', made: 'Выпущено', left: 'Осталось', raw: 'Сырьё взято', need: 'нужно', stock: 'На складе',
@@ -85,6 +89,9 @@ const TXT = {
     log: 'Записи дня', noEntries: 'Записей пока нет', colTime: 'Время', colProduct: 'Продукт', colKind: 'Тип', colQty: 'Кол-во', colWho: 'Кто',
     kOut: 'Готовая продукция', kRaw: 'Сырьё', saved: 'Записано', deleted: 'Удалено', confirmDel: 'Удалить запись?',
     pickProduct: 'Выберите продукт', empty: 'В плане нет продуктов',
+    newProduct: 'Название нового продукта', add: 'Добавить', addedStays: 'Добавленный продукт всегда остаётся на столе, убрать его нельзя.',
+    reason: 'Причина удаления (обязательно)', doDelete: 'Удалить', needReason: 'Укажите причину удаления', deletedBy: 'Удалил:',
+    delStays: 'Запись остаётся в базе с причиной и не учитывается; полностью её не может удалить никто.',
   },
 }
 
@@ -184,16 +191,7 @@ function ProductCard({ row, name, t, L, canWrite, open, setOpen, onSave }: {
         <div className="flex items-center gap-1.5">
           <Truck size={12} className="shrink-0 text-amber-500" />
           {t.raw}: <b className="text-slate-700 dark:text-slate-200">{fmtKg(row.rawTakenQty)} kg</b>
-          {row.rawPlannedQty != null && <span>/ {t.need} {fmtKg(row.rawPlannedQty)} kg</span>}
         </div>
-        {row.stock.length > 0 && (
-          <div className="flex items-start gap-1.5">
-            <Warehouse size={12} className="mt-0.5 shrink-0 text-slate-400" />
-            <span>
-              {t.stock}: {row.stock.map((s) => `${getLocalizedName(s.material, L)} ${s.stockKg == null ? '—' : fmtKg(s.stockKg) + ' kg'}`).join(' · ')}
-            </span>
-          </div>
-        )}
       </div>
 
       {canWrite &&
@@ -221,7 +219,11 @@ export default function ProductionDesk() {
   const [data, setData] = useState<DeskData | null>(null)
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState<{ groupId: string; kind: DeskKind } | null>(null)
-  const [extra, setExtra] = useState<string[]>([])
+  const [newName, setNewName] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [delId, setDelId] = useState<number | null>(null)
+  const [delReason, setDelReason] = useState('')
+  const [delBusy, setDelBusy] = useState(false)
   const reqNo = useRef(0)
 
   const load = useCallback(async (d: string, quiet = false) => {
@@ -243,8 +245,8 @@ export default function ProductionDesk() {
 
   useEffect(() => {
     load(date)
-    setExtra([])
     setOpen(null)
+    setDelId(null)
   }, [date, load])
 
   // others write on the same desk: refresh quietly every minute
@@ -266,31 +268,59 @@ export default function ProductionDesk() {
       toast.error(json.error || 'Xatolik')
       return false
     }
-    toast.success(`${t.saved}: ${deskProductName(groupId, L)} ${qty} kg`)
+    toast.success(`${t.saved}: ${deskProductName(groupId, L, data?.products)} ${qty} kg`)
     // the entry counts at once; the full refresh (plan, stock) follows in the background
     setData((d) => (d ? withEntry(d, json) : d))
     load(date, true)
     return true
   }
 
-  const remove = async (id: number) => {
-    if (!confirm(t.confirmDel)) return
-    const res = await fetch(`/api/production/desk?id=${id}`, { method: 'DELETE' })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) return toast.error(json.error || 'Xatolik')
-    toast.success(t.deleted)
-    load(date, true)
+  /** strikes an entry out with a reason (it stays in the database and stops counting) */
+  const remove = async () => {
+    if (delId == null || delBusy) return
+    if (!parseDeleteReason(delReason)) return toast.error(t.needReason)
+    setDelBusy(true)
+    try {
+      const res = await fetch(`/api/production/desk?id=${delId}&reason=${encodeURIComponent(delReason.trim())}`, { method: 'DELETE' })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) return toast.error(json.error || 'Xatolik')
+      toast.success(t.deleted)
+      // the struck-out entry stops counting at once; the full refresh follows
+      setData((d) => {
+        if (!d) return d
+        const gone = d.entries.find((e) => e.id === delId)
+        if (!gone) return d
+        const back = withEntry({ ...d, entries: d.entries.filter((e) => e.id !== delId) }, { ...gone, qty: -gone.qty })
+        return { ...back, entries: d.entries.map((e) => (e.id === delId ? { ...e, ...json } : e)) }
+      })
+      setDelId(null)
+      setDelReason('')
+      load(date, true)
+    } finally {
+      setDelBusy(false)
+    }
   }
 
-  const nameOf = (groupId: string, product: string) => (DESK_PRODUCTS.some((p) => p.groupId === groupId) ? deskProductName(groupId, L) : getLocalizedName(product, L))
+  /** adds a product to the desk for good (kept in Settings; it cannot be removed) */
+  const addProduct = async (name: string) => {
+    if (adding || !name.trim()) return
+    setAdding(true)
+    try {
+      const res = await fetch('/api/production/desk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'addProduct', name }) })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) return toast.error(json.error || 'Xatolik')
+      setNewName('')
+      await load(date, true)
+      setOpen({ groupId: json.groupId, kind: 'OUTPUT' })
+    } finally {
+      setAdding(false)
+    }
+  }
 
-  const rows: DeskRow[] = [
-    ...(data?.rows || []),
-    ...extra.filter((g) => !data?.rows.some((r) => r.groupId === g)).map((g) => ({
-      groupId: g, product: deskProductName(g, 'ru'), unit: 'kg', plannedQty: null, producedQty: 0, leftQty: null, overQty: 0,
-      progress: null, rawPlannedQty: null, rawTakenQty: 0, stock: [], lastAt: null,
-    })),
-  ]
+  const nameOf = (groupId: string, product: string) =>
+    DESK_PRODUCTS.some((p) => p.groupId === groupId) || data?.products?.some((p) => p.groupId === groupId) ? deskProductName(groupId, L, data?.products) : getLocalizedName(product, L)
+
+  const rows: DeskRow[] = data?.rows || []
   const notShown = DESK_PRODUCTS.filter((p) => !rows.some((r) => r.groupId === p.groupId))
   const totals = data?.totals
   const canWrite = !!data?.can.write
@@ -347,8 +377,8 @@ export default function ProductionDesk() {
         </div>
       )}
 
-      {canWrite && notShown.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+      {canWrite && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/60 p-3 dark:border-dark-700 dark:bg-dark-900/60">
           <span className="text-xs font-semibold text-slate-500">
             <Plus size={12} className="inline" /> {t.other}:
           </span>
@@ -356,15 +386,26 @@ export default function ProductionDesk() {
             <button
               key={p.groupId}
               type="button"
-              onClick={() => {
-                setExtra((x) => [...x, p.groupId])
-                setOpen({ groupId: p.groupId, kind: 'OUTPUT' })
-              }}
-              className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:border-emerald-400 hover:text-emerald-700 dark:border-dark-700 dark:bg-dark-900 dark:text-slate-300"
+              disabled={adding}
+              onClick={() => addProduct(p.uz)}
+              className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-slate-300"
             >
               {p[L]}
             </button>
           ))}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              addProduct(newName)
+            }}
+            className="flex items-center gap-1.5"
+          >
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t.newProduct} maxLength={60} className={`${input} w-48 py-1 text-xs`} />
+            <button type="submit" disabled={adding || newName.trim().length < 2} className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50">
+              {adding ? <Loader2 size={13} className="animate-spin" /> : t.add}
+            </button>
+          </form>
+          <span className="w-full text-[11px] text-slate-400">{t.addedStays}</span>
         </div>
       )}
 
@@ -387,25 +428,62 @@ export default function ProductionDesk() {
               </thead>
               <tbody>
                 {data.entries.map((e) => (
-                  <tr key={e.id} className={TR}>
+                  <React.Fragment key={e.id}>
+                  <tr className={`${TR} ${e.deletedAt ? 'opacity-60' : ''}`}>
                     <td className={`${TD} font-mono text-xs text-slate-500`}>{hhmm(e.createdAt)}</td>
                     <td className={TD}>
-                      <div className="font-semibold text-slate-900 dark:text-white">{nameOf(e.groupId, e.product)}</div>
+                      <div className={`font-semibold text-slate-900 dark:text-white ${e.deletedAt ? 'line-through' : ''}`}>{nameOf(e.groupId, e.product)}</div>
                       {e.note && <div className="text-xs text-slate-500">{e.note}</div>}
+                      {e.deletedAt && (
+                        <div className="mt-0.5 text-xs font-semibold text-red-600">
+                          {t.deletedBy} {e.deletedBy} · {hhmm(e.deletedAt)}: {e.deleteReason}
+                        </div>
+                      )}
                     </td>
                     <td className={TD}>{e.kind === 'OUTPUT' ? <Badge tone="emerald">{t.kOut}</Badge> : <Badge tone="amber">{t.kRaw}</Badge>}</td>
-                    <td className={`${TD} text-right font-bold`}>
+                    <td className={`${TD} text-right font-bold ${e.deletedAt ? 'line-through' : ''}`}>
                       {fmtKg(e.qty)} {e.unit}
                     </td>
                     <td className={`${TD} text-xs text-slate-600 dark:text-slate-300`}>{e.createdBy}</td>
                     <td className={`${TD} text-right`}>
-                      {canWrite && (e.createdById === data.me || data.me == null) && (
-                        <button type="button" onClick={() => remove(e.id)} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30" title="O'chirish">
+                      {canWrite && !e.deletedAt && e.createdById === data.me && delId !== e.id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDelId(e.id)
+                            setDelReason('')
+                          }}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"
+                          title="O'chirish"
+                        >
                           <Trash2 size={14} />
                         </button>
                       )}
                     </td>
                   </tr>
+                  {delId === e.id && (
+                    <tr className="bg-red-50/60 dark:bg-red-950/20">
+                      <td colSpan={6} className="px-4 py-3">
+                        <form
+                          onSubmit={(ev) => {
+                            ev.preventDefault()
+                            remove()
+                          }}
+                          className="flex flex-wrap items-center gap-2"
+                        >
+                          <input autoFocus value={delReason} onChange={(ev) => setDelReason(ev.target.value)} placeholder={t.reason} maxLength={300} className={`${input} min-w-[240px] flex-1 text-xs`} />
+                          <button type="submit" disabled={delBusy || !parseDeleteReason(delReason)} className="rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-500 disabled:opacity-50">
+                            {delBusy ? <Loader2 size={13} className="animate-spin" /> : t.doDelete}
+                          </button>
+                          <button type="button" onClick={() => setDelId(null)} className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 hover:bg-white dark:hover:bg-dark-800">
+                            {t.cancel}
+                          </button>
+                          <span className="w-full text-[11px] text-slate-500">{t.delStays}</span>
+                        </form>
+                      </td>
+                    </tr>
+                  )}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>
