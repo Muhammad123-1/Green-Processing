@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useStepReveal } from '@/components/common/useStepReveal'
 import {
   BarChart3,
   CheckCircle,
@@ -139,6 +140,8 @@ function QualityActsArchive({ acts, paper, onPreviewImage }: { acts: PeriodQuali
     ...paper.map((a) => ({ source: 'paper' as const, date: a.actDate, canonicalId: a.canonicalId, name: nameOf(a.names, a.productName), act: a })),
     ...acts.map((a) => ({ source: 'system' as const, date: a.actDate, canonicalId: a.canonicalId || a.productName, name: nameOf(a.names, a.productName), act: a })),
   ]
+  const sorted = [...rows].sort((a, b) => b.date.localeCompare(a.date))
+  const { count, sentinel } = useStepReveal(sorted.length, 5, `${sorted.length}|${sorted[0]?.date}`)
   if (!rows.length) return null
   const rejected = rows.filter((r) => r.act.kind === 'REJECTION').length
   const conditional = rows.length - rejected
@@ -159,7 +162,7 @@ function QualityActsArchive({ acts, paper, onPreviewImage }: { acts: PeriodQuali
   }
   const dm = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`
   const months = new Map<string, Map<string, ArchiveRow[]>>()
-  for (const r of [...rows].sort((a, b) => b.date.localeCompare(a.date))) {
+  for (const r of sorted.slice(0, count)) {
     const mk = r.date.slice(0, 7)
     const pm = months.get(mk) || new Map<string, ArchiveRow[]>()
     const list = pm.get(r.name) || []
@@ -206,7 +209,7 @@ function QualityActsArchive({ acts, paper, onPreviewImage }: { acts: PeriodQuali
       {[...months].map(([mk, products]) => (
         <div key={mk} className="space-y-2">
           <div className="text-xs font-black uppercase tracking-wide text-slate-500 border-b border-slate-100 dark:border-dark-800 pb-1">
-            {monthName(mk)} · {[...products.values()].reduce((s, l) => s + l.length, 0)} {formatDual('ta akt', 'актов', 'acts')}
+            {monthName(mk)} · {sorted.filter((r) => r.date.startsWith(mk)).length} {formatDual('ta akt', 'актов', 'acts')}
           </div>
           {[...products].map(([name, list]) => (
             <div key={name} className="rounded-xl border border-slate-200 dark:border-dark-750 overflow-hidden">
@@ -291,6 +294,7 @@ function QualityActsArchive({ acts, paper, onPreviewImage }: { acts: PeriodQuali
           ))}
         </div>
       ))}
+      {sentinel}
     </div>
   )
 }
@@ -537,6 +541,7 @@ function MonthlyReport({
   const kgUnit = formatUnit('kg')
   const tnUnit = formatUnit('tn')
   const acceptRate = data.acceptRate
+  const rejectedList = useStepReveal(data.rejectedInspections.length, 5, `${data.rejectedInspections.length}|${data.rejectedInspections[0]?.id}`)
 
   const statusPieData = [
     { name: formatDual("Qabul", "Принято", "Accepted"), value: data.accepted, color: '#10b981' },
@@ -705,7 +710,7 @@ function MonthlyReport({
           </div>
         ) : (
           <div className="space-y-3">
-            {data.rejectedInspections.map((item) => (
+            {data.rejectedInspections.slice(0, rejectedList.count).map((item) => (
               <div
                 key={item.id}
                 className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/20 dark:bg-red-950/10 space-y-2.5"
@@ -797,6 +802,7 @@ function MonthlyReport({
                 </div>
               </div>
             ))}
+            {rejectedList.sentinel}
           </div>
         )}
       </div>
@@ -886,6 +892,7 @@ function YearlyReport({
     acceptRate: 0
   }
   summary.acceptRate = summary.total > 0 ? Math.round((summary.accepted / summary.total) * 100) : 0
+  const rejectedList = useStepReveal(data.rejectedInspections.length, 5, `${data.rejectedInspections.length}|${data.rejectedInspections[0]?.id}`)
   // a month of the chart: its short name, with the year when the period spans several
   const shortMonths = lang === 'ru' ? MONTHS_RU : lang === 'en' ? MONTHS_EN : MONTHS_UZ
   const manyYears = new Set(data.monthlyData.map((m) => m.year)).size > 1
@@ -976,7 +983,7 @@ function YearlyReport({
           </div>
 
           <div className="space-y-3">
-            {data.rejectedInspections.map((item) => (
+            {data.rejectedInspections.slice(0, rejectedList.count).map((item) => (
               <div key={item.id} className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/20 dark:bg-red-950/10 space-y-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -1022,6 +1029,7 @@ function YearlyReport({
                 </div>
               </div>
             ))}
+            {rejectedList.sentinel}
           </div>
         </div>
       )}
