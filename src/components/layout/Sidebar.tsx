@@ -124,7 +124,7 @@ const navSections = [
     key: 'navFinance',
     title: 'Moliya va HR',
     items: [
-      { key: 'accounting', href: '/accounting', icon: DollarSign, roles: ['ADMIN', 'DIRECTOR', 'ACCOUNTING'] },
+      // accounting (/accounting) is off the menu for every role: 1C is not connected (owner, 2026-12-11)
       { key: 'hr', href: '/hr', icon: Briefcase, roles: ['DIRECTOR', 'HR'] },
       // hidden from the director for now (owner's request 2026-12-09); HR keeps it
       { key: 'staff', href: '/director/staff', icon: Users, roles: ['HR'] },
@@ -605,7 +605,6 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 'directorCharts',
                 'archive',
                 // production is in the product window of the director panel (owner's request 2026-12-10)
-                'accounting',
                 // the conditional-acceptance / rejection acts: in the reports, and the page where the
                 // director approves them after the three departments (owner, 2026-12-10)
                 'reports',

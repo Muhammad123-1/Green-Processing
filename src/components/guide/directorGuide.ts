@@ -102,41 +102,6 @@ export const DIRECTOR_GUIDE: GuideChapter = {
       ],
     },
     {
-      id: 'dir-accounting',
-      href: '/accounting',
-      title: t('Buxgalteriya', 'Бухгалтерия', 'Accounting'),
-      where: t('Menyu → Buxgalteriya (/accounting)', 'Меню → Бухгалтерия (/accounting)', 'Menu → Accounting (/accounting)'),
-      intro: t(
-        "Kassa va hisoblar, ta'minotchilar oldidagi qarz, daromad-xarajat va invoyslar. Direktor bu yerda qarzlar va to'lovlar holatini nazorat qiladi.",
-        'Касса и счета, долг поставщикам, доходы-расходы и инвойсы. Директор здесь контролирует долги и платежи.',
-        'Cash and accounts, debt to suppliers, income and expenses, invoices. The director uses it to watch debts and payments.',
-      ),
-      steps: [
-        t("«Ta'minotchilar qarzdorligi» tabida jami qarz, xarid summasi, to'langan va muddati o'tgan qarzni ko'ring.", 'На вкладке «Долги поставщикам» смотрите общий долг, сумму закупок, оплачено и просрочено.', "On 'Supplier debts' see the total debt, purchases, paid and overdue."),
-        t("Holat filtri (Barchasi / Qarzdorlar / To'langan) va qidiruv bilan ta'minotchini toping; qatordagi «›» uning tafsilotini ochadi.", 'Фильтром (Все / Должники / Оплачено) и поиском найдите поставщика; «›» в строке открывает подробности.', "Find a supplier with the filter (All / Debtors / Paid) and search; '›' on the row opens its details."),
-        t("Hisoblar va Kassa, Daromad va Xarajat, Invoyslar tablarida qolgan moliyaviy ma'lumot.", 'Остальные финансовые данные — во вкладках Счета и касса, Доходы и расходы, Инвойсы.', 'The other financial data is in the Accounts & cash, Income & expense and Invoices tabs.'),
-      ],
-      shots: [
-        {
-          src: img('accounting'),
-          caption: t('Kassa va hisoblar', 'Касса и счета', 'Cash and accounts'),
-          pins: [
-            pin(1, 76.1, 20.2, "Buxgalteriya bilan chatni shu sahifadan ochadi", "Открывает чат с бухгалтерией прямо отсюда", "Opens the chat with accounting from this page"),
-            pin(2, 88.3, 20.2, "Yangi tranzaksiya: kirim yoki chiqim yozish", 'Новая транзакция: записать приход или расход', 'New transaction: record income or expense'),
-            pin(3, 39.6, 40.3, "Bank va kassadagi jami mablag'", 'Итого средств в банке и кассе', 'Total funds in bank and cash'),
-            pin(4, 70.6, 40.3, "Ta'minotchilar oldidagi tasdiqlangan qarz", 'Подтверждённый долг поставщикам', 'Confirmed debt to suppliers'),
-            pin(5, 48.3, 51.9, "Bo'limlar: qarzdorlik, hisoblar, daromad-xarajat, invoyslar", 'Разделы: долги, счета, доходы-расходы, инвойсы', 'Sections: debts, accounts, income-expense, invoices'),
-            pin(6, 53.5, 75.2, "Narxsiz qabul aktlari jamiga kirmagani haqida ogohlantirish", 'Предупреждение: акты без цены не вошли в итог', 'Warning: acts without a price are not in the total'),
-            pin(7, 36.5, 82.9, "Barchasi, faqat qarzi borlar yoki to'liq to'langan ta'minotchilar", "Все, только с долгом или полностью оплаченные поставщики", "All, only those with debt, or fully paid suppliers"),
-            pin(8, 86.5, 82.9, "Ta'minotchi nomi yoki INN bo'yicha qidirish", 'Поиск по названию или ИНН', 'Search by name or tax ID'),
-          ],
-        },
-      ],
-      tips: [
-        t("Qarz qabul kunidan 14 kun o'tgach «muddati o'tgan» bo'ladi.", 'Долг становится «просроченным» через 14 дней после приёмки.', 'A debt becomes overdue 14 days after the intake.'),
-      ],
-    },
-    {
       id: 'dir-staff-list',
       href: '/director/staff',
       title: t("Xodimlar ro'yxati", 'Список сотрудников', 'Staff list'),

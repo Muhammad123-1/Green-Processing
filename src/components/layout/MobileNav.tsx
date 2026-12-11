@@ -314,12 +314,6 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             active: pathname.startsWith('/director/charts')
           },
           {
-            label: formatDual('Moliya', 'Финансы', 'Finance'),
-            href: '/accounting',
-            icon: DollarSign,
-            active: pathname.startsWith('/accounting')
-          },
-          {
             label: formatDual('Hisobotlar', 'Отчеты', 'Reports'),
             href: '/reports',
             icon: BarChart3,
@@ -495,12 +489,6 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
       case 'ACCOUNTANT':
         return [
           {
-            label: formatDual('Moliya', 'Финансы', 'Finance'),
-            href: '/accounting',
-            icon: DollarSign,
-            active: pathname.startsWith('/accounting')
-          },
-          {
             label: formatDual('Qarzdorlik', 'Задолженность', 'Debts'),
             href: '/supplier-debts',
             icon: DollarSign,
@@ -594,12 +582,6 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
             icon: ChefHat,
             active: pathname.startsWith('/production')
           },
-          {
-            label: formatDual('Moliya', 'Финансы', 'Finance'),
-            href: '/accounting',
-            icon: DollarSign,
-            active: pathname.startsWith('/accounting')
-          }
         ]
     }
   }
