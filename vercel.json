@@ -7,6 +7,10 @@
     {
       "path": "/api/cache/refresh",
       "schedule": "0 19 * * 0"
+    },
+    {
+      "path": "/api/integrations/1c/sync",
+      "schedule": "0 21 * * *"
     }
   ]
 }

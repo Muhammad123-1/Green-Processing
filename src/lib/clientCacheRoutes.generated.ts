@@ -175,6 +175,26 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
     "reason": "always excluded (live/file/auth)"
   },
   {
+    "url": "/api/integrations/1c/ping",
+    "reason": "external fetch in src\\lib\\onec\\odata.ts"
+  },
+  {
+    "url": "/api/integrations/1c/receipts",
+    "reason": "external fetch in src\\lib\\onec\\odata.ts"
+  },
+  {
+    "url": "/api/integrations/1c/status",
+    "reason": "external fetch in src\\lib\\onec\\odata.ts"
+  },
+  {
+    "url": "/api/integrations/1c/stock",
+    "reason": "external fetch in src\\lib\\onec\\odata.ts"
+  },
+  {
+    "url": "/api/integrations/1c/sync",
+    "reason": "external fetch in src\\lib\\onec\\odata.ts"
+  },
+  {
     "url": "/api/kitchen/brakerage",
     "reason": "dynamic model access in src\\lib\\sanpinJournalRoute.ts"
   },

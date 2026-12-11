@@ -1871,3 +1871,41 @@ model PaperQualityAct {
   @@index([actDate])
   @@index([canonicalId])
 }
+
+// -----------------------------------------------------------------------------
+// 1C (OData) mirror: what we read from 1C, keyed by its Ref_Key so a re-sync never duplicates
+// -----------------------------------------------------------------------------
+
+model OneCObject {
+  id           Int       @id @default(autoincrement())
+  entity       String    // Catalog_Номенклатура, Document_ПоступлениеТоваровУслуг …
+  refKey       String    // 1C Ref_Key (GUID)
+  code         String?   // Code (catalogs)
+  number       String?   // Number (documents)
+  description  String?   // Description (catalogs)
+  date         DateTime? // Date (documents)
+  posted       Boolean?  // Posted (documents)
+  deletionMark Boolean   @default(false)
+  data         Json      // the whole record as 1C sent it
+  syncedAt     DateTime  @default(now()) @updatedAt
+  createdAt    DateTime  @default(now())
+
+  @@unique([entity, refKey])
+  @@index([entity, date])
+  @@index([entity, code])
+}
+
+model OneCSyncRun {
+  id         Int       @id @default(autoincrement())
+  entity     String
+  trigger    String    // manual | cron
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  fetched    Int       @default(0)
+  created    Int       @default(0)
+  updated    Int       @default(0)
+  error      String?
+  userId     Int?
+
+  @@index([entity, startedAt])
+}
