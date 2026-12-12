@@ -1,6 +1,7 @@
 /**
  * Today's plan for the storekeeper: what to hand over to the shop, and «given».
  *   GET                        materials of today's plan, how much was given, the day's handovers
+ *   PATCH { date, ids }        production confirms that it received these handovers
  *   POST { date, field, qty }  adds the amount on top of the day's issue (header Idempotency-Key: one press)
  */
 import { NextRequest, NextResponse } from 'next/server'
@@ -8,7 +9,7 @@ import { z } from 'zod'
 import { extractIdempotencyKey, withIdempotencyGuard } from '@/lib/idempotencyGuard'
 import { ChainError } from '@/lib/chainControlService'
 import { chainErrorResponse, finishLater, qtyInput, requireSession } from '@/lib/chainApi'
-import { canIssueFromPlan, issueFromPlan, loadPlanIssueView } from '@/lib/planIssueService'
+import { canIssueFromPlan, canSeePlanIssues, confirmFromPlan, issueFromPlan, loadPlanIssueView } from '@/lib/planIssueService'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -16,14 +17,27 @@ export const maxDuration = 60
 export async function GET() {
   try {
     const { actor } = await requireSession()
-    if (!canIssueFromPlan(actor.role)) throw new ChainError("Ruxsat yo'q", 403)
-    return NextResponse.json(await loadPlanIssueView())
+    if (!canSeePlanIssues(actor.role)) throw new ChainError("Ruxsat yo'q", 403)
+    return NextResponse.json(await loadPlanIssueView(actor.role))
   } catch (e) {
     return chainErrorResponse(e, 'Plan issue GET')
   }
 }
 
-const issueBody = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Sana noto'g'ri"), field: z.string().min(1), qty: qtyInput })
+const dateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Sana noto'g'ri")
+const issueBody = z.object({ date: dateInput, field: z.string().min(1), qty: qtyInput })
+
+const confirmBody = z.object({ date: dateInput, ids: z.array(z.string().min(1).max(100)).min(1).max(200) })
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const { actor } = await requireSession()
+    await confirmFromPlan(confirmBody.parse(await request.json().catch(() => ({}))), actor)
+    return NextResponse.json(await loadPlanIssueView(actor.role))
+  } catch (e) {
+    return chainErrorResponse(e, 'Plan issue PATCH')
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -41,7 +55,7 @@ export async function POST(request: NextRequest) {
         return { statusCode: 201, body: { ok: true } }
       },
     })
-    return NextResponse.json(await loadPlanIssueView(), { status: result.statusCode })
+    return NextResponse.json(await loadPlanIssueView(actor.role), { status: result.statusCode })
   } catch (e) {
     return chainErrorResponse(e, 'Plan issue POST')
   }

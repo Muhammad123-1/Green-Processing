@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
 import { materialUz } from '@/lib/chainControl'
 import { loadChainBell } from '@/lib/chainBell'
+import { planIssueNotices } from '@/lib/planIssueBell'
+import { loadPlanIssueLog } from '@/lib/planIssueService'
 import { canUserAccessGroup } from '@/lib/chatPermissions'
 import { missingTexts, slotOfRole, type QualityActKind } from '@/lib/qualityActs'
 
@@ -454,6 +456,8 @@ export async function GET(req: NextRequest) {
     if (session) {
       const me = { id: Number(session.id) || null, role: String(session.role).toUpperCase(), name: session.name }
       notifications.push(...(await loadChainBell(me)))
+      // goods handed over from the daily plan: production confirms, the storekeeper is told
+      if (['PRODUCTION', 'WAREHOUSE'].includes(me.role)) notifications.push(...planIssueNotices(me, await loadPlanIssueLog()))
       if (['PRODUCTION', 'KITCHEN'].includes(me.role)) {
         const cancelled = await prisma.stockTransfer.findMany({
           where: { status: 'CANCELLED', cancelledAt: { gte: new Date(Date.now() - 12 * 3_600_000) }, receiverRole: me.role },

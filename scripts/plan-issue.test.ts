@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addPlanIssue, handedOverSince, issuedOf, planMaterials, readPlanIssues, type PlanIssue } from '../src/lib/planIssue'
+import { planIssueNotices } from '../src/lib/planIssueBell'
+import { addPlanIssue, confirmPlanIssues, handedOverSince, issuedOf, planMaterials, readPlanIssues, type PlanIssue } from '../src/lib/planIssue'
 
 const issue = (key: string, qty: number, field = 'iceberg', at = '2026-12-12T05:00:00.000Z'): PlanIssue => ({ key, field, qty, at, by: 'Sklad', byId: 1 })
 
@@ -46,4 +47,23 @@ test('an issues page opened before a handover may not overwrite it', () => {
   assert.equal(handedOverSince(day.balances, '2026-12-12T05:00:01.000Z'), false)
   assert.equal(handedOverSince(day.balances, undefined), true, 'a new row typed for a day that did not exist yet')
   assert.equal(handedOverSince({}, undefined), false)
+})
+
+test('production confirms only the named handovers; amounts stay and a second press changes nothing', () => {
+  const day = addPlanIssue(addPlanIssue({ balances: { kitchen: { tomatoes: 3 } } }, issue('a', 50)), issue('b', 25))!
+  const by = { at: '2026-12-12T06:00:00.000Z', name: 'Sex', id: 2 }
+  const next = confirmPlanIssues(day.balances, ['a'], by)!
+  assert.deepEqual(readPlanIssues(next).map((i) => [i.qty, i.confirmedBy]), [[50, 'Sex'], [25, undefined]])
+  assert.deepEqual(next.kitchen, { tomatoes: 3 })
+  assert.equal(confirmPlanIssues(next, ['a'], { ...by, name: 'Boshqa' }), null)
+})
+
+test('production is reminded until it confirms; only the giver is told afterwards', () => {
+  const open = [issue('a', 50)]
+  const done = [{ ...open[0], confirmedAt: '2026-12-12T06:00:00.000Z', confirmedBy: 'Sex' }]
+  assert.ok('persistent' in planIssueNotices({ id: 2, role: 'PRODUCTION' }, open)[0])
+  assert.equal(planIssueNotices({ id: 1, role: 'WAREHOUSE' }, open).length, 0)
+  assert.equal(planIssueNotices({ id: 2, role: 'PRODUCTION' }, done).length, 0)
+  assert.equal(planIssueNotices({ id: 1, role: 'WAREHOUSE' }, done).length, 1)
+  assert.equal(planIssueNotices({ id: 9, role: 'WAREHOUSE' }, done).length, 0)
 })

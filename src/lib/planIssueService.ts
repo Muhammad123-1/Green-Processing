@@ -4,18 +4,36 @@ import { tashkentDate } from './reportPeriod'
 import { chainActiveOn } from './chainControl'
 import { ChainError, issueTransfer, loadChainSettings, lockExpenseDay, type ChainActor } from './chainControlService'
 import { loadPlanNeeds } from './dailyPlanService'
-import { addPlanIssue, issuedOf, planMaterials, readPlanIssues } from './planIssue'
+import { addPlanIssue, confirmPlanIssues, issuedOf, planMaterials, readPlanIssues } from './planIssue'
 
 export const canIssueFromPlan = (role?: string | null) => ['WAREHOUSE', 'ADMIN'].includes(String(role || '').toUpperCase())
 
-export async function loadPlanIssueView(date = tashkentDate()) {
-  const [lines, day, docs] = await Promise.all([
+/** Only the shop confirms what it received: nobody does it for them, the admin included. */
+export const canConfirmPlanIssue = (role?: string | null) => String(role || '').toUpperCase() === 'PRODUCTION'
+export const canSeePlanIssues = (role?: string | null) => canIssueFromPlan(role) || canConfirmPlanIssue(role)
+
+/** an unconfirmed handover stays in sight for a week after its day */
+const OPEN_DAYS = 7
+/** Today's handovers and the earlier ones production has not confirmed yet. */
+export async function loadPlanIssueLog(today = tashkentDate()) {
+  const from = new Date(Date.parse(today) - OPEN_DAYS * 86_400_000).toISOString().slice(0, 10)
+  const days = await prisma.shopExpense.findMany({ where: { date: { gte: from, lte: today } }, select: { date: true, balances: true } })
+  return days.flatMap((d) =>
+    readPlanIssues(d.balances)
+      .filter((i) => d.date === today || !i.confirmedAt)
+      .map((i) => ({ ...i, date: d.date }))
+  )
+}
+
+export async function loadPlanIssueView(role: string, date = tashkentDate()) {
+  const [lines, day, log, docs] = await Promise.all([
     loadPlanNeeds(date),
-    prisma.shopExpense.findUnique({ where: { date }, select: { materials: true, balances: true } }),
+    prisma.shopExpense.findUnique({ where: { date }, select: { materials: true } }),
+    loadPlanIssueLog(date),
     // with the confirmation chain on, every handover is a document instead
     prisma.stockTransfer.findMany({
       where: { workDate: date, receiverRole: 'PRODUCTION', expenseField: { not: null }, effectiveQty: { gt: 0 }, status: { notIn: ['CANCELLED', 'REJECTED'] } },
-      select: { id: true, expenseField: true, effectiveQty: true, issuedByName: true, createdAt: true },
+      select: { id: true, expenseField: true, effectiveQty: true, issuedByName: true, createdAt: true, receivedAt: true, receivedByName: true },
     }),
   ])
   return {
@@ -23,8 +41,9 @@ export async function loadPlanIssueView(date = tashkentDate()) {
     hasPlan: lines != null,
     materials: planMaterials(lines ?? []).map((m) => ({ ...m, issuedKg: m.field ? issuedOf(day, m.field) : null })),
     issues: [
-      ...readPlanIssues(day?.balances).map((i) => ({ id: i.key, field: i.field, qty: i.qty, at: i.at, by: i.by })),
-      ...docs.map((d) => ({ id: `doc-${d.id}`, field: d.expenseField!, qty: d.effectiveQty!, at: d.createdAt.toISOString(), by: d.issuedByName || '' })),
+      ...log.map((i) => ({ id: i.key, date: i.date, field: i.field, qty: i.qty, at: i.at, by: i.by, confirmedAt: i.confirmedAt ?? null, confirmedBy: i.confirmedBy ?? null, document: false })),
+      // the shop weighs these itself (blind): it must not read the issued amount here
+      ...(canConfirmPlanIssue(role) ? [] : docs).map((d) => ({ id: `doc-${d.id}`, date, field: d.expenseField!, qty: d.effectiveQty!, at: d.createdAt.toISOString(), by: d.issuedByName || '', confirmedAt: d.receivedAt?.toISOString() ?? null, confirmedBy: d.receivedByName, document: true })),
     ].sort((a, b) => b.at.localeCompare(a.at)),
   }
 }
@@ -57,4 +76,20 @@ export async function issueFromPlan(input: { date: string; field: string; qty: n
     { timeout: 30000, maxWait: 10000 }
   )
   return { expenseDates: added ? [today] : [] }
+}
+
+/** «Tasdiqlash» by the shop. The amounts and the stock do not change, so no report has to follow. */
+export async function confirmFromPlan(input: { date: string; ids: string[] }, actor: ChainActor): Promise<void> {
+  if (!canConfirmPlanIssue(actor.role)) throw new ChainError('Olingan mahsulotni faqat ishlab chiqarish tasdiqlaydi', 403)
+  await prisma.$transaction(
+    async (tx) => {
+      await lockExpenseDay(tx, input.date)
+      const day = await tx.shopExpense.findUnique({ where: { date: input.date }, select: { balances: true } })
+      const known = new Set(readPlanIssues(day?.balances).map((i) => i.key))
+      if (!input.ids.every((id) => known.has(id))) throw new ChainError("Yozuv topilmadi: sahifani yangilang", 404)
+      const balances = confirmPlanIssues(day?.balances, input.ids, { at: new Date().toISOString(), name: actor.name, id: actor.id })
+      if (balances) await tx.shopExpense.update({ where: { date: input.date }, data: { balances } })
+    },
+    { timeout: 30000, maxWait: 10000 }
+  )
 }

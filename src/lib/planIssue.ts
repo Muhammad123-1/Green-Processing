@@ -14,6 +14,10 @@ export interface PlanIssue {
   at: string
   by: string
   byId: number | null
+  /** set when production confirms that the goods arrived; absent = not confirmed */
+  confirmedAt?: string
+  confirmedBy?: string
+  confirmedById?: number | null
 }
 
 export interface PlanMaterial {
@@ -69,6 +73,17 @@ export function addPlanIssue(day: Day, issue: PlanIssue): { materials: Record<st
   return {
     materials: applyExpenseRow(day?.materials, row),
     balances: { ...(day?.balances || {}), planIssues: [...done, issue] },
+  }
+}
+
+/** Production confirms handovers: only the named, still open ones change. Returns null when none is left. */
+export function confirmPlanIssues(balances: unknown, keys: string[], by: { at: string; name: string; id: number | null }): Record<string, any> | null {
+  const list = readPlanIssues(balances)
+  const open = (i: PlanIssue) => !i.confirmedAt && keys.includes(i.key)
+  if (!list.some(open)) return null
+  return {
+    ...(balances as Record<string, any>),
+    planIssues: list.map((i) => (open(i) ? { ...i, confirmedAt: by.at, confirmedBy: by.name, confirmedById: by.id } : i)),
   }
 }
 

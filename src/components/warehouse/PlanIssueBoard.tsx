@@ -8,12 +8,12 @@ import { EmptyState } from '@/components/common/PageKit'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { materialName, parseQty } from '@/lib/chainControl'
 import { INPUT, api, fmtQty, newKey, usePolled } from '@/components/chain/chainClient'
-import PlanIssueList, { type PlanIssueView } from './PlanIssueList'
+import PlanIssueList, { ConfirmBadge, type PlanIssueView } from './PlanIssueList'
 
 type Material = PlanIssueView['materials'][number]
 const COLS = 'sm:grid-cols-[1.4fr_1fr_1fr_minmax(280px,1.6fr)]'
 
-function MaterialRow({ m, date, onSaved }: { m: Material; date: string; onSaved: () => Promise<void> }) {
+function MaterialRow({ m, date, confirmed, onSaved }: { m: Material; date: string; /** null = nothing handed over from the plan today */ confirmed: boolean | null; onSaved: () => Promise<void> }) {
   const { lang, formatDual } = useLanguage()
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
@@ -80,6 +80,11 @@ function MaterialRow({ m, date, onSaved }: { m: Material; date: string; onSaved:
             {fmtQty(issued)} {kg}
           </b>
         )}
+        {confirmed != null && (
+          <span className="mt-1 block">
+            <ConfirmBadge confirmed={confirmed} />
+          </span>
+        )}
       </span>
       {m.field ? (
         <form onSubmit={save} className="col-span-2 sm:col-span-1">
@@ -145,9 +150,10 @@ export default function PlanIssueBoard() {
               <span>{formatDual('Hozir berilyapti', 'Выдаётся сейчас', 'Giving now')}</span>
             </div>
             <ul className="divide-y divide-slate-100 dark:divide-dark-800">
-              {data.materials.map((m) => (
-                <MaterialRow key={m.field ?? m.material} m={m} date={data.date} onSaved={reload} />
-              ))}
+              {data.materials.map((m) => {
+                const given = data.issues.filter((i) => i.date === data.date && i.field === m.field)
+                return <MaterialRow key={m.field ?? m.material} m={m} date={data.date} confirmed={given.length ? given.every((i) => i.confirmedAt) : null} onSaved={reload} />
+              })}
             </ul>
           </>
         ) : data.hasPlan ? (
@@ -158,7 +164,7 @@ export default function PlanIssueBoard() {
           </EmptyState>
         )}
       </section>
-      <PlanIssueList issues={data.issues} />
+      <PlanIssueList issues={data.issues} today={data.date} />
     </div>
   )
 }

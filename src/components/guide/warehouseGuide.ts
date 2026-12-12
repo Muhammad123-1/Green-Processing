@@ -173,6 +173,7 @@ export const WAREHOUSE_GUIDE: GuideChapter = {
       steps: [
         { uz: "Mahsulot qatoriga hozir berilayotgan miqdorni yozing.", ru: "В строке продукта введите количество, которое выдаёте сейчас.", en: "Enter the amount you are giving now in the product's row." },
         { uz: "«Berildi»ni bosing — «Bugun berildi» ustuni shu miqdorga oshadi.", ru: "Нажмите «Выдано» — столбец «Выдано сегодня» увеличится на это количество.", en: "Press Given: the Given today column grows by that amount." },
+        { uz: "Ishlab chiqarish tasdiqlaguncha yonida qizil «Tasdiqlanmagan» turadi. Tasdiqlangach yashil «Tasdiqlandi» bo'ladi va sizga xabar keladi.", ru: "Пока производство не подтвердит, рядом красный статус «Не подтверждено». После подтверждения он станет зелёным «Подтверждено», и вам придёт уведомление.", en: "It stays red (Not confirmed) until production confirms. Then it turns green (Confirmed) and you get a notice." },
         { uz: "Pastdagi «Bugun sexga berildi» ro'yxatida har bir berish vaqti bilan turadi. Xato yozilgan bo'lsa, Chiqim sahifasida tuzating.", ru: "В списке «Сегодня выдано в цех» видна каждая выдача со временем. Ошибку исправьте на странице «Расход».", en: "The list below shows every handover with its time. Correct a mistake on the Outbound page." },
       ],
       shots: [],
