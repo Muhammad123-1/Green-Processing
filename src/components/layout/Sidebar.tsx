@@ -4,44 +4,19 @@ import React, { useMemo, Suspense } from 'react'
 
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Archive, 
+import {
   BookOpen,
-  LayoutDashboard,
-  ClipboardList,
-  CalendarCheck,
-  History,
-  Package,
   Truck,
-  BarChart3,
   Settings,
-  Users,
-  UserCheck,
-  Database,
   FileSpreadsheet,
-  FileSignature,
   ChevronRight,
   LogOut,
-  ShoppingCart,
-  ChefHat,
   MessageSquare,
-  ShieldAlert,
-  DollarSign,
-  Briefcase,
   Activity,
   Utensils,
   UtensilsCrossed,
   HeartPulse,
-  ClipboardCheck,
-  Table2,
-  FlaskConical,
-  Thermometer,
-  ArrowUpRight,
-  ArrowDownLeft,
-  Boxes,
-  HelpCircle,
-  Target,
-  LayoutGrid
- } from 'lucide-react'
+} from 'lucide-react'
 import { logout as serverLogout } from '@/app/actions/auth'
 import { clearClientCache } from '@/lib/clientCache'
 
@@ -51,105 +26,9 @@ const logout = async () => {
   await serverLogout()
 }
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import { navSections, navTitle } from './navigation'
 import { useSidebar } from '@/store/sidebar'
 import { useChatBadge } from '@/store/chatBadge'
-
-const navSections = [
-  {
-    key: 'navMain',
-    title: 'Asosiy',
-    items: [
-      { key: 'dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
-      { key: 'director', href: '/director', icon: LayoutDashboard, roles: ['ADMIN', 'DIRECTOR'] },
-      { key: 'planForecastActual', href: '/director/plan-forecast-actual', icon: Target, roles: ['ADMIN', 'DIRECTOR'] },
-      { key: 'directorCharts', href: '/director/charts', icon: BarChart3, roles: ['ADMIN', 'DIRECTOR'] },
-      { key: 'surveys', href: '/surveys', icon: HelpCircle, roles: ['ADMIN', 'QUALITY_CONTROL'] },
-    ]
-  },
-  {
-    key: 'navQC',
-    title: 'Sifat Nazorati (QC)',
-    items: [
-      { key: 'newInspection', href: '/inspections/new', icon: ClipboardList, roles: ['ADMIN', 'QUALITY_CONTROL'] },
-      { key: 'inspections', href: '/inspections', icon: History, roles: ['ADMIN', 'QUALITY_CONTROL'] },
-      { key: 'incomingActs', href: '/incoming-acts', icon: FileSpreadsheet, roles: ['ADMIN', 'QUALITY_CONTROL', 'INSPECTOR'] },
-      { key: 'qualityActs', href: '/quality-acts', icon: FileSignature, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'PRODUCTION'] },
-      { key: 'disinfectionIncoming', href: '/incoming-acts/disinfection', icon: FlaskConical, roles: ['ADMIN', 'QUALITY_CONTROL', 'INSPECTOR'] },
-    ]
-  },
-  {
-    key: 'navInspector',
-    title: 'Nazoratchi (Inspector)',
-    items: [
-      { key: 'inspector', href: '/inspector', icon: ClipboardCheck, roles: ['ADMIN', 'INSPECTOR'] },
-    ]
-  },
-  {
-    key: 'navWarehouse',
-    title: 'Omborxona',
-    items: [
-      { key: 'prihod', href: '/inbound', icon: ArrowDownLeft, roles: ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE'] },
-      { key: 'rashod', href: '/outbound', icon: ArrowUpRight, roles: ['ADMIN', 'WAREHOUSE'] },
-      // the Zavsklad's page: Supply, management and accounting follow everything on the Supply page
-      { key: 'receiving', href: '/receiving', icon: ClipboardList, roles: ['ADMIN', 'WAREHOUSE_MANAGER'] },
-      { key: 'gp', href: '/finished-goods', icon: Boxes, roles: ['ADMIN', 'WAREHOUSE'] },
-      { key: 'products', href: '/products', icon: Package, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'SUPPLY', 'WAREHOUSE_MANAGER', 'WAREHOUSE'] },
-      { key: 'kitchen', href: '/kitchen', icon: Utensils, roles: ['ADMIN', 'KITCHEN', 'HR'] },
-    ]
-  },
-  {
-    key: 'navProduction',
-    title: 'Ishlab chiqarish',
-    items: [
-      { key: 'dailyPlan', href: '/daily-plan', icon: CalendarCheck, roles: ['ADMIN', 'PRODUCTION', 'SUPPLY', 'WAREHOUSE', 'TECHNOLOGY'] },
-      { key: 'production', href: '/production', icon: ChefHat, roles: ['ADMIN', 'DIRECTOR', 'PRODUCTION'] },
-      { key: 'productionJournals', href: '/production/journals', icon: ClipboardCheck, roles: ['ADMIN', 'PRODUCTION', 'QUALITY_CONTROL', 'INSPECTOR'] },
-      // daily checklist (/production/daily-checklist) hidden from the menu for now (owner's request 2026-12-10)
-      { key: 'shopReport', href: '/shop-report', icon: ClipboardList, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'SUPPLY'] },
-      // one «Ishlab chiqarish» per menu: who has /production (its desk and history) does not get /monitoring too
-      { key: 'monitoring', href: '/monitoring', icon: BarChart3, roles: ['QUALITY_CONTROL', 'SUPPLY'] },
-    ]
-  },
-  {
-    key: 'navTrade',
-    title: "Savdo va Ta'minot",
-    items: [
-      { key: 'supply', href: '/supply', icon: Package, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'QUALITY_CONTROL', 'ACCOUNTING'] },
-      { key: 'orders', href: '/orders', icon: ShoppingCart, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE_MANAGER', 'WAREHOUSE'] },
-      { key: 'supplierDebts', href: '/supplier-debts', icon: DollarSign, roles: ['ADMIN', 'SUPPLY', 'ACCOUNTING'] },
-      { key: 'suppliers', href: '/suppliers', icon: Truck, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'SUPPLY'] },
-    ]
-  },
-  {
-    key: 'navFinance',
-    title: 'Moliya va HR',
-    items: [
-      // accounting (/accounting) is off the menu for every role: 1C is not connected (owner, 2026-12-11)
-      { key: 'hr', href: '/hr', icon: Briefcase, roles: ['DIRECTOR', 'HR'] },
-      // hidden from the director for now (owner's request 2026-12-09); HR keeps it
-      { key: 'staff', href: '/director/staff', icon: Users, roles: ['HR'] },
-      { key: 'firstAid', href: '/first-aid', icon: HeartPulse, roles: ['ADMIN', 'HR'] },
-      { key: 'medosmotr', href: '/medosmotr', icon: Activity, roles: ['ADMIN', 'DIRECTOR', 'HR', 'QUALITY_CONTROL'] },
-      { key: 'driversMedical', href: '/drivers-medical', icon: Truck, roles: ['ADMIN', 'LOGISTICS', 'HR'] },
-      { key: 'degustatsiya', href: '/degustatsiya', icon: UtensilsCrossed, roles: ['ADMIN', 'HR'] },
-      { key: 'reports', href: '/reports', icon: BarChart3, roles: ['ADMIN', 'DIRECTOR', 'ACCOUNTING'] },
-    ]
-  },
-  {
-    key: 'navSystem',
-    title: 'Tizim va Boshqaruv',
-    items: [
-      { key: 'customTables', href: '/custom-tables', icon: Table2, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
-      { key: 'reconciliation', href: '/admin/reconciliation', icon: ShieldAlert, roles: ['ADMIN', 'DIRECTOR'] },
-      { key: 'users', href: '/users', icon: Users, roles: ['ADMIN', 'DIRECTOR', 'HR'] },
-      { key: 'supervisors', href: '/supervisors', icon: UserCheck, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
-      { key: 'chat', href: '/chat', icon: MessageSquare, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'INSPECTOR', 'SUPPLY', 'WAREHOUSE_MANAGER', 'WAREHOUSE', 'PRODUCTION', 'HR', 'ACCOUNTING', 'ACCOUNTANT', 'KITCHEN', 'DEGUSTATION'] },
-      { key: 'security', href: '/security', icon: ShieldAlert, roles: ['ADMIN', 'SECURITY'] },
-      { key: 'backup', href: '/backup', icon: Database, roles: ['ADMIN'] },
-      { key: 'archive', href: '/archive', icon: Archive, roles: ['ADMIN', 'DIRECTOR'] },
-    ]
-  }
-]
 
 function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { userRole?: string, userName?: string }) {
   const pathname = usePathname()
@@ -670,11 +549,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                     >
                       <Icon size={18} />
                       <span className="flex-1">
-                        {item.href === '/supply'
-                          ? formatText("Ta'minot (Supply)", 'Снабжение (Supply)', 'Supply')
-                          : item.href === '/admin/reconciliation'
-                              ? formatText('Data Integrity', 'Целостность данных', 'Data Integrity')
-                              : translate(item.key)}
+                        {navTitle(item, translate, formatText)}
                       </span>
                       {hasChatBadge && (
                         <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shadow-md shadow-rose-500/40 animate-pulse">
@@ -714,11 +589,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                       )}
                     </div>
                     <span className="flex-1">
-                      {item.href === '/supply'
-                        ? formatText("Ta'minot (Supply)", 'Снабжение (Supply)', 'Supply')
-                        : item.href === '/admin/reconciliation'
-                            ? formatText('Data Integrity', 'Целостность данных', 'Data Integrity')
-                            : translate(item.key)}
+                      {navTitle(item, translate, formatText)}
                     </span>
                     {hasChatBadge && (
                       <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shadow-md shadow-rose-500/30 animate-pulse">

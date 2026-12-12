@@ -126,7 +126,19 @@ export default function MonitoringContent() {
       </div>
 
       {/* Period Selector & Filter Bar */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:flex-wrap md:items-center gap-4">
+        {/* The product first, the period after it, as on every page */}
+        <div className="relative w-full sm:w-auto">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={lang === 'ru' ? 'Поиск продукта...' : 'Mahsulot qidirish...'}
+            className="w-full sm:w-56 pl-9 pr-4 py-2 bg-white dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl text-xs font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 shadow-sm"
+          />
+        </div>
+
         {/* Period Tabs: Kunlik, Haftalik, Oylik, Yillik */}
         <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-dark-800 rounded-2xl w-full sm:w-auto">
           <button
@@ -250,17 +262,6 @@ export default function MonitoringContent() {
               </select>
             </div>
           )}
-
-          <div className="relative w-full sm:w-auto">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={lang === 'ru' ? 'Поиск продукта...' : 'Mahsulot qidirish...'}
-              className="w-full sm:w-56 pl-9 pr-4 py-2 bg-white dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl text-xs font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 shadow-sm"
-            />
-          </div>
         </div>
       </div>
 

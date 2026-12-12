@@ -21,7 +21,8 @@ import {
   YAxis,
 } from 'recharts'
 import { toast } from 'sonner'
-import PeriodPicker, { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
+import ProductPeriodBar from '@/components/common/ProductPeriodBar'
+import { usePeriodSelection } from '@/components/director/PeriodPicker'
 import { resolveLocalizedProductName } from '@/lib/productI18n'
 import { tashkentDate } from '@/lib/reportPeriod'
 import { localizeUnit } from '@/lib/units'
@@ -134,32 +135,23 @@ export default function DirectorPlanVsActualPanel({ lang }: Props) {
   return (
     <div className="space-y-5">
       {/* Period */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={todayStr} firstYear={2025} lang={lng} maxDate={`${thisYear + 1}-12-31`} />
-          <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{periodTitle(kind, sel, todayStr, lng)}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <select
-            value={chosen ? product : ''}
-            onChange={(e) => e.target.value && pickProduct(e.target.value)}
-            className="min-w-[220px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 shadow-sm focus:border-indigo-500 focus:outline-none dark:border-dark-700 dark:bg-dark-850 dark:text-white"
-          >
-            {!chosen && <option value="">{t('— Mahsulotni tanlang —', '— Выберите продукт —', '— Choose a product —')}</option>}
-            {options.map((o) => (
-              <option key={o.canonicalId} value={o.canonicalId}>{nameOf(o)}</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={loadData}
-            disabled={loading}
-            className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
-        </div>
-      </div>
+      <ProductPeriodBar
+        products={options.map((o) => ({ value: o.canonicalId, label: nameOf(o) }))}
+        product={chosen ? product : ''}
+        onProduct={(v) => v && pickProduct(v)}
+        placeholder={chosen ? undefined : t('— Mahsulotni tanlang —', '— Выберите продукт —', '— Choose a product —')}
+        kind={kind}
+        sel={sel}
+        onChoose={choose}
+        today={todayStr}
+        firstYear={2025}
+        lang={lng}
+        maxDate={`${thisYear + 1}-12-31`}
+      >
+        <button type="button" onClick={loadData} disabled={loading} className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400">
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+        </button>
+      </ProductPeriodBar>
 
       <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
         {t(

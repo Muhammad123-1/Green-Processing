@@ -13,7 +13,8 @@ import { useLanguage } from '@/components/providers/LanguageProvider'
 import { PageHeader } from '@/components/common/PageKit'
 import { MONTHS_EN, MONTHS_RU, MONTHS_UZ, weeksOfMonth, type PeriodFigures, type PeriodKind, type PeriodSelection } from '@/lib/productPeriod'
 import { shiftDate, tashkentDate } from '@/lib/reportPeriod'
-import PeriodPicker, { periodTitle, usePeriodSelection } from './PeriodPicker'
+import ProductPeriodBar from '@/components/common/ProductPeriodBar'
+import { usePeriodSelection } from './PeriodPicker'
 import { matrixProductName, type MatrixProduct } from './ProductPeriodWindow'
 
 const PRODUCT_KEY = 'gp.director.chartsProduct'
@@ -151,30 +152,21 @@ export default function ProductCharts() {
 
       {error && <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</div>}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-dark-750 dark:bg-dark-900">
-        <div className="flex flex-wrap items-center gap-3">
-          <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={today} firstYear={list?.firstYear ?? Number(today.slice(0, 4))} lang={lng} kinds={['week', 'month', 'year', 'years']} />
-          <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{periodTitle(kind, sel, today, lng)}</span>
-        </div>
-        <select
-          value={canonicalId}
-          onChange={(e) => pick(e.target.value)}
-          className="min-w-[240px] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-800 shadow-sm focus:border-emerald-500 focus:outline-none dark:border-dark-700 dark:bg-dark-850 dark:text-white"
-        >
-          <optgroup label={L('Asosiy', 'Основные', 'Main')}>
-            {main.map((p) => (
-              <option key={p.canonicalId} value={p.canonicalId}>{name(p)}</option>
-            ))}
-          </optgroup>
-          {secondary.length > 0 && (
-            <optgroup label={L('Ikkilamchi', 'Вторичные', 'Secondary')}>
-              {secondary.map((p) => (
-                <option key={p.canonicalId} value={p.canonicalId}>{name(p)}</option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-      </div>
+      <ProductPeriodBar
+        products={[
+          ...main.map((p) => ({ value: p.canonicalId, label: name(p), group: L('Asosiy', 'Основные', 'Main') })),
+          ...secondary.map((p) => ({ value: p.canonicalId, label: name(p), group: L('Ikkilamchi', 'Вторичные', 'Secondary') })),
+        ]}
+        product={canonicalId}
+        onProduct={pick}
+        kind={kind}
+        sel={sel}
+        onChoose={choose}
+        today={today}
+        firstYear={list?.firstYear ?? Number(today.slice(0, 4))}
+        lang={lng}
+        kinds={['week', 'month', 'year', 'years']}
+      />
 
       {(!list || loading) && !error ? (
         <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-400">

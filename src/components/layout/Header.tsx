@@ -7,185 +7,18 @@ import { useTheme } from '@/components/providers/ThemeProvider'
 import { useLanguage, LANGUAGE_OPTIONS, DIRECTOR_LANGUAGE_OPTIONS, Language, DirectorLanguage } from '@/components/providers/LanguageProvider'
 import { useSidebar } from '@/store/sidebar'
 import NotificationCenter from './NotificationCenter'
+import { pageTitle } from './navigation'
 import { AnimatedDropdown } from '@/components/common/MotionComponents'
 
-const getPageInfo = (pathname: string, t: any, formatDual: any) => {
-  const map: Record<string, { title: string; subtitle: string }> = {
-    '/dashboard': { 
-      title: t('dashboard'), 
-      subtitle: t('dashboardSub') 
-    },
-    '/inspections': { 
-      title: t('inspections'), 
-      subtitle: t('inspectionsSub') 
-    },
-    '/inspections/new': { 
-      title: t('newInspection'), 
-      subtitle: t('newInspectionSub') 
-    },
-    '/inspector': { 
-      title: t('inspector') || "Nazoratchi (Inspector) Bo'limi", 
-      subtitle: formatDual("Nazoratchi ishchi paneli", "Панель инспектора", "Inspector workspace") 
-    },
-    '/inspector/daily-checklist': { 
-      title: t('dailyChecklist'), 
-      subtitle: formatDual('Smena yakuni nazorati', 'Контроль смены', 'End-of-shift control') 
-    },
-    '/production/daily-checklist': { 
-      title: t('dailyChecklist'), 
-      subtitle: formatDual('Smena yakuni nazorati', 'Контроль смены', 'End-of-shift control') 
-    },
-    '/production/journals': { 
-      title: t('productionJournals') || 'Sex Nazorati Jurnallari', 
-      subtitle: t('shopQCSub') || formatDual('FSSC 22000, KKT-1 va operatsion nazorat jurnallari', 'Журналы контроля цеха FSSC 22000 и CCP', 'Shop floor control logs and CCP records') 
-    },
-    '/products': { 
-      title: t('products'), 
-      subtitle: t('productsSub') 
-    },
-    '/suppliers': { 
-      title: t('suppliers'), 
-      subtitle: t('suppliersSub') 
-    },
-    '/warehouse': { 
-      title: t('warehouse'), 
-      subtitle: formatDual("Ombor qoldiqlari, zaxira va partiyalar nazorati", "Остатки на складе, запасы и партии", "Warehouse stocks, reserves and batches") 
-    },
-    '/inbound': {
-      title: t('prihod') || 'Xomashyo Kirimi',
-      subtitle: t('prihodSub') || 'Kiruvchi xomashyo partiyalari',
-    },
-    '/prihod': {
-      title: t('prihod') || 'Xomashyo Kirimi',
-      subtitle: t('prihodSub') || 'Kiruvchi xomashyo partiyalari',
-    },
-    '/outbound': {
-      title: t('rashod') || 'Sexga Chiqim',
-      subtitle: t('rashodSub') || 'Sexga berilgan xomashyo',
-    },
-    '/rashod': {
-      title: t('rashod') || 'Sexga Chiqim',
-      subtitle: t('rashodSub') || 'Sexga berilgan xomashyo',
-    },
-    '/finished-goods': {
-      title: t('gp') || 'Tayyor Mahsulotlar',
-      subtitle: t('gpSub') || 'Tayyor mahsulotlar hisoboti',
-    },
-    '/gp': {
-      title: t('gp') || 'Tayyor Mahsulotlar',
-      subtitle: t('gpSub') || 'Tayyor mahsulotlar hisoboti',
-    },
-    '/production': { 
-      title: t('production'), 
-      subtitle: t('productionSub') 
-    },
-    '/shop-report': { 
-      title: t('shopReport'), 
-      subtitle: t('shopReportSub') 
-    },
-    '/guide': {
-      title: formatDual("Qo'llanma", 'Руководство', 'User guide'),
-      subtitle: formatDual("Tizimdan foydalanish bo'yicha rasmli qo'llanma", 'Иллюстрированное руководство по системе', 'Illustrated guide to the system')
-    },
-    '/kitchen': { 
-      title: t('kitchen'), 
-      subtitle: t('kitchenSub') 
-    },
-    '/monitoring': { 
-      title: t('monitoring'), 
-      subtitle: t('monitoringSub') 
-    },
-    '/orders': { 
-      title: t('orders'), 
-      subtitle: t('ordersSub') 
-    },
-    '/supplier-portal': { 
-      title: formatDual("Yetkazib Beruvchi Portali", "Кабинет Поставщика", "Supplier Portal"), 
-      subtitle: formatDual("Korxonadan kelgan xarid buyurtmalari ro'yxati", "Список заказов на поставку от предприятия", "Factory purchase orders and delivery status") 
-    },
-    '/supply': { 
-      title: formatDual("Ta'minot Markazi (Supply)", "Центр снабжения (Supply)", "Supply & Procurement Hub"), 
-      subtitle: formatDual("Talabnomalar, qoldiq signallari va narx analitikasi", "Заявки, сигналы остатков и аналитика цен", "Requisitions, stock signals & price analytics") 
-    },
-    '/admin/reconciliation': {
-      title: formatDual("Data Integrity Nazorati", "Контроль целостности данных", "Data Integrity Monitor"),
-      subtitle: formatDual("Dublikatlar, yetishmayotgan bog'lanishlar va tafovutlar auditi", "Дубликаты, расхождения и аудит связей", "Duplicates, integrity gaps & reconciliation audit")
-    },
-    '/custom-tables': { 
-      title: t('customTables'), 
-      subtitle: t('customTablesSub') 
-    },
-    '/director': { 
-      title: t('director'), 
-      subtitle: t('directorSub') 
-    },
-    '/accounting': { 
-      title: t('accounting'), 
-      subtitle: t('accountingSub') 
-    },
-    '/hr': { 
-      title: t('hr'), 
-      subtitle: t('hrSub') 
-    },
-    '/security': { 
-      title: t('security'), 
-      subtitle: t('securitySub') 
-    },
-    '/chat': { 
-      title: t('chat'), 
-      subtitle: formatDual('Xodimlar o\'rtasida tezkor yozishma', 'Быстрая связь и сообщения сотрудников', 'Real-time employee communication chat') 
-    },
-    '/reports': { 
-      title: t('reports'), 
-      subtitle: t('reportsSub') 
-    },
-    '/users': { 
-      title: t('users'), 
-      subtitle: t('usersSub') 
-    },
-    '/supervisors': { 
-      title: t('supervisors'), 
-      subtitle: formatDual('Nazoratchilar va sex mutaxassislari ro\'yxati', 'Список контролеров и специалистов цеха', 'List of inspectors and shop floor supervisors') 
-    },
-    '/backup': { 
-      title: t('backup'), 
-      subtitle: t('backupSub') 
-    },
-    '/settings': { 
-      title: t('settings'), 
-      subtitle: t('settingsSub') 
-    },
-    '/settings/warehouse': { 
-      title: t('warehouseSettings') || 'Ombor Sozlamalari', 
-      subtitle: t('warehouseSettingsSub') || "Omborxona ma'lumotlari va elektron imzo" 
-    },
-    '/settings/supply': { 
-      title: t('supplySettings') || "Ta'minot Sozlamalari", 
-      subtitle: t('supplySettingsSub') || "Ta'minot xodimi ma'lumotlari va elektron imzo" 
-    },
-    '/settings/qc': { 
-      title: t('qcSettings') || 'Sifat Sozlamalari', 
-      subtitle: t('qcSettingsSub') || "Sifat nazoratchisi ma'lumotlari va elektron imzo" 
-    },
-    '/settings/chairmen': { 
-      title: formatDual('Komissiya Raislari Sozlamalari', 'Председатели комиссии', 'Commission Chairmen Settings'), 
-      subtitle: formatDual("Brakeraj komissiya raislari va elektron imzolari", "Председатели бракеражной комиссии и факсимиле подписей", "Brakerage commission chairmen and digital signatures") 
-    },
-  }
-  return map[pathname]
-}
-
-export default function Header() {
+export default function Header({ userRole = '' }: { userRole?: string }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const tab = searchParams ? searchParams.get('tab') : null
   const { theme, setTheme, fontSize, setFontSize } = useTheme()
-  const { lang, setLang, directorLang, setDirectorLang, t, formatDual, formatDirector } = useLanguage()
+  const { lang, setLang, t, formatDual } = useLanguage()
   const [mounted, setMounted] = useState(false)
   const [langMenuOpen, setLangMenuOpen] = useState(false)
   const langMenuRef = useRef<HTMLDivElement>(null)
-
-  const isDirector = pathname?.startsWith('/director')
 
   useEffect(() => {
     setMounted(true)
@@ -202,41 +35,7 @@ export default function Header() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
   
-  let pageInfo = getPageInfo(pathname, t, formatDual) || { 
-    title: 'Green Processing ERP', 
-    subtitle: formatDual('Korporativ boshqaruv tizimi', 'Корпоративная система управления', 'Enterprise Management System') 
-  }
-
-  if (pathname === '/settings' && tab) {
-    if (tab === 'warehouse') {
-      pageInfo = {
-        title: t('warehouseSettings') || 'Ombor Sozlamalari',
-        subtitle: t('warehouseSettingsSub') || "Omborxona ma'lumotlari va elektron imzo",
-      }
-    } else if (tab === 'supply') {
-      pageInfo = {
-        title: t('supplySettings') || "Ta'minot Sozlamalari",
-        subtitle: t('supplySettingsSub') || "Ta'minot xodimi ma'lumotlari va elektron imzo",
-      }
-    } else if (tab === 'qc') {
-      pageInfo = {
-        title: t('qcSettings') || 'Sifat Sozlamalari',
-        subtitle: t('qcSettingsSub') || "Sifat nazoratchisi ma'lumotlari va elektron imzo",
-      }
-    } else if (tab === 'chairmen') {
-      pageInfo = {
-        title: formatDual('Komissiya Raislari Sozlamalari', 'Председатели комиссии', 'Commission Chairmen Settings'),
-        subtitle: formatDual("Brakeraj komissiya raislari va elektron imzolari", "Председатели бракеражной комиссии и факсимиле подписей", "Brakerage commission chairmen and digital signatures"),
-      }
-    }
-  }
-
-  if (isDirector) {
-    pageInfo = {
-      title: formatDirector('Direktor Paneli', 'Панель Директора', 'Director Dashboard'),
-      subtitle: formatDirector('Zavod monitoringi', 'Мониторинг завода', 'Plant monitoring'),
-    }
-  }
+  const title = pageTitle(pathname || '', tab, userRole.toUpperCase(), t as (key: any) => string, formatDual)
 
   const now = new Date()
   const dateLocale = lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-US' : 'uz-UZ'
@@ -269,7 +68,7 @@ export default function Header() {
 
       <div className="flex-1 min-w-0 flex items-center gap-4">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm sm:text-base font-bold text-white leading-tight truncate">{pageInfo.title}</h2>
+          <h2 className="text-sm sm:text-base font-bold text-white leading-tight truncate">{title}</h2>
         </div>
 
         {/* Global Search Bar */}

@@ -8,7 +8,6 @@ import {
   Calendar,
   DollarSign,
   Loader2,
-  Package,
   RefreshCw,
   TrendingUp,
 } from 'lucide-react'
@@ -23,7 +22,8 @@ import {
 } from 'recharts'
 import { toast } from 'sonner'
 import { tashkentDate } from '@/lib/reportPeriod'
-import PeriodPicker, { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
+import ProductPeriodBar from '@/components/common/ProductPeriodBar'
+import { usePeriodSelection } from '@/components/director/PeriodPicker'
 import { localizeUnit } from '@/lib/units'
 
 const DEMO_KEY = 'gp.director.priceDemo'
@@ -142,42 +142,33 @@ export default function PriceAnalyticsPanel({ lang, allowDemo = false }: Props) 
   return (
     <div className="space-y-5">
       {/* Controls */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <label className="flex items-center gap-2">
-            <Package size={15} className="text-indigo-500" />
-            <span className="font-bold text-slate-500">{t('Mahsulot:', 'Продукт:', 'Product:')}</span>
-            <select
-              aria-label={t('Mahsulot tanlash', 'Выбор продукта', 'Select product')}
-              value={selectedProductId != null ? `id:${selectedProductId}` : `canon:${selectedCanonicalId}`}
-              onChange={(e) => {
-                const v = e.target.value
-                if (v.startsWith('id:')) {
-                  const idNum = Number(v.slice(3))
-                  const found = products.find((p) => p.productId === idNum)
-                  setSelectedProductId(idNum)
-                  setSelectedCanonicalId(found?.canonicalId || '')
-                } else {
-                  setSelectedProductId(null)
-                  setSelectedCanonicalId(v.slice(6))
-                }
-              }}
-              className="rounded-xl border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 px-3 py-1.5 font-bold text-slate-900 dark:text-white"
-            >
-              {products.map((p) => (
-                <option key={p.productId ?? p.canonicalId} value={p.productId != null ? `id:${p.productId}` : `canon:${p.canonicalId}`}>
-                  {lang === 'ru' ? p.nameRu : lang === 'en' ? p.nameEn : p.nameUz} ({p.receiptCount} ta)
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={todayStr} firstYear={firstYear} lang={lng} kinds={['month', 'year']} />
-          <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{periodTitle(kind, sel, todayStr, lng)}</span>
+      <ProductPeriodBar
+        products={products.map((p) => ({
+          value: p.productId != null ? `id:${p.productId}` : `canon:${p.canonicalId}`,
+          label: `${lang === 'ru' ? p.nameRu : lang === 'en' ? p.nameEn : p.nameUz} (${p.receiptCount} ${t('ta', 'шт', 'pcs')})`,
+        }))}
+        product={selectedProductId != null ? `id:${selectedProductId}` : `canon:${selectedCanonicalId}`}
+        onProduct={(v) => {
+          if (v.startsWith('id:')) {
+            const idNum = Number(v.slice(3))
+            const found = products.find((p) => p.productId === idNum)
+            setSelectedProductId(idNum)
+            setSelectedCanonicalId(found?.canonicalId || '')
+          } else {
+            setSelectedProductId(null)
+            setSelectedCanonicalId(v.slice(6))
+          }
+        }}
+        kind={kind}
+        sel={sel}
+        onChoose={choose}
+        today={todayStr}
+        firstYear={firstYear}
+        lang={lng}
+        kinds={['month', 'year']}
+      >
           {allowDemo && (
-          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 font-bold dark:bg-dark-800">
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold dark:bg-dark-800">
             <button
               type="button"
               onClick={() => switchDemo(true)}
@@ -202,8 +193,7 @@ export default function PriceAnalyticsPanel({ lang, allowDemo = false }: Props) 
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
-        </div>
-      </div>
+      </ProductPeriodBar>
 
       {demo && (
         <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">

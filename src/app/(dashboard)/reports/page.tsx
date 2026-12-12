@@ -36,7 +36,8 @@ import {
 } from 'recharts'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { translateProductName, translateUnit } from '@/lib/directorLocalization'
-import PeriodPicker, { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
+import ProductPeriodBar from '@/components/common/ProductPeriodBar'
+import { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
 import { tashkentDate } from '@/lib/reportPeriod'
 import QualityActWindow from '@/components/quality-acts/QualityActWindow'
 
@@ -465,30 +466,18 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Filter Toolbar: period and product */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl p-4 shadow-sm">
-        <div className="flex items-center gap-3 flex-wrap justify-between">
-          <div className="flex items-center gap-3 flex-wrap">
-            <PeriodPicker kind={kind} sel={sel} onChoose={choose} today={today} firstYear={firstYear} lang={lng} />
-            <select
-              aria-label={formatDual('Mahsulot tanlash', 'Выбор продукта', 'Select product')}
-              className="bg-white dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-xs font-bold rounded-xl px-3 py-2 text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-emerald-500 max-w-[260px]"
-              value={product}
-              onChange={(e) => setProduct(e.target.value)}
-            >
-              <option value="">{formatDual('Barcha mahsulotlar', 'Все продукты', 'All products')}</option>
-              {products.map((p) => (
-                <option key={p.canonicalId} value={p.canonicalId}>{productName(p)}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
-            {title}
-            {product && products.find((p) => p.canonicalId === product) ? ` · ${productName(products.find((p) => p.canonicalId === product)!)}` : ''}
-          </div>
-        </div>
-      </div>
+      <ProductPeriodBar
+        products={products.map((p) => ({ value: p.canonicalId, label: productName(p) }))}
+        product={product}
+        onProduct={setProduct}
+        placeholder={formatDual('Barcha mahsulotlar', 'Все продукты', 'All products')}
+        kind={kind}
+        sel={sel}
+        onChoose={choose}
+        today={today}
+        firstYear={firstYear}
+        lang={lng}
+      />
 
       {/* Main Content */}
       {loading ? (

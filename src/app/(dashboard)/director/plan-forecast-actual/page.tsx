@@ -11,9 +11,5 @@ export const metadata = {
 export default async function PlanForecastActualPage() {
   const session = await getSession()
   if (!session || !['DIRECTOR', 'ADMIN'].includes(session.role)) redirect('/')
-  return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <PlanForecastActualAnalytics role={session.role} />
-    </div>
-  )
+  return <PlanForecastActualAnalytics role={session.role} />
 }

@@ -44,7 +44,8 @@ import DateHierarchyFilter, {
   DateHierarchyFilterValue,
   getDateHierarchyEffectiveRange
 } from '@/components/director/DateHierarchyFilter'
-import PeriodPicker, { periodTitle, usePeriodSelection } from '@/components/director/PeriodPicker'
+import ProductPeriodBar from '@/components/common/ProductPeriodBar'
+import { usePeriodSelection } from '@/components/director/PeriodPicker'
 import {
   computeRowDefectMetrics,
   doesOutputMatchSelection,
@@ -939,24 +940,18 @@ export default function FactoryProductionContent({ userRole, userName }: Factory
           <div className="space-y-5">
             {/* Oraliq muddat va Yil -> Oy -> Hafta -> Kun filtri (real DB ma'lumotlari bilan) */}
             {isDirector ? (
-              <div className="bg-white dark:bg-dark-900/90 border border-slate-200 dark:border-dark-750 p-3 sm:p-4 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <PeriodPicker kind={directorPeriod.kind} sel={directorPeriod.sel} onChoose={directorPeriod.choose} today={directorToday} firstYear={2025} lang={pickerLang} />
-                  <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{periodTitle(directorPeriod.kind, directorPeriod.sel, directorToday, pickerLang)}</span>
-                </div>
-                <select
-                  value={selectedCategory === 'all' ? '' : selectedCategory}
-                  onChange={(e) => e.target.value && pickDirectorProduct(e.target.value)}
-                  className="min-w-[240px] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-800 shadow-sm focus:border-indigo-500 focus:outline-none dark:border-dark-700 dark:bg-dark-850 dark:text-white"
-                >
-                  {selectedCategory === 'all' && <option value="">{formatDual('— Mahsulotni tanlang —', '— Выберите продукт —', '— Choose a product —')}</option>}
-                  {directorProducts.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {lang === 'ru' ? p.nameRu || p.name : lang === 'en' ? p.nameEn || p.name : p.nameUz || p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <ProductPeriodBar
+                products={directorProducts.map((p) => ({ value: p.name, label: lang === 'ru' ? p.nameRu || p.name : lang === 'en' ? p.nameEn || p.name : p.nameUz || p.name }))}
+                product={selectedCategory === 'all' ? '' : selectedCategory}
+                onProduct={(v) => v && pickDirectorProduct(v)}
+                placeholder={selectedCategory === 'all' ? formatDual('— Mahsulotni tanlang —', '— Выберите продукт —', '— Choose a product —') : undefined}
+                kind={directorPeriod.kind}
+                sel={directorPeriod.sel}
+                onChoose={directorPeriod.choose}
+                today={directorToday}
+                firstYear={2025}
+                lang={pickerLang}
+              />
             ) : (
               <DateHierarchyFilter
                 value={dateHierarchy}
