@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ from, to, days: await loadPlanHistory(from, to) })
     }
     const date = isYmd(sp.get('date')) ? sp.get('date')! : today
-    const view = await loadPlanView(date)
+    const view = await loadPlanView(date, { showPendingKg: String(session.role).toUpperCase() !== 'PRODUCTION' })
     return NextResponse.json({ date, today, can: { manage: canManagePlan(session.role), reopen: ['DIRECTOR', 'ADMIN'].includes(String(session.role).toUpperCase()) }, ...view })
   } catch (e) {
     return fail(e, 'daily-plan GET')

@@ -52,8 +52,8 @@ export const CLIENT_CACHE_ROUTES: ClientCacheRoute[] = [
   { url: "/api/monitoring", pattern: /^\/api\/monitoring\/?$/, domains: ["arrivals","director","expenses","production","products","settings"] },
   { url: "/api/orders", pattern: /^\/api\/orders\/?$/, domains: ["director","operations","production","products","settings","supply"] },
   { url: "/api/production", pattern: /^\/api\/production\/?$/, domains: ["arrivals","director","expenses","inspections","operations","production","products","settings","warehouse"] },
-  { url: "/api/production/daily-plan", pattern: /^\/api\/production\/daily-plan\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings","supply"] },
-  { url: "/api/production/desk", pattern: /^\/api\/production\/desk\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings","supply"] },
+  { url: "/api/production/daily-plan", pattern: /^\/api\/production\/daily-plan\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings","supply","warehouse"] },
+  { url: "/api/production/desk", pattern: /^\/api\/production\/desk\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings","supply","warehouse"] },
   { url: "/api/production/plans", pattern: /^\/api\/production\/plans\/?$/, domains: ["director","expenses","operations","production","products","settings"] },
   { url: "/api/products", pattern: /^\/api\/products\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings"] },
   { url: "/api/products/[id]", pattern: /^\/api\/products\/[^\/]+\/?$/, domains: ["director","operations","production","products","settings"] },
@@ -64,7 +64,7 @@ export const CLIENT_CACHE_ROUTES: ClientCacheRoute[] = [
   { url: "/api/recipes", pattern: /^\/api\/recipes\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/reports", pattern: /^\/api\/reports\/?$/, domains: ["acts","arrivals","director","operations","production","products","settings"] },
   { url: "/api/reports/excel", pattern: /^\/api\/reports\/excel\/?$/, domains: ["acts","arrivals","director","production","products","settings"] },
-  { url: "/api/settings", pattern: /^\/api\/settings\/?$/, domains: ["director","production","products","settings"] },
+  { url: "/api/settings", pattern: /^\/api\/settings\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/shop-report", pattern: /^\/api\/shop-report\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings","supply","warehouse"] },
   { url: "/api/shop-report/auto-archive", pattern: /^\/api\/shop-report\/auto-archive\/?$/, domains: ["arrivals","director","expenses","operations","production","products","settings","supply","warehouse"] },
   { url: "/api/shop-report/day", pattern: /^\/api\/shop-report\/day\/?$/, domains: ["arrivals","director","expenses","operations","production","products","settings","supply","warehouse"] },
@@ -85,8 +85,6 @@ export const CLIENT_CACHE_ROUTES: ClientCacheRoute[] = [
   { url: "/api/surveys/token/[token]", pattern: /^\/api\/surveys\/token\/[^\/]+\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/traceability/[batchId]", pattern: /^\/api\/traceability\/[^\/]+\/?$/, domains: ["director","production","products","settings","warehouse"] },
   { url: "/api/traceability/search", pattern: /^\/api\/traceability\/search\/?$/, domains: ["director","inspections","production","products","settings","warehouse"] },
-  { url: "/api/transfers", pattern: /^\/api\/transfers\/?$/, domains: ["director","operations","production","products","settings","warehouse"] },
-  { url: "/api/transfers/[id]", pattern: /^\/api\/transfers\/[^\/]+\/?$/, domains: ["director","operations","production","products","settings","warehouse"] },
   { url: "/api/users", pattern: /^\/api\/users\/?$/, domains: ["director","operations","production","products","settings"] },
   { url: "/api/warehouse/abc-analysis", pattern: /^\/api\/warehouse\/abc-analysis\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings","warehouse"] },
   { url: "/api/warehouse/inventory", pattern: /^\/api\/warehouse\/inventory\/?$/, domains: ["director","operations","production","products","settings","warehouse"] },
@@ -115,11 +113,35 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
     "reason": "always excluded (live/file/auth)"
   },
   {
+    "url": "/api/chain/cases",
+    "reason": "always excluded (live/file/auth)"
+  },
+  {
+    "url": "/api/chain/control",
+    "reason": "always excluded (live/file/auth)"
+  },
+  {
+    "url": "/api/chain/people",
+    "reason": "always excluded (live/file/auth)"
+  },
+  {
+    "url": "/api/chain/settings",
+    "reason": "always excluded (live/file/auth)"
+  },
+  {
+    "url": "/api/chain/tasks",
+    "reason": "always excluded (live/file/auth)"
+  },
+  {
     "url": "/api/chat",
     "reason": "always excluded (live/file/auth)"
   },
   {
     "url": "/api/chat/unread",
+    "reason": "always excluded (live/file/auth)"
+  },
+  {
+    "url": "/api/cron/chain-escalations",
     "reason": "always excluded (live/file/auth)"
   },
   {
@@ -211,6 +233,10 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
     "reason": "always excluded (live/file/auth)"
   },
   {
+    "url": "/api/me/pin",
+    "reason": "always excluded (live/file/auth)"
+  },
+  {
     "url": "/api/medosmotr",
     "reason": "reads EmployeeMedicalExam, which is written with raw SQL"
   },
@@ -253,6 +279,14 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
   {
     "url": "/api/templates/sheets",
     "reason": "file system in src\\app\\api\\templates\\sheets\\route.ts"
+  },
+  {
+    "url": "/api/transfers",
+    "reason": "always excluded (live/file/auth)"
+  },
+  {
+    "url": "/api/transfers/[id]",
+    "reason": "always excluded (live/file/auth)"
   },
   {
     "url": "/api/warehouse/export-excel",

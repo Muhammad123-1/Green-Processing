@@ -35,6 +35,7 @@ import {
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import IncomingTransfersPanel from '@/components/chain/IncomingTransfersPanel'
 import { useChatBadge } from '@/store/chatBadge'
 import { BrakerageJournalModal } from './BrakerageJournalModal'
 
@@ -579,6 +580,8 @@ export default function KitchenContent({ userRole, userName }: KitchenContentPro
 
   return (
     <div className="space-y-5 max-w-[1700px] mx-auto pb-16 font-sans">
+      <IncomingTransfersPanel receiver="KITCHEN" />
+
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-orange-600 via-amber-600 to-amber-700 text-white rounded-3xl p-6 shadow-xl border border-orange-500/30 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="flex items-center gap-4">

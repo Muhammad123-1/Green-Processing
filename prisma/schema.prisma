@@ -50,6 +50,10 @@ model User {
   isActive         Boolean  @default(true)
   // the person's own signature image (Settings), put on the quality acts they sign
   signatureUrl     String?
+  // personal PIN for confirming on a shared tablet (scrypt hash, never the PIN itself)
+  pinHash          String?
+  pinFailedCount   Int       @default(0)
+  pinLockedUntil   DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -191,7 +195,7 @@ model StockTransfer {
   batchId           Int?
   sourceLocation    String   @default("SKLAD") // SKLAD, ZAGOTOVKA, OSHXONA, COLD_STORAGE
   targetLocation    String   // ZAGOTOVKA, OSHXONA, COLD_STORAGE, SKLAD
-  issuedQuantity    Float    // Sklad chiqargan miqdor (masalan, 30 kg)
+  issuedQuantity    Float?   // Sklad chiqargan miqdor (masalan, 30 kg); null: CLAIMED, sklad hali tasdiqlamagan
   issuedUnit        String   @default("kg")
   issuedById        Int?
   issuedByName      String?  // Sklad xodimi ismi
@@ -204,7 +208,7 @@ model StockTransfer {
   
   discrepancy       Float?   // Farq (masalan, 1.5 kg)
   discrepancyReason String?  // Sabab: Masalan "Go'sht suvi oqishi", "Qirqish isrofi"
-  status            String   @default("IN_TRANSIT") // IN_TRANSIT, ACCEPTED, DISCREPANCY, REJECTED
+  status            String   @default("IN_TRANSIT") // IN_TRANSIT, CLAIMED, ACCEPTED, DISCREPANCY, REJECTED, CANCELLED
   
   // QC-Authorized FIFO/FEFO Controlled Exception (Requirement 1)
   isFifoException         Boolean   @default(false)
@@ -221,6 +225,27 @@ model StockTransfer {
   editReason           String?
   editedAt             DateTime?
   editedBy             String?
+
+  // --- Tasdiqlash zanjiri (src/lib/chainControl.ts) ---
+  initiatedBy       String    @default("ISSUER") // ISSUER: sklad berdi | RECEIVER: sex «hujjatsiz oldim» dedi
+  workDate          String?   // YYYY-MM-DD (Toshkent); server hisoblaydi
+  canonicalId       String?
+  expenseField      String?   // EXPENSE_FIELDS[].field: shu hujjat Расход'ga kiradi; null: zanjirdan tashqari material
+  planGroupId       String?   // reja guruhi (tomato, koul ...)
+  receiverRole      String?   // PRODUCTION | KITCHEN
+  dueAt             DateTime?
+  effectiveQty      Float?    // Расход'ga kiradigan miqdor; faqat farq ishi qarori o'zgartiradi; null: noma'lum
+  rejectCategory    String?   // NOT_RECEIVED | WRONG_ITEM | QUALITY | OTHER
+  receivedPhotoUrl  String?
+  confirmMethod     String?   // SESSION | PIN
+  isBackdated       Boolean   @default(false)
+  backdateReason    String?
+  cancelledAt       DateTime?
+  cancelledById     Int?
+  cancelledByName   String?
+  cancelReason      String?
+  version           Int       @default(1)
+
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -230,6 +255,8 @@ model StockTransfer {
   @@index([transferNumber])
   @@index([productId])
   @@index([status])
+  @@index([workDate])
+  @@index([status, dueAt])
   @@index([sourceLocation])
   @@index([targetLocation])
 }
@@ -1747,8 +1774,12 @@ model ProductionDeskEntry {
   deletedBy    String?
   deletedById  Int?
   deleteReason String?
+  // written by the system from an accepted warehouse document (one live entry per document)
+  stockTransferId Int?
+  source          String  @default("MANUAL") // MANUAL | TRANSFER
 
   @@index([date])
+  @@index([stockTransferId])
 }
 
 // Ishlab chiqarish Ta'minotga yuborgan xomashyo yetishmovchiligi xabarlari; qoplanish holatini ishlab chiqarish yuritadi
@@ -1908,4 +1939,120 @@ model OneCSyncRun {
   userId     Int?
 
   @@index([entity, startedAt])
+}
+
+// -----------------------------------------------------------------------------
+// TASDIQLASH ZANJIRI (src/lib/chainControl.ts, chainControlService.ts)
+// -----------------------------------------------------------------------------
+
+/// Kimdir nimanidir muddatgacha tasdiqlashi kerak. Eskalatsiya shu yerdan boshqariladi.
+model ConfirmationTask {
+  id              Int       @id @default(autoincrement())
+  entityType      String    // STOCK_TRANSFER | DISCREPANCY_CASE
+  entityId        Int
+  step            String    // ACCEPT | CONFIRM_ISSUE | EXPLAIN_ISSUER | QC_REVIEW | RESOLVE
+  assigneeRole    String
+  assigneeUserId  Int?
+  title           String    // miqdorsiz: ko'r-ko'rona tortishda berilgan miqdor oshkor bo'lmasin
+  link            String
+  status          String    @default("OPEN") // OPEN | DONE | CANCELLED
+  dueAt           DateTime
+  escalationLevel Int       @default(0)
+  nextActionAt    DateTime? // cron shu vaqtdan keyin qaraydi; null: zinapoya tugagan
+  createdAt       DateTime  @default(now())
+  doneAt          DateTime?
+  doneById        Int?
+  doneByName      String?
+
+  @@unique([entityType, entityId, step])
+  @@index([status, nextActionAt])
+  @@index([assigneeRole, status])
+}
+
+/// Farq ishi. Avtomatik ochiladi, hech qachon avtomatik yopilmaydi.
+model DiscrepancyCase {
+  id                    Int       @id @default(autoincrement())
+  number                String    @unique // FR-2026-000001
+  kind                  String    // TRANSFER_QTY | TRANSFER_REJECTED | CLAIM_DISPUTED
+  entityType            String
+  entityId              Int
+  workDate              String
+  canonicalId           String?
+  materialName          String
+  unit                  String
+  issuedQty             Float
+  receivedQty           Float
+  diffQty               Float     // issuedQty - receivedQty
+  issuerUserId          Int?
+  issuerName            String
+  receiverUserId        Int?
+  receiverName          String
+  receiverReason        String?
+  rejectCategory        String?
+  issuerExplanation     String?
+  issuerConfirmedReturn Boolean   @default(false) // sklad: mahsulot skladga qaytgan
+  explainDueAt          DateTime?
+  qcNote                String?
+  qcByName              String?
+  status                String    @default("OPEN") // OPEN | EXPLAINED | RESOLVED
+  resolution            String?   // ISSUER_ERROR | RECEIVER_ERROR | LOSS | RETURNED
+  warehouseQty          Float?
+  shopQty               Float?
+  lossQty               Float?
+  lossType              String?   // NATURAL | RESPONSIBLE | UNKNOWN
+  responsibleUserId     Int?
+  resolutionNote        String?
+  resolvedById          Int?
+  resolvedByName        String?
+  resolvedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([status])
+  @@index([workDate])
+  @@index([entityType, entityId])
+}
+
+/// Faqat qo'shiladigan voqealar jurnali. Hech qachon tahrirlanmaydi.
+model ChainEvent {
+  id         Int      @id @default(autoincrement())
+  entityType String
+  entityId   Int
+  event      String
+  qty        Float?
+  data       Json     @default("{}")
+  actorId    Int?
+  actorName  String
+  actorRole  String
+  at         DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([at])
+}
+
+/// SMS va Telegram xabarlari: outbox va yetkazish holati
+model NotificationDispatch {
+  id                Int       @id @default(autoincrement())
+  dedupeKey         String    @unique
+  channel           String    // SMS | TELEGRAM
+  taskId            Int?
+  caseId            Int?
+  recipientUserId   Int?
+  recipientName     String
+  phone             String?   // API javobida niqoblanadi
+  templateKey       String
+  text              String
+  status            String    @default("QUEUED") // QUEUED | SENT | DELIVERED | FAILED | SKIPPED
+  provider          String?
+  providerMessageId String?
+  error             String?
+  attempts          Int       @default(0)
+  notBefore         DateTime? // tungi soatlarda suriladi
+  createdAt         DateTime  @default(now())
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+
+  @@index([status, createdAt])
+  @@index([taskId])
+  @@index([providerMessageId])
 }

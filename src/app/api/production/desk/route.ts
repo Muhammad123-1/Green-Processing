@@ -12,6 +12,8 @@ import { getSession } from '@/app/actions/auth'
 import { tashkentDate } from '@/lib/reportPeriod'
 import { serverErrorResponse } from '@/lib/apiErrorResponse'
 import { canViewPlan, loadPlanView } from '@/lib/dailyPlanService'
+import { chainActiveOn, isChainManagedGroup } from '@/lib/chainControl'
+import { loadChainSettings } from '@/lib/chainRead'
 import {
   DESK_PRODUCTS_SETTING_KEY,
   canDeleteDeskEntry,
@@ -44,10 +46,11 @@ export async function GET(request: NextRequest) {
     const q = request.nextUrl.searchParams.get('date')
     const date = isYmd(q) ? q : today
 
-    const [view, entries, saved] = await Promise.all([
+    const [view, entries, saved, chain] = await Promise.all([
       loadPlanView(date),
       prisma.productionDeskEntry.findMany({ where: { date }, orderBy: { createdAt: 'desc' } }),
       savedProducts(),
+      loadChainSettings(),
     ])
     const stock: Record<string, number | null> = {}
     for (const r of view.coverage.rows) stock[r.canonicalId] = r.stockKg
@@ -61,6 +64,8 @@ export async function GET(request: NextRequest) {
       totals,
       entries,
       products: saved,
+      // groups whose raw material is written by the warehouse documents, not by hand
+      autoRawGroups: chainActiveOn(chain, date) ? rows.map((r) => r.groupId).filter((g) => isChainManagedGroup(g, chain)) : [],
       can: { write: canWriteDesk(session.role) && date <= today && view.day?.status !== 'CLOSED' },
       me: Number(session.id) || null,
     })
@@ -111,6 +116,11 @@ export async function POST(request: NextRequest) {
     const qty = parseDeskQty(body.qty)
     if (qty == null) return NextResponse.json({ error: 'Miqdorni kg da kiriting (0 dan katta)' }, { status: 400 })
 
+    const chain = await loadChainSettings()
+    if (kind === 'RAW' && chainActiveOn(chain, date) && isChainManagedGroup(body.groupId, chain)) {
+      return NextResponse.json({ error: "Xomashyo skladdan qabul qilganda avtomatik yoziladi. Hujjatsiz olgan bo'lsangiz «Skladdan hujjatsiz oldim»ni bosing" }, { status: 409 })
+    }
+
     const day = await prisma.productionPlanDay.findUnique({ where: { planDate: date }, select: { status: true, lines: { select: { product: true, groupId: true, unit: true } } } })
     if (day?.status === 'CLOSED') return NextResponse.json({ error: 'Bu kun yopilgan — yozib bo\'lmaydi' }, { status: 409 })
     const line = day?.lines.find((l) => l.groupId === body.groupId)
@@ -147,6 +157,7 @@ export async function DELETE(request: NextRequest) {
     if (!entry) return NextResponse.json({ error: 'Yozuv topilmadi' }, { status: 404 })
     if (entry.deletedAt) return NextResponse.json({ error: "Bu yozuv allaqachon o'chirilgan" }, { status: 409 })
     if (!canDeleteDeskEntry(session.role, Number(session.id) || null, entry)) return NextResponse.json({ error: "Faqat yozgan odam o'chira oladi" }, { status: 403 })
+    if (entry.source === 'TRANSFER') return NextResponse.json({ error: "Bu yozuv sklad hujjatidan olingan: u faqat direktorning farq bo'yicha qarori bilan tuzatiladi" }, { status: 409 })
     const day = await prisma.productionPlanDay.findUnique({ where: { planDate: entry.date }, select: { status: true } })
     if (day?.status === 'CLOSED') return NextResponse.json({ error: 'Bu kun yopilgan' }, { status: 409 })
     // never erased: the entry stays with who struck it out and why

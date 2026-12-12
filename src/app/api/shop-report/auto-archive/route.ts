@@ -4,21 +4,13 @@ import { getSession } from '@/app/actions/auth'
 import { autoSyncShopReportForDates } from '@/lib/shopReportSync'
 import { reconcileAndAutoCompleteLiveOrders } from '@/lib/productionLiveOrderService'
 import { tashkentDate } from '@/lib/reportPeriod'
+import { isCronRequest } from '@/lib/cronAuth'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
 
 /** Roles allowed to trigger the archive run from the UI (catch-up for missed days); others only view. */
 const ARCHIVE_TRIGGER_ROLES = new Set(['ADMIN', 'DIRECTOR'])
-
-function isCronRequest(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET
-  if (!secret || secret.length < 16) {
-    console.warn('[auto-archive] CRON_SECRET (>=16 chars) is not configured: the nightly archive cron cannot run')
-  }
-  // Vercel cron sends "Authorization: Bearer <CRON_SECRET>" when CRON_SECRET is configured
-  return Boolean(secret && secret.length >= 16 && req.headers.get('authorization') === `Bearer ${secret}`)
-}
 
 function shiftDate(ymd: string, days: number): string {
   const d = new Date(`${ymd}T00:00:00Z`)

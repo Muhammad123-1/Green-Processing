@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { loadChainSettings } from '@/lib/chainRead'
+import { publicTransfer } from '@/lib/chainRead'
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,6 +37,9 @@ export async function GET(request: NextRequest) {
         },
         orderBy: { createdAt: 'desc' }
       })
+      // whoever is about to weigh a delivery is not told how much was issued
+      const chain = await loadChainSettings()
+      transfers = transfers.map((t) => publicTransfer(t, String(session.role).toUpperCase(), chain))
     } catch {
       transfers = []
     }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { loadChainSettings } from '@/lib/chainRead'
+import { chainActiveOn, chainFieldOf } from '@/lib/chainControl'
 import { toNum, sanitizeDayReport, computeDailyBrak } from '@/lib/shopReport'
 import { readXlsx } from '@/lib/xlsxLite'
 import { parseShopReportSheets, round2, validateParsedShopReport, type ParsedShopReport } from '@/lib/shopReportImportParse'
@@ -74,6 +76,16 @@ export async function POST(req: NextRequest) {
     }
 
     const { arrivals, emptyArrivals, flatExpensesMap, gpMap, blocksMap } = parsed
+
+    // On chain days the issues of the chain materials come from the warehouse documents, not from a file
+    const warnings: string[] = []
+    const chain = await loadChainSettings()
+    for (const [d, flat] of Object.entries(flatExpensesMap)) {
+      if (!chainActiveOn(chain, d)) continue
+      const skipped = Object.keys(flat).filter((k) => chain.chainFields.includes(chainFieldOf(k) ?? '') || /^(кухня|ошхона)$/i.test(k.trim()))
+      for (const k of skipped) delete flat[k]
+      if (skipped.length) warnings.push(`${d}: ${skipped.join(', ')} — chiqim hujjatlaridan hisoblanadi, fayldagi miqdor olinmadi`)
+    }
     if (!arrivals.length && !emptyArrivals.length && !Object.keys(flatExpensesMap).length && !Object.keys(gpMap).length && !Object.keys(blocksMap).length) {
       return NextResponse.json(
         { error: "Faylda kirim (ПРИХОД: Дата / Номенклатура / Количество), rasxod yoki sex hisoboti jadvali topilmadi" },
@@ -414,6 +426,7 @@ export async function POST(req: NextRequest) {
       latestDate,
       latestMonth,
       monthsFound,
+      warnings,
     })
   } catch (error: any) {
     console.error('Shop report import error:', error)

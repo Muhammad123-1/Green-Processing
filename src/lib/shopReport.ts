@@ -1055,19 +1055,32 @@ export function autoBuildDayReport(
 
   const totalIcebergExp = round2(icebergExp + icebergLeafExp)
 
+  // Confirmation chain (chainControl.ts): the kitchen's documents name the material, so each stock is
+  // reduced by its own amount; only the hand-typed rest of «КУХНЯ» stays on the lemon line as before
+  const chain = (expenseRecord?.balances as any)?.chain as { fields?: string[]; kitchen?: Record<string, number> } | undefined
+  const chainKitchen = (field: string) => toNum(chain?.kitchen?.[field])
+  const chainKitchenKg = Object.values(chain?.kitchen || {}).reduce((n, v) => n + toNum(v), 0)
+  const otherKitchenExp = Math.max(0, kitchenExp - chainKitchenKg)
+  const balanceKeyOf = (field: string) => (field === 'tomatoes' ? 'tomato' : field)
+  const fromDocuments = new Set((chain?.fields || []).map(balanceKeyOf))
+
   const balanceMap: Record<string, { arr: number; exp: number }> = {
     iceberg: { arr: round2(icebergArr), exp: totalIcebergExp },
     tomato: { arr: round2(tomatoArr), exp: round2(tomatoExp) },
     onion: { arr: round2(onionArr), exp: round2(onionExp) },
     cabbage: { arr: round2(cabbageArr), exp: round2(cabbageExp) },
     carrot: { arr: round2(carrotArr), exp: round2(carrotExp) },
-    lemon: { arr: round2(lemonArr), exp: round2(lemonExp + sesExp + kitchenExp) },
+    lemon: { arr: round2(lemonArr), exp: round2(lemonExp + sesExp + otherKitchenExp) },
     cucumber: { arr: round2(cucumberArr), exp: round2(cucumberExp) },
     lolloRosso: { arr: round2(lolloRossoArr), exp: round2(lolloRossoExp) },
     rukkola: { arr: round2(rukkolaArr), exp: round2(rukkolaExp) },
     spinach: { arr: round2(spinachArr), exp: round2(spinachExp) },
     mint: { arr: round2(mintArr), exp: round2(mintExp) },
     celery: { arr: round2(celeryArr), exp: round2(celeryExp) },
+  }
+  for (const field of Object.keys(chain?.kitchen || {})) {
+    const b = balanceMap[balanceKeyOf(field)]
+    if (b) b.exp = round2(b.exp + chainKitchen(field))
   }
 
   const existingBalances = (expenseRecord?.balances as any)?.report?.balances || (expenseRecord?.balances as any) || {}
@@ -1078,7 +1091,8 @@ export function autoBuildDayReport(
     const prevKnown = prevEnd != null && prevEnd[col.key] != null
     const s = round2(toNum(prevKnown ? prevEnd![col.key] : existingBalances?.start?.[col.key]))
     const i = round2(balanceMap[col.key]?.arr || toNum(existingBalances?.income?.[col.key]))
-    const e = round2(balanceMap[col.key]?.exp || toNum(existingBalances?.expense?.[col.key]))
+    // a material counted from documents has no other source: its 0 is a real 0 (a cancelled issue)
+    const e = fromDocuments.has(col.key) ? balanceMap[col.key].exp : round2(balanceMap[col.key]?.exp || toNum(existingBalances?.expense?.[col.key]))
     if (s > 0 || prevKnown) report.balances.start[col.key] = s
     if (i > 0) report.balances.income[col.key] = i
     if (e > 0) report.balances.expense[col.key] = e
@@ -1101,18 +1115,18 @@ export function autoBuildDayReport(
     totalExpenseKg,
     totalOutputKg: round2(totalOutputKg),
     summary: {
-      iceberg: { arrival: round2(icebergArr), expense: totalIcebergExp, output: toNum(report.outputs['Салат Айсберг нарезанный']?.kg) },
-      tomato: { arrival: round2(tomatoArr), expense: round2(tomatoExp), output: toNum(report.outputs['Томаты целые']?.kg) },
-      onion: { arrival: round2(onionArr), expense: round2(onionExp), output: toNum(report.outputs['Лук салатный белый нарезанный']?.kg) },
-      cabbage: { arrival: round2(cabbageArr), expense: round2(cabbageExp), output: toNum(report.outputs['Коул Слоу']?.kg) },
-      carrot: { arrival: round2(carrotArr), expense: round2(carrotExp), output: toNum(report.outputs['Коул Слоу']?.kg) },
-      lemon: { arrival: round2(lemonArr), expense: round2(lemonExp + sesExp + kitchenExp), output: toNum(report.outputs['Лимон']?.kg) },
-      cucumber: { arrival: round2(cucumberArr), expense: round2(cucumberExp), output: toNum(report.outputs['Огурцы свежие']?.kg) },
-      lolloRosso: { arrival: round2(lolloRossoArr), expense: round2(lolloRossoExp), output: toNum(report.outputs['Lollo Rosso']?.kg) },
-      rukkola: { arrival: round2(rukkolaArr), expense: round2(rukkolaExp), output: toNum(report.outputs['Руккола']?.kg) },
-      spinach: { arrival: round2(spinachArr), expense: round2(spinachExp), output: toNum(report.outputs['Шпинат']?.kg) },
-      mint: { arrival: round2(mintArr), expense: round2(mintExp), output: toNum(report.outputs['Мята']?.kg) },
-      celery: { arrival: round2(celeryArr), expense: round2(celeryExp), output: toNum(report.outputs['Сельдерей']?.kg) },
+      iceberg: { arrival: round2(icebergArr), expense: balanceMap.iceberg.exp, output: toNum(report.outputs['Салат Айсберг нарезанный']?.kg) },
+      tomato: { arrival: round2(tomatoArr), expense: balanceMap.tomato.exp, output: toNum(report.outputs['Томаты целые']?.kg) },
+      onion: { arrival: round2(onionArr), expense: balanceMap.onion.exp, output: toNum(report.outputs['Лук салатный белый нарезанный']?.kg) },
+      cabbage: { arrival: round2(cabbageArr), expense: balanceMap.cabbage.exp, output: toNum(report.outputs['Коул Слоу']?.kg) },
+      carrot: { arrival: round2(carrotArr), expense: balanceMap.carrot.exp, output: toNum(report.outputs['Коул Слоу']?.kg) },
+      lemon: { arrival: round2(lemonArr), expense: balanceMap.lemon.exp, output: toNum(report.outputs['Лимон']?.kg) },
+      cucumber: { arrival: round2(cucumberArr), expense: balanceMap.cucumber.exp, output: toNum(report.outputs['Огурцы свежие']?.kg) },
+      lolloRosso: { arrival: round2(lolloRossoArr), expense: balanceMap.lolloRosso.exp, output: toNum(report.outputs['Lollo Rosso']?.kg) },
+      rukkola: { arrival: round2(rukkolaArr), expense: balanceMap.rukkola.exp, output: toNum(report.outputs['Руккола']?.kg) },
+      spinach: { arrival: round2(spinachArr), expense: balanceMap.spinach.exp, output: toNum(report.outputs['Шпинат']?.kg) },
+      mint: { arrival: round2(mintArr), expense: balanceMap.mint.exp, output: toNum(report.outputs['Мята']?.kg) },
+      celery: { arrival: round2(celeryArr), expense: balanceMap.celery.exp, output: toNum(report.outputs['Сельдерей']?.kg) },
     }
   }
 }

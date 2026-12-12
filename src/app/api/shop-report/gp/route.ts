@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { loadChainSettings, lockExpenseDay, recomputeChainExpense } from '@/lib/chainControlService'
 import { applyGPRow, isDateStr } from '@/lib/shopReport'
 import { checkEditPermission, isAfterShiftHours } from '@/lib/auditRules'
 import { recordShiftEditAudit } from '@/lib/auditImport'
@@ -170,7 +171,13 @@ export async function DELETE(req: NextRequest) {
     const date = searchParams.get('date')
     if (!date) return NextResponse.json({ error: "Sana ko'rsatilmagan" }, { status: 400 })
 
-    await prisma.shopExpense.delete({ where: { date } })
+    // the row also holds the day's issues: those counted from warehouse documents are written back
+    const chain = await loadChainSettings()
+    await prisma.$transaction(async (tx) => {
+      await lockExpenseDay(tx, date)
+      await tx.shopExpense.delete({ where: { date } })
+      await recomputeChainExpense(date, tx, chain)
+    }, { timeout: 30000, maxWait: 10000 })
     return NextResponse.json({ success: true, deletedDate: date })
   } catch (error: any) {
     console.error('Shop GP delete error:', error)

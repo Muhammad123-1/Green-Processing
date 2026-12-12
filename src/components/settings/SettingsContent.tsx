@@ -34,6 +34,7 @@ import {
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { QUALITY_ACT_ROLES } from '@/lib/qualityActs'
+import MyPinCard from './MyPinCard'
 import MySignatureCard from './MySignatureCard'
 import OneCPanel from './OneCPanel'
 
@@ -535,6 +536,7 @@ export default function SettingsContent({
     <div className="max-w-4xl mx-auto space-y-6 animate-enter pb-16">
       {/* the person's own signature for the quality acts (quality control, warehouse, production) */}
       {QUALITY_ACT_ROLES.includes(String(userRole).toUpperCase()) && <MySignatureCard />}
+      {String(userRole).toUpperCase() === 'KITCHEN' && <MyPinCard />}
 
       {/* Hidden file input for signature image uploads */}
       <input
@@ -703,6 +705,23 @@ export default function SettingsContent({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
+            <Link
+              href="/settings?tab=chain"
+              className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-dark-850 hover:bg-indigo-500/10 border border-slate-200 dark:border-dark-700/80 hover:border-indigo-500/30 transition-all group"
+            >
+              <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/20 group-hover:scale-105 transition-transform">
+                <ShieldCheck size={17} />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
+                  {formatDual("Nazorat va SMS", "Контроль и SMS", "Control & SMS")}
+                </span>
+                <span className="block text-[10px] text-slate-400 truncate">
+                  {formatDual("Sklad → sex tasdiqlash zanjiri", "Подтверждение склад → цех", "Warehouse → shop confirmation")}
+                </span>
+              </div>
+            </Link>
+
             <Link
               href="/settings?tab=warehouse"
               className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-dark-850 hover:bg-amber-500/10 border border-slate-200 dark:border-dark-700/80 hover:border-amber-500/30 transition-all group"

@@ -17,6 +17,7 @@ import { getLocalizedName } from '@/lib/productTaxonomy'
 import { needsReason } from '@/lib/dailyPlan'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { localizeUnit } from '@/lib/units'
+import IncomingTransfersPanel from '@/components/chain/IncomingTransfersPanel'
 
 const dmy = (v: unknown) => String(v || '').slice(0, 10).split('-').reverse().join('.')
 const name = (n: string) => getLocalizedName(n, 'uz')
@@ -102,6 +103,20 @@ function PlanTable({ lines }: { lines: any[] }) {
                 </td>
                 <td className="py-2 pr-3 text-right text-slate-500">{Array.isArray(l.restaurants) ? l.restaurants.length : '—'}</td>
               </tr>
+              {/* what the shop has really taken from the warehouse by documents */}
+              {l.intake && (
+                <tr className="text-xs">
+                  <td colSpan={6} className="pb-2 pr-3 text-slate-600 dark:text-slate-300">
+                    {lang === 'ru' ? 'Принято со склада' : 'Skladdan qabul qilindi'}: <b className="text-emerald-700 dark:text-emerald-300">{q(l.intake.acceptedKg)}</b> ({l.intake.documents} {lang === 'ru' ? 'док.' : 'hujjat'})
+                    {l.intake.pendingDocuments > 0 && (
+                      <span className="font-semibold text-amber-600">
+                        {' '}· {lang === 'ru' ? 'ожидает' : 'kutilmoqda'}: {l.intake.pendingKg != null ? `${q(l.intake.pendingKg)} (${l.intake.pendingDocuments} ${lang === 'ru' ? 'док.' : 'hujjat'})` : `${l.intake.pendingDocuments} ${lang === 'ru' ? 'док.' : 'hujjat'}`}
+                      </span>
+                    )}
+                    {l.plannedRawQty != null && <> · {lang === 'ru' ? 'нужно по плану' : "reja bo'yicha kerak"}: {q(l.plannedRawQty)}</>}
+                  </td>
+                </tr>
+              )}
               {/* several raw materials (Коул Слоу: cabbage + carrot, mix salad: three greens) */}
               {l.needs && l.needs.length > 1 &&
                 l.needs.map((n: any) => (
@@ -491,6 +506,8 @@ export default function DailyPlanBoard() {
           </div>
         )}
       </PageHeader>
+
+      <IncomingTransfersPanel receiver="PRODUCTION" onChanged={() => load(date || undefined, true)} />
 
       {loading ? (
         <div className="flex items-center gap-2 rounded-3xl border border-slate-200 bg-white p-6 text-sm text-slate-500 dark:border-dark-750 dark:bg-dark-900">

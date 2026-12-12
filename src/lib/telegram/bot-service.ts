@@ -2,7 +2,8 @@ import { Telegraf } from 'telegraf'
 import { prisma } from '@/lib/prisma'
 import { TOPIC_RULES, EMPLOYEE_DEDICATED_TOPICS, findTopicRule, TopicRule } from './topics-config'
 
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '8654592033:AAHgeJbEh9u3oz7D3sWvRD-nk9osktWZIog'
+// the token lives only in the environment; without it every send fails and is logged
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || ''
 const GROUP_ID = process.env.TELEGRAM_GROUP_ID || '-1003860991313'
 
 export const bot = new Telegraf(BOT_TOKEN)

@@ -9,6 +9,7 @@ import React, { useEffect, useState } from 'react'
 import { Activity, Boxes, Loader2, RefreshCw } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { PageHeader, PillTabs } from '@/components/common/PageKit'
+import { ControlWidget } from '@/components/chain/ControlCentre'
 import ProductPeriodWindow, { matrixProductName, type MatrixProduct } from './ProductPeriodWindow'
 
 export default function DirectorProductMatrix() {
@@ -48,6 +49,8 @@ export default function DirectorProductMatrix() {
           </button>
         }
       />
+
+      <ControlWidget />
 
       {error && <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</div>}
       {!data && !error && (

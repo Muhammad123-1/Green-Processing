@@ -40,7 +40,8 @@ import { Archive,
   Boxes,
   HelpCircle,
   Target,
-  LayoutGrid
+  LayoutGrid,
+  ShieldCheck
  } from 'lucide-react'
 import { logout as serverLogout } from '@/app/actions/auth'
 import { clearClientCache } from '@/lib/clientCache'
@@ -63,6 +64,7 @@ const navSections = [
       { key: 'director', href: '/director', icon: LayoutDashboard, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'planForecastActual', href: '/director/plan-forecast-actual', icon: Target, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'directorCharts', href: '/director/charts', icon: BarChart3, roles: ['ADMIN', 'DIRECTOR'] },
+      { key: 'chainControl', href: '/director/control', icon: ShieldCheck, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
       { key: 'surveys', href: '/surveys', icon: HelpCircle, roles: ['ADMIN', 'QUALITY_CONTROL'] },
     ]
   },
@@ -603,6 +605,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 'directorDynamics',
                 'planForecastActual',
                 'directorCharts',
+                'chainControl',
                 'archive',
                 // production is in the product window of the director panel (owner's request 2026-12-10)
                 // the conditional-acceptance / rejection acts: in the reports, and the page where the

@@ -280,7 +280,7 @@ export async function POST(request: NextRequest) {
       include: {
         supplier: true,
         product: true,
-        user: true,
+        user: { select: { id: true, name: true, role: true } },
         images: true,
       },
     })

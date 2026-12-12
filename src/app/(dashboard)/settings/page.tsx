@@ -2,18 +2,23 @@ import { Suspense } from 'react'
 import { getSession } from '@/app/actions/auth'
 import SettingsContent from '@/components/settings/SettingsContent'
 import MySignatureCard from '@/components/settings/MySignatureCard'
+import MyPinCard from '@/components/settings/MyPinCard'
+import ChainSettingsPanel from '@/components/chain/ChainSettingsPanel'
+import { isManagement } from '@/lib/chainControl'
 
 export const metadata = {
   title: 'Sozlamalar | Green Processing',
 }
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const session = await getSession()
-  // production and the warehouse head have no settings of their own: only their signature
+  if ((await searchParams).tab === 'chain' && isManagement(session?.role)) return <ChainSettingsPanel />
+  // production and the warehouse head have no settings of their own: only their signature and PIN
   if (session?.role === 'PRODUCTION' || session?.role === 'WAREHOUSE_MANAGER') {
     return (
-      <div className="max-w-4xl mx-auto pb-16">
+      <div className="max-w-4xl mx-auto space-y-6 pb-16">
         <MySignatureCard />
+        {session.role === 'PRODUCTION' && <MyPinCard />}
       </div>
     )
   }

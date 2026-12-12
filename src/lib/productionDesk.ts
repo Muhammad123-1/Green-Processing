@@ -24,6 +24,8 @@ export interface DeskEntry {
   deletedAt?: string | Date | null
   deletedBy?: string | null
   deleteReason?: string | null
+  /** TRANSFER: written when the shop accepted a warehouse document; it cannot be removed by hand */
+  source?: string | null
 }
 
 /** a product the shop added to the desk itself (kept in Settings, never removed) */

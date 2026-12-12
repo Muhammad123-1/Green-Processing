@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
-import { applyExpenseRow, isDateStr } from '@/lib/shopReport'
+import { applyExpenseRow, isDateStr, readExpenseRow } from '@/lib/shopReport'
 import { checkEditPermission, isAfterShiftHours } from '@/lib/auditRules'
 import { recordShiftEditAudit } from '@/lib/auditImport'
 import { syncInventoryBatchesFromDailyBalances } from '@/lib/fifoSync'
 import { invalidateSupplyDashboardCache } from '@/lib/supplyDashboardCache'
 import { autoSyncShopReportForDates } from '@/lib/shopReportSync'
+import { ChainError, loadChainSettings, lockExpenseDay, recomputeChainExpense, withoutChainEdits } from '@/lib/chainControlService'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,10 +52,14 @@ export async function PUT(req: NextRequest) {
     const now = new Date()
     let saved = 0
 
+    const chain = await loadChainSettings()
+
     await prisma.$transaction(
       async (tx) => {
-        for (const [date, row] of byDate) {
+        for (const [date, typed] of byDate) {
+          await lockExpenseDay(tx, date)
           const existing = await tx.shopExpense.findUnique({ where: { date } })
+          const row = withoutChainEdits(typed, existing ? readExpenseRow(existing as any) : {}, date, chain, 'SHOP')
           const materials = applyExpenseRow(existing?.materials, row)
           const prevBalances = ((existing?.balances as any) || {}) as Record<string, any>
 
@@ -143,6 +148,7 @@ export async function PUT(req: NextRequest) {
               },
             })
           }
+          await recomputeChainExpense(date, tx, chain)
           saved++
         }
       },
@@ -165,7 +171,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ success: true, saved })
   } catch (error: any) {
     console.error('Shop expenses save error:', error)
-    return NextResponse.json({ error: error.message }, { status: 400 })
+    return NextResponse.json({ error: error.message }, { status: error instanceof ChainError ? error.status : 400 })
   }
 }
 
@@ -190,7 +196,13 @@ export async function DELETE(req: NextRequest) {
     const date = searchParams.get('date')
     if (!date) return NextResponse.json({ error: "Sana ko'rsatilmagan" }, { status: 400 })
 
-    await prisma.shopExpense.delete({ where: { date } })
+    // what the warehouse documents say stays: only the hand-typed part can be deleted
+    const chain = await loadChainSettings()
+    await prisma.$transaction(async (tx) => {
+      await lockExpenseDay(tx, date)
+      await tx.shopExpense.delete({ where: { date } })
+      await recomputeChainExpense(date, tx, chain)
+    }, { timeout: 30000, maxWait: 10000 })
     await syncInventoryBatchesFromDailyBalances().catch((e) => console.error('FIFO sync after expense delete error:', e))
     try {
       invalidateSupplyDashboardCache()

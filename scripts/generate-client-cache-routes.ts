@@ -28,6 +28,9 @@ const ALWAYS_EXCLUDED = [
   /^\/api\/chat/, // live chat
   /^\/api\/supplier-portal\/chat/,
   /^\/api\/notifications/,
+  /^\/api\/chain\//, // deadlines and role-dependent answers (blind weighing): always fresh
+  /^\/api\/transfers/,
+  /^\/api\/me\/pin/,
   /^\/api\/hr(\/|$)/, // salaries and phones: HR and director only, never kept in a shared browser cache
   /^\/api\/receiving(\/|$)/, // purchase prices are hidden from the warehouse: role-dependent answer
   /export/, // file downloads

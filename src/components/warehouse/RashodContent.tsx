@@ -46,8 +46,10 @@ import {
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
 import AdminImportModal from '@/components/common/AdminImportModal'
 import { SignatureCell, useWarehouseSignature } from './SignatureCell'
-import { getProductName } from '@/lib/productTranslation'
 import StockCountModal from './StockCountModal'
+import WarehouseIssuePanel from '@/components/chain/WarehouseIssuePanel'
+import ChainDocsCell, { ChainDocsModal } from '@/components/chain/ChainDocsCell'
+import { kitchenFieldOf } from '@/lib/chainControl'
 
 interface RashodContentProps {
   userRole?: string
@@ -94,23 +96,10 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
     [columnSet]
   )
 
-  // Kitchen Outbound states
-  const [kitchenTransfers, setKitchenTransfers] = useState<any[]>([])
-  const [kitchenLoading, setKitchenLoading] = useState(false)
-  const [kitchenSearch, setKitchenSearch] = useState('')
-  const [kitchenDateFilter, setKitchenDateFilter] = useState('')
-  const [showKitchenModal, setShowKitchenModal] = useState(false)
-  const [savingKitchenTransfer, setSavingKitchenTransfer] = useState(false)
-  const [inventoryProducts, setInventoryProducts] = useState<any[]>([])
-
-  const [kitchenForm, setKitchenForm] = useState({
-    date: todayStr(),
-    productId: '',
-    issuedQuantity: '',
-    issuedUnit: 'kg',
-    receiverName: 'Bosh oshpaz',
-    notes: '',
-  })
+  // chain materials: from the start date their columns are the documents' sum
+  const [chain, setChain] = useState<{ startDate: string; fields: string[]; docs: Record<string, number> } | null>(null)
+  const chainRef = useRef(chain) // for the midnight auto-save, which keeps an old closure
+  const [docsOf, setDocsOf] = useState<{ date: string; field: string; receiver: 'PRODUCTION' | 'KITCHEN' } | null>(null)
 
   // Date format toggle
   const [dateFormatMode, setDateFormatMode] = useState<'short' | 'long'>('short')
@@ -167,6 +156,8 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
 
       setExpenses(mapped)
       setKitchenExpenses(mappedKitchen)
+      chainRef.current = data.chain || null
+      setChain(chainRef.current)
     } catch (e: any) {
       toast.error(e?.message || "Ma'lumotlarni yuklashda xatolik")
     } finally {
@@ -233,6 +224,16 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
     }
   }, [loadData, lang])
 
+  const isChainCell = (date: string, field: string, kitchen = false, chain = chainRef.current) =>
+    Boolean(chain && date >= chain.startDate && (kitchen ? chain.fields.some((f) => kitchenFieldOf(f) === field) : chain.fields.includes(field)))
+  const docCount = (date: string, receiver: 'PRODUCTION' | 'KITCHEN', field: string) =>
+    !chain ? 0 : receiver === 'PRODUCTION' ? chain.docs[`${date}|PRODUCTION|${field}`] || 0 : chain.fields.reduce((n, f) => n + (kitchenFieldOf(f) === field ? chain.docs[`${date}|KITCHEN|${f}`] || 0 : 0), 0)
+  // after a document the day's figures change; rows being typed are kept
+  const refreshAfterDocument = () => {
+    const typed = (rows: any[], fields: { field: string }[]) => rows.some((r) => r._dirty && (!r._new || fields.some((f) => r[f.field] !== '' && r[f.field] != null)))
+    if (!typed(expensesRef.current, EXPENSE_FIELDS) && !typed(kitchenExpensesRef.current, KITCHEN_EXPENSE_FIELDS)) void loadData()
+  }
+
   const blankExpense = (date: string) => {
     const row: Record<string, any> = { date, _dirty: true, _new: true }
     EXPENSE_FIELDS.forEach((f) => (row[f.field] = ''))
@@ -290,7 +291,9 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
         body: JSON.stringify({
           rows: rows.map((r) => {
             const out: Record<string, any> = { date: r.date, editReason: reason || r.editReason }
-            EXPENSE_FIELDS.forEach((f) => (out[f.field] = toNum(r[f.field])))
+            EXPENSE_FIELDS.forEach((f) => {
+              if (!isChainCell(r.date, f.field)) out[f.field] = toNum(r[f.field])
+            })
             return out
           }),
         }),
@@ -406,7 +409,9 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
         body: JSON.stringify({
           rows: rows.map((r) => {
             const out: Record<string, any> = { date: r.date, editReason: reason || r.editReason }
-            KITCHEN_EXPENSE_FIELDS.forEach((f) => (out[f.field] = toNum(r[f.field])))
+            KITCHEN_EXPENSE_FIELDS.forEach((f) => {
+              if (!isChainCell(r.date, f.field, true)) out[f.field] = toNum(r[f.field])
+            })
             return out
           }),
         }),
@@ -472,6 +477,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
             ? `Импортировано дней расхода/ГП: ${data.importedDaysCount + data.updatedDaysCount}`
             : `Muvaffaqiyatli import qilindi: ${data.importedDaysCount + data.updatedDaysCount} kunlik chiqim saqlandi!`
         )
+        for (const w of data.warnings || []) toast.warning(w, { duration: 12000 })
         await loadData()
       } else {
         toast.error(data?.error || 'Xatolik yuz berdi')
@@ -548,125 +554,6 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
     totals.total = grandTotal
     return totals
   }, [filteredKitchenExpenses])
-
-  // Fetch Kitchen Transfers
-  const fetchKitchenTransfers = useCallback(async () => {
-    setKitchenLoading(true)
-    try {
-      const res = await fetch('/api/transfers?targetLocation=OSHXONA', { cache: 'no-store' })
-      if (res.ok) {
-        const data = await res.json()
-        setKitchenTransfers(Array.isArray(data) ? data : [])
-      }
-    } catch {
-      toast.error("Oshxona chiqimlarini yuklashda xatolik")
-    } finally {
-      setKitchenLoading(false)
-    }
-  }, [])
-
-  // Fetch Inventory Products for Kitchen Dropdown
-  const fetchInventoryProducts = useCallback(async () => {
-    try {
-      const res = await fetch('/api/warehouse/inventory', { cache: 'no-store' })
-      if (res.ok) {
-        const data = await res.json()
-        if (Array.isArray(data)) {
-          setInventoryProducts(data.filter((p: any) => (p.totalQuantity || 0) > 0 || p.isActive))
-        }
-      }
-    } catch {
-      // silent
-    }
-  }, [])
-
-  useEffect(() => {
-    if (activeSection === 'kitchen') {
-      fetchKitchenTransfers()
-      fetchInventoryProducts()
-    }
-  }, [activeSection, fetchKitchenTransfers, fetchInventoryProducts])
-
-  // Handle Create Kitchen Transfer
-  const handleCreateKitchenTransfer = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!kitchenForm.productId || !kitchenForm.issuedQuantity || parseFloat(kitchenForm.issuedQuantity) <= 0) {
-      toast.error("Iltimos, mahsulot va miqdorni to'g'ri kiriting")
-      return
-    }
-
-    const selectedProd = inventoryProducts.find((p) => p.id === Number(kitchenForm.productId))
-    const availStock = selectedProd ? (selectedProd.totalQuantity || 0) : 0
-    const enteredQty = parseFloat(kitchenForm.issuedQuantity)
-
-    if (availStock > 0 && enteredQty > availStock) {
-      toast.error(`Omborda yetarli qoldiq yo'q! Mavjud: ${availStock} ${kitchenForm.issuedUnit}`)
-      return
-    }
-
-    setSavingKitchenTransfer(true)
-    try {
-      const res = await fetch('/api/transfers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productId: parseInt(kitchenForm.productId),
-          targetLocation: 'OSHXONA',
-          issuedQuantity: enteredQty,
-          issuedUnit: kitchenForm.issuedUnit || selectedProd?.unit || 'kg',
-          issuedDate: kitchenForm.date || todayStr(),
-          receiverName: kitchenForm.receiverName || 'Bosh oshpaz',
-          autoAccept: true,
-          notes: kitchenForm.notes ? `[Oshxona] ${kitchenForm.notes}` : "Xodimlar oshxonasi uchun chiqim",
-        }),
-      })
-
-      if (res.ok) {
-        toast.success("Oshxona uchun chiqim muvaffaqiyatli saqlandi va ombor qoldig'idan ayirildi!")
-        setShowKitchenModal(false)
-        setKitchenForm({
-          date: todayStr(),
-          productId: '',
-          issuedQuantity: '',
-          issuedUnit: 'kg',
-          receiverName: 'Bosh oshpaz',
-          notes: '',
-        })
-        fetchKitchenTransfers()
-        fetchInventoryProducts()
-      } else {
-        const err = await res.json().catch(() => ({}))
-        toast.error(err.error || "Chiqim saqlashda xatolik yuz berdi")
-      }
-    } catch {
-      toast.error("Tarmoq xatosi")
-    } finally {
-      setSavingKitchenTransfer(false)
-    }
-  }
-
-  // Filtered Kitchen Transfers
-  const filteredKitchenTransfers = useMemo(() => {
-    return kitchenTransfers.filter((t: any) => {
-      if (kitchenDateFilter) {
-        const tDate = t.issuedAt ? new Date(t.issuedAt).toISOString().slice(0, 10) : ''
-        if (tDate !== kitchenDateFilter) return false
-      }
-      if (kitchenSearch.trim()) {
-        const q = kitchenSearch.toLowerCase().trim()
-        const prodName = (t.product?.name || '').toLowerCase()
-        const num = (t.transferNumber || '').toLowerCase()
-        const rec = (t.receivedByName || '').toLowerCase()
-        const notes = (t.notes || '').toLowerCase()
-        if (!prodName.includes(q) && !num.includes(q) && !rec.includes(q) && !notes.includes(q)) {
-          return false
-        }
-      }
-      return true
-    })
-  }, [kitchenTransfers, kitchenDateFilter, kitchenSearch])
-
-  const kitchenPagination = useInfiniteTable(filteredKitchenTransfers, 15, [kitchenDateFilter, kitchenSearch])
 
   // Kitchen KPIs
   const kitchenKpis = useMemo(() => {
@@ -754,6 +641,9 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
           </button>
         </div>
       </div>
+
+      <WarehouseIssuePanel receiver={activeSection === 'kitchen' ? 'KITCHEN' : 'PRODUCTION'} userRole={userRole} onChanged={refreshAfterDocument} />
+      {docsOf && <ChainDocsModal {...docsOf} onClose={() => setDocsOf(null)} />}
 
       {/* 1. ISHLAB CHIQARISH SEXI CHIQIMI VIEW */}
       {activeSection === 'production' && (
@@ -1096,6 +986,8 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                     {PRODUCTION_EXPENSE_FIELDS.map((f) => {
                       const defect = isDefectField(f.field)
                       const green = f.field === 'ses'
+                      if (isChainCell(row.date, f.field))
+                        return <ChainDocsCell key={f.field} value={row[f.field]} count={docCount(row.date, 'PRODUCTION', f.field)} onOpen={() => setDocsOf({ date: row.date, field: f.field, receiver: 'PRODUCTION' })} />
 
                       return (
                         <td
@@ -1500,7 +1392,9 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
                           </td>
 
                           {/* KITCHEN EXPENSE FIELDS */}
-                          {KITCHEN_EXPENSE_FIELDS.map((f) => (
+                          {KITCHEN_EXPENSE_FIELDS.map((f) => isChainCell(row.date, f.field, true) ? (
+                            <ChainDocsCell key={f.field} value={row[f.field]} count={docCount(row.date, 'KITCHEN', f.field)} onOpen={() => setDocsOf({ date: row.date, field: f.field, receiver: 'KITCHEN' })} />
+                          ) : (
                             <td key={f.field} className="p-1 border-r border-amber-200/80">
                               <input
                                 type="number"
@@ -1621,161 +1515,6 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
         </>
       )}
 
-      {/* Modal: Oshxonaga Chiqim Yozish */}
-      {showKitchenModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-dark-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500">
-                  <UtensilsCrossed size={18} />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white">
-                    Oshxonaga Chiqim Yozish
-                  </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Xodimlar oshxonasi uchun ombordan xomashyo ajratish
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowKitchenModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateKitchenTransfer} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Chiqim Sanasi *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={kitchenForm.date}
-                    onChange={(e) => setKitchenForm({ ...kitchenForm, date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-slate-900 dark:text-white outline-none focus:border-amber-500 font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Qabul Qiluvchi (Oshpaz) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Masalan: Bosh oshpaz, Povar"
-                    value={kitchenForm.receiverName}
-                    onChange={(e) => setKitchenForm({ ...kitchenForm, receiverName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-slate-900 dark:text-white outline-none focus:border-amber-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Mahsulotni Tanlang *
-                </label>
-                <select
-                  required
-                  value={kitchenForm.productId}
-                  onChange={(e) => {
-                    const sel = inventoryProducts.find((p) => p.id === Number(e.target.value))
-                    setKitchenForm({
-                      ...kitchenForm,
-                      productId: e.target.value,
-                      issuedUnit: sel?.unit || 'kg',
-                    })
-                  }}
-                  className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-slate-900 dark:text-white outline-none focus:border-amber-500 font-medium"
-                >
-                  <option value="">-- {formatDual("Mahsulotni tanlang", "Выберите продукт", "Select product")} --</option>
-                  {inventoryProducts.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {formatDual(getProductName(p.name, 'uz'), p.name, getProductName(p.name, 'en'))} ({formatDual("Qoldiq", "Остаток", "Stock")}: {p.totalQuantity || 0} {formatUnit(p.unit || 'kg')})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <div className="flex justify-between items-center mb-1 text-xs">
-                  <label className="font-bold text-slate-700 dark:text-slate-300">
-                    Chiqarilayotgan Miqdor *
-                  </label>
-                  {kitchenForm.productId && (
-                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                      {formatDual("Omborda mavjud:", "В наличии на складе:", "In stock:")} {inventoryProducts.find((p) => p.id === Number(kitchenForm.productId))?.totalQuantity || 0} {formatUnit(kitchenForm.issuedUnit)}
-                    </span>
-                  )}
-                </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    required
-                    placeholder="0.0"
-                    value={kitchenForm.issuedQuantity}
-                    onChange={(e) => setKitchenForm({ ...kitchenForm, issuedQuantity: e.target.value })}
-                    className="w-full px-3 py-2 pr-12 rounded-xl text-sm font-bold font-mono bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-slate-900 dark:text-white outline-none focus:border-amber-500"
-                  />
-                  <span className="absolute right-3 top-2.5 text-xs font-bold text-slate-400">
-                    {formatUnit(kitchenForm.issuedUnit || 'kg')}
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Qaysi Taom / Maqsad Uchun (Izoh)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Masalan: Xodimlar tushligi sho'rva va salat uchun"
-                  value={kitchenForm.notes}
-                  onChange={(e) => setKitchenForm({ ...kitchenForm, notes: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 text-slate-900 dark:text-white outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-dark-800">
-                <button
-                  type="button"
-                  onClick={() => setShowKitchenModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer"
-                >
-                  Bekor qilish
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingKitchenTransfer}
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-sm disabled:opacity-50 cursor-pointer"
-                >
-                  {savingKitchenTransfer ? (
-                    <>
-                      <Loader2 size={14} className="animate-spin" />
-                      <span>Saqlanmoqda...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save size={14} />
-                      <span>Chiqimni Saqlash</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       {/* EDIT REASON MODAL */}
       {editReasonModal.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fadeIn">
@@ -1863,6 +1602,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
         endpoint="/api/shop-report/import"
         hint="Chiqimlar jadvali uchun 123.xlsx yoki umumiy sex xarajatlari faylini yuklang. Fayldagi yangi kunlik sarflar bazaga qo'shiladi."
         onSuccess={async (data) => {
+          for (const w of data?.warnings || []) toast.warning(w, { duration: 12000 })
           if (data?.latestMonth) {
             setSelectedMonth(data.latestMonth)
           }

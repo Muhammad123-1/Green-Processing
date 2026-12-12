@@ -1273,6 +1273,7 @@ export default function WarehouseContent() {
   const transferStats = useMemo(() => {
     let sexTotalKg = 0, sexCount = 0, oshxonaTotalKg = 0, oshxonaCount = 0, acceptedCount = 0, transitCount = 0
     transfers.forEach((t) => {
+      if (t.status === 'CANCELLED' || t.status === 'REJECTED') return
       const isSex = t.targetLocation === 'SEX' || t.targetLocation === 'ZAGOTOVKA'
       const isOshxona = t.targetLocation === 'OSHXONA'
       const qty = Number(t.issuedQuantity) || 0

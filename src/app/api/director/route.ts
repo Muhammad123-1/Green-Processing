@@ -642,6 +642,8 @@ export async function GET(request: NextRequest) {
     let totalTransfersDiscrepancyKg = 0
 
     stockTransfers.forEach((tr) => {
+      // a cancelled document moved nothing; a claim is not an issue until the warehouse confirms it
+      if (tr.status === 'CANCELLED' || tr.status === 'CLAIMED') return
       const qty = tr.issuedQuantity || 0
       const unit = detectItemUnit(tr.product?.name || '', tr.issuedUnit || '')
       if (unit === 'kg') {

@@ -10,6 +10,8 @@ import { getDayReport, hasReportData } from './shopReport'
 import { resolveProductMeta } from './productTaxonomy'
 import { RECEIVABLE_ORDER_STATUSES } from './goodsReceipt'
 import { deskSums } from './productionDesk'
+import { materialUz } from './chainControl'
+import { intakeByGroup, pendingOfDay } from './chainRead'
 import {
   closeLine,
   computeCoverage,
@@ -222,15 +224,16 @@ export async function importPlanFile(params: {
   })
 }
 
-export async function loadPlanView(date: string) {
+export async function loadPlanView(date: string, opts: { showPendingKg?: boolean } = {}) {
   const day = await prisma.productionPlanDay.findUnique({ where: { planDate: date }, include: { lines: { orderBy: { id: 'asc' } } } })
   const today = tashkentDate()
   const coverage = await loadCoverage(date > today ? today : date)
   if (!day) return { day: null, lines: [], coverage, requests: [] as SupplyRequestView[] }
-  const [bases, todayReport, deskEntries] = await Promise.all([
+  const [bases, todayReport, deskEntries, intake] = await Promise.all([
     loadBases(date),
     prisma.shopExpense.findUnique({ where: { date }, select: { matrix: true, outputs: true, balances: true } }),
     prisma.productionDeskEntry.findMany({ where: { date, deletedAt: null }, select: { groupId: true, kind: true, qty: true } }),
+    intakeByGroup(date, opts.showPendingKg ?? false),
   ])
   // what the shop wrote down on the production desk during the day (prefill for closing)
   const desk = deskSums(deskEntries as any)
@@ -249,6 +252,8 @@ export async function loadPlanView(date: string) {
         : {}),
       reportOutputKg: rep?.days ? Math.round(rep.outputKg * 10) / 10 : null,
       reportRawKg: rep?.days ? Math.round(Object.values(rep.rawByMaterial).reduce((a, b) => a + b, 0) * 10) / 10 : null,
+      // accepted from the warehouse by document, and still waiting to be accepted
+      intake: l.groupId ? intake[l.groupId] ?? null : null,
       deskOutputKg: l.groupId && desk[l.groupId]?.outputKg ? desk[l.groupId].outputKg : null,
       deskRawKg: l.groupId && desk[l.groupId]?.rawKg ? desk[l.groupId].rawKg : null,
     }
@@ -376,6 +381,11 @@ export async function closePlanDay(input: { date: string; lines: Array<Record<st
   const day = await prisma.productionPlanDay.findUnique({ where: { planDate: input.date }, include: { lines: true } })
   if (!day) throw new PlanError('Bu sana uchun reja yuklanmagan', 404)
   if (day.status === 'CLOSED') throw new PlanError('Reja allaqachon yopilgan', 409)
+  const waiting = await pendingOfDay(input.date)
+  if (waiting.length) {
+    const list = waiting.slice(0, 5).map((t) => `${materialUz(t.expenseField)} (${t.transferNumber}, ${t.status === 'CLAIMED' ? 'sklad tasdiqlamagan' : t.receiverRole === 'KITCHEN' ? 'oshxona qabul qilmagan' : 'sex qabul qilmagan'})`)
+    throw new PlanError(`Kun yopilmaydi: ${waiting.length} ta sklad hujjati tasdiqlanmagan — ${list.join(', ')}${waiting.length > 5 ? ' …' : ''}`, 409)
+  }
   const given = new Map(input.lines.map((l) => [Number(l.id), l]))
   const bases = await loadBases(input.date)
   const num = (v: unknown, label: string, required: boolean): number | null => {

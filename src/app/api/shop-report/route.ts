@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { loadChainSettings } from '@/lib/chainRead'
+import { chainActiveOn } from '@/lib/chainControl'
+import { tashkentDate } from '@/lib/reportPeriod'
 import { getTodayTashkent, isAfterShiftHours } from '@/lib/auditRules'
 import { autoSyncShopReportForDates } from '@/lib/shopReportSync'
 import { assignMonthlyBatches } from '@/lib/batchNumbering'
@@ -15,9 +18,22 @@ export async function GET(req: NextRequest) {
     const expenses = await prisma.shopExpense.findMany({ orderBy: { date: 'desc' } })
     const todayStr = getTodayTashkent()
 
+    // chain materials: the day's figure comes from documents, the table shows how many
+    const chain = await loadChainSettings()
+    const chainDocs: Record<string, number> = {}
+    if (chain.enabled && chain.chainStartDate) {
+      const groups = await prisma.stockTransfer.groupBy({
+        by: ['workDate', 'expenseField', 'receiverRole'],
+        where: { workDate: { gte: chain.chainStartDate }, expenseField: { not: null }, status: { not: 'CANCELLED' } },
+        _count: { _all: true },
+      })
+      for (const g of groups) chainDocs[`${g.workDate}|${g.receiverRole}|${g.expenseField}`] = g._count._all
+    }
+
     return NextResponse.json({
       arrivals,
       expenses,
+      chain: chain.enabled && chain.chainStartDate ? { startDate: chain.chainStartDate, fields: chain.chainFields, docs: chainDocs } : null,
       today: todayStr,
       isAfter17: isAfterShiftHours(),
     })
@@ -48,6 +64,11 @@ export async function POST(req: NextRequest) {
         { error: "Butun bazani almashtirish uchun confirmReplaceAll: true yuborilishi shart (barcha kirim/chiqim va arxiv hisobotlari o'chiriladi)" },
         { status: 400 }
       )
+    }
+
+    const chain = await loadChainSettings()
+    if (body.expenses?.length && chainActiveOn(chain, tashkentDate())) {
+      return NextResponse.json({ error: "Tasdiqlash zanjiri yoqilgan: chiqim hujjatlardan hisoblanadi, uni butunlay almashtirib bo'lmaydi" }, { status: 409 })
     }
 
     await prisma.$transaction(

@@ -407,6 +407,10 @@ export function resolveCacheDomainsForPrismaWrite(model: string | undefined, arg
     case 'WarehouseZone':
     case 'TemperatureLog':
     case 'StockTransfer':
+    case 'ConfirmationTask':
+    case 'DiscrepancyCase':
+    case 'ChainEvent':
+    case 'NotificationDispatch':
       return ['warehouse']
     case 'Order':
     case 'PurchaseRequest':

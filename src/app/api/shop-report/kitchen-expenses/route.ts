@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
-import { applyKitchenExpenseRow, isDateStr } from '@/lib/shopReport'
+import { applyKitchenExpenseRow, isDateStr, readKitchenExpenseRow } from '@/lib/shopReport'
 import { checkEditPermission, isAfterShiftHours } from '@/lib/auditRules'
 import { recordShiftEditAudit } from '@/lib/auditImport'
 import { syncInventoryBatchesFromDailyBalances } from '@/lib/fifoSync'
 import { invalidateSupplyDashboardCache } from '@/lib/supplyDashboardCache'
 import { autoSyncShopReportForDates } from '@/lib/shopReportSync'
+import { ChainError, loadChainSettings, lockExpenseDay, recomputeChainExpense, withoutChainEdits } from '@/lib/chainControlService'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,10 +52,14 @@ export async function PUT(req: NextRequest) {
     const now = new Date()
     let saved = 0
 
+    const chain = await loadChainSettings()
+
     await prisma.$transaction(
       async (tx) => {
-        for (const [date, row] of byDate) {
+        for (const [date, typed] of byDate) {
+          await lockExpenseDay(tx, date)
           const existing = await tx.shopExpense.findUnique({ where: { date } })
+          const row = withoutChainEdits(typed, existing ? readKitchenExpenseRow(existing as any) : {}, date, chain, 'KITCHEN')
           const { balances, totalKg } = applyKitchenExpenseRow(existing?.balances, row)
 
           const materials: Record<string, any> = {
@@ -142,6 +147,7 @@ export async function PUT(req: NextRequest) {
               },
             })
           }
+          await recomputeChainExpense(date, tx, chain)
           saved++
         }
       },
@@ -164,7 +170,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ success: true, saved })
   } catch (error: any) {
     console.error('Kitchen expenses save error:', error)
-    return NextResponse.json({ error: error.message }, { status: 400 })
+    return NextResponse.json({ error: error.message }, { status: error instanceof ChainError ? error.status : 400 })
   }
 }
 
@@ -189,8 +195,11 @@ export async function DELETE(req: NextRequest) {
     const date = searchParams.get('date')
     if (!date) return NextResponse.json({ error: "Sana ko'rsatilmagan" }, { status: 400 })
 
-    const existing = await prisma.shopExpense.findUnique({ where: { date } })
-    if (existing) {
+    const chain = await loadChainSettings()
+    const cleared = await prisma.$transaction(async (tx) => {
+      await lockExpenseDay(tx, date)
+      const existing = await tx.shopExpense.findUnique({ where: { date } })
+      if (!existing) return false
       const balances = { ...((existing.balances as any) || {}) }
       delete balances.kitchen
 
@@ -199,11 +208,16 @@ export async function DELETE(req: NextRequest) {
       delete materials['Кухня']
       delete materials['Ошхона']
 
-      await prisma.shopExpense.update({
+      await tx.shopExpense.update({
         where: { date },
         data: { balances, materials },
       })
+      // the kitchen's warehouse documents stay
+      await recomputeChainExpense(date, tx, chain)
+      return true
+    }, { timeout: 30000, maxWait: 10000 })
 
+    if (cleared) {
       await syncInventoryBatchesFromDailyBalances().catch((e) => console.error('FIFO sync after kitchen expense delete error:', e))
       try {
         invalidateSupplyDashboardCache()

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/app/actions/auth'
+import { materialUz } from '@/lib/chainControl'
+import { tashkentDate } from '@/lib/reportPeriod'
+import { loadMyTasks, smsLimitReached } from '@/lib/chainView'
 import { canUserAccessGroup } from '@/lib/chatPermissions'
 import { missingTexts, slotOfRole, type QualityActKind } from '@/lib/qualityActs'
 
@@ -440,6 +443,84 @@ export async function GET(req: NextRequest) {
           createdAt: new Date().toISOString(),
           icon: 'ShieldAlert',
           persistent: true,
+        })
+      }
+    }
+
+    // ---------------------------------------------------------------------------
+    // Confirmation chain: what this person still has to confirm, explain or decide
+    // ---------------------------------------------------------------------------
+    if (session) {
+      const me = { id: Number(session.id) || null, role: String(session.role).toUpperCase(), name: session.name }
+      const ACTIONS: Record<string, [string, string, string, string]> = {
+        ACCEPT: ["Torting va qabul qiling", 'Взвесьте и примите', 'Qabul qilish', 'Принять'],
+        CONFIRM_ISSUE: ['Bergan miqdoringizni yozib tasdiqlang', 'Укажите, сколько выдали, и подтвердите', 'Tasdiqlash', 'Подтвердить'],
+        EXPLAIN_ISSUER: ['Farq sababini tushuntiring', 'Объясните причину расхождения', 'Izoh yozish', 'Объяснить'],
+        QC_REVIEW: ['Sifat bo‘yicha xulosa yozing', 'Дайте заключение по качеству', 'Xulosa yozish', 'Заключение'],
+        RESOLVE: ["Ikki tomon izohini ko'rib, qaror qiling", 'Рассмотрите объяснения сторон и решите', 'Hal qilish', 'Решить'],
+      }
+      for (const t of await loadMyTasks(me)) {
+        const [message, messageRu, actionLabel, actionLabelRu] = ACTIONS[t.step] ?? ['', '', 'Ochish', 'Открыть']
+        notifications.push({
+          id: `chain-task-${t.id}`,
+          type: 'DEFECT_ALERT',
+          priority: t.overdue || t.entityType === 'DISCREPANCY_CASE' ? 'high' : 'normal',
+          title: t.title,
+          titleRu: t.title,
+          message: t.overdue ? `Muddati o'tdi! ${message}` : message,
+          messageRu: t.overdue ? `Срок истёк! ${messageRu}` : messageRu,
+          source: 'Tasdiqlash zanjiri',
+          sourceCategory: t.step === 'RESOLVE' ? 'director' : t.step === 'QC_REVIEW' ? 'qc' : 'warehouse',
+          link: t.link,
+          actionLabel,
+          actionLabelRu,
+          createdAt: t.createdAt.toISOString(),
+          icon: 'ShieldAlert',
+          persistent: true,
+        })
+      }
+      if (['PRODUCTION', 'KITCHEN'].includes(me.role)) {
+        const cancelled = await prisma.stockTransfer.findMany({
+          where: { status: 'CANCELLED', cancelledAt: { gte: new Date(Date.now() - 12 * 3_600_000) }, receiverRole: me.role },
+          include: { product: { select: { name: true } } },
+          take: 20,
+        })
+        for (const t of cancelled) {
+          const name = materialUz(t.expenseField, t.product.name)
+          notifications.push({
+            id: `chain-cancelled-${t.id}`,
+            type: 'INFO',
+            priority: 'normal',
+            title: `${name}: hujjat bekor qilindi (${t.transferNumber})`,
+            titleRu: `${name}: документ отменён (${t.transferNumber})`,
+            message: `Bekor qildi: ${t.cancelledByName}. Sabab: ${t.cancelReason}`,
+            messageRu: `Отменил(а): ${t.cancelledByName}. Причина: ${t.cancelReason}`,
+            source: 'Tasdiqlash zanjiri',
+            sourceCategory: 'warehouse',
+            link: me.role === 'KITCHEN' ? '/kitchen' : '/production',
+            actionLabel: 'Ochish',
+            actionLabelRu: 'Открыть',
+            createdAt: t.cancelledAt!.toISOString(),
+            icon: 'ShieldAlert',
+          })
+        }
+      }
+      if (me.role === 'DIRECTOR' && (await smsLimitReached())) {
+        notifications.push({
+          id: `chain-sms-limit-${tashkentDate()}`,
+          type: 'DEFECT_ALERT',
+          priority: 'high',
+          title: 'Kunlik SMS chegarasiga yetildi',
+          titleRu: 'Достигнут дневной лимит SMS',
+          message: "Bugun qolgan SMS'lar yuborilmaydi. Chegara: Sozlamalar → Nazorat va SMS",
+          messageRu: 'Остальные SMS сегодня не отправятся. Лимит: Настройки → Контроль и SMS',
+          source: 'Tasdiqlash zanjiri',
+          sourceCategory: 'director',
+          link: '/director/control',
+          actionLabel: 'Ochish',
+          actionLabelRu: 'Открыть',
+          createdAt: new Date().toISOString(),
+          icon: 'ShieldAlert',
         })
       }
     }

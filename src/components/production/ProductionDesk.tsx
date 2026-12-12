@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { ArrowRight, CalendarDays, CheckCircle2, Clock, Loader2, Package, Plus, Target, Trash2, Truck } from 'lucide-react'
 import { Badge, EmptyState, SectionCard, StatCard, TD, TH, THEAD, TR } from '@/components/common/PageKit'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import IncomingTransfersPanel from '@/components/chain/IncomingTransfersPanel'
 import { getLocalizedName } from '@/lib/productTaxonomy'
 import { DESK_PRODUCTS, deskProductName, parseDeleteReason, type DeskEntry, type DeskKind, type DeskProduct, type DeskRow } from '@/lib/productionDesk'
 
@@ -24,6 +25,8 @@ interface DeskData {
   totals: { plannedQty: number; producedQty: number; leftQty: number; rawTakenQty: number }
   entries: DeskEntry[]
   products: DeskProduct[]
+  /** products whose raw material comes from warehouse documents */
+  autoRawGroups?: string[]
   can: { write: boolean }
   me: number | null
 }
@@ -76,6 +79,7 @@ const TXT = {
     pickProduct: 'Mahsulotni tanlang', empty: "Rejada mahsulot yo'q",
     newProduct: 'Yangi mahsulot nomi', add: "Qo'shish", addedStays: "Qo'shilgan mahsulot ish stolida doim turadi, uni olib tashlab bo'lmaydi.",
     reason: "O'chirish sababi (majburiy)", doDelete: "O'chirish", needReason: "O'chirish sababini yozing", deletedBy: "O'chirdi:",
+    autoRaw: 'Skladdan qabul qilganda avtomatik yoziladi', fromStore: 'Skladdan',
     delStays: "Yozuv bazada sababi bilan saqlanib qoladi va hisobga kirmaydi; uni hech kim butunlay o'chira olmaydi.",
   },
   ru: {
@@ -91,6 +95,7 @@ const TXT = {
     pickProduct: 'Выберите продукт', empty: 'В плане нет продуктов',
     newProduct: 'Название нового продукта', add: 'Добавить', addedStays: 'Добавленный продукт всегда остаётся на столе, убрать его нельзя.',
     reason: 'Причина удаления (обязательно)', doDelete: 'Удалить', needReason: 'Укажите причину удаления', deletedBy: 'Удалил:',
+    autoRaw: 'Записывается автоматически при приёмке со склада', fromStore: 'Со склада',
     delStays: 'Запись остаётся в базе с причиной и не учитывается; полностью её не может удалить никто.',
   },
 }
@@ -131,7 +136,9 @@ function EntryForm({ kind, t, onSave, onCancel }: { kind: DeskKind; t: (typeof T
   )
 }
 
-function ProductCard({ row, name, t, L, canWrite, open, setOpen, onSave }: {
+function ProductCard({ row, name, t, L, canWrite, autoRaw, open, setOpen, onSave }: {
+  /** raw material is written by the warehouse document, not by hand */
+  autoRaw: boolean
   row: DeskRow
   L: 'uz' | 'ru'
   name: string
@@ -202,9 +209,13 @@ function ProductCard({ row, name, t, L, canWrite, open, setOpen, onSave }: {
             <button type="button" onClick={() => setOpen('OUTPUT')} className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-500">
               <Plus size={16} /> {t.addOut}
             </button>
+            {autoRaw ? (
+              <span className="flex items-center justify-center rounded-xl bg-slate-50 px-2 py-1.5 text-center text-[11px] font-semibold leading-tight text-slate-500 dark:bg-dark-850">{t.autoRaw}</span>
+            ) : (
             <button type="button" onClick={() => setOpen('RAW')} className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 py-2.5 text-sm font-bold text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/30">
               <Plus size={16} /> {t.addRaw}
             </button>
+            )}
           </div>
         ))}
     </div>
@@ -328,6 +339,8 @@ export default function ProductionDesk() {
 
   return (
     <div className="space-y-4">
+      <IncomingTransfersPanel receiver="PRODUCTION" onChanged={() => load(date, true)} />
+
       {/* Day bar */}
       <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm dark:border-dark-750 dark:bg-dark-900 sm:p-4">
         <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5 dark:border-dark-700">
@@ -369,6 +382,7 @@ export default function ProductionDesk() {
               t={t}
               L={L}
               canWrite={canWrite}
+              autoRaw={!!data?.autoRawGroups?.includes(r.groupId)}
               open={open?.groupId === r.groupId ? open.kind : null}
               setOpen={(k) => setOpen(k ? { groupId: r.groupId, kind: k } : null)}
               onSave={(kind, q, n) => save(r.groupId, kind, q, n)}
@@ -440,13 +454,13 @@ export default function ProductionDesk() {
                         </div>
                       )}
                     </td>
-                    <td className={TD}>{e.kind === 'OUTPUT' ? <Badge tone="emerald">{t.kOut}</Badge> : <Badge tone="amber">{t.kRaw}</Badge>}</td>
+                    <td className={TD}>{e.kind === 'OUTPUT' ? <Badge tone="emerald">{t.kOut}</Badge> : <Badge tone="amber">{e.source === 'TRANSFER' ? `${t.kRaw} · ${t.fromStore}` : t.kRaw}</Badge>}</td>
                     <td className={`${TD} text-right font-bold ${e.deletedAt ? 'line-through' : ''}`}>
                       {fmtKg(e.qty)} {e.unit}
                     </td>
                     <td className={`${TD} text-xs text-slate-600 dark:text-slate-300`}>{e.createdBy}</td>
                     <td className={`${TD} text-right`}>
-                      {canWrite && !e.deletedAt && e.createdById === data.me && delId !== e.id && (
+                      {canWrite && !e.deletedAt && e.source !== 'TRANSFER' && e.createdById === data.me && delId !== e.id && (
                         <button
                           type="button"
                           onClick={() => {

@@ -12,7 +12,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       include: {
         supplier: true,
         product: true,
-        user: true,
+        user: { select: { id: true, name: true, role: true } },
         images: true,
       },
     })
@@ -157,7 +157,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
         include: {
           supplier: true,
           product: true,
-          user: true,
+          user: { select: { id: true, name: true, role: true } },
           images: true,
         },
       })
