@@ -2,7 +2,7 @@
  * Confirmation chain («Tasdiqlash zanjiri»): goods change hands only with both sides' confirmation.
  *   - the warehouse issues a document, the shop / the kitchen weighs the goods and confirms its own figure;
  *   - a difference above the tolerance opens a discrepancy case: both sides explain, the director decides;
- *   - every wait has a deadline: in-app → Telegram/SMS → lead → director;
+ *   - every wait has a deadline: the app's bell tells the assignee at once, then the lead, then the director;
  *   - the day's issues (ShopExpense.materials) are the sum of these documents, never typed a second time.
  * Pure rules (browser + server, tested in scripts/chain-control.test.ts). Database work: chainControlService.ts.
  */
@@ -21,7 +21,6 @@ export type CaseKind = 'TRANSFER_QTY' | 'TRANSFER_REJECTED' | 'CLAIM_DISPUTED'
 export type Resolution = 'ISSUER_ERROR' | 'RECEIVER_ERROR' | 'LOSS' | 'RETURNED'
 export type LossType = 'NATURAL' | 'RESPONSIBLE' | 'UNKNOWN'
 export type RecipientKind = 'ASSIGNEE' | 'ROLE_LEAD' | 'ISSUER' | 'DIRECTOR'
-export type Channel = 'SMS' | 'TELEGRAM'
 export const REJECT_CATEGORIES = ['NOT_RECEIVED', 'WRONG_ITEM', 'QUALITY', 'OTHER'] as const
 export type RejectCategory = (typeof REJECT_CATEGORIES)[number]
 
@@ -29,7 +28,6 @@ export type RejectCategory = (typeof REJECT_CATEGORIES)[number]
 export interface LadderStep {
   afterMin: number
   to: RecipientKind[]
-  channels: Channel[]
 }
 export interface ChainSettings {
   enabled: boolean
@@ -43,17 +41,15 @@ export interface ChainSettings {
   blindReceiving: boolean
   requirePin: boolean
   ladder: Record<TaskStep, LadderStep[]>
-  instantDirectorSms: { minKg: number; minShare: number }
+  /** a difference this big is in the director's bell at once, before the issuer explains */
+  instantDirector: { minKg: number; minShare: number }
   responsible: Record<string, number[]>
   leads: Record<string, number[]>
   directorUserIds: number[]
-  quietHours: { from: string; to: string; allowLevels: number[] }
-  smsMode: 'DRY_RUN' | 'LIVE'
-  maxSmsPerDay: number
 }
 
-const FIRST: LadderStep = { afterMin: 30, to: ['ASSIGNEE'], channels: ['TELEGRAM', 'SMS'] }
-const LAST: LadderStep = { afterMin: 120, to: ['DIRECTOR'], channels: ['SMS'] }
+const FIRST: LadderStep = { afterMin: 30, to: ['ASSIGNEE'] }
+const LAST: LadderStep = { afterMin: 120, to: ['DIRECTOR'] }
 export const CHAIN_DEFAULTS: ChainSettings = {
   enabled: false,
   chainStartDate: null,
@@ -65,25 +61,22 @@ export const CHAIN_DEFAULTS: ChainSettings = {
   blindReceiving: true,
   requirePin: false,
   ladder: {
-    ACCEPT: [FIRST, { afterMin: 60, to: ['ROLE_LEAD', 'ISSUER'], channels: ['SMS'] }, LAST],
-    CONFIRM_ISSUE: [FIRST, { afterMin: 60, to: ['ROLE_LEAD'], channels: ['SMS'] }, LAST],
+    ACCEPT: [FIRST, { afterMin: 60, to: ['ROLE_LEAD', 'ISSUER'] }, LAST],
+    CONFIRM_ISSUE: [FIRST, { afterMin: 60, to: ['ROLE_LEAD'] }, LAST],
     EXPLAIN_ISSUER: [
-      { afterMin: 240, to: ['ASSIGNEE'], channels: ['SMS'] },
-      { afterMin: 480, to: ['ROLE_LEAD'], channels: ['SMS'] },
+      { afterMin: 240, to: ['ASSIGNEE'] },
+      { afterMin: 480, to: ['ROLE_LEAD'] },
     ],
     QC_REVIEW: [
-      { afterMin: 60, to: ['ASSIGNEE'], channels: ['SMS'] },
-      { afterMin: 180, to: ['DIRECTOR'], channels: ['SMS'] },
+      { afterMin: 60, to: ['ASSIGNEE'] },
+      { afterMin: 180, to: ['DIRECTOR'] },
     ],
-    RESOLVE: [{ afterMin: 1440, to: ['DIRECTOR'], channels: ['SMS'] }],
+    RESOLVE: [{ afterMin: 1440, to: ['DIRECTOR'] }],
   },
-  instantDirectorSms: { minKg: 5, minShare: 0.05 },
+  instantDirector: { minKg: 5, minShare: 0.05 },
   responsible: { PRODUCTION: [], KITCHEN: [], WAREHOUSE: [], QUALITY_CONTROL: [] },
   leads: { PRODUCTION: [], KITCHEN: [], WAREHOUSE: [] },
   directorUserIds: [],
-  quietHours: { from: '22:00', to: '06:00', allowLevels: [1] },
-  smsMode: 'DRY_RUN',
-  maxSmsPerDay: 150,
 }
 
 /** the materials the chain can carry: the 12 raw materials */
@@ -94,7 +87,6 @@ const nonNeg = (v: unknown, d: number) => (typeof v === 'number' && Number.isFin
 const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d)
 const ids = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v.filter((n) => Number.isInteger(n) && n > 0))] : [])
 const ymdOr = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
-const hhmmOr = (v: unknown, d: string) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : d)
 const RECIPIENTS: RecipientKind[] = ['ASSIGNEE', 'ROLE_LEAD', 'ISSUER', 'DIRECTOR']
 
 /** a ladder with any bad step, or steps out of order, is not used at all */
@@ -106,10 +98,9 @@ function ladderOr(v: unknown, d: LadderStep[]): LadderStep[] {
       return {
         afterMin: nonNeg(s.afterMin, 0),
         to: RECIPIENTS.filter((r) => Array.isArray(s.to) && s.to.includes(r)),
-        channels: (['TELEGRAM', 'SMS'] as Channel[]).filter((c) => Array.isArray(s.channels) && s.channels.includes(c)),
       }
     })
-    .filter((s) => s.afterMin > 0 && s.to.length && s.channels.length)
+    .filter((s) => s.afterMin > 0 && s.to.length)
   if (steps.length !== v.length) return d
   return steps.every((s, i) => i === 0 || s.afterMin > steps[i - 1].afterMin) ? steps : d
 }
@@ -138,8 +129,7 @@ export function parseChainSettings(json: unknown): ChainSettings {
       ...(typeof o.minAbs === 'number' && o.minAbs >= 0 ? { minAbs: o.minAbs } : {}),
     }
   }
-  const q = obj(raw.quietHours)
-  const inst = obj(raw.instantDirectorSms)
+  const inst = obj(raw.instantDirector)
   return {
     enabled: bool(raw.enabled, d.enabled),
     chainStartDate: ymdOr(raw.chainStartDate),
@@ -152,17 +142,10 @@ export function parseChainSettings(json: unknown): ChainSettings {
     blindReceiving: bool(raw.blindReceiving, d.blindReceiving),
     requirePin: bool(raw.requirePin, d.requirePin),
     ladder,
-    instantDirectorSms: { minKg: nonNeg(inst.minKg, d.instantDirectorSms.minKg), minShare: nonNeg(inst.minShare, d.instantDirectorSms.minShare) },
+    instantDirector: { minKg: nonNeg(inst.minKg, d.instantDirector.minKg), minShare: nonNeg(inst.minShare, d.instantDirector.minShare) },
     responsible: roleLists(raw.responsible, d.responsible),
     leads: roleLists(raw.leads, d.leads),
     directorUserIds: ids(raw.directorUserIds),
-    quietHours: {
-      from: hhmmOr(q.from, d.quietHours.from),
-      to: hhmmOr(q.to, d.quietHours.to),
-      allowLevels: Array.isArray(q.allowLevels) ? q.allowLevels.filter((n: unknown) => Number.isInteger(n)) : d.quietHours.allowLevels,
-    },
-    smsMode: raw.smsMode === 'LIVE' ? 'LIVE' : 'DRY_RUN',
-    maxSmsPerDay: nonNeg(raw.maxSmsPerDay, d.maxSmsPerDay),
   }
 }
 
@@ -240,7 +223,7 @@ export const isWithinTolerance = (issued: number, received: number, unit: string
   Math.abs(diffOf(issued, received)) <= toleranceFor(issued, unit, s, field) + 1e-9
 
 export const isBigDiff = (diff: number, base: number, s: ChainSettings): boolean =>
-  Math.abs(diff) > 0 && (Math.abs(diff) >= s.instantDirectorSms.minKg || (base > 0 && Math.abs(diff) / base >= s.instantDirectorSms.minShare))
+  Math.abs(diff) > 0 && (Math.abs(diff) >= s.instantDirector.minKg || (base > 0 && Math.abs(diff) / base >= s.instantDirector.minShare))
 
 export const validReason = (v: unknown): v is string => typeof v === 'string' && v.replace(/[^\p{L}]/gu, '').length >= MIN_REASON
 
@@ -472,93 +455,45 @@ export function applyChainExpense(
 export const handEditedChainFields = (stored: Record<string, any>, row: Record<string, any>, fields: string[]): string[] =>
   fields.filter((f) => row[f] !== undefined && Math.abs(toNum(row[f]) - toNum(stored[f])) > 0.0005)
 
-// ------------------------------------------------------------------------------------------- escalation
-export interface TaskLike {
+// ------------------------------------------------------------------------------------------ who is told
+export interface WaitingTask {
   step: string
-  status: string
-  escalationLevel: number
   createdAt: Date | string
-}
-export type EscalationPlan =
-  | { kind: 'SEND'; level: number; recipients: RecipientKind[]; channels: Channel[]; nextActionAt: Date | null }
-  | { kind: 'POSTPONE'; nextActionAt: Date }
-
-const TZ_MS = 5 * 3_600_000 // Tashkent, no daylight saving
-const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
-const tashkentMinutes = (now: Date) => Math.floor((now.getTime() + TZ_MS) / 60_000) % 1440
-
-export function isQuietHour(now: Date, s: ChainSettings): boolean {
-  const from = minutesOf(s.quietHours.from)
-  const to = minutesOf(s.quietHours.to)
-  if (from === to) return false
-  const m = tashkentMinutes(now)
-  return from < to ? m >= from && m < to : m >= from || m < to
-}
-export function quietEnd(now: Date, s: ChainSettings): Date {
-  const wait = (minutesOf(s.quietHours.to) - tashkentMinutes(now) + 1440) % 1440 || 1440
-  return new Date(Math.floor(now.getTime() / 60_000) * 60_000 + wait * 60_000)
+  assigneeRole: string
+  assigneeUserId: number | null
+  /** who handed the goods over */
+  issuerId: number | null
 }
 export const tashkentMidnight = (ymd: string) => new Date(`${ymd}T00:00:00+05:00`)
 
-/** The next step of the ladder for a waiting task, or null when nothing is due. */
-export function planEscalation(task: TaskLike, s: ChainSettings, now: Date): EscalationPlan | null {
-  if (task.status !== 'OPEN') return null
-  const ladder = s.ladder[task.step as TaskStep]
-  const step = ladder?.[task.escalationLevel]
-  if (!step) return null
-  const created = new Date(task.createdAt).getTime()
-  if (now.getTime() < created + step.afterMin * 60_000) return null
-  const level = task.escalationLevel + 1
-  if (isQuietHour(now, s) && !s.quietHours.allowLevels.includes(level)) return { kind: 'POSTPONE', nextActionAt: quietEnd(now, s) }
-  const next = ladder[level]
-  return { kind: 'SEND', level, recipients: step.to, channels: step.channels, nextActionAt: next ? new Date(created + next.afterMin * 60_000) : null }
+/** The steps of the ladder this wait has already passed. */
+export function reachedSteps(task: Pick<WaitingTask, 'step' | 'createdAt'>, s: ChainSettings, now: Date): LadderStep[] {
+  const waited = now.getTime() - new Date(task.createdAt).getTime()
+  return (s.ladder[task.step as TaskStep] ?? []).filter((x) => waited >= x.afterMin * 60_000)
 }
 
-export const dedupeKey = (...parts: (string | number)[]) => parts.join(':')
-
-// ------------------------------------------------------------------------------------------ phones, SMS
-export function normalizeUzPhone(raw: unknown): string | null {
-  const d = String(raw ?? '').replace(/\D/g, '')
-  if (/^998\d{9}$/.test(d)) return d
-  return /^\d{9}$/.test(d) ? `998${d}` : null
-}
-export function maskPhone(phone: string | null | undefined): string | null {
-  const p = normalizeUzPhone(phone)
-  return p ? `998 ${p.slice(3, 5)} *** ** ${p.slice(10)}` : null
-}
-
-// the part of the GSM 03.38 basic set our texts can contain; everything here costs one character
-const GSM7 = /^[\n A-Za-z0-9@£$¥_!"#%&'()*+,\-./:;<=>?]*$/
-export const isGsm7 = (s: string) => GSM7.test(s)
-/** Latin letters and plain apostrophes only: one foreign letter makes an SMS 70 characters instead of 160. */
-export const toGsm7 = (s: string) =>
-  [...toUzLatin(s).replace(/[‘’ʻʼ`´]/g, "'").replace(/[«»“”]/g, '"').replace(/[–—]/g, '-').replace(/→/g, '->')].filter((c) => GSM7.test(c)).join('')
-
-/** Fixed texts (the provider approves them); only the {…} places change. */
-export const SMS_TEMPLATES = {
-  ACCEPT_REMINDER: 'GreenERP: {no} {material} {qty} {unit} skladdan berildi, {min} daqiqadan beri qabul qilinmadi. Tortib tasdiqlang.',
-  // blind weighing: the receiver must not learn the issued figure from the SMS
-  ACCEPT_REMINDER_BLIND: 'GreenERP: {no} {material} skladdan berildi, {min} daqiqadan beri qabul qilinmadi. Tortib tasdiqlang.',
-  ACCEPT_ESCALATE: 'GreenERP: {no} {material} {qty} {unit} {min} daq. qabul qilinmadi. Berdi: {issuer}. Qabul: {receiverRole}.',
-  CONFIRM_ISSUE: 'GreenERP: {receiverRole} {material} {qty} {unit} oldim dedi ({no}). Sklad tasdiqlashi kerak.',
-  DIFF_ALERT: 'GreenERP: FARQ {caseNo}: {material} berildi {issued}, olindi {received} {unit} (farq {diff}). {issuer} -> {receiver}.',
-  EXPLAIN_REMINDER: "GreenERP: {caseNo}: {material} bo'yicha {diff} {unit} farqqa izohingiz kutilmoqda.",
-  QC_REVIEW: 'GreenERP: {no} {material} sifat sababli rad etildi. QC xulosasi kerak.',
-  RESOLVE_REMINDER: 'GreenERP: {caseNo}: {material} {diff} {unit} farq {hours} soatdan beri hal qilinmagan.',
-  TEST: 'GreenERP: sinov xabari. SMS ishlayapti.',
-} as const
-export type SmsTemplate = keyof typeof SMS_TEMPLATES
-
-/** long names are cut so that a usual message stays one SMS */
-const VAR_MAX: Record<string, number> = { issuer: 20, receiver: 20, material: 20 }
-export function renderSms(key: SmsTemplate, vars: Record<string, string | number | null | undefined>) {
-  const text = SMS_TEMPLATES[key].replace(/\{(\w+)\}/g, (_, k: string) => {
-    const v = toGsm7(String(vars[k] ?? '-')).trim()
-    return VAR_MAX[k] ? v.slice(0, VAR_MAX[k]).trim() : v
-  })
-  const gsm = isGsm7(text)
-  const [one, many] = gsm ? [160, 153] : [70, 67]
-  return { text, isGsm7: gsm, segments: text.length <= one ? 1 : Math.ceil(text.length / many) }
+/**
+ * Does this task belong in this person's bell? The assignee sees it from the first minute until it is done;
+ * the lead, the issuer and the director once the ladder has come to them. `level` grows with every step, so
+ * the notice comes up again on each. Computed on reading: no scheduler, nothing to send or to lose.
+ */
+export function bellFor(me: Actor, task: WaitingTask, s: ChainSettings, now: Date): { own: boolean; level: number } | null {
+  const reached = reachedSteps(task, s, now)
+  const isDirector = R(me.role) === 'DIRECTOR' && (!s.directorUserIds.length || (me.id != null && s.directorUserIds.includes(me.id)))
+  const among = (list: number[] | undefined) => me.id != null && Boolean(list?.includes(me.id))
+  const role = R(task.assigneeRole)
+  const named = s.responsible[role] ?? []
+  const own = task.assigneeUserId != null ? task.assigneeUserId === me.id : role === 'DIRECTOR' ? isDirector : R(me.role) === role && (!named.length || among(named))
+  if (own) return { own, level: reached.length }
+  if (!s.enabled) return null
+  const told: Record<RecipientKind, boolean> = {
+    ASSIGNEE: false,
+    ROLE_LEAD: among(s.leads[role]),
+    ISSUER: me.id != null && me.id === task.issuerId,
+    DIRECTOR: isDirector,
+  }
+  const level = reached.reduce((last, x, i) => (x.to.some((k) => told[k]) ? i + 1 : last), 0)
+  return level ? { own, level } : null
 }
 
 // ------------------------------------------------------------------------------------------------ numbers

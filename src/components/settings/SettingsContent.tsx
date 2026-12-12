@@ -714,7 +714,7 @@ export default function SettingsContent({
               </div>
               <div className="min-w-0">
                 <span className="block text-xs font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
-                  {formatDual("Nazorat va SMS", "Контроль и SMS", "Control & SMS")}
+                  {formatDual("Nazorat va xabarlar", "Контроль и уведомления", "Control & notices")}
                 </span>
                 <span className="block text-[10px] text-slate-400 truncate">
                   {formatDual("Sklad → sex tasdiqlash zanjiri", "Подтверждение склад → цех", "Warehouse → shop confirmation")}

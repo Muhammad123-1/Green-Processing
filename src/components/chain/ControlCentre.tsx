@@ -2,7 +2,7 @@
 
 /**
  * «Control centre»: who has not confirmed yet, the differences and the director's decision on each, the day
- * by material, the people over 30 days and what was sent to whom. Quality control only reads it, apart from
+ * by material and the people over 30 days. Quality control only reads it, apart from
  * its own conclusion on goods refused for quality.
  */
 import React, { useCallback, useState } from 'react'
@@ -11,15 +11,14 @@ import { toast } from 'sonner'
 import { AlertTriangle, CalendarDays, CheckCircle2, Clock, Gavel, Loader2, MessageSquare, RefreshCw, Scale, Settings2, ShieldCheck, Users } from 'lucide-react'
 import { Badge, EmptyState, PageHeader, SectionCard, StatCard, TD, TH, THEAD, TR, type Tone } from '@/components/common/PageKit'
 import { useLanguage } from '@/components/providers/LanguageProvider'
-import { materialName, validReason } from '@/lib/chainControl'
+import { materialName, validReason, type RecipientKind } from '@/lib/chainControl'
 import ChainModal from './ChainModal'
 import { AskWindow } from './WarehouseIssuePanel'
-import { BTN, INPUT, NOTE_RED, REJECT_LABELS, api, fmtQty, hhmm, minutesText, sideName, useNow, usePolled, type ChainCase } from './chainClient'
+import { BTN, INPUT, NOTE_RED, REJECT_LABELS, WHO, api, fmtQty, hhmm, minutesText, sideName, useNow, usePolled, type ChainCase } from './chainClient'
 
 interface Control {
   date: string
-  settings: { enabled: boolean; chainStartDate: string | null; smsMode: string }
-  smsLimitReached: boolean
+  settings: { enabled: boolean; chainStartDate: string | null }
   waiting: {
     id: number
     number: string
@@ -33,14 +32,12 @@ interface Control {
     receiverRole: string | null
     since: string
     dueAt: string | null
-    level: number
+    told: RecipientKind[]
     legacy: boolean
-    lastSms: { recipientName: string; status: string; createdAt: string } | null
   }[]
   cases: ChainCase[]
   materials: { expenseField: string | null; name: string; unit: string; issued: number; received: number; pending: number; diff: number; documents: number }[]
   people: { id: number; name: string; accepted: number; avgMinutes: number | null; late: number; cases: number; caseKg: number }[]
-  dispatches: { id: number; channel: string; recipientName: string; phone: string | null; text: string; status: string; error: string | null; createdAt: string }[]
   staff: { id: number; name: string; role: string }[]
 }
 
@@ -59,14 +56,6 @@ const CASE_STATUS: Record<string, { tone: Tone; uz: string; ru: string }> = {
   OPEN: { tone: 'amber', uz: 'Izoh kutilmoqda', ru: 'Ждём объяснения' },
   EXPLAINED: { tone: 'blue', uz: 'Qaror kutilmoqda', ru: 'Ждёт решения' },
   RESOLVED: { tone: 'emerald', uz: 'Hal qilingan', ru: 'Решено' },
-}
-const SEND_STATUS: Record<string, { tone: Tone; uz: string; ru: string }> = {
-  QUEUED: { tone: 'slate', uz: 'Navbatda', ru: 'В очереди' },
-  SENDING: { tone: 'slate', uz: 'Yuborilmoqda', ru: 'Отправляется' },
-  SENT: { tone: 'blue', uz: 'Yuborildi', ru: 'Отправлено' },
-  DELIVERED: { tone: 'emerald', uz: 'Yetib bordi', ru: 'Доставлено' },
-  FAILED: { tone: 'red', uz: 'Xato', ru: 'Ошибка' },
-  SKIPPED: { tone: 'slate', uz: 'Yuborilmadi', ru: 'Не отправлялось' },
 }
 
 /** received minus issued: «-10» means ten less than the warehouse wrote */
@@ -123,13 +112,11 @@ export default function ControlCentre({ canManage }: { canManage: boolean }) {
               {formatDual("Tasdiqlash zanjiri hali yoqilmagan: chiqim avvalgidek qo'lda yoziladi.", 'Цепочка подтверждения ещё не включена: расход пишется вручную, как раньше.')}
             </div>
           )}
-          {data.smsLimitReached && <div className={NOTE_RED}>{formatDual("Bugungi SMS limiti tugadi: qolgan xabarlar yuborilmadi.", 'Дневной лимит SMS исчерпан: остальные сообщения не отправлены.')}</div>}
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3">
             <StatCard label={formatDual('Kutilayotgan tasdiqlar', 'Ждут подтверждения')} value={waiting.length} icon={Clock} tone="amber" />
             <StatCard label={formatDual('Kechikkan', 'Просрочено')} value={late.length} icon={AlertTriangle} tone="red" valueTone={late.length ? 'red' : undefined} />
             <StatCard label={formatDual('Ochiq farqlar', 'Открытые расхождения')} value={openCases.length} icon={Scale} tone="indigo" valueTone={openCases.length ? 'red' : undefined} />
-            <StatCard label={formatDual('SMS rejimi', 'Режим SMS')} value={data.settings.smsMode === 'LIVE' ? formatDual('Yoqilgan', 'Включён') : formatDual('Sinov', 'Тест')} icon={MessageSquare} />
           </div>
 
           <SectionCard title={formatDual('Kutilayotgan tasdiqlar', 'Ждут подтверждения')} icon={Clock} tone="amber" flush>
@@ -144,7 +131,7 @@ export default function ControlCentre({ canManage }: { canManage: boolean }) {
                       <th className={TH}>{formatDual('Kimdan → kimga', 'От кого → кому')}</th>
                       <th className={`${TH} text-right`}>{formatDual('Miqdor', 'Кол-во')}</th>
                       <th className={TH}>{formatDual('Kutmoqda', 'Ждёт')}</th>
-                      <th className={TH}>{formatDual('Ogohlantirish', 'Напоминания')}</th>
+                      <th className={TH}>{formatDual('Kimga xabar berildi', 'Кому сообщено')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -177,14 +164,7 @@ export default function ControlCentre({ canManage }: { canManage: boolean }) {
                             </Badge>
                           </td>
                           <td className={`${TD} text-xs text-slate-500`}>
-                            {w.legacy ? (
-                              formatDual('Zanjirdan oldingi hujjat', 'Документ до включения цепочки')
-                            ) : (
-                              <>
-                                {w.level > 0 ? `${w.level}-${formatDual('daraja', 'уровень')}` : formatDual("hali yo'q", 'ещё нет')}
-                                {w.lastSms && ` · ${w.lastSms.recipientName}, ${hhmm(w.lastSms.createdAt)}`}
-                              </>
-                            )}
+                            {w.legacy ? formatDual('Zanjirdan oldingi hujjat', 'Документ до включения цепочки') : w.told.map((k) => formatDual(...WHO[k])).join(', ')}
                           </td>
                         </tr>
                       )
@@ -279,30 +259,6 @@ export default function ControlCentre({ canManage }: { canManage: boolean }) {
             )}
           </SectionCard>
 
-          <SectionCard title={formatDual('Xabarlar jurnali', 'Журнал сообщений')} icon={MessageSquare} flush>
-            {!data.dispatches.length ? (
-              <EmptyState icon={MessageSquare} title={formatDual("Xabar yuborilmagan", 'Сообщений не было')} />
-            ) : (
-              <ul className="max-h-[420px] divide-y divide-slate-100 overflow-y-auto dark:divide-dark-800">
-                {data.dispatches.map((d) => {
-                  const v = SEND_STATUS[d.status] ?? SEND_STATUS.QUEUED
-                  return (
-                    <li key={d.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-4 py-3 text-sm sm:px-5">
-                      <span className="w-24 text-xs text-slate-400">
-                        {new Date(d.createdAt).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit' })} {hhmm(d.createdAt)}
-                      </span>
-                      <span className="min-w-[200px] flex-1">
-                        <b className="text-slate-900 dark:text-white">{d.recipientName}</b> <span className="text-xs text-slate-400">{d.channel === 'SMS' ? `SMS ${d.phone ?? ''}` : 'Telegram'}</span>
-                        <span className="block text-xs text-slate-500">{d.text}</span>
-                        {d.error && <span className="block text-xs text-slate-400">{d.error}</span>}
-                      </span>
-                      <Badge tone={v.tone}>{formatDual(v.uz, v.ru)}</Badge>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </SectionCard>
           {open?.kind === 'explain' && <AskWindow ask={{ kind: 'explain', case: open.case }} nameOf={() => ''} onClose={close} onDone={done} />}
           {open && open.kind !== 'explain' && <DecideWindow open={open} staff={data.staff} onClose={close} onDone={done} />}
         </>

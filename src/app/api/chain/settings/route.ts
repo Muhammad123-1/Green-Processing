@@ -4,7 +4,6 @@ import { hashIdempotencyPayload } from '@/lib/idempotencyGuard'
 import { CHAIN_SETTING_KEY, deriveChainExpense, isManagement, kitchenFieldOf, materialLabel, parseChainSettings, tashkentMidnight, type ChainSettings } from '@/lib/chainControl'
 import { ChainError, loadChainSettings } from '@/lib/chainControlService'
 import { chainErrorResponse, requireSession } from '@/lib/chainApi'
-import { peopleWithoutPhone } from '@/lib/chainView'
 import { readExpenseRow, readKitchenExpenseRow, toNum } from '@/lib/shopReport'
 import { tashkentDate } from '@/lib/reportPeriod'
 
@@ -15,11 +14,8 @@ async function requireManager() {
 }
 
 async function view(s: ChainSettings) {
-  const [withoutPhone, staff] = await Promise.all([
-    peopleWithoutPhone(s),
-    prisma.user.findMany({ where: { isActive: true, role: { not: 'SUPPLIER' } }, select: { id: true, name: true, role: true }, orderBy: { name: 'asc' } }),
-  ])
-  return { settings: s, withoutPhone, staff, provider: process.env.SMS_PROVIDER === 'eskiz' ? 'eskiz' : 'console', today: tashkentDate() }
+  const staff = await prisma.user.findMany({ where: { isActive: true, role: { not: 'SUPPLIER' } }, select: { id: true, name: true, role: true }, orderBy: { name: 'asc' } })
+  return { settings: s, staff, today: tashkentDate() }
 }
 
 export async function GET() {

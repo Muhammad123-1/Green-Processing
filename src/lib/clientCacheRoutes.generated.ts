@@ -141,10 +141,6 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
     "reason": "always excluded (live/file/auth)"
   },
   {
-    "url": "/api/cron/chain-escalations",
-    "reason": "always excluded (live/file/auth)"
-  },
-  {
     "url": "/api/custom-templates/[id]/export",
     "reason": "always excluded (live/file/auth)"
   },

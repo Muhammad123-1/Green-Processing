@@ -1945,7 +1945,7 @@ model OneCSyncRun {
 // TASDIQLASH ZANJIRI (src/lib/chainControl.ts, chainControlService.ts)
 // -----------------------------------------------------------------------------
 
-/// Kimdir nimanidir muddatgacha tasdiqlashi kerak. Eskalatsiya shu yerdan boshqariladi.
+/// Kimdir nimanidir muddatgacha tasdiqlashi kerak. Qo'ng'iroqcha (chainBell.ts) shu yerdan o'qiydi.
 model ConfirmationTask {
   id              Int       @id @default(autoincrement())
   entityType      String    // STOCK_TRANSFER | DISCREPANCY_CASE
@@ -1957,15 +1957,13 @@ model ConfirmationTask {
   link            String
   status          String    @default("OPEN") // OPEN | DONE | CANCELLED
   dueAt           DateTime
-  escalationLevel Int       @default(0)
-  nextActionAt    DateTime? // cron shu vaqtdan keyin qaraydi; null: zinapoya tugagan
   createdAt       DateTime  @default(now())
   doneAt          DateTime?
   doneById        Int?
   doneByName      String?
 
   @@unique([entityType, entityId, step])
-  @@index([status, nextActionAt])
+  @@index([status, dueAt])
   @@index([assigneeRole, status])
 }
 
@@ -2030,29 +2028,3 @@ model ChainEvent {
   @@index([at])
 }
 
-/// SMS va Telegram xabarlari: outbox va yetkazish holati
-model NotificationDispatch {
-  id                Int       @id @default(autoincrement())
-  dedupeKey         String    @unique
-  channel           String    // SMS | TELEGRAM
-  taskId            Int?
-  caseId            Int?
-  recipientUserId   Int?
-  recipientName     String
-  phone             String?   // API javobida niqoblanadi
-  templateKey       String
-  text              String
-  status            String    @default("QUEUED") // QUEUED | SENT | DELIVERED | FAILED | SKIPPED
-  provider          String?
-  providerMessageId String?
-  error             String?
-  attempts          Int       @default(0)
-  notBefore         DateTime? // tungi soatlarda suriladi
-  createdAt         DateTime  @default(now())
-  sentAt            DateTime?
-  deliveredAt       DateTime?
-
-  @@index([status, createdAt])
-  @@index([taskId])
-  @@index([providerMessageId])
-}

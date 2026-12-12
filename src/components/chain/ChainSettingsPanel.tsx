@@ -1,17 +1,17 @@
 'use client'
 
-/** «Control and SMS»: switching the chain on, its limits, who answers for what and the SMS mode. */
+/** «Control and notices»: switching the chain on, its limits, who answers for what and who is told of a delay. */
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { ArrowLeft, Bell, Loader2, MessageSquare, Power, Save, Scale, Send, ShieldCheck, Users } from 'lucide-react'
+import { ArrowLeft, Bell, Loader2, Power, Save, Scale, ShieldCheck, Users } from 'lucide-react'
 import { PageHeader, SectionCard } from '@/components/common/PageKit'
 import { useLanguage } from '@/components/providers/LanguageProvider'
-import { CHAINABLE_FIELDS, materialName, type Channel, type ChainSettings, type LadderStep, type RecipientKind, type TaskStep } from '@/lib/chainControl'
-import { BTN, INPUT, NOTE_RED, api, sideName } from './chainClient'
+import { CHAINABLE_FIELDS, materialName, type ChainSettings, type LadderStep, type RecipientKind, type TaskStep } from '@/lib/chainControl'
+import { BTN, INPUT, NOTE_RED, WHO, api, sideName } from './chainClient'
 
 interface Person { id: number; name: string; role: string }
-interface View { settings: ChainSettings; withoutPhone: Person[]; staff: Person[]; provider: 'eskiz' | 'console'; today: string }
+interface View { settings: ChainSettings; staff: Person[]; today: string }
 
 const STEPS: Record<TaskStep, [string, string]> = {
   ACCEPT: ['Sex yoki oshxona qabul qilmasa', 'Цех или кухня не принимает'],
@@ -19,12 +19,6 @@ const STEPS: Record<TaskStep, [string, string]> = {
   EXPLAIN_ISSUER: ['Sklad farqqa izoh yozmasa', 'Склад не объясняет расхождение'],
   QC_REVIEW: ['Sifat nazorati xulosa yozmasa', 'Контроль качества не пишет заключение'],
   RESOLVE: ['Direktor farqni hal qilmasa', 'Директор не решает расхождение'],
-}
-const WHO: Record<RecipientKind, [string, string]> = {
-  ASSIGNEE: ["Mas'ul xodim", 'Ответственный'],
-  ROLE_LEAD: ["Bo'lim boshlig'i", 'Руководитель'],
-  ISSUER: ['Bergan xodim', 'Выдавший'],
-  DIRECTOR: ['Direktor', 'Директор'],
 }
 
 /** what is typed; turned into numbers only when saved, so «0.» can be typed */
@@ -65,9 +59,8 @@ const texts = (s: ChainSettings) => ({
   share: String(Math.round(s.tolerance.share * 100_000) / 1000),
   minKg: String(s.tolerance.minAbsByUnit.kg ?? 0),
   cancel: String(s.cancelWindowMinutes),
-  bigKg: String(s.instantDirectorSms.minKg),
-  bigShare: String(Math.round(s.instantDirectorSms.minShare * 100_000) / 1000),
-  perDay: String(s.maxSmsPerDay),
+  bigKg: String(s.instantDirector.minKg),
+  bigShare: String(Math.round(s.instantDirector.minShare * 100_000) / 1000),
   ...Object.fromEntries(Object.entries(s.ladder).flatMap(([step, list]) => list.map((l, i) => [`${step}.${i}`, String(l.afterMin)]))),
 }) as Record<string, string>
 
@@ -78,7 +71,6 @@ export default function ChainSettingsPanel() {
   const [num, setNum] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [testing, setTesting] = useState(false)
   const show = (v: View) => {
     setView(v)
     setS(v.settings)
@@ -107,9 +99,8 @@ export default function ChainSettingsPanel() {
           {
             ...rest,
             cancelWindowMinutes: v.cancel,
-            maxSmsPerDay: v.perDay,
             tolerance: { ...s.tolerance, share: v.share! / 100, minAbsByUnit: { ...s.tolerance.minAbsByUnit, kg: v.minKg } },
-            instantDirectorSms: { minKg: v.bigKg, minShare: v.bigShare! / 100 },
+            instantDirector: { minKg: v.bigKg, minShare: v.bigShare! / 100 },
             ladder,
           },
           { method: 'PUT' }
@@ -120,19 +111,6 @@ export default function ChainSettingsPanel() {
       setError(err.message)
     } finally {
       setBusy(false)
-    }
-  }
-  const test = async () => {
-    setTesting(true)
-    try {
-      const r = await api<{ status: string; error: string | null; phone: string }>('/api/chain/sms-test', {})
-      if (r.status === 'FAILED') toast.error(`${r.phone}: ${r.error}`)
-      else if (r.status === 'SKIPPED') toast.info(formatDual(`Sinov rejimi: ${r.phone} ga haqiqiy SMS yuborilmadi`, `Тестовый режим: настоящее SMS на ${r.phone} не отправлено`))
-      else toast.success(formatDual(`${r.phone} ga SMS yuborildi`, `SMS отправлено на ${r.phone}`))
-    } catch (err: any) {
-      toast.error(err.message)
-    } finally {
-      setTesting(false)
     }
   }
 
@@ -170,7 +148,7 @@ export default function ChainSettingsPanel() {
       <PageHeader
         chip={formatDual('Sozlamalar', 'Настройки', 'Settings')}
         chipIcon={ShieldCheck}
-        title={formatDual('Nazorat va SMS', 'Контроль и SMS', 'Control and SMS')}
+        title={formatDual('Nazorat va xabarlar', 'Контроль и уведомления', 'Control and notices')}
         actions={
           <button type="submit" disabled={busy} className={`${BTN} bg-emerald-600 text-white hover:bg-emerald-500`}>
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} {formatDual('Saqlash', 'Сохранить', 'Save')}
@@ -233,16 +211,12 @@ export default function ChainSettingsPanel() {
             ))}
             {people(formatDual('Direktorlar', 'Директора'), formatDual('tanlanmagan: barcha direktorlar', 'не выбраны: все директора'), s.directorUserIds, (directorUserIds) => set({ directorUserIds }))}
           </div>
-          {view.withoutPhone.length > 0 && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-              <b>{formatDual("Telefoni yo'q, SMS bormaydi:", 'Без телефона, SMS не придёт:')}</b> {view.withoutPhone.map((p) => p.name).join(', ')}
-            </div>
-          )}
         </div>
       </SectionCard>
 
       <SectionCard title={formatDual('Kechiksa kimga xabar boradi', 'Кому сообщать при опоздании')} icon={Bell} tone="red">
         <div className="space-y-4">
+          <p className="text-xs text-slate-500">{formatDual("Xabar tizimning o'zida, qo'ng'iroqchada va ekranda chiqadi. Mas'ul xodim uni darhol ko'radi va ishni bajarguncha har 15 daqiqada eslatiladi. Kechiksa, quyidagilar ham xabar oladi.", 'Уведомления приходят в самой системе: в колокольчике и на экране. Ответственный видит его сразу, с напоминанием каждые 15 минут, пока не выполнит. При опоздании сообщение получают и эти люди.')}</p>
           {(Object.keys(STEPS) as TaskStep[]).map((step) => (
             <div key={step} className="space-y-2">
               <div className="text-sm font-bold text-slate-900 dark:text-white">{formatDual(...STEPS[step])}</div>
@@ -257,55 +231,14 @@ export default function ChainSettingsPanel() {
                         {formatDual(...WHO[w])}
                       </button>
                     ))}
-                    <span className="mx-1 text-slate-300">|</span>
-                    {(['SMS', 'TELEGRAM'] as Channel[]).map((c) => (
-                      <button key={c} type="button" aria-pressed={l.channels.includes(c)} onClick={() => change({ channels: flip(l.channels, c) })} className={chip(l.channels.includes(c))}>
-                        {c === 'SMS' ? 'SMS' : 'Telegram'}
-                      </button>
-                    ))}
                   </div>
                 )
               })}
             </div>
           ))}
-          <div className="flex flex-wrap items-end gap-3">
-            {(['from', 'to'] as const).map((k) => (
-              <label key={k} className="block text-xs font-semibold text-slate-500">
-                {k === 'from' ? formatDual('Tungi sokinlik: dan', 'Тихие часы: с') : formatDual('gacha', 'до')}
-                <input type="time" value={s.quietHours[k]} onChange={(e) => set({ quietHours: { ...s.quietHours, [k]: e.target.value } })} className={`${INPUT} mt-1 block !w-auto`} />
-              </label>
-            ))}
-            <p className="max-w-sm text-xs text-slate-500">{formatDual("Bu vaqtda faqat mas'ul xodimga birinchi eslatma boradi, qolganlari ertalab yuboriladi.", 'В это время приходит только первое напоминание ответственному, остальные — утром.')}</p>
-          </div>
         </div>
       </SectionCard>
 
-      <SectionCard title="SMS" icon={MessageSquare} tone="indigo">
-        <div className="space-y-4">
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(
-              [
-                ['DRY_RUN', formatDual('Sinov', 'Тестовый'), formatDual('Xabarlar faqat jurnalga yoziladi, hech kimga bormaydi', 'Сообщения только пишутся в журнал, никому не уходят')],
-                ['LIVE', formatDual('Haqiqiy', 'Рабочий'), formatDual('SMS va Telegram xodimlarga yuboriladi', 'SMS и Telegram уходят сотрудникам')],
-              ] as const
-            ).map(([mode, label, hint]) => (
-              <button key={mode} type="button" aria-pressed={s.smsMode === mode} onClick={() => set({ smsMode: mode })} className={`rounded-2xl border-2 p-3 text-left ${s.smsMode === mode ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-dark-700'}`}>
-                <div className="text-sm font-bold text-slate-900 dark:text-white">{label}</div>
-                <div className="text-xs text-slate-500">{hint}</div>
-              </button>
-            ))}
-          </div>
-          {view.provider !== 'eskiz' && s.smsMode === 'LIVE' && (
-            <p className="text-sm text-amber-700 dark:text-amber-300">{formatDual("SMS xizmati (Eskiz) serverda hali ulanmagan: SMS baribir yuborilmaydi.", 'SMS-сервис (Eskiz) на сервере ещё не подключён: SMS всё равно не уйдут.')}</p>
-          )}
-          <div className="flex flex-wrap items-end gap-3">
-            <Num label={formatDual('Kuniga eng ko‘p SMS', 'Максимум SMS в день')} {...n('perDay')} />
-            <button type="button" onClick={test} disabled={testing} className={`${BTN} border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-dark-700 dark:text-slate-200 dark:hover:bg-dark-800`}>
-              {testing ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} {formatDual("O'zimga test SMS", 'Тестовое SMS себе')}
-            </button>
-          </div>
-        </div>
-      </SectionCard>
     </form>
   )
 }

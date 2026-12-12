@@ -2,6 +2,7 @@
 
 /** Client side of the confirmation chain: types, requests and the words shared by its screens. */
 import { useCallback, useEffect, useState } from 'react'
+import type { RecipientKind } from '@/lib/chainControl'
 
 export interface ChainMeta {
   /** the signed-in person's role */
@@ -145,3 +146,11 @@ export const REJECT_LABELS: Record<string, [string, string]> = {
 export const INPUT = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-dark-700 dark:bg-dark-850 dark:text-white'
 export const BTN = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors disabled:opacity-50'
 export const NOTE_RED = 'rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200'
+
+/** who is told of a wait, by the ladder's recipient kinds */
+export const WHO: Record<RecipientKind, [string, string]> = {
+  ASSIGNEE: ["Mas'ul xodim", 'Ответственный'],
+  ROLE_LEAD: ["Bo'lim boshlig'i", 'Руководитель'],
+  ISSUER: ['Bergan xodim', 'Выдавший'],
+  DIRECTOR: ['Direktor', 'Директор'],
+}

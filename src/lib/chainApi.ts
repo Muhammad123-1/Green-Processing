@@ -3,9 +3,8 @@ import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/app/actions/auth'
 import { serverErrorResponse } from './apiErrorResponse'
-import { ChainError, loadChainSettings, syncChainDates, type ChainActor, type ChainResult } from './chainControlService'
+import { ChainError, syncChainDates, type ChainActor, type ChainResult } from './chainControlService'
 import { PinError } from './chainPin'
-import { deliverAll } from './chainNotify'
 import { parseQty } from './chainControl'
 
 export type ApiSession = NonNullable<Awaited<ReturnType<typeof getSession>>>
@@ -24,12 +23,11 @@ export function chainErrorResponse(e: unknown, context: string) {
   return serverErrorResponse(e, context)
 }
 
-/** Stock, reports and messages follow the saved change; the platform keeps the request alive until they finish. */
-export function finishLater(r: Pick<ChainResult<unknown>, 'expenseDates' | 'dispatchIds'>) {
-  if (!r.expenseDates.length && !r.dispatchIds.length) return
+/** Stock and reports follow the saved change; the platform keeps the request alive until they finish. */
+export function finishLater(r: Pick<ChainResult<unknown>, 'expenseDates'>) {
+  if (!r.expenseDates.length) return
   after(async () => {
     try {
-      if (r.dispatchIds.length) await deliverAll(r.dispatchIds, await loadChainSettings())
       await syncChainDates(r.expenseDates)
     } catch (e) {
       console.error('Chain follow-up:', e)

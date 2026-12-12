@@ -1,9 +1,7 @@
 /** Read side of the confirmation chain: waiting tasks, cases and the director's control centre. Never writes. */
 import type { DiscrepancyCase, Prisma } from '@prisma/client'
 import { prisma } from './prisma'
-import { tashkentDate } from './reportPeriod'
 import { loadChainSettings, type ChainActor } from './chainControlService'
-import { contactsOf, DAILY_LIMIT } from './chainNotify'
 import {
   allowedResolutions,
   canExplain,
@@ -11,11 +9,9 @@ import {
   canResolve,
   chainFieldOf,
   explanationSettled,
-  maskPhone,
+  reachedSteps,
   receiverRoleOf,
   round3,
-  tashkentMidnight,
-  type ChainSettings,
 } from './chainControl'
 
 const DAY_MS = 86_400_000
@@ -47,22 +43,11 @@ export async function loadControlSummary() {
   return { openCases, overdueTasks }
 }
 
-/** People the chain counts on who could not be reached by SMS. */
-export async function peopleWithoutPhone(s: ChainSettings) {
-  const named = [...Object.values(s.responsible).flat(), ...Object.values(s.leads).flat(), ...s.directorUserIds]
-  const people = await contactsOf(prisma, { OR: [{ role: { in: ['WAREHOUSE', 'PRODUCTION', 'KITCHEN', 'QUALITY_CONTROL', 'DIRECTOR'] } }, { id: { in: named } }] })
-  return people.filter((p) => !p.phone).map(({ id, name, role }) => ({ id, name, role }))
-}
-
-/** Was the daily SMS limit reached today? (the director is told in the app) */
-export const smsLimitReached = async () =>
-  (await prisma.notificationDispatch.count({ where: { error: DAILY_LIMIT, createdAt: { gte: tashkentMidnight(tashkentDate()) } } })) > 0
-
 export async function loadControl(date: string, a: ChainActor) {
   const now = new Date()
   const since = new Date(now.getTime() - 30 * DAY_MS)
   const s = await loadChainSettings()
-  const [waiting, cases, day, month, monthCases, dispatches, staff, limit] = await Promise.all([
+  const [waiting, cases, day, month, monthCases, staff] = await Promise.all([
     prisma.stockTransfer.findMany({ where: { status: { in: ['IN_TRANSIT', 'CLAIMED'] } }, include: { product: { select: { name: true } } }, orderBy: { createdAt: 'asc' }, take: 200 }),
     prisma.discrepancyCase.findMany({ where: { OR: [{ status: { not: 'RESOLVED' } }, { createdAt: { gte: since } }] }, orderBy: { id: 'desc' }, take: 200 }),
     prisma.stockTransfer.findMany({ where: { workDate: date, status: { not: 'CANCELLED' } }, include: { product: { select: { name: true } } } }),
@@ -71,13 +56,9 @@ export async function loadControl(date: string, a: ChainActor) {
       select: { receivedById: true, receivedByName: true, receivedAt: true, issuedAt: true, dueAt: true },
     }),
     prisma.discrepancyCase.findMany({ where: { createdAt: { gte: since } }, select: { issuerUserId: true, issuerName: true, receiverUserId: true, receiverName: true, diffQty: true, unit: true } }),
-    prisma.notificationDispatch.findMany({ orderBy: { id: 'desc' }, take: 100 }),
     prisma.user.findMany({ where: { isActive: true, role: { not: 'SUPPLIER' } }, select: { id: true, name: true, role: true }, orderBy: { name: 'asc' } }),
-    smsLimitReached(),
   ])
   const tasks = await prisma.confirmationTask.findMany({ where: { entityType: 'STOCK_TRANSFER', entityId: { in: waiting.map((t) => t.id) }, status: 'OPEN' } })
-  const taskIds = new Set(tasks.map((t) => t.id))
-  const lastSms = await prisma.notificationDispatch.findMany({ where: { taskId: { in: [...taskIds] }, channel: 'SMS' }, orderBy: { id: 'desc' }, select: { taskId: true, recipientName: true, status: true, createdAt: true } })
 
   const materials = new Map<string, { expenseField: string | null; name: string; unit: string; issued: number; received: number; pending: number; diff: number; documents: number }>()
   for (const t of day) {
@@ -121,8 +102,7 @@ export async function loadControl(date: string, a: ChainActor) {
   return {
     now: now.toISOString(),
     date,
-    settings: { enabled: s.enabled, chainStartDate: s.chainStartDate, smsMode: s.smsMode },
-    smsLimitReached: limit,
+    settings: { enabled: s.enabled, chainStartDate: s.chainStartDate },
     waiting: waiting.map((t) => {
       const task = tasks.find((x) => x.entityId === t.id)
       return {
@@ -139,10 +119,10 @@ export async function loadControl(date: string, a: ChainActor) {
         receiverRole: t.receiverRole ?? receiverRoleOf(t.targetLocation),
         since: t.createdAt,
         dueAt: task?.dueAt ?? null,
-        level: task?.escalationLevel ?? 0,
+        // in whose bell it already is
+        told: task ? [...new Set(['ASSIGNEE' as const, ...reachedSteps(task, s, now).flatMap((x) => x.to)])].filter((k) => k !== 'ROLE_LEAD' || s.leads[task.assigneeRole]?.length) : [],
         // made before the chain was switched on: nobody is reminded about it
         legacy: !task,
-        lastSms: lastSms.find((x) => x.taskId === task?.id) ?? null,
       }
     }),
     cases: cases.map((c) => viewCase(c, a, now)),
@@ -150,7 +130,6 @@ export async function loadControl(date: string, a: ChainActor) {
     people: [...people.values()]
       .map(({ minutes, ...p }) => ({ ...p, avgMinutes: p.accepted ? Math.round(minutes / p.accepted) : null }))
       .sort((x, y) => y.cases - x.cases || y.late - x.late),
-    dispatches: dispatches.map((d) => ({ id: d.id, channel: d.channel, recipientName: d.recipientName, phone: maskPhone(d.phone), text: d.text, status: d.status, provider: d.provider, error: d.error, createdAt: d.createdAt, sentAt: d.sentAt, deliveredAt: d.deliveredAt })),
     staff,
   }
 }

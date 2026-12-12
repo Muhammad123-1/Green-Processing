@@ -1,5 +1,5 @@
 /**
- * Database side of the confirmation chain (rules: chainControl.ts, messages: chainNotify.ts).
+ * Database side of the confirmation chain (rules: chainControl.ts, messages: chainBell.ts).
  * Every change of a document is one transaction: the document (optimistic lock on status + version),
  * the append-only ChainEvent, the waiting tasks, the discrepancy case, the shop's «raw taken» entry and the
  * day's issues. Stock is never touched here: it follows from ShopExpense (see syncChainDates).
@@ -14,7 +14,6 @@ import { invalidateSupplyDashboardCache } from './supplyDashboardCache'
 import { matchSyrye12Key } from './shopReport'
 import { deskProductName } from './productionDesk'
 import { detectItemUnit } from './units'
-import { queueDiffAlert } from './chainNotify'
 import { verifyPin } from './chainPin'
 import { ChainError, loadChainSettings } from './chainRead'
 import {
@@ -61,11 +60,10 @@ export interface ChainActor {
   /** SESSION: the signed-in person; PIN: the person who typed their PIN on a shared device */
   method?: 'SESSION' | 'PIN'
 }
-/** What a mutation leaves for after the commit: the days whose issues changed and the messages to send. */
+/** What a mutation leaves for after the commit: the days whose issues changed. */
 export interface ChainResult<T> {
   value: T
   expenseDates: string[]
-  dispatchIds: number[]
 }
 
 const TX = { timeout: 30000, maxWait: 10000 }
@@ -106,12 +104,12 @@ async function openTask(
 ) {
   if (!tasksActive(s, now)) return
   const dueAt = new Date(now.getTime() + s.ladder[t.step][0].afterMin * 60_000)
-  await tx.confirmationTask.create({ data: { ...t, assigneeUserId: t.assigneeUserId ?? null, dueAt, nextActionAt: dueAt, createdAt: now } })
+  await tx.confirmationTask.create({ data: { ...t, assigneeUserId: t.assigneeUserId ?? null, dueAt, createdAt: now } })
 }
 const closeTasks = (tx: Tx, where: Prisma.ConfirmationTaskWhereInput, actor: ChainActor, status: 'DONE' | 'CANCELLED' = 'DONE') =>
   tx.confirmationTask.updateMany({
     where: { ...where, status: 'OPEN' },
-    data: { status, nextActionAt: null, doneAt: new Date(), doneById: actor.id, doneByName: actor.name },
+    data: { status, doneAt: new Date(), doneById: actor.id, doneByName: actor.name },
   })
 
 /** «Accept it» for the receiving side. No quantity in the title: they weigh without knowing it. */
@@ -315,7 +313,7 @@ export async function issueTransfer(input: IssueInput, actor: ChainActor): Promi
     await recomputeChainExpense(workDate, tx, s)
     return t
   }, TX)
-  return { value, expenseDates: [workDate], dispatchIds: [] }
+  return { value, expenseDates: [workDate] }
 }
 
 /** T6: «I took it from the warehouse without a document». Counts nowhere until the warehouse confirms. */
@@ -373,7 +371,7 @@ export async function claimTransfer(
     })
     return t
   }, TX)
-  return { value, expenseDates: [], dispatchIds: [] }
+  return { value, expenseDates: [] }
 }
 
 // ------------------------------------------------------------------------------------------ changing a document
@@ -436,7 +434,7 @@ export async function actOnTransfer(id: number, action: TransferAction, input: T
   }
   const changesExpense = (action === 'cancel' || action === 'confirmIssue') && chainActiveOn(s, workDate) && Boolean(t.expenseField)
 
-  const { value, dispatchIds } = await prisma.$transaction(async (tx) => {
+  const value = await prisma.$transaction(async (tx) => {
     const changed = await tx.stockTransfer.updateMany({ where: { id, status: t.status, version: t.version }, data })
     if (changed.count !== 1) throw new ChainError("Hujjatni boshqa odam o'zgartirdi: sahifani yangilang", 409)
     const row = await tx.stockTransfer.findUniqueOrThrow({ where: { id }, include: { product: true } })
@@ -453,11 +451,11 @@ export async function actOnTransfer(id: number, action: TransferAction, input: T
     if (action === 'cancel' && !t.expenseField) await returnBatches(tx, row, actor)
     if (action === 'accept') await setDeskRaw(tx, row, received!, actor, t.transferNumber)
     if (action === 'confirmIssue') await setDeskRaw(tx, row, received!, { ...actor, id: t.receivedById, name: t.receivedByName || actor.name }, t.transferNumber)
-    const dispatchIds = next.caseKind ? await openCase(tx, s, now, row, next.caseKind, workDate, actor, action === 'disputeClaim' ? reason : null) : []
+    if (next.caseKind) await openCase(tx, s, now, row, next.caseKind, workDate, actor, action === 'disputeClaim' ? reason : null)
     if (changesExpense) await recomputeChainExpense(workDate, tx, s)
-    return { value: row, dispatchIds }
+    return row
   }, TX)
-  return { value, dispatchIds, expenseDates: changesExpense ? [workDate] : [] }
+  return { value, expenseDates: changesExpense ? [workDate] : [] }
 }
 
 /** Materials outside the chain still live in warehouse batches: a cancelled document puts back what it took. */
@@ -470,7 +468,7 @@ async function returnBatches(tx: Tx, t: TransferRow, actor: ChainActor) {
 }
 
 // ---------------------------------------------------------------------------------------------- discrepancy cases
-async function openCase(tx: Tx, s: ChainSettings, now: Date, t: TransferRow, kind: CaseKind, workDate: string, actor: ChainActor, issuerExplanation: string | null): Promise<number[]> {
+async function openCase(tx: Tx, s: ChainSettings, now: Date, t: TransferRow, kind: CaseKind, workDate: string, actor: ChainActor, issuerExplanation: string | null): Promise<void> {
   const number = await nextCaseNumber(tx, workDate.slice(0, 4))
   const materialName = t.expenseField ? materialLabel(t.expenseField) : t.product.name
   const title = materialUz(t.expenseField, t.product.name)
@@ -508,7 +506,6 @@ async function openCase(tx: Tx, s: ChainSettings, now: Date, t: TransferRow, kin
     await openTask(tx, s, now, { ...task, step: 'QC_REVIEW', assigneeRole: 'QUALITY_CONTROL', title: `${number}: ${title} sifat sababli rad etildi`, link: CASE_LINK })
   }
   await openTask(tx, s, now, { ...task, step: 'RESOLVE', assigneeRole: 'DIRECTOR', title: `${number}: ${title} bo'yicha farqni hal qiling`, link: CASE_LINK })
-  return tasksActive(s, now) ? queueDiffAlert(tx, s, now, c) : []
 }
 
 const caseOf = async (id: number) => {
@@ -606,7 +603,7 @@ export async function resolveCase(id: number, input: ResolveInput, actor: ChainA
     if (changesExpense) await recomputeChainExpense(c.workDate, tx, s)
     return tx.discrepancyCase.findUniqueOrThrow({ where: { id } })
   }, TX)
-  return { value, expenseDates: changesExpense ? [c.workDate] : [], dispatchIds: [] as number[] }
+  return { value, expenseDates: changesExpense ? [c.workDate] : [] }
 }
 
 // ------------------------------------------------------------------------------------------------------ people

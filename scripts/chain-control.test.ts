@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import {
   CHAINABLE_FIELDS,
   CHAIN_DEFAULTS as S,
-  SMS_TEMPLATES,
   allowedResolutions,
   applyChainExpense,
+  bellFor,
   canAccept,
   canCancel,
   canIssue,
@@ -14,28 +14,21 @@ import {
   caseNumber,
   chainActiveOn,
   chainFieldOf,
-  dedupeKey,
   deriveChainExpense,
   explanationSettled,
   groupsForField,
   handEditedChainFields,
   isBigDiff,
   isChainManagedGroup,
-  isGsm7,
   isWithinTolerance,
-  maskPhone,
   nextTransferState,
-  normalizeUzPhone,
   parseChainSettings,
   parseQty,
-  planEscalation,
   receiverRoleOf,
-  renderSms,
   resolutionEffects,
   transferNumber,
   type CaseLike,
   type ExpenseTransfer,
-  type SmsTemplate,
   type TransferAction,
   type TransitionCtx,
 } from '../src/lib/chainControl'
@@ -163,60 +156,29 @@ test('decisions in numbers', () => {
   assert.deepEqual(resolutionEffects(claim, 'RECEIVER_ERROR'), { warehouseQty: 0, shopQty: 0, lossQty: 0, effectiveQty: 0, deskQty: null })
 })
 
-test('escalation ladder: 30 → 60 → 120 minutes, then silence', () => {
-  const task = (escalationLevel: number, over = {}) => ({ step: 'ACCEPT', status: 'OPEN', createdAt: NOON, escalationLevel, ...over })
-  assert.equal(planEscalation(task(0), S, at(29)), null)
-  const l1 = planEscalation(task(0), S, at(30))
-  assert.deepEqual(l1, { kind: 'SEND', level: 1, recipients: ['ASSIGNEE'], channels: ['TELEGRAM', 'SMS'], nextActionAt: at(60) })
-  assert.equal(planEscalation(task(1), S, at(59)), null) // the cron may run every minute: level 1 is not repeated
-  assert.deepEqual((planEscalation(task(1), S, at(60)) as any).recipients, ['ROLE_LEAD', 'ISSUER'])
-  const l3 = planEscalation(task(2), S, at(120)) as any
-  assert.deepEqual([l3.recipients, l3.nextActionAt], [['DIRECTOR'], null])
-  assert.equal(planEscalation(task(3), S, at(5000)), null)
-  for (const status of ['DONE', 'CANCELLED']) assert.equal(planEscalation(task(0, { status }), S, at(500)), null)
-})
-
-test('at night only the first reminder goes out; the rest wait for 06:00', () => {
-  const created = new Date('2026-12-12T22:30:00+05:00')
-  const later = (min: number) => new Date(created.getTime() + min * 60_000)
-  const task = (escalationLevel: number) => ({ step: 'ACCEPT', status: 'OPEN', createdAt: created, escalationLevel })
-  assert.equal(planEscalation(task(0), S, later(30))!.kind, 'SEND')
-  for (const level of [1, 2]) {
-    const p = planEscalation(task(level), S, later(130))
-    assert.equal(p!.kind, 'POSTPONE')
-    assert.equal(p!.nextActionAt!.toISOString(), new Date('2026-12-13T06:00:00+05:00').toISOString())
+test("the bell: the assignee at once, then the lead and the issuer, then the director", () => {
+  const s = parseChainSettings({ enabled: true, leads: { PRODUCTION: [7] } })
+  const task = { step: 'ACCEPT', createdAt: NOON, assigneeRole: 'PRODUCTION', assigneeUserId: null, issuerId: 1 }
+  const see = (id: number, role: string, min: number, over = {}, set = s) => bellFor({ id, role }, { ...task, ...over }, set, at(min))
+  assert.deepEqual(see(2, 'PRODUCTION', 0), { own: true, level: 0 })
+  assert.deepEqual(see(2, 'PRODUCTION', 30), { own: true, level: 1 }) // a new level brings the notice up again
+  for (const [id, role] of [[7, 'HR'], [1, 'WAREHOUSE']] as const) {
+    assert.equal(see(id, role, 59), null)
+    assert.deepEqual(see(id, role, 60), { own: false, level: 2 })
+    assert.deepEqual(see(id, role, 600), { own: false, level: 2 }) // not told again without a new step for them
   }
-  assert.equal(planEscalation(task(1), S, new Date('2026-12-13T06:00:00+05:00'))!.kind, 'SEND')
-})
-
-test('one message per task, level, person and channel', () => {
-  const keys = [[1, 'L1', 5, 'SMS'], [1, 'L1', 5, 'TELEGRAM'], [1, 'L2', 5, 'SMS'], [1, 'L1', 6, 'SMS'], [2, 'L1', 5, 'SMS']].map((k) => dedupeKey('task', ...k))
-  assert.equal(new Set(keys).size, keys.length)
-  assert.equal(dedupeKey('task', 1, 'L1', 5, 'SMS'), keys[0])
-})
-
-test('phones', () => {
-  assert.equal(normalizeUzPhone('+998 90 123-45-67'), '998901234567')
-  assert.equal(normalizeUzPhone('901234567'), '998901234567')
-  for (const bad of ['12345', '', null, undefined, '+7 900 123-45-67']) assert.equal(normalizeUzPhone(bad), null)
-  assert.equal(maskPhone('998901234567'), '998 90 *** ** 67')
-  assert.equal(maskPhone('12345'), null)
-})
-
-test('SMS: plain Latin, one message with usual values', () => {
-  const vars = {
-    no: 'TR-2026-000123', caseNo: 'FR-2026-000001', material: 'ТОМАТЫ', qty: 1270.5, unit: 'kg', min: 120, hours: 24, issued: 1270.5, received: 1260.5, diff: 10,
-    issuer: 'Йўлдошев Шоҳжаҳон Ғайратович', receiver: "Qo‘chqorova Gulʼnora Oʻktamovna", receiverRole: 'Oshxona',
-  }
-  for (const key of Object.keys(SMS_TEMPLATES) as SmsTemplate[]) {
-    const r = renderSms(key, vars)
-    assert.ok(r.isGsm7, `${key}: ${r.text}`)
-    assert.ok(r.text.length <= 160 && r.segments === 1, `${key}: ${r.text.length}`)
-    assert.ok(!/[{}а-яё‘’ʻʼ]/i.test(r.text), r.text)
-  }
-  assert.match(renderSms('DIFF_ALERT', vars).text, /tomat/i)
-  assert.ok(!renderSms('ACCEPT_REMINDER_BLIND', vars).text.includes('1270'))
-  assert.equal(isGsm7('o‘zbek'), false)
+  assert.equal(see(9, 'DIRECTOR', 119), null)
+  assert.deepEqual(see(9, 'DIRECTOR', 120), { own: false, level: 3 })
+  for (const [id, role] of [[5, 'WAREHOUSE'], [3, 'KITCHEN'], [4, 'ADMIN']] as const) assert.equal(see(id, role, 600), null)
+  assert.equal(see(9, 'DIRECTOR', 600, {}, S), null) // the chain is off
+  // named people stand in for the whole department; chosen directors for all directors
+  const named = parseChainSettings({ enabled: true, responsible: { PRODUCTION: [2] }, directorUserIds: [9] })
+  assert.equal(see(2, 'PRODUCTION', 0, {}, named)?.own, true)
+  assert.equal(see(8, 'PRODUCTION', 0, {}, named), null)
+  assert.equal(see(10, 'DIRECTOR', 600, {}, named), null)
+  // a task for one person is only theirs
+  assert.equal(see(1, 'WAREHOUSE', 0, { step: 'EXPLAIN_ISSUER', assigneeRole: 'WAREHOUSE', assigneeUserId: 1 })?.own, true)
+  assert.equal(see(5, 'WAREHOUSE', 0, { step: 'EXPLAIN_ISSUER', assigneeRole: 'WAREHOUSE', assigneeUserId: 1 }), null)
 })
 
 // ------------------------------------------------------------------------------------- the day's issues
@@ -294,10 +256,8 @@ test('settings: off by default, broken values fall back', () => {
   assert.deepEqual(parseChainSettings('{broken'), S)
   assert.deepEqual(parseChainSettings(JSON.stringify(S)), S)
   assert.equal(S.enabled, false)
-  assert.equal(S.smsMode, 'DRY_RUN')
-  const p = parseChainSettings({ enabled: 'yes', smsMode: 'live', chainFields: ['tomatoes', 'xxx'], ladder: { ACCEPT: [{ afterMin: 60, to: ['ASSIGNEE'], channels: ['SMS'] }, { afterMin: 30, to: ['DIRECTOR'], channels: ['SMS'] }] }, leads: { PRODUCTION: [3, 3, 'a', -1] } })
+  const p = parseChainSettings({ enabled: 'yes', chainFields: ['tomatoes', 'xxx'], ladder: { ACCEPT: [{ afterMin: 60, to: ['ASSIGNEE'] }, { afterMin: 30, to: ['DIRECTOR'] }] }, leads: { PRODUCTION: [3, 3, 'a', -1] } })
   assert.equal(p.enabled, false)
-  assert.equal(p.smsMode, 'DRY_RUN')
   assert.deepEqual(p.chainFields, ['tomatoes'])
   assert.deepEqual(p.ladder.ACCEPT, S.ladder.ACCEPT)
   assert.deepEqual(p.leads.PRODUCTION, [3])

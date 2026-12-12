@@ -38,6 +38,8 @@ interface NotificationItem {
   icon: string
   /** stays until the work is done (an act to sign): cannot be dismissed, and is reminded of */
   persistent?: boolean
+  /** put on screen once when it arrives; can be dismissed */
+  announce?: boolean
 }
 
 /** how often a persistent notification (an act waiting for a signature) is reminded of on screen */
@@ -189,13 +191,18 @@ export default function NotificationCenter() {
     return notifications.filter((n) => n.persistent || !dismissedIds.has(n.id))
   }, [notifications, dismissedIds])
 
-  // persistent notifications (acts to sign) are put on screen on arrival and every REMIND_EVERY_MS
-  const lastRemindRef = useRef<number>(0)
+  // a notice goes on screen the moment it arrives; a persistent one (acts to sign, goods to accept) again
+  // every REMIND_EVERY_MS until it is done
+  const shownAtRef = useRef(new Map<string, number>())
   useEffect(() => {
-    const due = notifications.filter((n) => n.persistent)
-    if (!due.length || Date.now() - lastRemindRef.current < REMIND_EVERY_MS) return
-    lastRemindRef.current = Date.now()
+    const now = Date.now()
+    const due = notifications.filter((n) => {
+      const shown = shownAtRef.current.get(n.id)
+      return n.persistent ? shown == null || now - shown >= REMIND_EVERY_MS : n.announce && shown == null && !dismissedIds.has(n.id)
+    })
+    if (!due.length) return
     for (const n of due) {
+      shownAtRef.current.set(n.id, now)
       toast.warning(lang === 'ru' ? n.titleRu : n.title, {
         id: `remind-${n.link}-${n.title}`,
         description: lang === 'ru' ? n.messageRu : n.message,
@@ -204,7 +211,7 @@ export default function NotificationCenter() {
       })
     }
     if (soundEnabled) playNotificationChime()
-  }, [notifications, lang, router, soundEnabled])
+  }, [notifications, dismissedIds, lang, router, soundEnabled])
 
   // Filtered by tab
   const displayItems = useMemo(() => {
