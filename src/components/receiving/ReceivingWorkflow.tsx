@@ -71,6 +71,18 @@ function Field({ label, children, hint }: { label: string; children: React.React
   )
 }
 
+/** Accepted (came − rejected) against ordered, while it is being typed. */
+function DiffCell({ ordered, came, rejected, unit }: { ordered: number; came: string; rejected: string; unit: string }) {
+  const { lang } = useLanguage()
+  const num = (s: string) => Number(s.trim().replace(/\s/g, '').replace(',', '.'))
+  const diff = came.trim() ? Math.round((num(came) - num(rejected) - ordered) * 1000) / 1000 : NaN
+  return (
+    <td className={`whitespace-nowrap p-2.5 text-right font-mono font-semibold ${!diff ? 'text-slate-500' : 'text-red-600 dark:text-red-400'}`}>
+      {Number.isNaN(diff) ? '—' : diff === 0 ? "yo'q" : `${diff > 0 ? '+' : '−'}${qty(Math.abs(diff), unit, lang)}`}
+    </td>
+  )
+}
+
 /** Step 4: Zavsklad checks a purchase order line by line: what came is weighed and confirmed; a line left
  *  empty has not come yet and keeps waiting. */
 function ReceiveModal({ group, amounts, onClose, onDone }: { group: any; amounts: boolean; onClose: () => void; onDone: () => void }) {
@@ -136,6 +148,7 @@ function ReceiveModal({ group, amounts, onClose, onDone }: { group: any; amounts
               <th className="w-28 p-2.5 text-right">Keldi (tortildi) *</th>
               <th className="w-28 p-2.5 text-right">Nakladnoyda</th>
               <th className="w-28 p-2.5 text-right">Yaroqsiz</th>
+              <th className="p-2.5 text-right">Farq</th>
             </tr>
           </thead>
           <tbody>
@@ -154,6 +167,7 @@ function ReceiveModal({ group, amounts, onClose, onDone }: { group: any; amounts
                 <td className="p-1.5">
                   <input className={`${input} text-right font-mono`} inputMode="decimal" value={f[l.id].rejectedQty} onChange={(e) => set(l.id, 'rejectedQty', e.target.value)} />
                 </td>
+                <DiffCell ordered={l.quantity} came={f[l.id].actualQty} rejected={f[l.id].rejectedQty} unit={l.unit} />
               </tr>
             ))}
           </tbody>
@@ -311,7 +325,7 @@ const ORDER_STATUS: Record<string, { label: string; tone: Tone }> = {
   DELAYED: { label: 'Kechikmoqda', tone: 'amber' },
 }
 
-export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) {
+export default function ReceivingWorkflow({ initialTab, embedded = false }: { initialTab?: Tab; embedded?: boolean }) {
   const { lang } = useLanguage()
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
@@ -374,7 +388,7 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
 
   return (
     <div className="animate-enter space-y-5">
-      <PageHeader
+      {!embedded && <PageHeader
         chip="Omborxona · Qabul"
         chipIcon={ClipboardList}
         title="Qabul va elektron nakladnoy"
@@ -385,9 +399,9 @@ export default function ReceivingWorkflow({ initialTab }: { initialTab?: Tab }) 
             </button>
           ) : undefined
         }
-      />
+      />}
 
-      {data && (
+      {data && !embedded && (
         <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${amounts ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
           <StatCard
             label="Kutilayotgan yuklar"

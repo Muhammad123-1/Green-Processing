@@ -54,6 +54,7 @@ export const CLIENT_CACHE_ROUTES: ClientCacheRoute[] = [
   { url: "/api/production", pattern: /^\/api\/production\/?$/, domains: ["arrivals","director","expenses","inspections","operations","production","products","settings","warehouse"] },
   { url: "/api/production/daily-plan", pattern: /^\/api\/production\/daily-plan\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings","supply","warehouse"] },
   { url: "/api/production/desk", pattern: /^\/api\/production\/desk\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings","supply","warehouse"] },
+  { url: "/api/production/plan-issue", pattern: /^\/api\/production\/plan-issue\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings","supply","warehouse"] },
   { url: "/api/production/plans", pattern: /^\/api\/production\/plans\/?$/, domains: ["director","expenses","operations","production","products","settings"] },
   { url: "/api/products", pattern: /^\/api\/products\/?$/, domains: ["acts","arrivals","director","expenses","operations","production","products","settings"] },
   { url: "/api/products/[id]", pattern: /^\/api\/products\/[^\/]+\/?$/, domains: ["director","operations","production","products","settings"] },

@@ -224,6 +224,14 @@ export async function importPlanFile(params: {
   })
 }
 
+/** The plan's products with the raw material each needs; null when the day has no plan. */
+export async function loadPlanNeeds(date: string) {
+  const day = await prisma.productionPlanDay.findUnique({ where: { planDate: date }, include: { lines: { orderBy: { id: 'asc' } } } })
+  if (!day) return null
+  const bases = await loadBases(date)
+  return day.lines.map((l) => ({ product: l.product, groupId: l.groupId, needs: rawNeedsFor(l.groupId, l.plannedQty, bases) }))
+}
+
 export async function loadPlanView(date: string, opts: { showPendingKg?: boolean } = {}) {
   const day = await prisma.productionPlanDay.findUnique({ where: { planDate: date }, include: { lines: { orderBy: { id: 'asc' } } } })
   const today = tashkentDate()

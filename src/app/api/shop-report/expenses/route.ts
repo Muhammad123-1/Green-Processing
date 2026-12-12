@@ -7,13 +7,14 @@ import { recordShiftEditAudit } from '@/lib/auditImport'
 import { syncInventoryBatchesFromDailyBalances } from '@/lib/fifoSync'
 import { invalidateSupplyDashboardCache } from '@/lib/supplyDashboardCache'
 import { autoSyncShopReportForDates } from '@/lib/shopReportSync'
+import { handedOverSince } from '@/lib/planIssue'
 import { ChainError, loadChainSettings, lockExpenseDay, recomputeChainExpense, withoutChainEdits } from '@/lib/chainControlService'
 
 export const dynamic = 'force-dynamic'
 
 /**
  * Save edited / newly added "Расход" rows (one row per date).
- * Body: { rows: [{ date, editReason?, ...materials }] }
+ * Body: { rows: [{ date, editReason?, loadedAt?, ...materials }] } (loadedAt: the row's updatedAt when the page was opened)
  * 
  * Strict Enterprise Audit Rules:
  * - Non-admins can only edit existing expense records within 24 hours of creation
@@ -59,6 +60,9 @@ export async function PUT(req: NextRequest) {
         for (const [date, typed] of byDate) {
           await lockExpenseDay(tx, date)
           const existing = await tx.shopExpense.findUnique({ where: { date } })
+          if (handedOverSince(existing?.balances, typed.loadedAt)) {
+            throw new ChainError(`${date}: shu vaqtda kunlik rejadan sexga mahsulot berilgan. Sahifani yangilab, keyin saqlang — aks holda berilgan miqdor o'chib ketadi`, 409)
+          }
           const row = withoutChainEdits(typed, existing ? readExpenseRow(existing as any) : {}, date, chain, 'SHOP')
           const materials = applyExpenseRow(existing?.materials, row)
           const prevBalances = ((existing?.balances as any) || {}) as Record<string, any>

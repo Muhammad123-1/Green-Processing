@@ -659,7 +659,7 @@ export default function ShopReportContent({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           rows: rows.map((r) => {
-            const out: Record<string, any> = { date: r.date, editReason: reason || r.editReason }
+            const out: Record<string, any> = { date: r.date, editReason: reason || r.editReason, loadedAt: r.updatedAt }
             EXPENSE_FIELDS.forEach((f) => (out[f.field] = toNum(r[f.field])))
             return out
           }),

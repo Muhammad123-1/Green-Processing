@@ -14,19 +14,10 @@ import {
   ShoppingCart,
   Truck,
   AlertTriangle,
-  ArrowRight,
-  TrendingDown,
   Loader2,
   RefreshCw,
   Building2,
-  SlidersHorizontal,
   FileCheck2,
-  DollarSign,
-  Layers,
-  Sparkles,
-  Link as LinkIcon,
-  Phone,
-  Info,
   MessageSquare
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -36,6 +27,8 @@ import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { PageHeader, PillTabs } from '@/components/common/PageKit'
 import PurchaseOrderModal from '@/components/receiving/PurchaseOrderModal'
+import ReceivingWorkflow from '@/components/receiving/ReceivingWorkflow'
+import ChainModal from '@/components/chain/ChainModal'
 import { getProductName } from '@/lib/productTranslation'
 
 function getProductPriority(item: any): number {
@@ -59,7 +52,13 @@ function getProductPriority(item: any): number {
   return 100
 }
 
-export default function OrdersContent({ canOrder = false }: { canOrder?: boolean } = {}) {
+/**
+ * canOrder: Supply / management enter priced purchase orders and follow them.
+ * canReceive: the Zavsklad accepts the deliveries on the second tab.
+ * Neither: the storekeeper sees the stock and sends requests from it.
+ */
+export default function OrdersContent({ canOrder = false, canReceive = false }: { canOrder?: boolean; canReceive?: boolean } = {}) {
+  const warehouse = !canOrder
   // Supply / director: the priced purchase order (ZK-…) that the Zavsklad receives; warehouse: a requisition
   const [showPurchaseModal, setShowPurchaseModal] = useState(false)
   const { lang, formatDual, formatUnit } = useLanguage()
@@ -96,7 +95,6 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
 
   // Modals
   const [showOrderModal, setShowOrderModal] = useState(false)
-  const [showReconcileModal, setShowReconcileModal] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState<any>(null)
 
   // New Order Form
@@ -113,19 +111,6 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
   })
   const [savingOrder, setSavingOrder] = useState(false)
 
-  // Reconcile Form
-  const [reconcileForm, setReconcileForm] = useState({
-    deliveredQuantity: '',
-    acceptedQuantity: '',
-    rejectedQuantity: '',
-    status: 'DELIVERED',
-    notes: '',
-    syncArrival: false,
-    arrivalBatch: ''
-  })
-  const [savingReconcile, setSavingReconcile] = useState(false)
-  const [matchedArrivalsList, setMatchedArrivalsList] = useState<any[]>([])
-  const [loadingMatchedArrivals, setLoadingMatchedArrivals] = useState(false)
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
@@ -137,7 +122,7 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowOrderModal(false)
-        setShowReconcileModal(false)
+        setSelectedOrder(null)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -150,10 +135,10 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
 
   useEffect(() => {
     const tab = searchParams.get('tab')
-    if (tab === 'orders' || tab === 'inventory') {
+    if ((tab === 'orders' && (canOrder || canReceive)) || tab === 'inventory') {
       setActiveTab(tab)
     }
-  }, [searchParams])
+  }, [searchParams, canOrder, canReceive])
 
   async function loadData() {
     setLoading(true)
@@ -247,55 +232,6 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
     setShowOrderModal(true)
   }
 
-  // Open Reconcile Modal
-  async function handleOpenReconcile(order: any) {
-    setSelectedOrder(order)
-    setReconcileForm({
-      deliveredQuantity: order.deliveredQuantity !== null ? order.deliveredQuantity.toString() : order.quantity.toString(),
-      acceptedQuantity: order.acceptedQuantity !== null ? order.acceptedQuantity.toString() : order.quantity.toString(),
-      rejectedQuantity: order.rejectedQuantity !== null ? order.rejectedQuantity.toString() : '0',
-      status: order.status === 'PENDING' || order.status === 'DELAYED' ? 'DELIVERED' : order.status,
-      notes: order.notes || '',
-      syncArrival: false,
-      arrivalBatch: `PRX-ORD-${order.id}`
-    })
-
-    setShowReconcileModal(true)
-
-    // Load matched arrivals if available or fetch from match-arrivals API
-    if (order.matchedArrivals && order.matchedArrivals.length > 0) {
-      setMatchedArrivalsList(order.matchedArrivals)
-    } else {
-      setLoadingMatchedArrivals(true)
-      try {
-        const pName = order.productName || order.product?.name || ''
-        const sName = order.supplierName || ''
-        const res = await fetch(`/api/supply/match-arrivals?productName=${encodeURIComponent(pName)}&supplierName=${encodeURIComponent(sName)}`)
-        if (res.ok) {
-          const list = await res.json()
-          setMatchedArrivalsList(list || [])
-        }
-      } catch (e) {
-        console.warn('Failed to load matched arrivals:', e)
-      } finally {
-        setLoadingMatchedArrivals(false)
-      }
-    }
-  }
-
-  // Auto-fill from Matched ShopArrival
-  function handleSelectMatchedArrival(arr: any) {
-    setReconcileForm(prev => ({
-      ...prev,
-      deliveredQuantity: arr.quantity.toString(),
-      acceptedQuantity: arr.quantity.toString(),
-      rejectedQuantity: '0',
-      notes: `${formatDual("Kirimdan olindi", "Сверено с приходом", "Synced from arrival")}: Partiya ${arr.batch || arr.id} (${arr.date}) - ${arr.supplier || "Ta'minotchi"}`,
-      arrivalBatch: arr.batch || `PRX-${arr.id}`
-    }))
-    toast.success(formatDual("Kirim ma'lumotlari kiritildi!", "Данные прихода подставлены!", "Arrival data applied!"))
-  }
-
   // Submit New Order
   async function handleCreateOrder(e: React.FormEvent) {
     e.preventDefault()
@@ -340,7 +276,7 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
           notes: ''
         })
         refreshData()
-        setActiveTab('orders')
+        if (canOrder) setActiveTab('orders')
       } else {
         toast.error(formatDual("Buyurtma yaratishda xatolik yuz berdi", "Ошибка при создании заказа", "Error creating order"))
       }
@@ -348,48 +284,6 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
       toast.error(formatDual("Tarmoq xatosi", "Ошибка сети", "Network error"))
     } finally {
       setSavingOrder(false)
-    }
-  }
-
-  // Submit Reconcile
-  async function handleSaveReconcile(e: React.FormEvent) {
-    e.preventDefault()
-    if (!selectedOrder) return
-
-    setSavingReconcile(true)
-    try {
-      const delivered = parseFloat(reconcileForm.deliveredQuantity) || 0
-      const accepted = parseFloat(reconcileForm.acceptedQuantity) || 0
-      const rejected = parseFloat(reconcileForm.rejectedQuantity) || 0
-
-      const res = await fetch(`/api/orders/${selectedOrder.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          deliveredQuantity: delivered,
-          acceptedQuantity: accepted,
-          rejectedQuantity: rejected,
-          status: reconcileForm.status,
-          notes: reconcileForm.notes,
-          syncArrival: reconcileForm.syncArrival,
-          arrivalBatch: reconcileForm.arrivalBatch,
-          actualDeliveryTime: new Date().toISOString()
-        })
-      })
-
-      if (res.ok) {
-        toast.success(formatDual("Yetkazib berish natijasi saqlandi va solishtirildi", "Результат поставки сохранен и сверен", "Reconciliation saved successfully"))
-        setShowReconcileModal(false)
-        setSelectedOrder(null)
-        refreshData()
-      } else {
-        const data = await res.json().catch(() => null)
-        toast.error(data?.error || formatDual("Solishtirishni saqlashda xatolik", "Ошибка при сохранении сверки", "Error saving reconciliation"))
-      }
-    } catch {
-      toast.error(formatDual("Tarmoq xatosi", "Ошибка сети", "Network error"))
-    } finally {
-      setSavingReconcile(false)
     }
   }
 
@@ -481,62 +375,59 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto animate-enter">
-      <PlanDraftOrders />
-      <PageHeader
-        chip={formatDual("Ta'minot", 'Снабжение', 'Supply')}
-        chipIcon={Truck}
-        title={formatDual('Buyurtmalar', 'Заказы', 'Orders')}
-        actions={
-          <>
-            <button
-              onClick={refreshData}
-              disabled={refreshing}
-              className="p-2.5 rounded-xl bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-dark-700 transition-all shadow-xs"
-              title={formatDual("Yangilash", "Обновить", "Refresh")}
-            >
-              <RefreshCw size={17} className={refreshing ? 'animate-spin text-blue-500' : ''} />
-            </button>
+      {warehouse ? (
+        canReceive && (
+          <PillTabs
+            value={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: 'inventory', label: formatDual('Qoldiq va xarid signallari', 'Остатки и сигналы закупа', 'Stock and reorder signals'), icon: Package, count: metrics.orderNeededCount || 0, alert: true },
+              { id: 'orders', label: formatDual('Buyurtmalarni qabul qilish', 'Приёмка заказов', 'Receive orders'), icon: Truck },
+            ]}
+          />
+        )
+      ) : (
+        <PageHeader
+          chip={formatDual("Ta'minot", 'Снабжение', 'Supply')}
+          chipIcon={Truck}
+          title={formatDual('Buyurtmalar', 'Заказы', 'Orders')}
+          actions={
+            <>
+              <button
+                onClick={refreshData}
+                disabled={refreshing}
+                className="p-2.5 rounded-xl bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-dark-700 transition-all shadow-xs"
+                title={formatDual("Yangilash", "Обновить", "Refresh")}
+              >
+                <RefreshCw size={17} className={refreshing ? 'animate-spin text-blue-500' : ''} />
+              </button>
 
-            <button
-              onClick={() => {
-                if (canOrder) {
+              <button
+                onClick={() => {
                   setShowPurchaseModal(true)
-                  return
-                }
-                const tomorrow = new Date()
-                tomorrow.setDate(tomorrow.getDate() + 1)
-                setForm({
-                  productId: '',
-                  supplierId: '',
-                  supplierName: '',
-                  quantity: '',
-                  unit: 'kg',
-                  expectedDate: tomorrow.toISOString().split('T')[0],
-                  timeRange: '09:00 - 12:00',
-                  price: '',
-                  notes: ''
-                })
-                setShowOrderModal(true)
-              }}
-              className="flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all"
-            >
-              <Plus size={17} />
-              <span>{formatDual("Yangi Xarid Buyurtmasi", "Новый заказ закупа", "New Purchase Order")}</span>
-            </button>
-          </>
-        }
-      >
-        <PillTabs
-          value={activeTab}
-          onChange={setActiveTab}
-          tabs={[
-            { id: 'inventory', label: formatDual('Qoldiq va xarid signallari', 'Остатки и сигналы закупа', 'Stock and reorder signals'), icon: Package, count: metrics.orderNeededCount || 0, alert: true },
-            { id: 'orders', label: formatDual('Xarid buyurtmalari', 'Заказы закупа', 'Purchase orders'), icon: ShoppingCart, count: orders.length },
-          ]}
-        />
-      </PageHeader>
+                }}
+                className="flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all"
+              >
+                <Plus size={17} />
+                <span>{formatDual("Yangi Xarid Buyurtmasi", "Новый заказ закупа", "New Purchase Order")}</span>
+              </button>
+            </>
+          }
+        >
+          <PillTabs
+            value={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: 'inventory', label: formatDual('Qoldiq va xarid signallari', 'Остатки и сигналы закупа', 'Stock and reorder signals'), icon: Package, count: metrics.orderNeededCount || 0, alert: true },
+              { id: 'orders', label: formatDual('Xarid buyurtmalari', 'Заказы закупа', 'Purchase orders'), icon: ShoppingCart, count: orders.length },
+            ]}
+          />
+        </PageHeader>
+      )}
+      <PlanDraftOrders />
 
-      {/* KPI Cards: 7 Key Indicators - Refined Professional Corporate Palette */}
+      {/* KPI cards: for Supply and management */}
+      {!warehouse && (
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         {/* 1. Out of stock */}
         <div 
@@ -653,6 +544,7 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
           <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">{formatDual("Yetkazilmadi", "Не доставлено", "Not delivered")}</div>
         </div>
       </div>
+      )}
 
       {/* ========================================================================= */}
       {/* TAB 1: Real-time Sklad Qoldiqlari & Xarid Signallari */}
@@ -997,7 +889,8 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
       {/* ========================================================================= */}
       {/* TAB 2: Xarid Buyurtmalari & Kirim Solishtiruvi (Reconciliation) */}
       {/* ========================================================================= */}
-      {activeTab === 'orders' && (
+      {activeTab === 'orders' && warehouse && <ReceivingWorkflow embedded />}
+      {activeTab === 'orders' && !warehouse && (
         <div className="space-y-4">
           {/* Filter Bar */}
           <div className="flex flex-col sm:flex-row gap-3 items-center justify-between bg-white dark:bg-dark-900 p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-dark-750 shadow-xs">
@@ -1186,7 +1079,7 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
                           </a>
                         )}
                         <button
-                          onClick={() => handleOpenReconcile(order)}
+                          onClick={() => setSelectedOrder(order)}
                           className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all"
                         >
                           <FileCheck2 size={14} />
@@ -1357,7 +1250,7 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
                                 </a>
                               )}
                               <button
-                                onClick={() => handleOpenReconcile(order)}
+                                onClick={() => setSelectedOrder(order)}
                                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all"
                               >
                                 <FileCheck2 size={14} />
@@ -1576,242 +1469,44 @@ export default function OrdersContent({ canOrder = false }: { canOrder?: boolean
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL 2: Yetkazib Berishni Prixod bilan Solishtirish (Reconciliation) */}
+      {/* MODAL 2: ordered against accepted */}
       {/* ========================================================================= */}
-      {showReconcileModal && selectedOrder && mounted && createPortal(
-        <div 
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto"
-          onClick={() => setShowReconcileModal(false)}
-        >
-          <div 
-            className="w-full max-w-xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl shadow-2xl p-6 overflow-hidden max-h-[92vh] overflow-y-auto animate-enter"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-dark-750">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-600/20 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm">
-                  <FileCheck2 size={20} />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">{formatDual("Xarid Buyurtmasi & Kirimni Solishtirish", "Сверка заказа и фактического прихода", "Reconcile Order & Arrival")}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {formatDual("Buyurtma", "Заказ", "Order")} #{selectedOrder.id} • <span className="font-bold text-slate-700 dark:text-slate-200">{selectedOrder.productName}</span>
-                  </p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setShowReconcileModal(false)}
-                className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800 transition-colors"
-              >
-                <XCircle size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveReconcile} className="space-y-4 pt-4">
-              {/* Order Reference Card */}
-              <div className="bg-slate-50 dark:bg-dark-800/80 p-3.5 rounded-xl border border-slate-200 dark:border-dark-700/80 grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{formatDual("Buyurtma qilingan hajm:", "Количество в заказе:", "Ordered quantity:")}</span>
-                  <span className="text-base font-bold text-slate-900 dark:text-white font-mono">
-                    {selectedOrder.quantity.toLocaleString()} {formatUnit(selectedOrder.unit)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{formatDual("Yetkazib beruvchi:", "Поставщик:", "Supplier:")}</span>
-                  <span className="font-bold text-slate-700 dark:text-slate-200 block truncate">
-                    {selectedOrder.supplierName}
-                  </span>
-                </div>
-              </div>
-
-              {/* Matched ShopArrival Suggestions (Avtomatik Topilgan Kirimlar) */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Sparkles size={13} className="text-amber-500" />
-                    {formatDual("Tizimda Topilgan Mos Kirimlar (ShopArrival)", "Совпадающие приходы на складе", "Matched Arrivals on Stock")}
-                  </span>
-                  {loadingMatchedArrivals && <Loader2 size={13} className="animate-spin text-blue-500" />}
-                </div>
-
-                {matchedArrivalsList.length > 0 ? (
-                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-                    {matchedArrivalsList.map((arr) => (
-                      <div 
-                        key={arr.id}
-                        className="bg-slate-50 dark:bg-dark-800 p-2.5 rounded-lg border border-slate-200 dark:border-dark-700 flex items-center justify-between text-xs hover:border-emerald-500/50 transition-all"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-slate-900 dark:text-white">{arr.quantity.toLocaleString()} {formatUnit(selectedOrder.unit || 'kg')}</span>
-                            <span className="text-[10px] bg-slate-200 dark:bg-dark-700 text-slate-700 dark:text-slate-300 px-1.5 py-0.2 rounded font-mono">{arr.batch || `#${arr.id}`}</span>
-                            <span className="text-[10px] text-slate-500 dark:text-slate-400">{arr.date}</span>
-                          </div>
-                          <span className="text-[11px] text-slate-600 dark:text-slate-400 block truncate max-w-[240px]">
-                            {arr.supplier || "Noma'lum ta'minotchi"}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleSelectMatchedArrival(arr)}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 hover:text-white border border-emerald-200 dark:border-emerald-500/30 transition-all"
-                        >
-                          {formatDual("Tanlash", "Выбрать", "Use")}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-dark-800/40 p-2.5 rounded-lg border border-slate-200 dark:border-dark-700/50 italic">
-                    {formatDual("Aynan mos keluvchi oxirgi kirim topilmadi. Quyida qo'lda kiriting.", "Автоматических приходов не найдено. Введите вручную ниже.", "No exact arrival found. Enter manually below.")}
-                  </div>
-                )}
-              </div>
-
-              {/* Quantities input: Delivered, Accepted, Rejected */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    {formatDual("Kelgan Miqdor", "Привезено", "Delivered")}
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={reconcileForm.deliveredQuantity}
-                    onChange={(e) => setReconcileForm({ ...reconcileForm, deliveredQuantity: e.target.value })}
-                    required
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 font-mono font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    {formatDual("Qabul", "Принято", "Accepted")}
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={reconcileForm.acceptedQuantity}
-                    onChange={(e) => setReconcileForm({ ...reconcileForm, acceptedQuantity: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-3 py-2 text-emerald-600 dark:text-emerald-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 font-mono font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    {formatDual("Brak / Qaytarilgan", "Возвращено (брак)", "Rejected")}
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={reconcileForm.rejectedQuantity}
-                    onChange={(e) => setReconcileForm({ ...reconcileForm, rejectedQuantity: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-3 py-2 text-rose-600 dark:text-rose-400 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500/40 focus:border-rose-500 font-mono font-bold"
-                  />
-                </div>
-              </div>
-
-              {/* Dynamic Shortage Display */}
-              {(() => {
-                const del = parseFloat(reconcileForm.deliveredQuantity) || 0
-                const shortage = selectedOrder.quantity - del
-                return (
-                  <div className={`p-3 rounded-xl border flex flex-wrap gap-1 items-center justify-between text-xs ${
-                    shortage > 0 
-                      ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/25 text-rose-700 dark:text-rose-300' 
-                      : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
-                  }`}>
-                    <span>{formatDual("Farq / Kamomad:", "Разница / Недостача:", "Difference / Shortage:")}</span>
-                    <span className="font-bold text-sm font-mono">
-                      {shortage > 0 ? `-${shortage.toFixed(2)} ${formatUnit(selectedOrder.unit)}` : formatDual("0 (To'liq yetkazildi)", "0 (Полная поставка)", "0 (Fully delivered)")}
-                    </span>
-                  </div>
-                )
-              })()}
-
-              {/* Status Selector */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                  {formatDual("Buyurtma Holati", "Статус заказа", "Order Status")}
-                </label>
-                <select
-                  value={reconcileForm.status}
-                  onChange={(e) => setReconcileForm({ ...reconcileForm, status: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 font-semibold"
-                >
-                  <option value="DELIVERED">{formatDual("Bajarildi (Yetkazildi)", "Выполнен (Доставлено)", "Delivered")}</option>
-                  <option value="PENDING">{formatDual("Kutilmoqda", "Ожидается", "Pending")}</option>
-                  <option value="DELAYED">{formatDual("Kechikdi", "Просрочен", "Delayed")}</option>
-                  <option value="CANCELLED">{formatDual("Bekor qilindi", "Отменён", "Cancelled")}</option>
-                </select>
-              </div>
-
-              {/* Sync to ShopArrival checkbox */}
-              <div className="bg-slate-50 dark:bg-dark-800/80 p-3 rounded-xl border border-slate-200 dark:border-dark-700/80 space-y-2">
-                <label className="flex items-center gap-2.5 text-xs text-slate-800 dark:text-slate-200 cursor-pointer font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={reconcileForm.syncArrival}
-                    onChange={(e) => setReconcileForm({ ...reconcileForm, syncArrival: e.target.checked })}
-                    className="w-4 h-4 rounded text-blue-600 focus:ring-0 bg-white dark:bg-dark-900 border-slate-300 dark:border-dark-700"
-                  />
-                  <span>{formatDual("Ushbu partiyani ombor kirimiga (ShopArrival) avtomatik kiritish", "Автоматически записать в приход склада (ShopArrival)", "Auto-record to Warehouse ShopArrival")}</span>
-                </label>
-
-                {reconcileForm.syncArrival && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">
-                      {formatDual("Partiya Raqami", "Номер партии", "Batch Number")}
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="PRX-ORD-..."
-                      value={reconcileForm.arrivalBatch}
-                      onChange={(e) => setReconcileForm({ ...reconcileForm, arrivalBatch: e.target.value })}
-                      className="w-full bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white text-xs font-mono"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Notes */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                  {formatDual("Izoh / Dalolatnoma Raqami", "Примечание / Номер акта", "Notes / Inspection Act")}
-                </label>
-                <input
-                  type="text"
-                  placeholder={formatDual("Solishtiruv yoki dalolatnoma sababi...", "Причина расхождения, номер акта...", "Reconcile notes, act number...")}
-                  value={reconcileForm.notes}
-                  onChange={(e) => setReconcileForm({ ...reconcileForm, notes: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-4 py-2 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
-                />
-              </div>
-
-              {/* Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-dark-750">
-                <button
-                  type="button"
-                  onClick={() => setShowReconcileModal(false)}
-                  className="px-4 py-2.5 rounded-lg text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-750 transition-colors"
-                >
-                  {formatDual("Bekor qilish", "Отмена", "Cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingReconcile}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all disabled:opacity-50"
-                >
-                  {savingReconcile && <Loader2 size={16} className="animate-spin" />}
-                  <span>{formatDual("Solishtirishni Saqlash", "Сохранить сверку", "Save Reconciliation")}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.body
-      )}
+      {selectedOrder && mounted && <CompareOrder order={selectedOrder} onClose={() => setSelectedOrder(null)} />}
     </div>
+  )
+}
+
+/** What was ordered against what the warehouse accepted. The Zavsklad enters the accepted amount when receiving. */
+function CompareOrder({ order, onClose }: { order: any; onClose: () => void }) {
+  const { formatDual, formatUnit } = useLanguage()
+  const unit = formatUnit(order.unit)
+  const amount = (n: number) => `${(Math.round(n * 1000) / 1000).toLocaleString('uz-UZ')} ${unit}`
+  const accepted: number | null = order.acceptedQuantity ?? null
+  const diff = accepted == null ? null : Math.round((accepted - order.quantity) * 1000) / 1000
+  const rows: [string, string, string][] = [
+    [formatDual('Buyurtma berildi', 'Заказано', 'Ordered'), amount(order.quantity), 'text-slate-900 dark:text-white'],
+    [formatDual('Qabul qilindi', 'Принято', 'Accepted'), accepted == null ? '—' : amount(accepted), 'text-slate-900 dark:text-white'],
+    [
+      formatDual('Farq', 'Разница', 'Difference'),
+      diff == null ? '—' : diff === 0 ? formatDual("Farq yo'q", 'Нет', 'None') : `${diff > 0 ? '+' : '−'}${amount(Math.abs(diff))}`,
+      diff ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400',
+    ],
+  ]
+  return (
+    <ChainModal title={`${order.productName} · ${order.purchaseNo || '#' + order.id}`} onClose={onClose}>
+      <dl className="divide-y divide-slate-100 dark:divide-dark-800">
+        {rows.map(([label, value, color]) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 py-3">
+            <dt className="text-sm text-slate-600 dark:text-slate-400">{label}</dt>
+            <dd className={`text-lg font-semibold tabular-nums ${color}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {accepted == null && (
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          {formatDual('Hali qabul qilinmagan. Yuk kelganda Zavsklad tortib, qabul qiladi.', 'Ещё не принято. Когда груз придёт, завсклад взвесит и примет его.', 'Not accepted yet. The warehouse manager weighs and accepts the delivery when it arrives.')}
+        </p>
+      )}
+    </ChainModal>
   )
 }

@@ -26,7 +26,7 @@ const logout = async () => {
   await serverLogout()
 }
 import { useLanguage } from '@/components/providers/LanguageProvider'
-import { navSections, navTitle } from './navigation'
+import { navTitle, sectionsFor } from './navigation'
 import { useSidebar } from '@/store/sidebar'
 import { useChatBadge } from '@/store/chatBadge'
 
@@ -467,7 +467,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto custom-scrollbar sidebar-lines">
-        {navSections.map((section, idx) => {
+        {sectionsFor(userRole).map((section, idx) => {
           // Filter items based on userRole
           const visibleItems = section.items.filter(item => {
             // Direktor paneli faqat DIRECTOR uchun ko'rinadi

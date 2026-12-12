@@ -23,8 +23,20 @@ export async function GET(_req: NextRequest, { params }: Params) {
   }
 }
 
+/** A product's parameters are set once, when it is added: afterwards only the administrator changes or deletes it. */
+async function refuseNonAdmin() {
+  const session = await getSession()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (String(session.role || '').toUpperCase() !== 'ADMIN') {
+    return NextResponse.json({ error: "Mahsulotni faqat administrator o'zgartiradi yoki o'chiradi" }, { status: 403 })
+  }
+  return null
+}
+
 export async function PUT(request: NextRequest, { params }: Params) {
   try {
+    const refused = await refuseNonAdmin()
+    if (refused) return refused
     const { id } = await params
     const numId = parseInt(id, 10)
     const body = await request.json()
@@ -114,10 +126,9 @@ export async function PUT(request: NextRequest, { params }: Params) {
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
-    const session = await getSession()
-    if (!session || !['ADMIN', 'DIRECTOR'].includes(String(session.role || '').toUpperCase())) {
-      return NextResponse.json({ error: 'Ruxsat yo\'q' }, { status: 403 })
-    }
+    const refused = await refuseNonAdmin()
+    if (refused) return refused
+    const session = (await getSession())!
     const { id } = await params
     const productId = Number(id)
     if (!Number.isInteger(productId) || productId <= 0) {

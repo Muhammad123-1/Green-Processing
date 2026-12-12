@@ -47,6 +47,7 @@ import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/Infin
 import AdminImportModal from '@/components/common/AdminImportModal'
 import { SignatureCell, useWarehouseSignature } from './SignatureCell'
 import StockCountModal from './StockCountModal'
+import { TodayPlanIssues } from './PlanIssueList'
 import WarehouseIssuePanel from '@/components/chain/WarehouseIssuePanel'
 import ChainDocsCell, { ChainDocsModal } from '@/components/chain/ChainDocsCell'
 import { kitchenFieldOf } from '@/lib/chainControl'
@@ -290,7 +291,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           rows: rows.map((r) => {
-            const out: Record<string, any> = { date: r.date, editReason: reason || r.editReason }
+            const out: Record<string, any> = { date: r.date, editReason: reason || r.editReason, loadedAt: r.updatedAt }
             EXPENSE_FIELDS.forEach((f) => {
               if (!isChainCell(r.date, f.field)) out[f.field] = toNum(r[f.field])
             })
@@ -607,7 +608,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
             }`}
           >
             <ChefHat size={16} />
-            <span>🏭 Ishlab Chiqarish Sexi Chiqimi</span>
+            <span>Ishlab Chiqarish Sexi Chiqimi</span>
             {dirtyExpenses > 0 ? (
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
                 {dirtyExpenses}
@@ -628,7 +629,7 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
             }`}
           >
             <UtensilsCrossed size={16} />
-            <span>🍽️ Xodimlar Oshxonasi Chiqimi</span>
+            <span>Xodimlar Oshxonasi Chiqimi</span>
             {dirtyKitchenExpenses > 0 ? (
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
                 {dirtyKitchenExpenses}
@@ -643,6 +644,8 @@ export default function RashodContent({ userRole, userName }: RashodContentProps
       </div>
 
       <WarehouseIssuePanel receiver={activeSection === 'kitchen' ? 'KITCHEN' : 'PRODUCTION'} userRole={userRole} onChanged={refreshAfterDocument} />
+      {/* what was handed over from the daily plan is already inside today's row */}
+      {activeSection !== 'kitchen' && ['WAREHOUSE', 'ADMIN'].includes(userRole ?? '') && <TodayPlanIssues />}
       {docsOf && <ChainDocsModal {...docsOf} onClose={() => setDocsOf(null)} />}
 
       {/* 1. ISHLAB CHIQARISH SEXI CHIQIMI VIEW */}

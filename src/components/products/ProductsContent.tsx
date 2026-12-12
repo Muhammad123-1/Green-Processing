@@ -128,7 +128,7 @@ const emptyForm = {
   initialExpirationDate: '',
 }
 
-export default function ProductsContent() {
+export default function ProductsContent({ canEdit = false }: { canEdit?: boolean }) {
   const { lang, formatDual, t } = useLanguage()
   const [products, setProducts] = useState<Product[]>([])
   const [search, setSearch] = useState('')
@@ -594,7 +594,7 @@ export default function ProductsContent() {
 
                   <div className="flex items-center justify-between gap-2 pt-0.5">
                     <span />
-                    <div className="flex items-center gap-1.5">
+                    {canEdit && <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => openEdit(p)}
                         className="px-2.5 py-1 rounded-lg bg-dark-800 hover:bg-dark-700 border border-dark-700 text-slate-300 hover:text-amber-400 text-xs font-bold transition-all flex items-center gap-1"
@@ -608,7 +608,7 @@ export default function ProductsContent() {
                       >
                         <Trash2 size={12} />
                       </button>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               ))}
@@ -704,7 +704,7 @@ export default function ProductsContent() {
 
                       {/* Actions */}
                       <td className="py-4 px-5 text-right whitespace-nowrap min-w-[110px]">
-                        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                        {canEdit && <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                           <button 
                             onClick={() => openEdit(p)} 
                             className="p-2 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-slate-400 hover:text-amber-400 transition-all cursor-pointer"
@@ -719,7 +719,7 @@ export default function ProductsContent() {
                           >
                             <Trash2 size={14} />
                           </button>
-                        </div>
+                        </div>}
                       </td>
                     </tr>
                   ))}

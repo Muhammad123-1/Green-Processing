@@ -30,6 +30,7 @@ import {
   Users,
   Utensils,
   UtensilsCrossed,
+  Warehouse,
 } from 'lucide-react'
 
 type Translate = (key: any) => string
@@ -71,9 +72,10 @@ export const navSections = [
     items: [
       { key: 'prihod', href: '/inbound', icon: ArrowDownLeft, roles: ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE'] },
       { key: 'rashod', href: '/outbound', icon: ArrowUpRight, roles: ['ADMIN', 'WAREHOUSE'] },
+      { key: 'gp', href: '/finished-goods', icon: Boxes, roles: ['ADMIN', 'WAREHOUSE'] },
+      { key: 'warehouse', href: '/warehouse', icon: Warehouse, roles: ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE'] },
       // the Zavsklad's page: Supply, management and accounting follow everything on the Supply page
       { key: 'receiving', href: '/receiving', icon: ClipboardList, roles: ['ADMIN', 'WAREHOUSE_MANAGER'] },
-      { key: 'gp', href: '/finished-goods', icon: Boxes, roles: ['ADMIN', 'WAREHOUSE'] },
       { key: 'products', href: '/products', icon: Package, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'SUPPLY', 'WAREHOUSE_MANAGER', 'WAREHOUSE'] },
       // Supply has no production section: its receipts-and-issues report stands with the warehouse pages
       { key: 'shopReport', href: '/shop-report', icon: ClipboardList, roles: ['SUPPLY'] },
@@ -134,6 +136,12 @@ export const navSections = [
   }
 ]
 
+/** The menu in the order the role reads it: the warehouse starts with its own section (Kirim, Chiqim, GP ...). */
+export const sectionsFor = (role: string) =>
+  role === 'WAREHOUSE' || role === 'WAREHOUSE_MANAGER'
+    ? [...navSections].sort((a, b) => Number(b.key === 'navWarehouse') - Number(a.key === 'navWarehouse'))
+    : navSections
+
 /** the name of a menu item, the same in the sidebar and in the top bar */
 export const navTitle = (item: { key: string; href: string }, t: Translate, L: Dual): string =>
   item.href === '/supply'
@@ -163,7 +171,6 @@ export function pageTitle(pathname: string, tab: string | null, role: string, t:
     ...Object.fromEntries(Object.entries(settings).map(([k, v]) => [`/settings/${k}`, v])),
     '/supplier-portal': L('Buyurtmalarim', 'Мои Заказы', 'My Orders'),
     '/technology': L('Texnologiya', 'Технология', 'Technology'),
-    '/warehouse': t('warehouse'),
     // the kitchen and the degustation have menus of their own, with their own names
     ...(role === 'KITCHEN' && { '/kitchen': L('Xodimlar oshxonasi', 'Кухня персонала', 'Staff Kitchen') }),
     ...(role === 'DEGUSTATION' && {
