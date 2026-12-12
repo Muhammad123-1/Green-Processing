@@ -100,7 +100,7 @@ export const SUPPLY_GUIDE: GuideChapter = {
           caption: { uz: "«Qoldiq signallari» tabi", ru: 'Вкладка «Сигналы по остаткам»', en: 'Stock signals tab' },
           pins: [
             { n: 1, x: 26.9, y: 54.2, text: { uz: "Tugagan yoki minimal me'yordan kam qolgan xomashyolar", ru: 'Сырьё, которое закончилось или ниже минимальной нормы', en: 'Items that ran out or are below their minimum level' } },
-            { n: 2, x: 40.3, y: 54.2, text: { uz: "Qoldiq aniq emas: chiqim to'liq yozilmagani uchun raqam taxminiy (⚠ belgisi)", ru: 'Остаток неточный: расход внесён не полностью, число приблизительное (знак ⚠)', en: 'Stock uncertain: issues are not fully recorded, so the figure is approximate (⚠)' } },
+            { n: 2, x: 40.3, y: 54.2, text: { uz: "Qoldiq aniq emas: chiqim to'liq yozilmagani uchun raqam taxminiy (≈ belgisi)", ru: 'Остаток неточный: расход внесён не полностью, число приблизительное (знак ≈)', en: 'Stock uncertain: issues are not fully recorded, so the figure is approximate (≈)' } },
             { n: 3, x: 50.6, y: 54.2, text: { uz: "Barcha kuzatiladigan xomashyolar", ru: 'Всё отслеживаемое сырьё', en: 'Every tracked item' } },
             { n: 4, x: 57.2, y: 60.8, text: { uz: "Qoldiq qanday hisoblanishi haqida eslatma", ru: 'Пояснение, как считается остаток', en: 'How the stock figure is worked out' } },
             { n: 5, x: 24.1, y: 69.1, text: { uz: "Holat: «Tugagan» (qizil) yoki «Me'yordan kam» (sariq)", ru: 'Статус: «Закончилось» (красный) или «Ниже нормы» (жёлтый)', en: "Status: 'Out' (red) or 'Below level' (yellow)" } },
@@ -125,7 +125,7 @@ export const SUPPLY_GUIDE: GuideChapter = {
         },
       ],
       tips: [
-        { uz: "⚠ belgili raqamga to'liq ishonmang: omborchi chiqimni yozmagan kunlar bor. Shubha bo'lsa, omborchidan haqiqiy qoldiqni so'rang.", ru: 'Не доверяйте полностью числу со знаком ⚠: есть дни, когда кладовщик не внёс расход. Если сомневаетесь, спросите фактический остаток у склада.', en: 'Do not fully trust a figure marked ⚠: some days have no recorded issues. If in doubt, ask the warehouse for the real stock.' },
+        { uz: "≈ belgili raqamga to'liq ishonmang: omborchi chiqimni yozmagan kunlar bor. Shubha bo'lsa, omborchidan haqiqiy qoldiqni so'rang.", ru: 'Не доверяйте полностью числу со знаком ≈: есть дни, когда кладовщик не внёс расход. Если сомневаетесь, спросите фактический остаток у склада.', en: 'Do not fully trust a figure marked ≈: some days have no recorded issues. If in doubt, ask the warehouse for the real stock.' },
       ],
     },
     {
@@ -408,58 +408,6 @@ export const SUPPLY_GUIDE: GuideChapter = {
       tips: [
         { uz: "Yangi login ochish, parolni almashtirish, bloklash va o'chirish — rahbariyat (direktor yoki administrator) ishi. Ta'minotchi parolini unutsa, ularga murojaat qiling.", ru: 'Создание логина, смена пароля, блокировка и удаление — дело руководства (директора или администратора). Если поставщик забыл пароль, обратитесь к ним.', en: 'Creating a login, changing a password, blocking and deleting are for management (director or administrator). If a supplier forgets their password, ask them.' },
         { uz: "Telefon yoki manzilni bilmasangiz, taxminiy raqam yozmang — bo'sh qolsin. Ro'yxatda «—» ko'rinadi.", ru: 'Если не знаете телефон или адрес, не пишите примерный — оставьте пустым. В списке будет «—».', en: "If you do not know the phone or address, leave it empty rather than guess. The list shows '—'." },
-      ],
-    },
-    {
-      id: 'sp-debts',
-      href: '/supplier-debts',
-      title: { uz: "Ta'minotchi qarzdorligi", ru: 'Задолженность поставщикам', en: 'Supplier debts' },
-      where: { uz: "Menyu → Savdo va ta'minot → Ta'minotchi qarzdorligi", ru: 'Меню → Закупки и снабжение → Задолженность поставщикам', en: 'Menu → Sales & supply → Supplier debts' },
-      intro: {
-        uz: "Kimga qancha qarzmiz. Xarid summasi sifat nazorati tasdiqlagan xomashyo qabul aktlaridagi narx bo'yicha, to'lovlar esa buxgalteriya kiritgan to'lovlar bo'yicha hisoblanadi. Kirimdan 14 kun o'tib to'lanmagan qarz «muddati o'tgan» bo'ladi. Ta'minot bu sahifani faqat ko'radi: to'lovni buxgalteriya kiritadi.",
-        ru: 'Сколько и кому мы должны. Сумма закупок берётся по ценам из актов приёмки сырья, утверждённых контролем качества, оплаты — по платежам, внесённым бухгалтерией. Долг, не оплаченный через 14 дней после прихода, считается просроченным. Снабжение эту страницу только смотрит: оплату вносит бухгалтерия.',
-        en: 'Whom we owe and how much. Purchases are priced from the raw-material acceptance acts approved by quality control; payments come from what accounting records. A debt unpaid 14 days after the delivery becomes overdue. Supply only views this page; accounting records payments.',
-      },
-      steps: [
-        { uz: "Yuqoridagi kartalarda jami qarz, jami xarid, to'langan va muddati o'tgan summani ko'ring.", ru: 'На карточках сверху — общий долг, сумма закупок, оплачено и просрочено.', en: 'The cards on top show total debt, total purchases, paid and overdue.' },
-        { uz: "Sariq ogohlantirishni o'qing: narxi topilmagan kirimlar jamiga qo'shilmagan, ya'ni haqiqiy qarz ko'rsatilganidan ko'p bo'lishi mumkin.", ru: 'Прочитайте жёлтое предупреждение: приходы без найденной цены не вошли в итог, то есть реальный долг может быть больше показанного.', en: 'Read the yellow warning: receipts with no price found are left out, so the real debt can be higher than shown.' },
-        { uz: "Qatorni bossangiz, shu ta'minotchining barcha qabul aktlari narxi va summasi bilan ochiladi.", ru: 'Нажмите на строку — откроются все акты приёмки этого поставщика с ценой и суммой.', en: "Click a row to open all of this supplier's acceptance acts with price and amount." },
-      ],
-      shots: [
-        {
-          src: img('debts'),
-          caption: { uz: "Ta'minotchi qarzdorligi — qarzdorlar filtri", ru: 'Задолженность поставщикам — фильтр «Должники»', en: 'Supplier debts, debtors filter' },
-          pins: [
-            { n: 1, x: 24.6, y: 26.6, text: { uz: "Jami qoldiq qarz va nechta ta'minotchi oldida", ru: 'Общий остаток долга и перед сколькими поставщиками', en: 'Total outstanding debt and to how many suppliers' } },
-            { n: 2, x: 45.8, y: 26.6, text: { uz: "Jami xarid — tasdiqlangan qabul aktlari bo'yicha", ru: 'Сумма закупок — по утверждённым актам приёмки', en: 'Total purchases, from approved acceptance acts' } },
-            { n: 3, x: 64.7, y: 26.6, text: { uz: "To'langan — buxgalteriya kiritgan to'lovlar", ru: 'Оплачено — платежи, внесённые бухгалтерией', en: 'Paid: payments recorded by accounting' } },
-            { n: 4, x: 85.3, y: 26.6, text: { uz: "Muddati o'tgan: kirimdan 14 kun o'tib ham to'lanmagan qism", ru: 'Просрочено: не оплачено через 14 дней после прихода', en: 'Overdue: still unpaid 14 days after delivery' } },
-            { n: 5, x: 51.8, y: 40.2, text: { uz: "Narxi topilmagan kirimlar soni — ular summaga qo'shilmagan", ru: 'Сколько приходов без найденной цены — в сумму не вошли', en: 'Receipts with no price found; not included in the totals' } },
-            { n: 6, x: 35.5, y: 47.9, text: { uz: "Filtr: hammasi, qarzdorlar, to'langanlar", ru: 'Фильтр: все, должники, оплаченные', en: 'Filter: all, debtors, paid' } },
-            { n: 7, x: 88.3, y: 47.9, text: { uz: "Ta'minotchi nomi yoki INN bo'yicha qidirish", ru: 'Поиск по названию или ИНН', en: 'Search by name or tax ID' } },
-            { n: 8, x: 49.8, y: 63, text: { uz: "Nechta qabul akti hisobga olingan", ru: 'Сколько актов приёмки учтено', en: 'How many acceptance acts are counted' } },
-            { n: 9, x: 73.3, y: 63, text: { uz: "Qoldiq qarz = xarid − to'langan", ru: 'Остаток долга = закупки − оплачено', en: 'Outstanding = purchases − paid' } },
-            { n: 10, x: 81.4, y: 63, text: { uz: "Oxirgi kirim sanasi", ru: 'Дата последнего прихода', en: 'Date of the last delivery' } },
-            { n: 11, x: 88.7, y: 63, text: { uz: "Holati: to'langan, muddati yetmagan yoki muddati o'tgan", ru: 'Статус: оплачено, срок не наступил или просрочено', en: 'Status: paid, not yet due or overdue' } },
-            { n: 12, x: 95.5, y: 63, text: { uz: "Batafsil: aktlar ro'yxatini ochadi", ru: 'Подробно: открывает список актов', en: 'Details: opens the list of acts' } },
-          ],
-        },
-        {
-          src: img('debts-detail'),
-          caption: { uz: "Ta'minotchi bo'yicha batafsil", ru: 'Подробно по поставщику', en: 'Supplier details' },
-          pins: [
-            { n: 1, x: 27, y: 33.5, text: { uz: "Shu ta'minotchidan jami xarid", ru: 'Всего закуплено у поставщика', en: 'Total bought from this supplier' } },
-            { n: 2, x: 38, y: 33.5, text: { uz: "Unga to'langan summa", ru: 'Сколько ему оплачено', en: 'Amount paid to them' } },
-            { n: 3, x: 55.9, y: 33.5, text: { uz: "Qoldiq qarz", ru: 'Остаток долга', en: 'Outstanding debt' } },
-            { n: 4, x: 66.3, y: 33.5, text: { uz: "Qabul aktlari soni", ru: 'Число актов приёмки', en: 'Number of acceptance acts' } },
-            { n: 5, x: 36.8, y: 40.8, text: { uz: "Sifat nazorati tasdiqlagan xomashyo qabul aktlari: sana, xomashyo, miqdor, narx, summa", ru: 'Акты приёмки сырья, утверждённые контролем качества: дата, сырьё, количество, цена, сумма', en: 'Raw-material acceptance acts approved by quality control: date, item, quantity, price, amount' } },
-            { n: 6, x: 56.3, y: 48.8, text: { uz: "«Narx tasdiqlanmagan» — aktda narx yo'q, summa qarzga qo'shilmagan", ru: '«Цена не утверждена» — в акте нет цены, сумма в долг не вошла', en: "'Price not approved': the act has no price, so it is not in the debt" } },
-            { n: 7, x: 32.4, y: 80.5, text: { uz: "Bu oyna faqat ko'rish uchun: to'lovni buxgalteriya kiritadi", ru: 'Окно только для просмотра: оплату вносит бухгалтерия', en: 'View only: accounting records payments' } },
-          ],
-        },
-      ],
-      tips: [
-        { uz: "«Narx tasdiqlanmagan» aktlar ko'p bo'lsa, sifat nazoratiga ayting: narx aktga kiritilmaguncha qarz kam ko'rinadi.", ru: 'Если актов «Цена не утверждена» много, сообщите контролю качества: пока цена не внесена в акт, долг выглядит меньше.', en: "If many acts say 'Price not approved', tell quality control: the debt looks smaller until the price is entered." },
       ],
     },
   ],

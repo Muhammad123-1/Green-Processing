@@ -103,7 +103,7 @@ export function InfiniteTableFooter({
   const percent = Math.min(100, Math.round((currentCount / totalCount) * 100))
 
   return (
-    <div className="border-t border-dark-700/80 bg-dark-850/60 p-3 sm:p-4">
+    <div className="border-t border-slate-200 bg-slate-50 p-3 dark:border-dark-700/80 dark:bg-dark-850/60 sm:p-4">
       {/* Sentinel: Scroll pastga yetganda avtomatik yuklashni trigger qiladi */}
       {sentinelRef && hasMore && (
         <div ref={sentinelRef} className="h-2 w-full pointer-events-none" />
@@ -112,9 +112,9 @@ export function InfiniteTableFooter({
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
         {/* Chap tomon: Qatorlar soni va progress */}
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
-          <div className="text-slate-300 font-medium flex items-center gap-1.5">
+          <div className="text-slate-600 dark:text-slate-300 font-medium flex items-center gap-1.5">
             <span>{formatDual("Ko'rsatilmoqda:", "Показано:", "Showing:")}</span>
-            <span className="font-bold text-white px-2 py-0.5 rounded-md bg-dark-750 border border-dark-700 font-mono">
+            <span className="font-bold text-slate-900 dark:text-white px-2 py-0.5 rounded-md bg-white dark:bg-dark-750 border border-slate-200 dark:border-dark-700 font-mono">
               {currentCount} / {totalCount}
             </span>
             <span className="text-slate-400">

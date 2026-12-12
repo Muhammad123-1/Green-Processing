@@ -11,12 +11,14 @@ export default function SupplyAnalyticsTab({
   selectedCanonicalId,
   onSelectCanonicalId,
   onOpenDrillDown,
+  periodFilter,
 }: {
   lang: string
   analytics: any
   selectedCanonicalId: string
   onSelectCanonicalId: (cid: string) => void
   onOpenDrillDown: (cid: string) => void
+  periodFilter: React.ReactNode
 }) {
   const abc = analytics?.abcAnalysis || { rows: [], thresholdPolicyStatus: 'WAITING_FOR_BUSINESS_CONFIRMATION' }
   const comparison = analytics?.supplierComparison || []
@@ -26,16 +28,14 @@ export default function SupplyAnalyticsTab({
       {/* Shared Price Analytics Engine (1-5 intra-month weeks, 12 months, 36 multi-year months) */}
       <PriceAnalyticsPanel lang={lang} />
 
-      {/* Supplier Comparison */}
-      <div className="rounded-2xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-850 p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-slate-900 dark:text-white">
-            {tr(lang, 'Ta’minotchilarni taqqoslash (bir xil mahsulot / UZS)', 'Сравнение поставщиков (по продукту / UZS)', 'Supplier Comparison (Same Product / UZS)')}
-          </h3>
+      {/* Product first, the period after it: for the two tables below */}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-850">
+        <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+          {tr(lang, 'Mahsulot', 'Продукт', 'Product')}
           <select
             value={selectedCanonicalId}
             onChange={(e) => onSelectCanonicalId(e.target.value)}
-            className="rounded-lg border border-slate-300 dark:border-dark-600 bg-white dark:bg-dark-900 px-3 py-1.5 text-xs"
+            className="h-9 min-w-[190px] rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 dark:border-dark-700 dark:bg-dark-800 dark:text-white"
           >
             {(abc.rows || []).map((r: any) => (
               <option key={r.canonicalId} value={r.canonicalId}>
@@ -43,6 +43,16 @@ export default function SupplyAnalyticsTab({
               </option>
             ))}
           </select>
+        </label>
+        {periodFilter}
+      </div>
+
+      {/* Supplier Comparison */}
+      <div className="rounded-xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-850 p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold text-slate-900 dark:text-white">
+            {tr(lang, 'Ta’minotchilarni taqqoslash (bir xil mahsulot / UZS)', 'Сравнение поставщиков (по продукту / UZS)', 'Supplier Comparison (Same Product / UZS)')}
+          </h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
@@ -79,7 +89,7 @@ export default function SupplyAnalyticsTab({
       </div>
 
       {/* ABC Spend Analysis */}
-      <div className="rounded-2xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-850 p-5 space-y-3">
+      <div className="rounded-xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-850 p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-semibold text-slate-900 dark:text-white">
             {tr(lang, 'ABC Xarid Tahlili (Real tasdiqlangan qiymat bo‘yicha)', 'ABC-анализ закупок (По подтверждённой стоимости)', 'ABC Spend Analysis (Verified Value)')}

@@ -143,12 +143,11 @@ export default function SupplyWorkspace({ initialTab = 'requisitions' }: { initi
         chip={tr(lang, "Savdo va ta'minot", 'Торговля и снабжение', 'Trade & supply')}
         chipIcon={Package}
         title={tr(lang, "Ta'minot", 'Снабжение', 'Supply')}
-        tone="blue"
         actions={
           <button
             type="button"
             onClick={() => setOrdering(true)}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700"
+            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
           >
             <Plus size={16} /> {tr(lang, 'Yangi xarid buyurtmasi', 'Новый заказ закупа', 'New purchase order')}
           </button>
@@ -162,14 +161,14 @@ export default function SupplyWorkspace({ initialTab = 'requisitions' }: { initi
       </PageHeader>
 
       {receiving && receiving.discrepancies > 0 && (
-        <div className="flex flex-col gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex items-center gap-3 text-sm text-amber-900 dark:text-amber-200">
             <AlertTriangle size={18} className="shrink-0 text-amber-600" />
             <span>
               {tr(lang, `Zavsklad tortgan ${receiving.discrepancies} ta yukda farq bor — hal qilinmaguncha omborga kirim bo'lmaydi.`, `В ${receiving.discrepancies} принятых грузах расхождение — до решения на склад не приходуется.`, `${receiving.discrepancies} received loads have a difference — not in stock until settled.`)}
             </span>
           </div>
-          <Link href="/receiving" className="shrink-0 rounded-xl bg-amber-600 px-4 py-2 text-center text-sm font-bold text-white hover:bg-amber-700">
+          <Link href="/receiving" className="shrink-0 rounded-lg bg-amber-600 px-4 py-2 text-center text-sm font-bold text-white hover:bg-amber-700">
             {tr(lang, 'Farqlarni hal qilish', 'Решить расхождения', 'Settle differences')}
           </Link>
         </div>
@@ -192,21 +191,18 @@ export default function SupplyWorkspace({ initialTab = 'requisitions' }: { initi
 
       {activeTab === 'analytics' && (
         <>
-          <div className="flex justify-end">
-            <DateHierarchyFilter value={dateFilter} onChange={setDateFilter} lang={lang} allowAllOption compact />
-          </div>
           {effectiveRange.isFuture && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-300">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-300">
               {tr(lang, 'Kelajak davr tanlandi: haqiqiy xarid natijalari bo‘sh.', 'Выбран будущий период: фактические закупки отсутствуют.', 'Future period selected: no actual purchases.')}
             </div>
           )}
           {analyticsError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/30 p-3 text-xs text-rose-700 dark:text-rose-300">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 dark:bg-rose-950/30 p-3 text-xs text-rose-700 dark:text-rose-300">
               {analyticsError}
             </div>
           )}
           {analytics === undefined && !analyticsError ? (
-            <div className="rounded-2xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-850 flex items-center justify-center py-20 text-slate-500 text-sm gap-2">
+            <div className="rounded-xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-850 flex items-center justify-center py-20 text-slate-500 text-sm gap-2">
               <Loader2 size={18} className="animate-spin" />
               {tr(lang, 'Yuklanmoqda...', 'Загрузка...', 'Loading...')}
             </div>
@@ -217,6 +213,7 @@ export default function SupplyWorkspace({ initialTab = 'requisitions' }: { initi
               selectedCanonicalId={selectedCanonicalId}
               onSelectCanonicalId={setSelectedCanonicalId}
               onOpenDrillDown={setDrillDownCanonicalId}
+              periodFilter={<DateHierarchyFilter value={dateFilter} onChange={setDateFilter} lang={lang} allowAllOption compact />}
             />
           ) : null}
         </>
@@ -256,7 +253,7 @@ export default function SupplyWorkspace({ initialTab = 'requisitions' }: { initi
               )
             ) : (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-slate-50 dark:bg-dark-800 p-3 rounded-xl">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-slate-50 dark:bg-dark-800 p-3 rounded-lg">
                   <div>{tr(lang, 'Qabul hajmi:', 'Принято:', 'Accepted Qty:')} <b>{formatNumberSupply(drillDownItem.acceptedQty, lang)} {drillDownItem.unit}</b></div>
                   <div>{tr(lang, 'Tasdiqlangan qiymat:', 'Сумма:', 'Spend:')} <b>{formatNumberSupply(drillDownItem.verifiedValue, lang, 0)} UZS</b></div>
                   <div>{tr(lang, 'Vaznli o‘rt. narx:', 'Ср. цена:', 'Weighted Avg:')} <b>{formatNumberSupply(drillDownItem.weightedAvgPrice, lang, 0)}</b></div>
@@ -266,7 +263,7 @@ export default function SupplyWorkspace({ initialTab = 'requisitions' }: { initi
                   <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     {tr(lang, 'Tasdiqlangan aktlar va real qabul operatsiyalari', 'Подтверждённые акты и приёмки', 'Verified Acts & Source Operations')}
                   </h4>
-                  <div className="overflow-x-auto border rounded-xl border-slate-200 dark:border-dark-700">
+                  <div className="overflow-x-auto border rounded-lg border-slate-200 dark:border-dark-700">
                     <table className="w-full text-[11px] text-left">
                       <thead className="bg-slate-50 dark:bg-dark-800 border-b border-slate-200 dark:border-dark-700">
                         <tr>

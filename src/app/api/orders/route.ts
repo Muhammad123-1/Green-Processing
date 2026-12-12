@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
 
     // Avtomatik ravishda chatga xabar yuborish (Sklad yoki Ta'minotchi zayavkasi)
     try {
-      const zayavkaText = `🟢 YANGI ZAYAVKA / BUYURTMA:
+      const zayavkaText = `YANGI ZAYAVKA / BUYURTMA:
 Mahsulot: ${order.product.name}
 Miqdor: ${order.quantity} ${order.unit}
 Kelish vaqti: ${new Date(order.expectedDate).toLocaleDateString()} (${order.timeRange || 'Vaqt belgilanmagan'})

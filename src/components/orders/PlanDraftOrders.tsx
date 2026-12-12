@@ -15,7 +15,7 @@ import { localizeUnit } from '@/lib/units'
 
 const dmy = (v: unknown) => String(v || '').slice(0, 10).split('-').reverse().join('.')
 const input =
-  'w-full rounded-xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500'
+  'w-full rounded-lg border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500'
 
 function shift(ymd: string, days: number) {
   const d = new Date(`${ymd}T12:00:00Z`)
@@ -59,7 +59,7 @@ function DraftRow({ d, suppliers, canOrder, onDone }: { d: any; suppliers: any[]
 
   const late = d.needDate <= today
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-dark-750">
+    <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-dark-750">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="text-base font-bold text-slate-900 dark:text-white">{getLocalizedName(d.productName, 'uz')}</div>
@@ -116,7 +116,7 @@ function DraftRow({ d, suppliers, canOrder, onDone }: { d: any; suppliers: any[]
                   const note = window.prompt('Bekor qilish sababi:')
                   if (note) send({ action: 'cancel', note }, 'Zayavka bekor qilindi')
                 }}
-                className="flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 disabled:opacity-50 dark:border-dark-700 dark:hover:bg-dark-800"
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 disabled:opacity-50 dark:border-dark-700 dark:hover:bg-dark-800"
               >
                 <X size={14} /> Bekor qilish
               </button>
@@ -136,7 +136,7 @@ function DraftRow({ d, suppliers, canOrder, onDone }: { d: any; suppliers: any[]
                     "Buyurtma berildi: omborga qabul topshirig'i tushdi"
                   )
                 }
-                className="flex items-center gap-1 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                className="flex items-center gap-1 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
               >
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Buyurtma berish
               </button>
@@ -164,7 +164,7 @@ export default function PlanDraftOrders() {
 
   if (!data || (!data.open?.length && !data.recent?.length)) return null
   return (
-    <div className="space-y-3 rounded-3xl border border-blue-200 bg-blue-50/40 p-4 shadow-xs dark:border-blue-900/50 dark:bg-blue-950/20 sm:p-5">
+    <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-4 shadow-xs dark:border-blue-900/50 dark:bg-blue-950/20 sm:p-5">
       <div className="flex items-center gap-2">
         <PackagePlus size={18} className="text-blue-600" />
         <h2 className="font-bold text-slate-900 dark:text-white">Rejadan kelgan zayavkalar</h2>
@@ -184,7 +184,7 @@ export default function PlanDraftOrders() {
           <summary className="cursor-pointer text-slate-500">Oxirgi 7 kun: {data.recent.length} ta yopilgan zayavka</summary>
           <ul className="mt-2 space-y-1">
             {data.recent.map((d: any) => (
-              <li key={d.id} className="flex flex-wrap justify-between gap-2 rounded-xl bg-white px-3 py-2 dark:bg-dark-900">
+              <li key={d.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-white px-3 py-2 dark:bg-dark-900">
                 <span className="font-medium">
                   {getLocalizedName(d.productName, 'uz')} — {q(d.quantity, d.unit)}
                 </span>

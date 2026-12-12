@@ -357,7 +357,7 @@ export async function GET(req: NextRequest) {
             messageRu: text || 'Список нехватки',
             source: 'Ishlab chiqarish',
             sourceCategory: 'warehouse',
-            link: '/daily-plan',
+            link: '/orders',
             actionLabel: "Ko'rish",
             actionLabelRu: 'Открыть',
             createdAt: d.supplyNotifiedAt!.toISOString(),

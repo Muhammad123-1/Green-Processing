@@ -81,7 +81,7 @@ export async function orderDraft(input: Record<string, unknown>, user: string) {
       data: {
         sender: 'TIZIM',
         groupId: 'qa_warehouse',
-        text: `🟢 YANGI ZAYAVKA / BUYURTMA (kunlik rejadan):
+        text: `YANGI ZAYAVKA / BUYURTMA (kunlik rejadan):
 Mahsulot: ${order.product.name}
 Miqdor: ${order.quantity} ${order.unit}
 Kelish vaqti: ${date.value.toISOString().slice(0, 10)} (${timeRange || 'Vaqt belgilanmagan'})

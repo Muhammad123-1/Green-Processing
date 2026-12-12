@@ -12,5 +12,6 @@ export default async function MonitoringPage() {
   if (session?.role === 'WAREHOUSE') {
     redirect('/warehouse')
   }
+  if (session?.role === 'SUPPLY') redirect('/supply')
   return <MonitoringContent />
 }

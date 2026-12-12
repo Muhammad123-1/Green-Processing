@@ -17,7 +17,6 @@ import {
   HeartPulse,
   MessageSquare,
   ChefHat,
-  DollarSign,
   BarChart3,
   Building2,
   ShoppingCart,
@@ -488,12 +487,6 @@ export default function MobileNav({ userRole }: { userRole?: string }) {
       case 'ACCOUNTING':
       case 'ACCOUNTANT':
         return [
-          {
-            label: formatDual('Qarzdorlik', 'Задолженность', 'Debts'),
-            href: '/supplier-debts',
-            icon: DollarSign,
-            active: pathname.startsWith('/supplier-debts')
-          },
           {
             label: formatDual('Hisobotlar', 'Отчеты', 'Reports'),
             href: '/reports',

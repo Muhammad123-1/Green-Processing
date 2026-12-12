@@ -11,6 +11,7 @@ import {
   MapPin,
   Mail,
   KeyRound,
+  X,
   Lock,
   Eye,
   EyeOff,
@@ -264,7 +265,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
         </h2>
         <Link
           href="/suppliers"
-          className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-sm"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg font-bold text-sm"
         >
           <ArrowLeft size={16} />
           <span>{formatDual("Ta'minotchilar ro'yxatiga qaytish", "Назад к поставщикам", "Back to suppliers")}</span>
@@ -285,7 +286,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <Link
           href="/suppliers"
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-dark-850 border border-slate-200 dark:border-dark-750 text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 text-xs font-bold transition-all shadow-xs"
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white dark:bg-dark-850 border border-slate-200 dark:border-dark-750 text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 text-xs font-bold transition-all shadow-xs"
         >
           <ArrowLeft size={16} />
           <span>{formatDual("Ta'minotchilar Katalogiga Qaytish", "К списку поставщиков", "Back to Suppliers")}</span>
@@ -294,7 +295,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
             onClick={loadSupplierData}
-            className="p-2.5 rounded-xl bg-white dark:bg-dark-850 hover:bg-slate-100 dark:hover:bg-dark-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-dark-750 transition-colors shadow-xs"
+            className="p-2.5 rounded-lg bg-white dark:bg-dark-850 hover:bg-slate-100 dark:hover:bg-dark-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-dark-750 transition-colors shadow-xs"
             title={formatDual("Yangilash", "Обновить", "Refresh")}
           >
             <RefreshCw size={16} />
@@ -304,7 +305,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
             href={`/supplier-portal?supplierId=${supplier.id}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-700 dark:text-teal-300 border border-teal-500/30 text-xs font-bold transition-all shadow-xs"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-teal-500/10 hover:bg-teal-500/20 text-teal-700 dark:text-teal-300 border border-teal-500/30 text-xs font-bold transition-all shadow-xs"
           >
             <ExternalLink size={14} />
             <span>{formatDual("Yetkazib Beruvchi Portalini Ochish", "Открыть кабинет поставщика", "Open Supplier Portal")}</span>
@@ -314,22 +315,21 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
             onClick={() => {
               setShowNewOrderModal(true)
             }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-500/25 transition-all active:scale-95"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all"
           >
             <Plus size={16} />
-            <span>{formatDual("+ Yangi Buyurtma Yuborish", "+ Новый заказ", "+ New Purchase Order")}</span>
+            <span>{formatDual("Yangi Buyurtma Yuborish", "Новый заказ", "New Purchase Order")}</span>
           </button>
         </div>
       </div>
 
       {/* 2. SUPPLIER MAIN HERO CARD */}
-      <div className="relative overflow-hidden bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-6 sm:p-7 rounded-3xl shadow-sm">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/5 dark:bg-emerald-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+      <div className="relative overflow-hidden bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-6 sm:p-7 rounded-xl shadow-sm">
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
                 {supplier.category || formatDual("Xomashyo Ta'minotchisi", "Поставщик сырья", "Raw Supplier")}
               </span>
               {supplier.shortName && (
@@ -342,8 +342,8 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
-              <Building2 className="text-emerald-600 dark:text-emerald-400 shrink-0" size={32} />
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
+              <Building2 className="text-emerald-600 dark:text-emerald-400 shrink-0" size={24} />
               <span>{supplier.name}</span>
             </h1>
 
@@ -372,16 +372,16 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
         </div>
       </div>
 
-      {/* 3. ⭐ PROMINENT PORTAL ACCESS CARD (LOGIN VA PAROL KO'RINIB TURADI) ⭐ */}
-      <div className="bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-cyan-500/10 border-2 border-emerald-500/40 rounded-3xl p-5 sm:p-7 shadow-sm">
+      {/* 3. PROMINENT PORTAL ACCESS CARD (LOGIN VA PAROL KO'RINIB TURADI) */}
+      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl p-5 sm:p-7 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <span className="p-2 rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-600/30">
+              <span className="p-2 rounded-lg bg-emerald-600 text-white shadow-sm">
                 <KeyRound size={20} />
               </span>
               <div>
-                <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <span>{formatDual("Ta'minotchi Portali Kirish Ma'lumotlari", "Доступ к кабинету поставщика (Логин & Пароль)", "Supplier Portal Credentials")}</span>
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -397,9 +397,9 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
             {/* Credentials Row */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
               {/* Username pill */}
-              <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-xs">
+              <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 px-4 py-2.5 rounded-xl flex items-center gap-3 shadow-xs">
                 <span className="text-xs text-slate-500 uppercase font-bold tracking-wider">{formatDual("Login:", "Логин:", "Login:")}</span>
-                <span className="font-mono font-black text-sm text-teal-700 dark:text-teal-300">
+                <span className="font-mono font-bold text-sm text-teal-700 dark:text-teal-300">
                   @{userAccount?.username || '—'}
                 </span>
                 {userAccount?.username && (
@@ -414,12 +414,12 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
               </div>
 
               {/* Password pill (CLEARLY VISIBLE / PAROLI BILAN KO'RINIB TURADI) */}
-              <div className="bg-white dark:bg-dark-900 border-2 border-amber-500/40 px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-xs">
-                <span className="text-xs text-amber-600 dark:text-amber-400 uppercase font-black tracking-wider flex items-center gap-1">
+              <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 px-4 py-2.5 rounded-xl flex items-center gap-3 shadow-xs">
+                <span className="text-xs text-amber-600 dark:text-amber-400 uppercase font-bold tracking-wider flex items-center gap-1">
                   <Lock size={13} />
                   <span>{formatDual("Parol:", "Пароль:", "Pass:")}</span>
                 </span>
-                <span className="font-mono font-black text-base text-amber-900 dark:text-amber-300 tracking-wider">
+                <span className="font-mono font-bold text-base text-amber-900 dark:text-amber-300 tracking-wider">
                   {showPassword ? (userAccount?.password || '—') : '••••••••'}
                 </span>
                 <button
@@ -441,7 +441,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
               </div>
 
               {/* Status */}
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border ${
                 userAccount?.isActive
                   ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
                   : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30'
@@ -456,7 +456,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <button
               onClick={() => copyToClipboard(shareText, 'share')}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white dark:bg-dark-850 hover:bg-slate-100 dark:hover:bg-dark-800 border border-slate-200 dark:border-dark-750 text-slate-700 dark:text-slate-200 font-bold text-xs transition-all shadow-xs"
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-dark-850 hover:bg-slate-100 dark:hover:bg-dark-800 border border-slate-200 dark:border-dark-750 text-slate-700 dark:text-slate-200 font-bold text-xs transition-all shadow-xs"
               title={formatDual("SMS yoki Telegram uchun matnni nusxalash", "Копировать текст для отправки поставщику", "Copy text for SMS/Telegram")}
             >
               {copiedKey === 'share' ? <Check size={15} className="text-emerald-500" /> : <Send size={15} className="text-blue-500" />}
@@ -469,7 +469,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                 setNewPassword('')
                 setShowPasswordModal(true)
               }}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md shadow-amber-500/20 transition-all"
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition-all"
             >
               <Edit size={14} />
               <span>{formatDual("Parolni O'zgartirish", "Сменить пароль", "Change Password")}</span>
@@ -481,10 +481,10 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
 
       {/* 3b. GOODS WAITING FOR THE ZAVSKLAD (ordered, not yet confirmed into stock) */}
       {pending && pending.items.length > 0 && (
-        <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-3xl p-4 sm:p-5 space-y-3">
+        <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-xl p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-black text-base text-slate-900 dark:text-white">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">
                 {formatDual('Kutilayotgan yuklar', 'Ожидаемые поставки', 'Goods on the way')} · {pending.items.length} ta
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -496,12 +496,12 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
               </p>
             </div>
             {pending.amounts && (
-              <span className="font-mono font-black text-slate-900 dark:text-white">
+              <span className="font-mono font-bold text-slate-900 dark:text-white">
                 {Math.round(pending.items.reduce((n, it) => n + (it.amount || 0), 0)).toLocaleString('uz-UZ')} {formatDual("so'm", 'сум', 'UZS')}
               </span>
             )}
           </div>
-          <div className="overflow-x-auto rounded-2xl border border-amber-200/70 dark:border-amber-900/40 bg-white dark:bg-dark-900">
+          <div className="overflow-x-auto rounded-xl border border-amber-200/70 dark:border-amber-900/40 bg-white dark:bg-dark-900">
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-dark-850 text-slate-500 font-bold uppercase">
                 <tr>
@@ -541,56 +541,56 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
       {/* 4. KPI STATS GRID */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {/* Total Orders */}
-        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-2xl shadow-xs">
+        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-xl shadow-xs">
           <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center justify-between">
             <span>{formatDual("Jami Buyurtmalar", "Всего заказов", "Total Orders")}</span>
             <Package size={14} className="text-blue-500" />
           </div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
             {stats.totalOrders} ta
           </div>
         </div>
 
         {/* Pending Orders */}
-        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-2xl shadow-xs">
+        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-xl shadow-xs">
           <div className="text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center justify-between">
             <span>{formatDual("Kutilmoqda", "Ожидается", "Pending")}</span>
             <Clock size={14} className="text-amber-500" />
           </div>
-          <div className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">
+          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
             {stats.pendingOrders} ta
           </div>
         </div>
 
         {/* In Transit */}
-        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-2xl shadow-xs">
+        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-xl shadow-xs">
           <div className="text-[11px] font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider flex items-center justify-between">
             <span>{formatDual("Yo'lda", "В пути", "In Transit")}</span>
             <Truck size={14} className="text-cyan-500" />
           </div>
-          <div className="text-2xl font-black text-cyan-600 dark:text-cyan-400 mt-1">
+          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
             {stats.inTransitOrders} ta
           </div>
         </div>
 
         {/* Delivered */}
-        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-2xl shadow-xs">
+        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-xl shadow-xs">
           <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center justify-between">
             <span>{formatDual("Yetkazildi", "Доставлено", "Delivered")}</span>
             <CheckCircle2 size={14} className="text-emerald-500" />
           </div>
-          <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
             {stats.deliveredOrders} ta
           </div>
         </div>
 
         {/* Total Delivered Volume */}
-        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-2xl shadow-xs">
+        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-xl shadow-xs">
           <div className="text-[11px] font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wider flex items-center justify-between">
             <span>{formatDual("Yetkazilgan Hajm", "Объем поставок", "Volume")}</span>
             <Boxes size={14} className="text-teal-500" />
           </div>
-          <div className="text-2xl font-black text-teal-600 dark:text-teal-400 mt-1">
+          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
             {stats.totalDeliveredKg.toLocaleString()} {kgUnit}
           </div>
         </div>
@@ -600,54 +600,54 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
       <div className="flex border-b border-slate-200 dark:border-dark-750 pb-2 gap-2 overflow-x-auto">
         <button
           onClick={() => setTab('orders')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap ${
             tab === 'orders'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+              ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800'
           }`}
         >
           <Package size={16} />
-          <span>{formatDual("1. Xarid Buyurtmalari", "1. Заказы на поставку", "1. Purchase Orders")}</span>
+          <span>{formatDual("Xarid Buyurtmalari", "Заказы на поставку", "Purchase Orders")}</span>
           <span className="px-2 py-0.5 rounded-md bg-white/20 text-xs">{orders.length}</span>
         </button>
 
         <button
           onClick={() => setTab('arrivals')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap ${
             tab === 'arrivals'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+              ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800'
           }`}
         >
           <Truck size={16} />
-          <span>{formatDual("2. Zavodga Kirim Tarixi", "2. История приходов на склад", "2. Arrivals History")}</span>
+          <span>{formatDual("Zavodga Kirim Tarixi", "История приходов на склад", "Arrivals History")}</span>
           <span className="px-2 py-0.5 rounded-md bg-white/20 text-xs">{arrivals.length}</span>
         </button>
 
         {canAccessChat && (
           <button
             onClick={() => setTab('chat')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap ${
               tab === 'chat'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800'
             }`}
           >
             <MessageSquare size={16} />
-            <span>{formatDual("3. Ta'minotchi bilan Chat (1-on-1)", "3. Чат с поставщиком", "3. Chat with Supplier")}</span>
+            <span>{formatDual("Ta'minotchi bilan Chat (1-on-1)", "Чат с поставщиком", "Chat with Supplier")}</span>
           </button>
         )}
 
         <button
           onClick={() => setTab('details')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap ${
             tab === 'details'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+              ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800'
           }`}
         >
           <Building2 size={16} />
-          <span>{formatDual("4. Kompaniya Rekvizitlari", "4. Реквизиты компании", "4. Company Details")}</span>
+          <span>{formatDual("Kompaniya Rekvizitlari", "Реквизиты компании", "Company Details")}</span>
         </button>
       </div>
 
@@ -655,10 +655,10 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
 
       {/* TAB 1: ORDERS */}
       {tab === 'orders' && (
-        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl overflow-hidden shadow-sm">
+        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl overflow-hidden shadow-sm">
           <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-dark-750 flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">
                 {formatDual("Korxonadan Ushbu Ta'minotchiga Yuborilgan Buyurtmalar", "Заказы отправленные данному поставщику", "Purchase Orders to this Supplier")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -669,7 +669,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
               onClick={() => {
                 setShowNewOrderModal(true)
               }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs"
             >
               <Plus size={14} />
               <span>{formatDual("Yangi Buyurtma", "Новый заказ", "New Order")}</span>
@@ -701,7 +701,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                 ) : (
                   orders.map((ord) => (
                     <tr key={ord.id} className="hover:bg-slate-50/70 dark:hover:bg-dark-800/40 transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-black text-blue-600 dark:text-blue-400">
+                      <td className="py-3.5 px-4 font-mono font-bold text-blue-600 dark:text-blue-400">
                         #{ord.id}
                       </td>
                       <td className="py-3.5 px-4">
@@ -727,7 +727,14 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                             ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30'
                             : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30'
                         }`}>
-                          {ord.status}
+                          {({
+                            PENDING: formatDual('Kutilmoqda', 'Ожидается', 'Pending'),
+                            IN_TRANSIT: formatDual("Yo'lda", 'В пути', 'In transit'),
+                            DELAYED: formatDual('Kechikkan', 'Просрочено', 'Delayed'),
+                            DELIVERED: formatDual('Yetkazildi', 'Доставлено', 'Delivered'),
+                            PARTIAL: formatDual('Qisman', 'Частично', 'Partial'),
+                            CANCELLED: formatDual('Bekor qilingan', 'Отменено', 'Cancelled'),
+                          } as Record<string, string>)[ord.status] || ord.status}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 font-mono text-[11px]">
@@ -748,9 +755,9 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
 
       {/* TAB 2: ARRIVALS (PRIHOD) */}
       {tab === 'arrivals' && (
-        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl overflow-hidden shadow-sm">
+        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl overflow-hidden shadow-sm">
           <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-dark-750">
-            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+            <h3 className="font-bold text-base text-slate-900 dark:text-white">
               {formatDual("Zavodga Haqiqatda Qabul Qilingan Xomashyo Kirimlari (ShopArrival)", "Фактические приходы сырья на завод", "Actual Factory Arrivals")}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -785,7 +792,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                       <td className="py-3.5 px-4 font-semibold text-slate-800 dark:text-slate-200">
                         {arr.nomenclature}
                       </td>
-                      <td className="py-3.5 px-4 text-center font-mono font-black text-emerald-600 dark:text-emerald-400 text-sm">
+                      <td className="py-3.5 px-4 text-center font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
                         {Number(arr.quantity).toLocaleString()} {kgUnit}
                       </td>
                       <td className="py-3.5 px-4 font-mono text-slate-500">
@@ -802,11 +809,11 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
 
       {/* TAB 3: 1-ON-1 CHAT (ONLY FOR SUPPLY & ADMIN) */}
       {canAccessChat && tab === 'chat' && (
-        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl overflow-hidden shadow-sm flex flex-col h-[550px]">
+        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl overflow-hidden shadow-sm flex flex-col h-[550px]">
           {/* Chat Header */}
           <div className="p-4 border-b border-slate-200 dark:border-dark-750 flex items-center justify-between bg-slate-50/50 dark:bg-dark-800/40">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30 flex items-center justify-center font-black">
+              <div className="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30 flex items-center justify-center font-bold">
                 <MessageSquare size={18} />
               </div>
               <div>
@@ -821,7 +828,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
             </div>
             <button
               onClick={fetchChat}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors"
+              className="p-2 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors"
               title="Yangilash"
             >
               <RefreshCw size={14} />
@@ -847,7 +854,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                       {isFactory ? formatDual("Korxona (Siz)", "Предприятие", "Factory") : supplier.name} • {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </div>
                     <div
-                      className={`p-3 rounded-2xl text-xs sm:text-sm font-medium leading-relaxed ${
+                      className={`p-3 rounded-xl text-xs sm:text-sm font-medium leading-relaxed ${
                         isFactory
                           ? 'bg-emerald-600 text-white rounded-br-xs shadow-xs'
                           : 'bg-white dark:bg-dark-800 text-slate-900 dark:text-white border border-slate-200 dark:border-dark-700 rounded-bl-xs shadow-xs'
@@ -868,12 +875,12 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
               placeholder={formatDual("Ta'minotchiga xabar yozish...", "Написать поставщику...", "Type message to supplier...")}
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              className="flex-1 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-2xl px-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              className="flex-1 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             />
             <button
               type="submit"
               disabled={!chatInput.trim() || chatSending}
-              className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition-all disabled:opacity-50"
+              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-all disabled:opacity-50"
             >
               {chatSending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
               <span>{formatDual("Yuborish", "Отправить", "Send")}</span>
@@ -884,38 +891,38 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
 
       {/* TAB 4: COMPANY DETAILS */}
       {tab === 'details' && (
-        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-6 shadow-sm space-y-6">
-          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+        <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl p-6 shadow-sm space-y-6">
+          <h3 className="font-bold text-base text-slate-900 dark:text-white">
             {formatDual("Kompaniya Rasmiy Rekvizitlari", "Официальные реквизиты", "Company Details")}
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700">
               <span className="text-slate-400 block font-bold mb-1">{formatDual("To'liq Nomi:", "Полное наименование:", "Full Name:")}</span>
-              <span className="font-extrabold text-slate-900 dark:text-white text-sm">{supplier.name}</span>
+              <span className="font-bold text-slate-900 dark:text-white text-sm">{supplier.name}</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700">
               <span className="text-slate-400 block font-bold mb-1">{formatDual("Qisqartirilgan Nomi (Brend):", "Краткое имя:", "Short Name:")}</span>
-              <span className="font-extrabold text-slate-900 dark:text-white text-sm">{supplier.shortName || '—'}</span>
+              <span className="font-bold text-slate-900 dark:text-white text-sm">{supplier.shortName || '—'}</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700">
               <span className="text-slate-400 block font-bold mb-1">{formatDual("Telefon Raqami:", "Телефон:", "Phone:")}</span>
-              <span className="font-extrabold text-slate-900 dark:text-white text-sm font-mono">{supplier.phone || '—'}</span>
+              <span className="font-bold text-slate-900 dark:text-white text-sm font-mono">{supplier.phone || '—'}</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700">
               <span className="text-slate-400 block font-bold mb-1">{formatDual("Email Pochta:", "Эл. почта:", "Email:")}</span>
-              <span className="font-extrabold text-slate-900 dark:text-white text-sm">{supplier.email || '—'}</span>
+              <span className="font-bold text-slate-900 dark:text-white text-sm">{supplier.email || '—'}</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700 sm:col-span-2">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700 sm:col-span-2">
               <span className="text-slate-400 block font-bold mb-1">{formatDual("Yuridik Manzil:", "Юридический адрес:", "Address:")}</span>
               <span className="font-semibold text-slate-900 dark:text-white text-sm">{supplier.address || '—'}</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700 sm:col-span-2">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-dark-800/50 border border-slate-200 dark:border-dark-700 sm:col-span-2">
               <span className="text-slate-400 block font-bold mb-1">{formatDual("Sertifikat / Guvohnoma:", "Сертификат / Лицензия:", "Certificate:")}</span>
               <span className="font-mono text-slate-900 dark:text-white text-xs">{supplier.certificate || '—'}</span>
             </div>
@@ -926,9 +933,9 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
       {/* MODAL 1: CHANGE PASSWORD */}
       {showPasswordModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-5 animate-scale-up">
+          <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 w-full max-w-md rounded-xl p-6 shadow-2xl space-y-5 animate-scale-up">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-dark-750 pb-3">
-              <h3 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <Lock size={18} className="text-amber-500" />
                 <span>{formatDual("Parolni O'zgartirish", "Смена пароля", "Change Password")}</span>
               </h3>
@@ -936,7 +943,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                 onClick={() => setShowPasswordModal(false)}
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
               >
-                ✕
+                <X size={18} />
               </button>
             </div>
 
@@ -945,7 +952,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
                   {formatDual("Ta'minotchi:", "Поставщик:", "Supplier:")}
                 </label>
-                <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
                   {supplier.name} (@{userAccount?.username})
                 </div>
               </div>
@@ -960,7 +967,7 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                   placeholder="Yangi parolni kiriting (masalan: gp12345)"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/40"
                 />
               </div>
 
@@ -968,14 +975,14 @@ export default function SupplierDetailPage({ supplierId, currentUserRole = '' }:
                 <button
                   type="button"
                   onClick={() => setShowPasswordModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-800 transition-colors"
+                  className="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-800 transition-colors"
                 >
                   {formatDual("Bekor qilish", "Отмена", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={savingPassword || !newPassword.trim()}
-                  className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-md shadow-amber-500/20"
+                  className="px-5 py-2 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
                 >
                   {savingPassword ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                   <span>{formatDual("Saqlash", "Сохранить", "Save")}</span>

@@ -12,7 +12,6 @@ import {
   ClipboardCheck,
   ClipboardList,
   Database,
-  DollarSign,
   FileSignature,
   FileSpreadsheet,
   FlaskConical,
@@ -76,6 +75,8 @@ export const navSections = [
       { key: 'receiving', href: '/receiving', icon: ClipboardList, roles: ['ADMIN', 'WAREHOUSE_MANAGER'] },
       { key: 'gp', href: '/finished-goods', icon: Boxes, roles: ['ADMIN', 'WAREHOUSE'] },
       { key: 'products', href: '/products', icon: Package, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'SUPPLY', 'WAREHOUSE_MANAGER', 'WAREHOUSE'] },
+      // Supply has no production section: its receipts-and-issues report stands with the warehouse pages
+      { key: 'shopReport', href: '/shop-report', icon: ClipboardList, roles: ['SUPPLY'] },
       { key: 'kitchen', href: '/kitchen', icon: Utensils, roles: ['ADMIN', 'KITCHEN', 'HR'] },
     ]
   },
@@ -83,13 +84,13 @@ export const navSections = [
     key: 'navProduction',
     title: 'Ishlab chiqarish',
     items: [
-      { key: 'dailyPlan', href: '/daily-plan', icon: CalendarCheck, roles: ['ADMIN', 'PRODUCTION', 'SUPPLY', 'WAREHOUSE', 'TECHNOLOGY'] },
+      { key: 'dailyPlan', href: '/daily-plan', icon: CalendarCheck, roles: ['ADMIN', 'PRODUCTION', 'WAREHOUSE', 'TECHNOLOGY'] },
       { key: 'production', href: '/production', icon: ChefHat, roles: ['ADMIN', 'DIRECTOR', 'PRODUCTION'] },
       { key: 'productionJournals', href: '/production/journals', icon: ClipboardCheck, roles: ['ADMIN', 'PRODUCTION', 'QUALITY_CONTROL', 'INSPECTOR'] },
       // daily checklist (/production/daily-checklist) hidden from the menu for now (owner's request 2026-12-10)
-      { key: 'shopReport', href: '/shop-report', icon: ClipboardList, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'SUPPLY'] },
+      { key: 'shopReport', href: '/shop-report', icon: ClipboardList, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
       // one «Ishlab chiqarish» per menu: who has /production (its desk and history) does not get /monitoring too
-      { key: 'monitoring', href: '/monitoring', icon: BarChart3, roles: ['QUALITY_CONTROL', 'SUPPLY'] },
+      { key: 'monitoring', href: '/monitoring', icon: BarChart3, roles: ['QUALITY_CONTROL'] },
     ]
   },
   {
@@ -98,7 +99,7 @@ export const navSections = [
     items: [
       { key: 'supply', href: '/supply', icon: Package, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'QUALITY_CONTROL', 'ACCOUNTING'] },
       { key: 'orders', href: '/orders', icon: ShoppingCart, roles: ['ADMIN', 'DIRECTOR', 'SUPPLY', 'WAREHOUSE_MANAGER', 'WAREHOUSE'] },
-      { key: 'supplierDebts', href: '/supplier-debts', icon: DollarSign, roles: ['ADMIN', 'SUPPLY', 'ACCOUNTING'] },
+      // supplier debts (/supplier-debts) is off the menu for every role, like accounting (owner, 2026-12-12)
       { key: 'suppliers', href: '/suppliers', icon: Truck, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL', 'SUPPLY'] },
     ]
   },
@@ -153,6 +154,7 @@ export function pageTitle(pathname: string, tab: string | null, role: string, t:
     ...Object.fromEntries(navSections.flatMap((s) => s.items).map((i) => [i.href, navTitle(i, t, L)])),
     // pages that are not in the menu
     '/accounting': t('accounting'),
+    '/supplier-debts': t('supplierDebts'),
     '/director/dynamics': t('directorDynamics'),
     '/guide': L("Qo'llanma", 'Руководство', 'User guide'),
     '/inspector/daily-checklist': t('dailyChecklist'),

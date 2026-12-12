@@ -218,7 +218,7 @@ export async function PATCH(request: NextRequest) {
 
     // 1. Post notification into the Supplier's Portal Chat
     try {
-      const supplierChatText = `🛒 YANGI BUYURTMA (Green Processing Ta'minot Bo'limidan):
+      const supplierChatText = `YANGI BUYURTMA (Green Processing Ta'minot Bo'limidan):
 Buyurtma №${updatedOrder.id}
 Mahsulot: ${updatedOrder.product.name}
 Buyurtma miqdori: ${updatedOrder.quantity.toLocaleString()} ${updatedOrder.unit || 'kg'}
@@ -238,7 +238,7 @@ ${notes ? `Ta'minot izohi: ${notes}\n` : ''}Iltimos, shaxsiy kabinetingiz orqali
 
     // 2. Post notification into QA & Warehouse Chat (Sifat Nazorati & Ombor)
     try {
-      const generalChatText = `🚛 TA'MINOT BUYURTMASI BIRIKTIRILDI:
+      const generalChatText = `TA'MINOT BUYURTMASI BIRIKTIRILDI:
 Sklad talabnomasi №${updatedOrder.id} bo'yicha "${supplier.name}" ta'minotchisiga "${updatedOrder.product.name}" (${updatedOrder.quantity} ${updatedOrder.unit || 'kg'}) buyurtma jo'natildi.
 Muddati: ${new Date(updatedOrder.expectedDate).toLocaleDateString()}`
 
@@ -333,7 +333,7 @@ export async function POST(request: NextRequest) {
     // If a supplier was directly selected, notify their chat
     if (numSupplierId) {
       try {
-        const text = `🛒 YANGI BUYURTMA (Green Processing Ta'minot Bo'limidan):
+        const text = `YANGI BUYURTMA (Green Processing Ta'minot Bo'limidan):
 Buyurtma №${newOrder.id}
 Mahsulot: ${product.name}
 Buyurtma miqdori: ${numQty.toLocaleString()} ${newOrder.unit}
@@ -351,7 +351,7 @@ ${notes ? `Izoh: ${notes}\n` : ''}Iltimos, portalingiz orqali buyurtmani tasdiql
     } else {
       // Requisition from warehouse awaiting supply
       try {
-        const text = `🔴 OMBORDAN TALABNOMA (Mahsulot qolmadi):
+        const text = `OMBORDAN TALABNOMA (Mahsulot qolmadi):
 Mahsulot: ${product.name}
 Kerakli miqdor: ${numQty.toLocaleString()} ${newOrder.unit}
 Muddati: ${new Date(parsedDate).toLocaleDateString()}

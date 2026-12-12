@@ -190,9 +190,9 @@ export async function PATCH(request: NextRequest) {
 
     // Broadcast update to ERP chat so warehouse and procurement teams know instantly
     try {
-      const statusLabel = status === 'IN_TRANSIT' ? "YO'LGA CHIQDI (В пути 🚛)" : status === 'DELIVERED' ? "YETKAZILDI (Доставлено ✅)" : status
+      const statusLabel = status === 'IN_TRANSIT' ? "YO'LGA CHIQDI (В пути)" : status === 'DELIVERED' ? "YETKAZILDI (Доставлено)" : status
       const supplierTitle = existingOrder.supplier?.name || existingOrder.supplierName || "Ta'minotchi"
-      const chatText = `🚚 TA'MINOTCHI XABARI (${supplierTitle}):
+      const chatText = `TA'MINOTCHI XABARI (${supplierTitle}):
 Buyurtma №${updated.id}: ${updated.product.name} (${updated.quantity} ${updated.unit || 'kg'})
 Holat: ${statusLabel}
 ${driverPhone ? `Haydovchi tel: ${driverPhone}\n` : ''}${vehicleNumber ? `Mashina raqami: ${vehicleNumber}\n` : ''}${notes ? `Izoh: ${notes}` : ''}`

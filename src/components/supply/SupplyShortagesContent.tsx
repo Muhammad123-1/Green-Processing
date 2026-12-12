@@ -43,7 +43,7 @@ interface RequisitionItem {
   warehouseNotes?: string | null
   price?: number | null
   currentStock: number | null
-  /** computed figure when currentStock is not reliable (shown with ⚠) */
+  /** computed figure when currentStock is not reliable (shown with ≈) */
   currentStockEstimate?: number | null
   stockSource?: string
   stage: 'PENDING_SUPPLIER' | 'DISPATCHED_TO_SUPPLIER' | 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED'
@@ -224,11 +224,11 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
     }
   }
 
-  /** Stock text: trusted number, or ⚠ computed figure, or — */
+  /** Stock text: trusted number, or ≈ computed figure, or — */
   const stockText = (stock: number | null | undefined, estimate: number | null | undefined, unit: string | null | undefined) => {
     const u = formatUnit(unit || 'kg')
     if (stock !== null && stock !== undefined) return { text: `${formatQty(stock)} ${u}`, flagged: false }
-    if (estimate !== null && estimate !== undefined) return { text: `⚠ ${formatQty(estimate)} ${u}`, flagged: true }
+    if (estimate !== null && estimate !== undefined) return { text: `≈ ${formatQty(estimate)} ${u}`, flagged: true }
     return { text: '—', flagged: false }
   }
   const sourceLabel = (source: string | undefined) => {
@@ -462,7 +462,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
       </div>
 
       {/* Filters + search */}
-      <div className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-dark-750 dark:bg-dark-900 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-dark-750 dark:bg-dark-900 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         {activeTab === 'requisitions' ? (
           <PillTabs
             value={stageFilter === 'IN_TRANSIT' ? 'DISPATCHED' : stageFilter}
@@ -493,13 +493,13 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
               placeholder={formatDual("Mahsulot, ta'minotchi...", 'Товар, поставщик...', 'Product, supplier...')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-dark-700 dark:bg-dark-800 dark:text-white"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-dark-700 dark:bg-dark-800 dark:text-white"
             />
           </div>
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition hover:bg-slate-50 dark:border-dark-700 dark:bg-dark-800 dark:text-slate-300"
+            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition hover:bg-slate-50 dark:border-dark-700 dark:bg-dark-800 dark:text-slate-300"
             title={formatDual('Yangilash', 'Обновить', 'Refresh')}
           >
             <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
@@ -511,14 +511,14 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
       {activeTab === 'requisitions' && (
         <div className="space-y-4">
           {loading ? (
-            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-16 text-center">
+            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl p-16 text-center">
               <RefreshCw size={36} className="animate-spin text-slate-400 mx-auto mb-3" />
               <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                 {formatDual("Talabnomalar yuklanmoqda...", "Загрузка заявок...", "Loading requisitions...")}
               </p>
             </div>
           ) : filteredRequisitions.length === 0 ? (
-            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-16 text-center">
+            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl p-16 text-center">
               <CheckCircle2 size={40} className="mx-auto text-slate-400 mb-3" />
               <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">
                 {formatDual("Hozircha kutilayotgan talabnomalar yo'q", "Нет активных заявок со склада", "No pending requisitions")}
@@ -539,7 +539,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                 return (
                   <div
                     key={item.id}
-                    className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-emerald-300 dark:border-dark-750 dark:bg-dark-900 sm:p-6"
+                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-emerald-300 dark:border-dark-750 dark:bg-dark-900 sm:p-6"
                   >
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                       {/* Left: Product & Requisition details */}
@@ -568,7 +568,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
 
                         {/* Inventory Context Pill */}
                         <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
                             <span className="text-slate-500 dark:text-slate-400">{formatDual('Ombordagi qoldiq:', 'Остаток на складе:', 'Stock:')}</span>
                             {(() => {
                               const st = stockText(item.currentStock, item.currentStockEstimate, item.unit)
@@ -580,14 +580,14 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                             })()}
                           </div>
 
-                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
                             <span className="text-slate-500 dark:text-slate-400">Ombor so'ragan miqdor:</span>
                             <span className="font-bold text-slate-900 dark:text-white">
                               {formatQty(item.quantity)} {formatUnit(item.unit || 'kg')}
                             </span>
                           </div>
 
-                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700">
                             <span className="text-slate-500 dark:text-slate-400">Muddati:</span>
                             <span className="font-semibold text-slate-700 dark:text-slate-300">
                               {new Date(item.expectedDate).toLocaleDateString()} ({item.timeRange || '09:00 - 12:00'})
@@ -597,16 +597,16 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
 
                         {/* Omborchi notes (Warehouse Izohi) */}
                         {(item.warehouseNotes || (!item.supplierId && item.notes)) && (
-                          <div className="p-3 bg-slate-50 dark:bg-dark-850 rounded-xl border border-slate-200 dark:border-dark-700 text-xs text-slate-700 dark:text-slate-300">
-                            <span className="font-bold text-slate-600 dark:text-slate-400 block mb-0.5">📦 Omborchi izohi:</span>
+                          <div className="p-3 bg-slate-50 dark:bg-dark-850 rounded-lg border border-slate-200 dark:border-dark-700 text-xs text-slate-700 dark:text-slate-300">
+                            <span className="font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1.5 mb-0.5"><Package size={13} /> Omborchi izohi:</span>
                             <p className="italic text-slate-800 dark:text-slate-200">"{item.warehouseNotes || item.notes}"</p>
                           </div>
                         )}
 
                         {/* Ta'minotchi notes (Supply notes to supplier) */}
                         {item.supplierId && item.notes && (
-                          <div className="p-3 bg-slate-50 dark:bg-dark-850 rounded-xl border border-slate-200 dark:border-dark-700 text-xs text-slate-700 dark:text-slate-300">
-                            <span className="font-bold text-slate-600 dark:text-slate-400 block mb-0.5">🚚 Ta'minotchi uchun ko'rsatma:</span>
+                          <div className="p-3 bg-slate-50 dark:bg-dark-850 rounded-lg border border-slate-200 dark:border-dark-700 text-xs text-slate-700 dark:text-slate-300">
+                            <span className="font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1.5 mb-0.5"><Truck size={13} /> Ta'minotchi uchun ko'rsatma:</span>
                             <p className="italic text-slate-800 dark:text-slate-200">"{item.notes}"</p>
                           </div>
                         )}
@@ -616,7 +616,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                       <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-200 dark:border-dark-750">
                         {/* Supplier Info if assigned */}
                         {item.supplierId ? (
-                          <div className="text-left lg:text-right bg-slate-50 dark:bg-dark-850 p-3 rounded-xl border border-slate-200 dark:border-dark-700 min-w-[200px]">
+                          <div className="text-left lg:text-right bg-slate-50 dark:bg-dark-850 p-3 rounded-lg border border-slate-200 dark:border-dark-700 min-w-[200px]">
                             <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 block tracking-wider">
                               Biriktirilgan Ta'minotchi
                             </span>
@@ -634,7 +634,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                             )}
                           </div>
                         ) : (
-                          <div className="text-left lg:text-right bg-slate-50 dark:bg-dark-850 p-3 rounded-xl border border-slate-200 dark:border-dark-700">
+                          <div className="text-left lg:text-right bg-slate-50 dark:bg-dark-850 p-3 rounded-lg border border-slate-200 dark:border-dark-700">
                             <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block">
                               Ta'minotchi biriktirilmagan
                             </span>
@@ -649,7 +649,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                           {needsSupplier ? (
                             <button
                               onClick={() => handleOpenDispatchModal(item)}
-                              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                              className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
                             >
                               <Send size={13} />
                               <span>{formatDual("Ta'minotchiga Buyurtma Berish", "Отправить заказ поставщику", "Dispatch to Supplier")}</span>
@@ -657,7 +657,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                           ) : item.stage === 'DELIVERED' || item.stage === 'CANCELLED' ? null : (
                             <button
                               onClick={() => handleOpenDispatchModal(item)}
-                              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 font-bold text-xs border border-slate-200 dark:border-dark-700 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                              className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-750 text-slate-700 dark:text-slate-300 font-bold text-xs border border-slate-200 dark:border-dark-700 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               <span>{formatDual("Tahrirlash / Qayta yuborish", "Изменить поставщика", "Re-assign / Edit")}</span>
                             </button>
@@ -676,23 +676,23 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
       {/* 6. TAB 2: STOCK SIGNALS (same stock as the Products page) */}
       {activeTab === 'stock' && (
         <div className="space-y-4">
-          <div className="flex items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-600 dark:border-blue-900/50 dark:bg-blue-950/20 dark:text-slate-300">
+          <div className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-600 dark:border-blue-900/50 dark:bg-blue-950/20 dark:text-slate-300">
             <Info size={16} className="flex-shrink-0 text-slate-400" />
             <span>
               {formatDual(
-                "Qoldiq Mahsulotlar sahifasidagi bilan bir xil: kunlik hisobot (boshlang'ich + kirim − chiqim). ⚠ belgili raqamlar taxminiy — chiqim to'liq yozilmagani uchun haqiqiy qoldiq emas.",
-                'Остаток тот же, что на странице «Продукты»: дневной отчёт (начало + приход − расход). Цифры с ⚠ — расчётные, не фактический остаток.',
-                'Same stock as the Products page: daily report (opening + receipts − consumption). Figures marked ⚠ are estimates, not actual stock.'
+                "Qoldiq Mahsulotlar sahifasidagi bilan bir xil: kunlik hisobot (boshlang'ich + kirim − chiqim). ≈ belgili raqamlar taxminiy — chiqim to'liq yozilmagani uchun haqiqiy qoldiq emas.",
+                'Остаток тот же, что на странице «Продукты»: дневной отчёт (начало + приход − расход). Цифры с ≈ — расчётные, не фактический остаток.',
+                'Same stock as the Products page: daily report (opening + receipts − consumption). Figures marked ≈ are estimates, not actual stock.'
               )}
             </span>
           </div>
 
           {loading ? (
-            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-16 text-center">
+            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl p-16 text-center">
               <RefreshCw size={36} className="animate-spin text-slate-400 mx-auto mb-3" />
             </div>
           ) : filteredSignals.length === 0 ? (
-            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl p-12 text-center text-sm text-slate-500">
+            <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl p-12 text-center text-sm text-slate-500">
               {formatDual("Bu filtr bo'yicha mahsulot yo'q", 'Нет товаров по фильтру', 'No products for this filter')}
             </div>
           ) : (
@@ -703,11 +703,11 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                 prod.signal === 'RED' ? ['bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900', formatDual('Tugagan', 'Нет на складе', 'Out of stock')]
                 : prod.signal === 'YELLOW' ? ['bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900', formatDual("Me'yordan kam", 'Ниже нормы', 'Below minimum')]
                 : prod.signal === 'GREEN' ? ['bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900', formatDual('Yetarli', 'Достаточно', 'Sufficient')]
-                : ['bg-slate-100 text-slate-600 border-slate-200 dark:bg-dark-800 dark:text-slate-300 dark:border-dark-700', formatDual('⚠ Aniq emas', '⚠ Не точно', '⚠ Not reliable')]
+                : ['bg-slate-100 text-slate-600 border-slate-200 dark:bg-dark-800 dark:text-slate-300 dark:border-dark-700', formatDual('Aniq emas', 'Не точно', 'Not reliable')]
               return (
               <div
                 key={prod.id}
-                className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-emerald-300 dark:border-dark-750 dark:bg-dark-900"
+                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-emerald-300 dark:border-dark-750 dark:bg-dark-900"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -721,7 +721,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                     {prod.category || 'Xomashyo'}
                   </p>
 
-                  <div className="space-y-1.5 p-3 bg-slate-50 dark:bg-dark-800/60 rounded-xl border border-slate-200 dark:border-dark-700 text-xs mb-4">
+                  <div className="space-y-1.5 p-3 bg-slate-50 dark:bg-dark-800/60 rounded-lg border border-slate-200 dark:border-dark-700 text-xs mb-4">
                     <div className="flex justify-between gap-2">
                       <span className="text-slate-500">{formatDual('Joriy qoldiq:', 'Остаток:', 'Stock:')}</span>
                       <span className={`font-bold text-right ${st.flagged ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white'}`}>
@@ -744,7 +744,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
 
                 <button
                   onClick={() => handleOpenDirectOrder(prod)}
-                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                  className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
                 >
                   <ShoppingCart size={14} />
                   <span>{formatDual("Ta'minotchiga Buyurtma Berish", "Заказать у поставщика", "Order From Supplier")}</span>
@@ -764,13 +764,13 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
           onClick={() => setDispatchModalItem(null)}
         >
           <div
-            className="w-full max-w-lg bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-3xl shadow-2xl p-5 sm:p-6 my-8 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl shadow-2xl p-5 sm:p-6 my-8 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-dark-700">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 flex items-center justify-center text-slate-700 dark:text-slate-300">
+                <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 flex items-center justify-center text-slate-700 dark:text-slate-300">
                   <Send size={18} />
                 </div>
                 <div>
@@ -784,7 +784,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
               </div>
               <button
                 onClick={() => setDispatchModalItem(null)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer"
+                className="p-2 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer"
               >
                 <X size={20} />
               </button>
@@ -792,7 +792,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
 
             <form onSubmit={handleConfirmDispatch} className="space-y-4 pt-4">
               {/* Product Info Pill */}
-              <div className="p-4 bg-slate-50 dark:bg-dark-850 rounded-2xl border border-slate-200 dark:border-dark-700">
+              <div className="p-4 bg-slate-50 dark:bg-dark-850 rounded-xl border border-slate-200 dark:border-dark-700">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Mahsulot</span>
                   <span className="text-xs font-mono text-slate-400">#{dispatchModalItem.id}</span>
@@ -808,9 +808,9 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
 
                 {/* Omborchi Izohi */}
                 {(dispatchModalItem.warehouseNotes || (!dispatchModalItem.supplierId && dispatchModalItem.notes)) && (
-                  <div className="mt-3 p-3 bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl text-xs">
+                  <div className="mt-3 p-3 bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg text-xs">
                     <span className="text-slate-600 dark:text-slate-400 font-bold block mb-0.5">
-                      📦 Omborchi izohi:
+                      Omborchi izohi:
                     </span>
                     <p className="text-slate-800 dark:text-slate-200 font-medium italic">
                       "{dispatchModalItem.warehouseNotes || dispatchModalItem.notes}"
@@ -828,12 +828,12 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                   required
                   value={selectedSupplierId}
                   onChange={(e) => setSelectedSupplierId(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:border-slate-500"
+                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:border-slate-500"
                 >
                   <option value="" className="bg-white dark:bg-dark-800 text-slate-900 dark:text-white">{formatDual("Ta'minotchini tanlang...", "Выберите поставщика...", "Select supplier...")}</option>
                   {uniqueSuppliers.map(sup => (
                     <option key={sup.id} value={sup.id} className="bg-white dark:bg-dark-800 text-slate-900 dark:text-white">
-                      {sup.name} ({sup.category}) {sup.phone ? `· 📞 ${sup.phone}` : ''}
+                      {sup.name} ({sup.category}) {sup.phone ? `· ${sup.phone}` : ''}
                     </option>
                   ))}
                 </select>
@@ -850,7 +850,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                   required
                   value={orderQuantity}
                   onChange={(e) => setOrderQuantity(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm font-mono font-bold focus:outline-none focus:border-slate-500"
+                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm font-mono font-bold focus:outline-none focus:border-slate-500"
                 />
               </div>
 
@@ -865,7 +865,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                     required
                     value={deliveryDate}
                     onChange={(e) => setDeliveryDate(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-slate-500"
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-3 py-2.5 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-slate-500"
                   />
                 </div>
 
@@ -876,7 +876,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                   <select
                     value={deliveryTimeRange}
                     onChange={(e) => setDeliveryTimeRange(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-slate-500"
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-3 py-2.5 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-slate-500"
                   >
                     <option value="09:00 - 12:00" className="bg-white dark:bg-dark-800 text-slate-900 dark:text-white">09:00 - 12:00 (Ertalab)</option>
                     <option value="12:00 - 15:00" className="bg-white dark:bg-dark-800 text-slate-900 dark:text-white">12:00 - 15:00 (Tushdan keyin)</option>
@@ -898,7 +898,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                     placeholder="Masalan: 12000"
                     value={agreedPrice}
                     onChange={(e) => setAgreedPrice(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:border-slate-500"
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-3 py-2.5 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:border-slate-500"
                   />
                 </div>
 
@@ -911,13 +911,13 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                     placeholder={formatDual("Masalan: 1-nav toza mahsulot jo'nating...", "Например: 1-сорт, чистая продукция...", "E.g. Grade 1 quality required...")}
                     value={supplyNotes}
                     onChange={(e) => setSupplyNotes(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-slate-500"
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-3 py-2.5 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-slate-500"
                   />
                 </div>
               </div>
 
               {/* Notification Notice */}
-              <div className="p-3 bg-slate-50 dark:bg-dark-850 border border-slate-200 dark:border-dark-700 rounded-xl text-xs text-slate-600 dark:text-slate-400 flex items-center gap-2.5">
+              <div className="p-3 bg-slate-50 dark:bg-dark-850 border border-slate-200 dark:border-dark-700 rounded-lg text-xs text-slate-600 dark:text-slate-400 flex items-center gap-2.5">
                 <Truck size={16} className="flex-shrink-0 text-slate-400" />
                 <span>
                   {formatDual(
@@ -933,14 +933,14 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                 <button
                   type="button"
                   onClick={() => setDispatchModalItem(null)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer"
+                  className="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer"
                 >
                   {formatDual("Bekor qilish", "Отмена", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingDispatch}
-                  className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 disabled:opacity-50 text-white dark:text-slate-900 font-bold text-xs shadow-xs flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 disabled:opacity-50 text-white dark:text-slate-900 font-bold text-xs shadow-xs flex items-center gap-2 cursor-pointer"
                 >
                   {submittingDispatch ? (
                     <>
@@ -967,12 +967,12 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
           onClick={() => setDirectOrderItem(null)}
         >
           <div
-            className="w-full max-w-lg bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-3xl shadow-2xl p-5 sm:p-6 my-8 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl shadow-2xl p-5 sm:p-6 my-8 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-dark-700">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 flex items-center justify-center text-slate-700 dark:text-slate-300">
+                <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 flex items-center justify-center text-slate-700 dark:text-slate-300">
                   <ShoppingCart size={18} />
                 </div>
                 <div>
@@ -986,14 +986,14 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
               </div>
               <button
                 onClick={() => setDirectOrderItem(null)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer"
+                className="p-2 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer"
               >
                 <X size={20} />
               </button>
             </div>
 
             <form onSubmit={handleConfirmDirectOrder} className="space-y-4 pt-4">
-              <div className="p-4 bg-slate-50 dark:bg-dark-850 rounded-2xl border border-slate-200 dark:border-dark-700">
+              <div className="p-4 bg-slate-50 dark:bg-dark-850 rounded-xl border border-slate-200 dark:border-dark-700">
                 <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Mahsulot</span>
                 <div className="text-lg font-bold text-slate-900 dark:text-white">
                   {directOrderItem.name}
@@ -1011,12 +1011,12 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                   required
                   value={selectedSupplierId}
                   onChange={(e) => setSelectedSupplierId(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:border-slate-500"
+                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:border-slate-500"
                 >
                   <option value="" className="bg-white dark:bg-dark-800 text-slate-900 dark:text-white">{formatDual("Ta'minotchini tanlang...", "Выберите поставщика...", "Select supplier...")}</option>
                   {uniqueSuppliers.map(sup => (
                     <option key={sup.id} value={sup.id} className="bg-white dark:bg-dark-800 text-slate-900 dark:text-white">
-                      {sup.name} ({sup.category}) {sup.phone ? `· 📞 ${sup.phone}` : ''}
+                      {sup.name} ({sup.category}) {sup.phone ? `· ${sup.phone}` : ''}
                     </option>
                   ))}
                 </select>
@@ -1032,7 +1032,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                   required
                   value={orderQuantity}
                   onChange={(e) => setOrderQuantity(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm font-mono font-bold focus:outline-none focus:border-slate-500"
+                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm font-mono font-bold focus:outline-none focus:border-slate-500"
                 />
               </div>
 
@@ -1046,7 +1046,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                     required
                     value={deliveryDate}
                     onChange={(e) => setDeliveryDate(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-slate-500"
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-3 py-2.5 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-slate-500"
                   />
                 </div>
                 <div>
@@ -1056,7 +1056,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                   <select
                     value={deliveryTimeRange}
                     onChange={(e) => setDeliveryTimeRange(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-slate-500"
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-3 py-2.5 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-slate-500"
                   >
                     <option value="09:00 - 12:00" className="bg-white dark:bg-dark-800 text-slate-900 dark:text-white">09:00 - 12:00 (Ertalab)</option>
                     <option value="12:00 - 15:00" className="bg-white dark:bg-dark-800 text-slate-900 dark:text-white">12:00 - 15:00 (Tushdan keyin)</option>
@@ -1077,7 +1077,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                     placeholder="Masalan: 12000"
                     value={agreedPrice}
                     onChange={(e) => setAgreedPrice(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:border-slate-500"
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-3 py-2.5 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:border-slate-500"
                   />
                 </div>
                 <div>
@@ -1089,7 +1089,7 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                     placeholder={formatDual("Masalan: 1-nav toza mahsulot jo'nating...", "Например: 1-сорт, чистая продукция...", "E.g. Grade 1 quality required...")}
                     value={supplyNotes}
                     onChange={(e) => setSupplyNotes(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-slate-500"
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-dark-700 rounded-lg px-3 py-2.5 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-slate-500"
                   />
                 </div>
               </div>
@@ -1098,14 +1098,14 @@ export default function SupplyShortagesContent({ view, onViewChange }: { view: S
                 <button
                   type="button"
                   onClick={() => setDirectOrderItem(null)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer"
+                  className="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-800 cursor-pointer"
                 >
                   {formatDual("Bekor qilish", "Отмена", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={directSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 disabled:opacity-50 text-white dark:text-slate-900 font-bold text-xs shadow-xs flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 disabled:opacity-50 text-white dark:text-slate-900 font-bold text-xs shadow-xs flex items-center gap-2 cursor-pointer"
                 >
                   {directSubmitting ? (
                     <>

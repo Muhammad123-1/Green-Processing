@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { useInfiniteTable, InfiniteTableFooter } from '@/components/common/InfiniteTable'
+import { PageHeader, PillTabs, StatCard } from '@/components/common/PageKit'
 import SupplierAccountsManager from '@/components/admin/SupplierAccountsManager'
 
 interface Supplier {
@@ -130,7 +131,7 @@ export default function SuppliersPage() {
     const w = waitingOf(s)
     if (!w) return <span className="text-slate-400 dark:text-slate-500">—</span>
     return (
-      <a href={`/suppliers/${s.id}`} className="inline-flex flex-col items-center rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-1 text-amber-800 dark:text-amber-300">
+      <a href={`/suppliers/${s.id}`} className="inline-flex flex-col items-center rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-1 text-amber-800 dark:text-amber-300">
         <span className="font-bold text-xs">{w.count} {formatDual('ta', 'поз.', 'items')}{w.differences ? ` · ${w.differences} ${formatDual('farq', 'расх.', 'diff')}` : ''}</span>
         {waiting?.amounts && w.amount != null && <span className="font-mono text-[10px]">{Math.round(w.amount).toLocaleString('uz-UZ')} {formatDual("so'm", 'сум', 'UZS')}</span>}
       </a>
@@ -260,63 +261,25 @@ export default function SuppliersPage() {
 
   return (
     <div className="space-y-5 animate-enter max-w-7xl mx-auto pb-12">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-5 sm:p-6 rounded-3xl shadow-sm">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="px-3 py-1 text-xs font-semibold rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/20 flex items-center gap-1.5">
-              <Truck size={14} />
-              {formatDual("Ta'minot & Kirim Tahlili", "Снабжение и анализ прихода", "Supply & Inflow Analysis")}
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            {formatDual("Ta'minotchilar (Yetkazib Beruvchilar) Nazorati", "Реестр и аналитика поставщиков", "Suppliers Registry & Analytics")}
-          </h1>
-        </div>
-
-        {activeTab === 'catalog' && (
-          <button 
-            onClick={openNew} 
-            className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/30 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap active:scale-95"
-          >
-            <Plus size={18} />
-            <span>{formatDual("+ Yangi Ta'minotchi", "+ Добавить поставщика", "+ New Supplier")}</span>
+      <PageHeader
+        chip={formatDual("Ta'minot", 'Снабжение', 'Supply')}
+        chipIcon={Truck}
+        title={formatDual("Ta'minotchilar", 'Поставщики', 'Suppliers')}
+        actions={activeTab === 'catalog' && (
+          <button onClick={openNew} className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
+            <Plus size={16} /> {formatDual("Yangi ta'minotchi", 'Новый поставщик', 'New supplier')}
           </button>
         )}
-      </div>
-
-      {/* Navigation Tabs: Catalog vs Portal Accounts */}
-      <div className="flex bg-slate-100 dark:bg-dark-900/90 p-1.5 rounded-2xl border border-slate-200 dark:border-dark-750 w-full sm:w-max max-w-full overflow-x-auto shadow-sm">
-        <button
-          onClick={() => setActiveTab('catalog')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
-            activeTab === 'catalog'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <Building2 size={16} />
-          <span>{formatDual("1. Ta'minotchilar Katalogi", "1. Каталог поставщиков", "1. Suppliers Catalog")}</span>
-          <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-            activeTab === 'catalog'
-              ? 'bg-emerald-700/60 text-white'
-              : 'bg-slate-200 dark:bg-dark-950/60 text-slate-700 dark:text-slate-300'
-          }`}>
-            {suppliers.length}
-          </span>
-        </button>
-        <button
-          onClick={() => setActiveTab('accounts')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
-            activeTab === 'accounts'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <KeyRound size={16} />
-          <span>{formatDual("2. Portal Login & Parollari", "2. Логины и Пароли Портала", "2. Portal Logins & Access")}</span>
-        </button>
-      </div>
+      >
+        <PillTabs
+          value={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { id: 'catalog', label: formatDual('Katalog', 'Каталог', 'Catalog'), icon: Building2, count: suppliers.length },
+            { id: 'accounts', label: formatDual('Portal loginlari', 'Логины портала', 'Portal logins'), icon: KeyRound },
+          ]}
+        />
+      </PageHeader>
 
       {/* TAB 2: PORTAL ACCOUNTS MANAGER */}
       {activeTab === 'accounts' && (
@@ -329,81 +292,14 @@ export default function SuppliersPage() {
 
       {/* KPI Cards (Accurate Separation: Weight tn/kg vs Packaging dona) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        {/* Card 1: Jami Hamkorlar */}
-        <div className="bg-white dark:bg-dark-900/90 p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-dark-750 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
-              {formatDual("Hamkorlar", "Поставщиков", "Suppliers")}
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-              <Building2 size={16} />
-            </div>
-          </div>
-          <div className="text-lg sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white">
-            {stats.totalCount} ta
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            {formatDual("Ro'yxatdagi korxonalar", "Зарегистрировано", "Registered companies")}
-          </p>
-        </div>
-
-        {/* Card 2: Jami Xomashyo (Vazn: Tn / Kg) */}
-        <div className="bg-white dark:bg-dark-900/90 p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-dark-750 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
-              {formatDual("Xomashyo (Vazn)", "Вес сырья (Кг / Тн)", "Raw Material (Weight)")}
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-              <TrendingUp size={16} />
-            </div>
-          </div>
-          <div className="text-lg sm:text-2xl md:text-3xl font-black text-emerald-600 dark:text-emerald-400">
-            {stats.totalArrivalTonnes} {tnUnit}
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            {stats.totalArrivalKg.toLocaleString()} {kgUnit} {formatDual("sof xomashyo", "сырья", "raw material")}
-          </p>
-        </div>
-
-        {/* Card 3: Jami Qadoq & Taralar (Dona) */}
-        <div className="bg-white dark:bg-dark-900/90 p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-dark-750 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
-              {formatDual("Qadoq & Taralar (Dona)", "Тара и Упаковка (Шт)", "Packaging & Boxes (Pcs)")}
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400">
-              <Boxes size={16} />
-            </div>
-          </div>
-          <div className="text-lg sm:text-2xl md:text-3xl font-black text-amber-600 dark:text-amber-400">
-            {stats.totalArrivalDona.toLocaleString()} {donaUnit}
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            {formatDual("Qutilar, idishlar va paketlar", "Коробки, мешки, пакеты", "Boxes, bags and packages")}
-          </p>
-        </div>
-
-        {/* Card 4: Partiyalar soni */}
-        <div className="bg-white dark:bg-dark-900/90 p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-dark-750 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider">
-              {formatDual("Jami Partiyalar", "Всего партий", "Total Batches")}
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/20 flex items-center justify-center text-cyan-600 dark:text-cyan-400">
-              <PackageCheck size={16} />
-            </div>
-          </div>
-          <div className="text-lg sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white">
-            {stats.totalDeliveries} ta
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            {formatDual("Kirim operatsiyalari", "Операций поступления", "Arrival operations")}
-          </p>
-        </div>
+        <StatCard label={formatDual('Hamkorlar', 'Поставщиков', 'Suppliers')} value={stats.totalCount} sub={formatDual("Ro'yxatdagi korxonalar", 'Зарегистрировано', 'Registered companies')} icon={Building2} />
+        <StatCard label={formatDual('Xomashyo (vazn)', 'Сырьё (вес)', 'Raw material (weight)')} value={`${stats.totalArrivalTonnes} ${tnUnit}`} sub={`${stats.totalArrivalKg.toLocaleString()} ${kgUnit}`} icon={TrendingUp} />
+        <StatCard label={formatDual('Qadoq va taralar', 'Тара и упаковка', 'Packaging')} value={`${stats.totalArrivalDona.toLocaleString()} ${donaUnit}`} sub={formatDual('Qutilar, idishlar va paketlar', 'Коробки, мешки, пакеты', 'Boxes, bags and packages')} icon={Boxes} />
+        <StatCard label={formatDual('Jami partiyalar', 'Всего партий', 'Total batches')} value={stats.totalDeliveries} sub={formatDual('Kirim operatsiyalari', 'Операций поступления', 'Arrival operations')} icon={PackageCheck} />
       </div>
 
       {/* Filter and Search Card */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-2xl shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 p-4 rounded-xl shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input 
@@ -413,19 +309,19 @@ export default function SuppliersPage() {
               "Поиск по поставщику, продукции, телефону или адресу...", 
               "Search by supplier, products, phone or address..."
             )}
-            className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg pl-10 pr-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500"
             value={search} 
             onChange={(e) => setSearch(e.target.value)} 
           />
         </div>
 
         {/* Unit Type Filter Pills */}
-        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-dark-800 p-1 rounded-xl border border-slate-200 dark:border-dark-700 overflow-x-auto">
+        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-dark-800 p-1 rounded-lg border border-slate-200 dark:border-dark-700 overflow-x-auto">
           <button
             onClick={() => setUnitFilter('ALL')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
               unitFilter === 'ALL'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -446,7 +342,7 @@ export default function SuppliersPage() {
             onClick={() => setUnitFilter('DONA')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
               unitFilter === 'DONA'
-                ? 'bg-amber-600 text-white shadow-sm'
+                ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -461,7 +357,7 @@ export default function SuppliersPage() {
           </div>
           <button 
             onClick={fetchSuppliers} 
-            className="p-2.5 rounded-xl bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-dark-700 transition-colors"
+            className="p-2.5 rounded-lg bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-dark-700 transition-colors"
             title="Yangilash"
           >
             <RefreshCw size={15} className={loading ? 'animate-spin text-emerald-500 dark:text-emerald-400' : ''} />
@@ -470,7 +366,7 @@ export default function SuppliersPage() {
       </div>
 
       {/* Suppliers Content: Dual View (Mobile Cards + Desktop Table) */}
-      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm">
+      <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl sm:rounded-xl overflow-hidden shadow-sm">
         {loading ? (
           <div className="p-3">
             {/* Mobile skeleton */}
@@ -484,7 +380,7 @@ export default function SuppliersPage() {
                     </div>
                     <div className="h-6 w-16 bg-slate-200 dark:bg-dark-750 rounded-full" />
                   </div>
-                  <div className="h-8 w-full bg-slate-200 dark:bg-dark-750 rounded-xl" />
+                  <div className="h-8 w-full bg-slate-200 dark:bg-dark-750 rounded-lg" />
                 </div>
               ))}
             </div>
@@ -527,11 +423,11 @@ export default function SuppliersPage() {
                 <div key={s.id} className="p-4 space-y-3 hover:bg-slate-50/50 dark:hover:bg-dark-800/30 transition-colors">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold shrink-0">
+                      <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold shrink-0">
                         <Building2 size={16} />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-extrabold text-slate-900 dark:text-white text-xs truncate">
+                        <div className="font-bold text-slate-900 dark:text-white text-xs truncate">
                           {s.name}
                         </div>
                         {s.shortName && (
@@ -554,7 +450,7 @@ export default function SuppliersPage() {
                         setViewProductsSupplier(s)
                         setProductModalSearch('')
                       }}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50 dark:bg-dark-800/80 dark:hover:bg-emerald-950/40 border border-slate-200 dark:border-dark-700 hover:border-emerald-300 dark:hover:border-emerald-700/60 text-slate-800 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-300 text-xs font-bold transition-all shadow-xs"
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 hover:bg-emerald-50 dark:bg-dark-800/80 dark:hover:bg-emerald-950/40 border border-slate-200 dark:border-dark-700 hover:border-emerald-300 dark:hover:border-emerald-700/60 text-slate-800 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-300 text-xs font-bold transition-all shadow-xs"
                     >
                       <div className="flex items-center gap-2">
                         <Package size={14} className="text-emerald-600 dark:text-emerald-400" />
@@ -566,10 +462,10 @@ export default function SuppliersPage() {
                     </button>
                   ) : null}
 
-                  <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-dark-800/60 p-2.5 rounded-xl border border-slate-200 dark:border-dark-700/60 text-center">
+                  <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-dark-800/60 p-2.5 rounded-lg border border-slate-200 dark:border-dark-700/60 text-center">
                     <div>
                       <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">Jami Yuk</div>
-                      <div className="font-black text-slate-900 dark:text-white text-xs mt-0.5 space-y-0.5">
+                      <div className="font-bold text-slate-900 dark:text-white text-xs mt-0.5 space-y-0.5">
                         {s.totalKg && s.totalKg > 0 ? (
                           <div>
                             {(s.totalTonnes || 0) >= 1 ? `${s.totalTonnes} ${tnUnit}` : `${(s.totalKg || 0).toLocaleString()} ${kgUnit}`}
@@ -650,30 +546,30 @@ export default function SuppliersPage() {
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-dark-800/60 border-b border-slate-200 dark:border-dark-750 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    <th className="py-4 px-5">{formatDual("Nomi & Korxona", "Поставщик / Организация", "Supplier Organization")}</th>
-                    <th className="py-4 px-5">{formatDual("Keltirgan Mahsulotlari", "Поставляемая продукция", "Supplied Products")}</th>
-                    <th className="py-4 px-5 text-center">{formatDual("Jami Yetkazilgan Yuk", "Объем поставок", "Total Volume")}</th>
-                    <th className="py-4 px-5 text-center">{formatDual("Partiyalar", "Партий", "Batches")}</th>
-                    <th className="py-4 px-5 text-center">{formatDual("Oxirgi Yetkazish", "Посл. поставка", "Last Delivery")}</th>
-                    <th className="py-4 px-5 text-center">{formatDual("Kutilayotgan yuk", "Ожидается", "On the way")}</th>
-                    <th className="py-4 px-5">{formatDual("Aloqa / Telefon", "Контакты", "Contact")}</th>
-                    <th className="py-4 px-5 text-center">{formatDual("Holat", "Статус", "Status")}</th>
-                    <th className="py-4 px-5 text-right">{formatDual("Amallar", "Действия", "Actions")}</th>
+                    <th className="whitespace-nowrap py-3 px-3">{formatDual("Nomi", "Поставщик", "Supplier")}</th>
+                    <th className="whitespace-nowrap py-3 px-3">{formatDual("Mahsulotlari", "Продукция", "Supplied Products")}</th>
+                    <th className="whitespace-nowrap py-3 px-3 text-center">{formatDual("Jami yuk", "Объем поставок", "Total Volume")}</th>
+                    <th className="whitespace-nowrap py-3 px-3 text-center">{formatDual("Partiyalar", "Партий", "Batches")}</th>
+                    <th className="whitespace-nowrap py-3 px-3 text-center">{formatDual("Oxirgisi", "Посл. поставка", "Last Delivery")}</th>
+                    <th className="whitespace-nowrap py-3 px-3 text-center">{formatDual("Kutilayotgan yuk", "Ожидается", "On the way")}</th>
+                    <th className="whitespace-nowrap py-3 px-3">{formatDual("Telefon", "Контакты", "Contact")}</th>
+                    <th className="whitespace-nowrap py-3 px-3 text-center">{formatDual("Holat", "Статус", "Status")}</th>
+                    <th className="whitespace-nowrap py-3 px-3 text-right">{formatDual("Amallar", "Действия", "Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-dark-750">
                   {suppliersPagination.displayedItems.map((s) => (
                     <tr key={s.id} className="hover:bg-slate-50/70 dark:hover:bg-dark-800/40 transition-colors">
                       {/* Name & Info */}
-                      <td className="py-4 px-5">
+                      <td className="py-3 px-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 flex-shrink-0">
+                          <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 flex-shrink-0">
                             <Building2 size={18} />
                           </div>
                           <div>
                             <a
                               href={`/suppliers/${s.id}`}
-                              className="font-extrabold text-slate-900 dark:text-white text-sm hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors underline decoration-slate-300 dark:decoration-slate-600 hover:decoration-emerald-500 block"
+                              className="font-bold text-slate-900 dark:text-white text-sm hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors underline decoration-slate-300 dark:decoration-slate-600 hover:decoration-emerald-500 block"
                             >
                               {s.name}
                             </a>
@@ -691,7 +587,7 @@ export default function SuppliersPage() {
                       </td>
 
                       {/* Products */}
-                      <td className="py-4 px-5">
+                      <td className="py-3 px-3">
                         {s.products && s.products.length > 0 ? (
                           <button
                             type="button"
@@ -699,7 +595,7 @@ export default function SuppliersPage() {
                               setViewProductsSupplier(s)
                               setProductModalSearch('')
                             }}
-                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-emerald-50 dark:bg-dark-800/80 dark:hover:bg-emerald-950/40 border border-slate-200 dark:border-dark-700 hover:border-emerald-300 dark:hover:border-emerald-700/60 text-slate-800 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-300 text-xs font-bold transition-all shadow-xs group cursor-pointer"
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-emerald-50 dark:bg-dark-800/80 dark:hover:bg-emerald-950/40 border border-slate-200 dark:border-dark-700 hover:border-emerald-300 dark:hover:border-emerald-700/60 text-slate-800 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-300 text-xs font-bold transition-all shadow-xs group cursor-pointer"
                             title={formatDual("Barcha keltirilgan mahsulotlarni ko'rish", "Посмотреть всю продукцию", "View all supplied products")}
                           >
                             <Package size={14} className="text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
@@ -714,10 +610,10 @@ export default function SuppliersPage() {
                       </td>
 
                       {/* Total Volume (Separating weight in kg/tn and packaging in dona) */}
-                      <td className="py-4 px-5 text-center">
+                      <td className="py-3 px-3 text-center">
                         {s.totalKg && s.totalKg > 0 ? (
                           <div>
-                            <div className="font-black text-slate-900 dark:text-white text-base">
+                            <div className="font-bold text-slate-900 dark:text-white text-base">
                               {(s.totalTonnes || 0) >= 1 ? `${s.totalTonnes} ${tnUnit}` : `${(s.totalKg || 0).toLocaleString()} ${kgUnit}`}
                             </div>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
@@ -728,7 +624,7 @@ export default function SuppliersPage() {
 
                         {s.totalDona && s.totalDona > 0 ? (
                           <div className={s.totalKg && s.totalKg > 0 ? 'mt-1.5' : ''}>
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 font-bold text-xs shadow-xs">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 font-bold text-xs shadow-xs">
                               <Boxes size={12} />
                               <span>{s.totalDona.toLocaleString()} {donaUnit}</span>
                             </span>
@@ -741,24 +637,24 @@ export default function SuppliersPage() {
                       </td>
 
                       {/* Deliveries Count */}
-                      <td className="py-4 px-5 text-center">
-                        <span className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-750 font-bold text-xs text-slate-700 dark:text-slate-200">
+                      <td className="py-3 px-3 text-center">
+                        <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-dark-750 font-bold text-xs text-slate-700 dark:text-slate-200">
                           {s.deliveriesCount || 0} ta
                         </span>
                       </td>
 
                       {/* Last Delivery Date */}
-                      <td className="py-4 px-5 text-center text-xs font-mono text-slate-600 dark:text-slate-300">
+                      <td className="py-3 px-3 text-center text-xs font-mono text-slate-600 dark:text-slate-300">
                         {s.lastDeliveryDate || '-'}
                       </td>
 
                       {/* Ordered, not yet confirmed by the Zavsklad */}
-                      <td className="py-4 px-5 text-center text-xs">
+                      <td className="py-3 px-3 text-center text-xs">
                         <WaitingCell s={s} />
                       </td>
 
                       {/* Phone */}
-                      <td className="py-4 px-5">
+                      <td className="py-3 px-3">
                         {s.phone ? (
                           <a
                             href={`tel:${s.phone.replace(/\s+/g, '')}`}
@@ -773,7 +669,7 @@ export default function SuppliersPage() {
                       </td>
 
                       {/* Status */}
-                      <td className="py-4 px-5 text-center">
+                      <td className="py-3 px-3 text-center">
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
                           <ShieldCheck size={12} />
                           <span>{s.status || 'Faol'}</span>
@@ -781,11 +677,11 @@ export default function SuppliersPage() {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-4 px-5 text-right">
+                      <td className="py-3 px-3 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <a 
                             href={`/suppliers/${s.id}`}
-                            className="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/30 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all flex items-center gap-1"
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/30 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all flex items-center gap-1"
                             title={formatDual("Ta'minotchi sahifasi", "Страница поставщика", "Supplier page")}
                           >
                             <ExternalLink size={13} />
@@ -793,14 +689,14 @@ export default function SuppliersPage() {
                           </a>
                           <button 
                             onClick={() => openEdit(s)}
-                            className="p-2 rounded-xl bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-700 border border-slate-200 dark:border-dark-700 text-slate-600 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition-all"
+                            className="p-2 rounded-lg bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-700 border border-slate-200 dark:border-dark-700 text-slate-600 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition-all"
                             title={formatDual("Tahrirlash", "Редактировать", "Edit")}
                           >
                             <Edit size={14} />
                           </button>
                           <button 
                             onClick={() => setDeleteId(s.id)}
-                            className="p-2 rounded-xl bg-slate-100 dark:bg-dark-800 hover:bg-rose-50 dark:hover:bg-rose-500/20 border border-slate-200 dark:border-dark-700 hover:border-rose-200 dark:hover:border-rose-500/30 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-all"
+                            className="p-2 rounded-lg bg-slate-100 dark:bg-dark-800 hover:bg-rose-50 dark:hover:bg-rose-500/20 border border-slate-200 dark:border-dark-700 hover:border-rose-200 dark:hover:border-rose-500/30 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-all"
                             title={formatDual("O'chirish", "Удалить", "Delete")}
                           >
                             <Trash2 size={14} />
@@ -834,10 +730,10 @@ export default function SuppliersPage() {
       {/* Edit / Create Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-enter" onClick={() => setShowModal(false)}>
-          <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 max-w-lg w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 max-w-lg w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-dark-700 mb-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                   <Truck size={20} />
                 </div>
                 <div>
@@ -861,7 +757,7 @@ export default function SuppliersPage() {
                   {formatDual("Nomi / Tashkilot", "Наименование", "Company Name")} <span className="text-red-500">*</span>
                 </label>
                 <input 
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500" 
+                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500" 
                   placeholder="OOO «AgroFood»" 
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} 
@@ -873,7 +769,7 @@ export default function SuppliersPage() {
                   {formatDual("Qisqa nom", "Краткое имя", "Short Name")}
                 </label>
                 <input 
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500" 
+                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500" 
                   placeholder="AgroFood" 
                   value={form.shortName}
                   onChange={(e) => setForm((f) => ({ ...f, shortName: e.target.value }))} 
@@ -887,7 +783,7 @@ export default function SuppliersPage() {
                     <span>{formatDual("Telefon", "Телефон", "Phone")}</span>
                   </label>
                   <input 
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500 font-mono" 
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500 font-mono" 
                     placeholder="+998 90 123 45 67" 
                     value={form.phone}
                     onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} 
@@ -900,7 +796,7 @@ export default function SuppliersPage() {
                   </label>
                   <input 
                     type="text" 
-                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500" 
+                    className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500" 
                     placeholder="info@company.uz" 
                     value={form.email}
                     onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} 
@@ -914,7 +810,7 @@ export default function SuppliersPage() {
                   <span>{formatDual("Manzil", "Адрес", "Address")}</span>
                 </label>
                 <input 
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500" 
+                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500" 
                   placeholder="Toshkent vil., Zangiota tumani..." 
                   value={form.address}
                   onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} 
@@ -927,7 +823,7 @@ export default function SuppliersPage() {
                   <span>{formatDual("Sertifikat / Sifat standarti", "Сертификат / Стандарт", "Certificate")}</span>
                 </label>
                 <input 
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500" 
+                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500" 
                   placeholder="ISO 22000:2018 / GlobalG.A.P / Halol" 
                   value={form.certificate}
                   onChange={(e) => setForm((f) => ({ ...f, certificate: e.target.value }))} 
@@ -938,14 +834,14 @@ export default function SuppliersPage() {
             <div className="flex gap-3 mt-6 pt-4 border-t border-slate-200 dark:border-dark-700">
               <button 
                 onClick={() => setShowModal(false)} 
-                className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-700 transition-colors flex-1"
+                className="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-700 transition-colors flex-1"
               >
                 {formatDual("Bekor qilish", "Отмена", "Cancel")}
               </button>
               <button 
                 onClick={handleSave} 
                 disabled={saving} 
-                className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/30 transition-all flex-1 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all flex-1 disabled:opacity-50"
               >
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                 <span>{formatDual("Saqlash", "Сохранить", "Save")}</span>
@@ -958,7 +854,7 @@ export default function SuppliersPage() {
       {/* Delete Confirmation Modal */}
       {deleteId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-enter" onClick={() => setDeleteId(null)}>
-          <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-3xl p-6 max-w-sm w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 rounded-xl p-6 max-w-sm w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <p className="text-slate-900 dark:text-white font-bold text-lg mb-2">
               {formatDual("Ta'minotchini o'chirish", "Удаление поставщика", "Delete Supplier")}
             </p>
@@ -972,13 +868,13 @@ export default function SuppliersPage() {
             <div className="flex gap-3">
               <button 
                 onClick={() => setDeleteId(null)} 
-                className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-700 transition-colors flex-1"
+                className="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 dark:hover:bg-dark-700 transition-colors flex-1"
               >
                 {formatDual("Bekor qilish", "Отмена", "Cancel")}
               </button>
               <button 
                 onClick={() => handleDelete(deleteId)} 
-                className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-600/30 transition-all flex-1"
+                className="px-4 py-2.5 rounded-lg text-sm font-bold text-white bg-rose-600 hover:bg-rose-500 shadow-sm transition-all flex-1"
               >
                 {formatDual("O'chirish", "Удалить", "Delete")}
               </button>
@@ -994,17 +890,17 @@ export default function SuppliersPage() {
           onClick={() => setViewProductsSupplier(null)}
         >
           <div 
-            className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-3xl max-h-[90vh] overflow-hidden flex flex-col max-w-2xl w-full shadow-2xl" 
+            className="bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 rounded-xl max-h-[90vh] overflow-hidden flex flex-col max-w-2xl w-full shadow-2xl" 
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-dark-750 flex items-start justify-between gap-3 bg-slate-50/50 dark:bg-dark-800/40">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm shrink-0">
+                <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm shrink-0">
                   <Package size={22} />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-slate-900 dark:text-white text-base sm:text-lg">
+                  <h3 className="font-bold text-slate-900 dark:text-white text-base sm:text-lg">
                     {formatDual("Yetkazib Berilgan Mahsulotlar Ro'yxati", "Список поставленной продукции", "Delivered Products List")}
                   </h3>
                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
@@ -1021,7 +917,7 @@ export default function SuppliersPage() {
               </div>
               <button 
                 onClick={() => setViewProductsSupplier(null)} 
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800 transition-colors"
+                className="p-2 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800 transition-colors"
               >
                 <X size={20} />
               </button>
@@ -1029,29 +925,29 @@ export default function SuppliersPage() {
 
             {/* Quick KPI Stats Summary inside Modal */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-4 border-b border-slate-200 dark:border-dark-750 bg-slate-50/30 dark:bg-dark-850">
-              <div className="p-2.5 rounded-xl bg-white dark:bg-dark-800 border border-slate-200/80 dark:border-dark-700 text-center">
+              <div className="p-2.5 rounded-lg bg-white dark:bg-dark-800 border border-slate-200/80 dark:border-dark-700 text-center">
                 <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   {formatDual("Jami Turlar", "Всего видов", "Total Types")}
                 </div>
-                <div className="text-base font-black text-slate-900 dark:text-white mt-0.5">
+                <div className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
                   {viewProductsSupplier.products?.length || 0} xil
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-white dark:bg-dark-800 border border-slate-200/80 dark:border-dark-700 text-center">
+              <div className="p-2.5 rounded-lg bg-white dark:bg-dark-800 border border-slate-200/80 dark:border-dark-700 text-center">
                 <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   {formatDual("Partiyalar", "Партий", "Batches")}
                 </div>
-                <div className="text-base font-black text-indigo-600 dark:text-indigo-400 mt-0.5">
+                <div className="text-base font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">
                   {viewProductsSupplier.deliveriesCount || 0} ta
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-white dark:bg-dark-800 border border-slate-200/80 dark:border-dark-700 text-center">
+              <div className="p-2.5 rounded-lg bg-white dark:bg-dark-800 border border-slate-200/80 dark:border-dark-700 text-center">
                 <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   {formatDual("Jami Miqdor", "Общий объем", "Total Volume")}
                 </div>
-                <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-1 space-y-0.5">
+                <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-1 space-y-0.5">
                   {viewProductsSupplier.totalKg && viewProductsSupplier.totalKg > 0 ? (
                     <div>{(viewProductsSupplier.totalKg).toLocaleString()} {kgUnit}</div>
                   ) : null}
@@ -1062,7 +958,7 @@ export default function SuppliersPage() {
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-white dark:bg-dark-800 border border-slate-200/80 dark:border-dark-700 text-center">
+              <div className="p-2.5 rounded-lg bg-white dark:bg-dark-800 border border-slate-200/80 dark:border-dark-700 text-center">
                 <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   {formatDual("Oxirgi Kirim", "Посл. поставка", "Last Delivery")}
                 </div>
@@ -1081,7 +977,7 @@ export default function SuppliersPage() {
                   placeholder={formatDual("Ushbu ta'minotchining mahsulotlari ichidan qidirish...", "Поиск по товарам поставщика...", "Search supplier products...")}
                   value={productModalSearch}
                   onChange={(e) => setProductModalSearch(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl pl-9 pr-4 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg pl-9 pr-4 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                 />
               </div>
             </div>
@@ -1089,7 +985,7 @@ export default function SuppliersPage() {
             {/* Products List Table */}
             <div className="flex-1 overflow-y-auto p-4 max-h-[50vh]">
               {modalProductsList.length > 0 ? (
-                <div className="border border-slate-200 dark:border-dark-750 rounded-2xl overflow-hidden">
+                <div className="border border-slate-200 dark:border-dark-750 rounded-xl overflow-hidden">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50 dark:bg-dark-800/80 border-b border-slate-200 dark:border-dark-750 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider">
@@ -1120,7 +1016,7 @@ export default function SuppliersPage() {
                                 {item.unit ? formatUnit(item.unit) : '-'}
                               </span>
                             </td>
-                            <td className="py-3 px-4 text-right font-black text-slate-900 dark:text-white font-mono text-xs sm:text-sm">
+                            <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-white font-mono text-xs sm:text-sm">
                               {item.qty > 0 ? item.qty.toLocaleString() : '-'} {item.unit ? formatUnit(item.unit) : ''}
                             </td>
                             <td className="py-3 px-4 text-center">
@@ -1152,7 +1048,7 @@ export default function SuppliersPage() {
             <div className="p-4 border-t border-slate-200 dark:border-dark-750 flex items-center justify-between gap-3 bg-slate-50/50 dark:bg-dark-800/40">
               <a
                 href={`/suppliers/${viewProductsSupplier.id}`}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all"
               >
                 <span>{formatDual("Ta'minotchi Profiliga O'tish", "Перейти в профиль", "Go to Supplier Profile")}</span>
                 <ExternalLink size={13} />
@@ -1160,7 +1056,7 @@ export default function SuppliersPage() {
 
               <button
                 onClick={() => setViewProductsSupplier(null)}
-                className="px-5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors"
+                className="px-5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors"
               >
                 {formatDual("Yopish", "Закрыть", "Close")}
               </button>
