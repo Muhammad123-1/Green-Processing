@@ -4,7 +4,7 @@ import { tashkentDate } from './reportPeriod'
 import { chainActiveOn } from './chainControl'
 import { ChainError, issueTransfer, loadChainSettings, lockExpenseDay, type ChainActor } from './chainControlService'
 import { loadPlanNeeds } from './dailyPlanService'
-import { addPlanIssue, confirmPlanIssues, issuedOf, planMaterials, readPlanIssues } from './planIssue'
+import { addPlanIssue, confirmPlanIssues, issuedOf, planMaterials, readPlanIssues, rejectPlanIssue } from './planIssue'
 
 export const canIssueFromPlan = (role?: string | null) => ['WAREHOUSE', 'ADMIN'].includes(String(role || '').toUpperCase())
 
@@ -41,9 +41,9 @@ export async function loadPlanIssueView(role: string, date = tashkentDate()) {
     hasPlan: lines != null,
     materials: planMaterials(lines ?? []).map((m) => ({ ...m, issuedKg: m.field ? issuedOf(day, m.field) : null })),
     issues: [
-      ...log.map((i) => ({ id: i.key, date: i.date, field: i.field, qty: i.qty, at: i.at, by: i.by, confirmedAt: i.confirmedAt ?? null, confirmedBy: i.confirmedBy ?? null, document: false })),
+      ...log.map((i) => ({ id: i.key, date: i.date, field: i.field, qty: i.qty, at: i.at, by: i.by, confirmedAt: i.confirmedAt ?? null, confirmedBy: i.confirmedBy ?? null, rejectedAt: i.rejectedAt ?? null, rejectedBy: i.rejectedBy ?? null, rejectCategory: i.rejectCategory ?? null, rejectNote: i.rejectNote ?? null, document: false })),
       // the shop weighs these itself (blind): it must not read the issued amount here
-      ...(canConfirmPlanIssue(role) ? [] : docs).map((d) => ({ id: `doc-${d.id}`, date, field: d.expenseField!, qty: d.effectiveQty!, at: d.createdAt.toISOString(), by: d.issuedByName || '', confirmedAt: d.receivedAt?.toISOString() ?? null, confirmedBy: d.receivedByName, document: true })),
+      ...(canConfirmPlanIssue(role) ? [] : docs).map((d) => ({ id: `doc-${d.id}`, date, field: d.expenseField!, qty: d.effectiveQty!, at: d.createdAt.toISOString(), by: d.issuedByName || '', confirmedAt: d.receivedAt?.toISOString() ?? null, confirmedBy: d.receivedByName, rejectedAt: null, rejectedBy: null, rejectCategory: null, rejectNote: null, document: true })),
     ].sort((a, b) => b.at.localeCompare(a.at)),
   }
 }
@@ -85,11 +85,34 @@ export async function confirmFromPlan(input: { date: string; ids: string[] }, ac
     async (tx) => {
       await lockExpenseDay(tx, input.date)
       const day = await tx.shopExpense.findUnique({ where: { date: input.date }, select: { balances: true } })
-      const known = new Set(readPlanIssues(day?.balances).map((i) => i.key))
-      if (!input.ids.every((id) => known.has(id))) throw new ChainError("Yozuv topilmadi: sahifani yangilang", 404)
+      const known = readPlanIssues(day?.balances)
+      if (!input.ids.every((id) => known.some((i) => i.key === id))) throw new ChainError('Yozuv topilmadi: sahifani yangilang', 404)
+      if (known.some((i) => i.rejectedAt && input.ids.includes(i.key))) throw new ChainError('Bu mahsulot allaqachon rad etilgan', 409)
       const balances = confirmPlanIssues(day?.balances, input.ids, { at: new Date().toISOString(), name: actor.name, id: actor.id })
       if (balances) await tx.shopExpense.update({ where: { date: input.date }, data: { balances } })
     },
     { timeout: 30000, maxWait: 10000 }
   )
+}
+
+/** «Rad etish» by the shop: the goods stay in the warehouse. Returns the days whose reports have to follow. */
+export async function rejectFromPlan(input: { date: string; id: string; category: string; note: string }, actor: ChainActor): Promise<{ expenseDates: string[] }> {
+  if (!canConfirmPlanIssue(actor.role)) throw new ChainError('Mahsulotni faqat ishlab chiqarish rad etadi', 403)
+  const changed = await prisma.$transaction(
+    async (tx) => {
+      await lockExpenseDay(tx, input.date)
+      const day = await tx.shopExpense.findUnique({ where: { date: input.date } })
+      const issue = readPlanIssues(day?.balances).find((i) => i.key === input.id)
+      if (!issue) throw new ChainError('Yozuv topilmadi: sahifani yangilang', 404)
+      if (issue.confirmedAt) throw new ChainError('Bu mahsulot allaqachon tasdiqlangan', 409)
+      const at = new Date().toISOString()
+      const next = rejectPlanIssue(day, input.id, { at, name: actor.name, id: actor.id, category: input.category, note: input.note })
+      if (!next) return false // the same press sent twice
+      next.balances.expenseMeta = { updatedBy: actor.name, updatedAt: at }
+      await tx.shopExpense.update({ where: { date: input.date }, data: next })
+      return true
+    },
+    { timeout: 30000, maxWait: 10000 }
+  )
+  return { expenseDates: changed ? [input.date] : [] }
 }

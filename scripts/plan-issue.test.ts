@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { planIssueNotices } from '../src/lib/planIssueBell'
-import { addPlanIssue, confirmPlanIssues, handedOverSince, issuedOf, planMaterials, readPlanIssues, type PlanIssue } from '../src/lib/planIssue'
+import { addPlanIssue, confirmPlanIssues, handedOverSince, issuedOf, rejectPlanIssue, planMaterials, readPlanIssues, type PlanIssue } from '../src/lib/planIssue'
 
 const issue = (key: string, qty: number, field = 'iceberg', at = '2026-12-12T05:00:00.000Z'): PlanIssue => ({ key, field, qty, at, by: 'Sklad', byId: 1 })
 
@@ -66,4 +66,25 @@ test('production is reminded until it confirms; only the giver is told afterward
   assert.equal(planIssueNotices({ id: 2, role: 'PRODUCTION' }, done).length, 0)
   assert.equal(planIssueNotices({ id: 1, role: 'WAREHOUSE' }, done).length, 1)
   assert.equal(planIssueNotices({ id: 9, role: 'WAREHOUSE' }, done).length, 0)
+})
+
+test('a refused handover leaves the issue once, is kept in the log and cannot be confirmed later', () => {
+  const day = addPlanIssue(addPlanIssue({ materials: { Айсберг: 100 } }, issue('a', 50)), issue('b', 25))!
+  const by = { at: '2026-12-12T06:00:00.000Z', name: 'Sex', id: 2, category: 'OTHER', note: '40 kg keldi' }
+  const next = rejectPlanIssue(day, 'a', by)!
+  assert.equal(issuedOf(next, 'iceberg'), 125)
+  assert.equal(readPlanIssues(next.balances).length, 2)
+  assert.equal(rejectPlanIssue(next, 'a', by), null, 'the second press takes nothing off')
+  assert.equal(confirmPlanIssues(next.balances, ['a'], by), null)
+  assert.equal(handedOverSince(next.balances, '2026-12-12T05:30:00.000Z'), true, 'an older page may not bring it back')
+  const notice = planIssueNotices({ id: 1, role: 'WAREHOUSE' }, readPlanIssues(next.balances))
+  assert.match(notice[0].message, /40 kg keldi/)
+  assert.match(planIssueNotices({ id: 2, role: 'PRODUCTION' }, readPlanIssues(next.balances))[0].title, /\(1\)/)
+})
+
+test('a confirmed handover cannot be refused, and the issue never goes below zero', () => {
+  const day = addPlanIssue(null, issue('a', 50))!
+  const by = { at: '2026-12-12T06:00:00.000Z', name: 'Sex', id: 2, category: 'QUALITY', note: '' }
+  assert.equal(rejectPlanIssue({ ...day, balances: confirmPlanIssues(day.balances, ['a'], by) }, 'a', by), null)
+  assert.equal(issuedOf(rejectPlanIssue({ ...day, materials: { Айсберг: 30 } }, 'a', by), 'iceberg'), 0)
 })

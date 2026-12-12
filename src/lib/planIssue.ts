@@ -18,6 +18,12 @@ export interface PlanIssue {
   confirmedAt?: string
   confirmedBy?: string
   confirmedById?: number | null
+  /** set when production refuses the goods: the amount is then taken off the day's issue again */
+  rejectedAt?: string
+  rejectedBy?: string
+  rejectedById?: number | null
+  rejectCategory?: string
+  rejectNote?: string
 }
 
 export interface PlanMaterial {
@@ -58,6 +64,9 @@ export const readPlanIssues = (balances: unknown): PlanIssue[] => {
   return Array.isArray(list) ? list : []
 }
 
+/** neither confirmed nor refused yet */
+export const isOpenIssue = (i: PlanIssue) => !i.confirmedAt && !i.rejectedAt
+
 type Day = { materials?: any; balances?: any } | null
 /** What the day's issue column holds now (0 = nothing written). */
 export const issuedOf = (day: Day, field: string): number =>
@@ -79,7 +88,7 @@ export function addPlanIssue(day: Day, issue: PlanIssue): { materials: Record<st
 /** Production confirms handovers: only the named, still open ones change. Returns null when none is left. */
 export function confirmPlanIssues(balances: unknown, keys: string[], by: { at: string; name: string; id: number | null }): Record<string, any> | null {
   const list = readPlanIssues(balances)
-  const open = (i: PlanIssue) => !i.confirmedAt && keys.includes(i.key)
+  const open = (i: PlanIssue) => isOpenIssue(i) && keys.includes(i.key)
   if (!list.some(open)) return null
   return {
     ...(balances as Record<string, any>),
@@ -87,11 +96,26 @@ export function confirmPlanIssues(balances: unknown, keys: string[], by: { at: s
   }
 }
 
+/** Production refuses one handover: it is marked and its amount leaves the day's issue. Returns null when it is not open. */
+export function rejectPlanIssue(day: Day, key: string, by: { at: string; name: string; id: number | null; category: string; note: string }): { materials: Record<string, any>; balances: Record<string, any> } | null {
+  const list = readPlanIssues(day?.balances)
+  const issue = list.find((i) => i.key === key && isOpenIssue(i))
+  if (!issue) return null
+  const row = readExpenseRow({ date: '', materials: day?.materials }) as Record<string, any>
+  // somebody may have lowered the column by hand already: never below zero
+  row[issue.field] = Math.max(0, round3(issuedOf(day, issue.field) - issue.qty))
+  const rejected: PlanIssue = { ...issue, rejectedAt: by.at, rejectedBy: by.name, rejectedById: by.id, rejectCategory: by.category, ...(by.note ? { rejectNote: by.note } : {}) }
+  return {
+    materials: applyExpenseRow(day?.materials, row),
+    balances: { ...(day?.balances || {}), planIssues: list.map((i) => (i === issue ? rejected : i)) },
+  }
+}
+
 /**
  * The issues page saves a whole day at once. If somebody handed goods over from the plan after that page was
- * opened, saving it would wipe the handover out.
+ * opened, saving it would wipe the handover out (or bring a refused one back).
  */
 export const handedOverSince = (balances: unknown, loadedAt: unknown): boolean => {
   const opened = Date.parse(String(loadedAt ?? '')) || 0
-  return readPlanIssues(balances).some((i) => Date.parse(i.at) > opened)
+  return readPlanIssues(balances).some((i) => Date.parse(i.at) > opened || (i.rejectedAt != null && Date.parse(i.rejectedAt) > opened))
 }

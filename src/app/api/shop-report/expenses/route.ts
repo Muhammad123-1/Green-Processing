@@ -61,7 +61,7 @@ export async function PUT(req: NextRequest) {
           await lockExpenseDay(tx, date)
           const existing = await tx.shopExpense.findUnique({ where: { date } })
           if (handedOverSince(existing?.balances, typed.loadedAt)) {
-            throw new ChainError(`${date}: shu vaqtda kunlik rejadan sexga mahsulot berilgan. Sahifani yangilab, keyin saqlang — aks holda berilgan miqdor o'chib ketadi`, 409)
+            throw new ChainError(`${date}: shu vaqtda kunlik rejadan sexga mahsulot berilgan yoki sex uni rad etgan. Sahifani yangilab, keyin saqlang — aks holda miqdor noto'g'ri bo'lib qoladi`, 409)
           }
           const row = withoutChainEdits(typed, existing ? readExpenseRow(existing as any) : {}, date, chain, 'SHOP')
           const materials = applyExpenseRow(existing?.materials, row)

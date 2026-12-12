@@ -151,7 +151,7 @@ export default function PlanIssueBoard() {
             </div>
             <ul className="divide-y divide-slate-100 dark:divide-dark-800">
               {data.materials.map((m) => {
-                const given = data.issues.filter((i) => i.date === data.date && i.field === m.field)
+                const given = data.issues.filter((i) => i.date === data.date && i.field === m.field && !i.rejectedAt)
                 return <MaterialRow key={m.field ?? m.material} m={m} date={data.date} confirmed={given.length ? given.every((i) => i.confirmedAt) : null} onSaved={reload} />
               })}
             </ul>

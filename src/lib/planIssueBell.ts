@@ -1,6 +1,6 @@
 /** Bell notices about goods handed over from the daily plan: production has to confirm, the storekeeper learns of it. */
-import { materialLabel, materialName } from './chainControl'
-import type { PlanIssue } from './planIssue'
+import { REJECT_LABELS, materialLabel, materialName } from './chainControl'
+import { isOpenIssue, type PlanIssue } from './planIssue'
 
 type Reader = { id: number | null; role: string }
 
@@ -13,7 +13,7 @@ const names = (list: PlanIssue[], ru: boolean) =>
 export function planIssueNotices(me: Reader, log: PlanIssue[]) {
   const base = { type: 'INFO' as const, sourceCategory: 'warehouse' as const, link: '/daily-plan', icon: 'package' }
   if (me.role === 'PRODUCTION') {
-    const open = log.filter((i) => !i.confirmedAt).sort((a, b) => b.at.localeCompare(a.at))
+    const open = log.filter(isOpenIssue).sort((a, b) => b.at.localeCompare(a.at))
     if (!open.length) return []
     return [
       {
@@ -38,7 +38,7 @@ export function planIssueNotices(me: Reader, log: PlanIssue[]) {
   const presses = new Map<string, PlanIssue[]>()
   for (const i of log) if (i.confirmedAt && i.byId === me.id) presses.set(i.confirmedAt, [...(presses.get(i.confirmedAt) ?? []), i])
   // oldest first: on screen the newest one stays
-  return [...presses].sort(([a], [b]) => a.localeCompare(b)).map(([at, list]) => ({
+  const confirmed = [...presses].sort(([a], [b]) => a.localeCompare(b)).map(([at, list]) => ({
     ...base,
     id: `plan-issue-confirmed-${at}`,
     priority: 'normal' as const,
@@ -52,4 +52,23 @@ export function planIssueNotices(me: Reader, log: PlanIssue[]) {
     createdAt: at,
     announce: true,
   }))
+  const why = (i: PlanIssue, ru: boolean) => [REJECT_LABELS[i.rejectCategory ?? '']?.[ru ? 1 : 0], i.rejectNote].filter(Boolean).join(': ')
+  const rejected = log
+    .filter((i) => i.rejectedAt && i.byId === me.id)
+    .map((i) => ({
+      ...base,
+      id: `plan-issue-rejected-${i.key}`,
+      priority: 'high' as const,
+      // the material is in the title: two refusals stay two notices on screen
+      title: `Rad etildi: ${names([i], false)}`,
+      titleRu: `Отклонено: ${names([i], true)}`,
+      message: `${why(i, false)}. Miqdor Chiqimdan olib tashlandi`,
+      messageRu: `${why(i, true)}. Количество убрано из расхода`,
+      source: i.rejectedBy || 'Ishlab chiqarish',
+      actionLabel: "Ko'rish",
+      actionLabelRu: 'Открыть',
+      createdAt: i.rejectedAt!,
+      announce: true,
+    }))
+  return [...confirmed, ...rejected]
 }

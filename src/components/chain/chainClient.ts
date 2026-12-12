@@ -136,12 +136,7 @@ export const minutesText = (min: number, f: Dual) =>
       ? `${Math.floor(min / 60)} ${f('soat', 'ч')} ${min % 60} ${f('daq', 'мин')}`
       : `${Math.floor(min / 1440)} ${f('kun', 'дн')}`
 export const sideName = (role: string | null | undefined, f: Dual) => (role === 'KITCHEN' ? f('Oshxona', 'Кухня') : role === 'WAREHOUSE' ? f('Sklad', 'Склад') : f('Sex', 'Цех'))
-export const REJECT_LABELS: Record<string, [string, string]> = {
-  NOT_RECEIVED: ['Mahsulot kelmadi', 'Товар не поступил'],
-  WRONG_ITEM: ['Boshqa mahsulot keldi', 'Пришёл другой товар'],
-  QUALITY: ['Sifati yomon', 'Плохое качество'],
-  OTHER: ['Boshqa sabab', 'Другая причина'],
-}
+export { REJECT_LABELS } from '@/lib/chainControl'
 export const INPUT = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-dark-700 dark:bg-dark-850 dark:text-white'
 export const BTN = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors disabled:opacity-50'
 export const NOTE_RED = 'rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200'

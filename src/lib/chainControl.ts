@@ -23,6 +23,12 @@ export type LossType = 'NATURAL' | 'RESPONSIBLE' | 'UNKNOWN'
 export type RecipientKind = 'ASSIGNEE' | 'ROLE_LEAD' | 'ISSUER' | 'DIRECTOR'
 export const REJECT_CATEGORIES = ['NOT_RECEIVED', 'WRONG_ITEM', 'QUALITY', 'OTHER'] as const
 export type RejectCategory = (typeof REJECT_CATEGORIES)[number]
+export const REJECT_LABELS: Record<string, [string, string]> = {
+  NOT_RECEIVED: ['Mahsulot kelmadi', 'Товар не поступил'],
+  WRONG_ITEM: ['Boshqa mahsulot keldi', 'Пришёл другой товар'],
+  QUALITY: ['Sifati yomon', 'Плохое качество'],
+  OTHER: ['Boshqa sabab', 'Другая причина'],
+}
 
 // ---------------------------------------------------------------------------------------------- settings
 export interface LadderStep {

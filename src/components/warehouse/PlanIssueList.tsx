@@ -1,12 +1,12 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { CheckCircle2, Clock, Loader2 } from 'lucide-react'
+import { CheckCircle2, Clock, Loader2, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { Badge } from '@/components/common/PageKit'
 import { materialLabel, materialName } from '@/lib/chainControl'
-import { NOTE_RED, api, fmtQty, hhmm, usePolled } from '@/components/chain/chainClient'
+import { INPUT, NOTE_RED, REJECT_LABELS, api, fmtQty, hhmm, usePolled } from '@/components/chain/chainClient'
 
 export interface PlanIssueView {
   date: string
@@ -22,10 +22,33 @@ export interface PlanIssueView {
     /** null = production has not confirmed it yet */
     confirmedAt: string | null
     confirmedBy: string | null
+    /** refused by production: its amount is no longer in the day's issue */
+    rejectedAt: string | null
+    rejectedBy: string | null
+    rejectCategory: string | null
+    rejectNote: string | null
     /** a confirmation-chain document: accepted in its own window */
     document: boolean
   }[]
 }
+
+function RejectedBadge() {
+  const { formatDual } = useLanguage()
+  return (
+    <Badge tone="red" icon={XCircle}>
+      {formatDual('Rad etildi', 'Отклонено', 'Refused')}
+    </Badge>
+  )
+}
+
+function RejectReason({ i }: { i: PlanIssueView['issues'][number] }) {
+  const { formatDual } = useLanguage()
+  if (!i.rejectedAt) return null
+  const label = REJECT_LABELS[i.rejectCategory ?? '']
+  return <span className="w-full text-xs text-red-700 dark:text-red-400">{[label && formatDual(label[0], label[1]), i.rejectNote].filter(Boolean).join(': ')}</span>
+}
+
+const qtyClass = (i: PlanIssueView['issues'][number]) => `tabular-nums ${i.rejectedAt ? 'text-slate-400 line-through' : 'text-slate-900 dark:text-white'}`
 
 /** Red until production confirms, green afterwards. */
 export function ConfirmBadge({ confirmed }: { confirmed: boolean }) {
@@ -61,17 +84,18 @@ export default function PlanIssueList({ issues, today }: { issues: PlanIssueView
             </span>
             <span className="flex-1 font-medium text-slate-900 dark:text-white">{materialName(i.field, materialLabel(i.field), lang === 'ru')}</span>
             <span className="hidden text-slate-500 sm:inline">{i.by}</span>
-            <b className="tabular-nums text-slate-900 dark:text-white">
+            <b className={qtyClass(i)}>
               {fmtQty(i.qty)} {formatDual('kg', 'кг', 'kg')}
             </b>
             <span className="flex w-full items-center justify-end gap-2 sm:w-56">
-              {i.confirmedAt && (
+              {(i.confirmedAt || i.rejectedAt) && (
                 <span className="truncate text-xs text-slate-500">
-                  {i.confirmedBy} {hhmm(i.confirmedAt)}
+                  {i.confirmedBy ?? i.rejectedBy} {hhmm((i.confirmedAt ?? i.rejectedAt)!)}
                 </span>
               )}
-              <ConfirmBadge confirmed={Boolean(i.confirmedAt)} />
+              {i.rejectedAt ? <RejectedBadge /> : <ConfirmBadge confirmed={Boolean(i.confirmedAt)} />}
             </span>
+            <RejectReason i={i} />
           </li>
         ))}
       </ul>
@@ -92,10 +116,11 @@ export function PlanIssueConfirm() {
   const load = useCallback(() => api<PlanIssueView>('/api/production/plan-issue'), [])
   const { data, error, reload } = usePolled(load, 30)
   const [busy, setBusy] = useState<string | null>(null)
+  const [refusing, setRefusing] = useState<string | null>(null)
   if (!data) return error ? <div className={NOTE_RED}>{error}</div> : null
   const own = data.issues.filter((i) => !i.document)
   if (!own.length) return null
-  const open = own.filter((i) => !i.confirmedAt)
+  const open = own.filter((i) => !i.confirmedAt && !i.rejectedAt)
 
   const confirm = async (rows: PlanIssueView['issues'], id: string) => {
     if (busy) return
@@ -126,7 +151,7 @@ export function PlanIssueConfirm() {
         )}
       </div>
       <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto dark:divide-dark-800">
-        {[...open, ...own.filter((i) => i.confirmedAt)].map((i) => (
+        {[...open, ...own.filter((i) => !open.includes(i))].map((i) => (
           <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm sm:px-5">
             <span className="min-w-12 tabular-nums text-slate-500">
               {i.date !== data.date && `${dm(i.date)} `}
@@ -134,22 +159,95 @@ export function PlanIssueConfirm() {
             </span>
             <span className="flex-1 font-medium text-slate-900 dark:text-white">{materialName(i.field, materialLabel(i.field), lang === 'ru')}</span>
             <span className="hidden text-slate-500 sm:inline">{i.by}</span>
-            <b className="tabular-nums text-slate-900 dark:text-white">
+            <b className={qtyClass(i)}>
               {fmtQty(i.qty)} {formatDual('kg', 'кг', 'kg')}
             </b>
-            <span className="flex w-full justify-end sm:w-40">
-              {i.confirmedAt ? (
+            <span className="flex w-full justify-end gap-2 sm:w-64">
+              {i.rejectedAt ? (
+                <RejectedBadge />
+              ) : i.confirmedAt ? (
                 <ConfirmBadge confirmed />
               ) : (
-                <button type="button" disabled={busy != null} onClick={() => confirm([i], i.id)} className={button}>
-                  {busy === i.id ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
-                  {formatDual('Tasdiqlash', 'Подтвердить', 'Confirm')}
-                </button>
+                <>
+                  <button type="button" disabled={busy != null} onClick={() => confirm([i], i.id)} className={button}>
+                    {busy === i.id ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+                    {formatDual('Tasdiqlash', 'Подтвердить', 'Confirm')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy != null}
+                    onClick={() => setRefusing(refusing === i.id ? null : i.id)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/30"
+                  >
+                    <XCircle size={15} /> {formatDual('Rad etish', 'Отклонить', 'Refuse')}
+                  </button>
+                </>
               )}
             </span>
+            <RejectReason i={i} />
+            {refusing === i.id && !i.rejectedAt && !i.confirmedAt && (
+              <RefuseForm
+                issue={i}
+                onDone={async () => {
+                  setRefusing(null)
+                  await reload()
+                }}
+              />
+            )}
           </li>
         ))}
       </ul>
     </section>
+  )
+}
+
+function RefuseForm({ issue, onDone }: { issue: PlanIssueView['issues'][number]; onDone: () => Promise<void> }) {
+  const { formatDual } = useLanguage()
+  const [category, setCategory] = useState('')
+  const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+  const ready = Boolean(category) && (category !== 'OTHER' || Boolean(note.trim()))
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!ready || saving) return
+    setSaving(true)
+    try {
+      await api('/api/production/plan-issue', { date: issue.date, id: issue.id, reject: { category, note } }, { method: 'PATCH' })
+      toast.success(formatDual('Rad etildi, skladga xabar yuborildi', 'Отклонено, склад уведомлён', 'Refused, the warehouse was told'))
+    } catch (err: any) {
+      toast.error(err.message)
+    }
+    await onDone()
+  }
+  return (
+    <form onSubmit={send} className="w-full space-y-3 rounded-lg border border-red-200 bg-red-50/60 p-3 dark:border-red-900/50 dark:bg-red-950/20">
+      <p className="text-sm font-medium text-slate-900 dark:text-white">{formatDual('Nega rad etyapsiz?', 'Почему отклоняете?', 'Why are you refusing?')}</p>
+      <div className="flex flex-wrap gap-2">
+        {Object.entries(REJECT_LABELS).map(([k, [uz, ru]]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={category === k}
+            onClick={() => setCategory(k)}
+            className={`rounded-lg border px-3 py-2 text-sm font-medium ${category === k ? 'border-red-600 bg-red-600 text-white' : 'border-slate-200 bg-white text-slate-700 dark:border-dark-700 dark:bg-dark-850 dark:text-slate-200'}`}
+          >
+            {formatDual(uz, ru)}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input
+          className={`${INPUT} min-w-48 flex-1`}
+          value={note}
+          maxLength={500}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder={category === 'OTHER' ? formatDual('Sababini yozing', 'Напишите причину', 'Write the reason') : formatDual('Izoh, masalan: 40 kg keldi', 'Комментарий, например: пришло 40 кг', 'Note, e.g. 40 kg arrived')}
+        />
+        <button disabled={!ready || saving} className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+          {saving && <Loader2 size={15} className="animate-spin" />}
+          {formatDual('Rad etishni yuborish', 'Отправить отказ', 'Send refusal')}
+        </button>
+      </div>
+    </form>
   )
 }
