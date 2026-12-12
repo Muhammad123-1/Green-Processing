@@ -117,15 +117,7 @@ export const CLIENT_CACHE_EXCLUDED: Array<{ url: string; reason: string }> = [
     "reason": "always excluded (live/file/auth)"
   },
   {
-    "url": "/api/chain/control",
-    "reason": "always excluded (live/file/auth)"
-  },
-  {
     "url": "/api/chain/people",
-    "reason": "always excluded (live/file/auth)"
-  },
-  {
-    "url": "/api/chain/settings",
     "reason": "always excluded (live/file/auth)"
   },
   {

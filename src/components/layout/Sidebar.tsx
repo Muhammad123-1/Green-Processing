@@ -40,8 +40,7 @@ import { Archive,
   Boxes,
   HelpCircle,
   Target,
-  LayoutGrid,
-  ShieldCheck
+  LayoutGrid
  } from 'lucide-react'
 import { logout as serverLogout } from '@/app/actions/auth'
 import { clearClientCache } from '@/lib/clientCache'
@@ -64,7 +63,6 @@ const navSections = [
       { key: 'director', href: '/director', icon: LayoutDashboard, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'planForecastActual', href: '/director/plan-forecast-actual', icon: Target, roles: ['ADMIN', 'DIRECTOR'] },
       { key: 'directorCharts', href: '/director/charts', icon: BarChart3, roles: ['ADMIN', 'DIRECTOR'] },
-      { key: 'chainControl', href: '/director/control', icon: ShieldCheck, roles: ['ADMIN', 'DIRECTOR', 'QUALITY_CONTROL'] },
       { key: 'surveys', href: '/surveys', icon: HelpCircle, roles: ['ADMIN', 'QUALITY_CONTROL'] },
     ]
   },
@@ -242,7 +240,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
           </div>
 
           {/* Navigation - Only My Orders */}
-          <nav className="flex-1 px-3 py-4 space-y-2 overflow-y-auto custom-scrollbar">
+          <nav className="flex-1 px-3 py-4 space-y-2 overflow-y-auto custom-scrollbar sidebar-lines">
             <h3 className="px-4 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
               {formatText('Portal Menyu', 'Меню портала', 'Portal Menu')}
             </h3>
@@ -312,7 +310,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
             </div>
           </div>
 
-          <nav className="flex-1 px-3 py-4 space-y-2 overflow-y-auto custom-scrollbar">
+          <nav className="flex-1 px-3 py-4 space-y-2 overflow-y-auto custom-scrollbar sidebar-lines">
             <h3 className="px-4 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
               {formatText('Oshxona Menyu', 'Меню кухни', 'Kitchen Menu')}
             </h3>
@@ -422,7 +420,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 px-3 py-4 space-y-2 overflow-y-auto custom-scrollbar">
+          <nav className="flex-1 px-3 py-4 space-y-2 overflow-y-auto custom-scrollbar sidebar-lines">
             <h3 className="px-4 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
               {formatText('SanPiN Jurnallari', 'Журналы СанПиН', 'SanPiN Journals')}
             </h3>
@@ -510,7 +508,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
           </nav>
 
           {/* Pinned Bottom Settings (Fixed above user profile) */}
-          <div className="px-3 py-2 space-y-1 border-t border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-900">
+          <div className="px-3 py-2 space-y-1 border-t border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-900 sidebar-lines">
             <Link
               href="/guide"
               onClick={close}
@@ -589,7 +587,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto custom-scrollbar">
+      <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto custom-scrollbar sidebar-lines">
         {navSections.map((section, idx) => {
           // Filter items based on userRole
           const visibleItems = section.items.filter(item => {
@@ -605,7 +603,6 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
                 'directorDynamics',
                 'planForecastActual',
                 'directorCharts',
-                'chainControl',
                 'archive',
                 // production is in the product window of the director panel (owner's request 2026-12-10)
                 // the conditional-acceptance / rejection acts: in the reports, and the page where the
@@ -740,7 +737,7 @@ function SidebarInner({ userRole = 'OPERATOR', userName = 'Foydalanuvchi' }: { u
 
       {/* Pinned Bottom Settings Link (Fixed above user profile, stays visible during scroll) */}
       {settingsConfig && (
-        <div className="px-3 py-2 space-y-1 border-t border-slate-200 dark:border-dark-700 bg-slate-50/70 dark:bg-dark-900/70 backdrop-blur-xs">
+        <div className="px-3 py-2 space-y-1 border-t border-slate-200 dark:border-dark-700 bg-slate-50/70 dark:bg-dark-900/70 backdrop-blur-xs sidebar-lines">
           {/* User guide: screenshots of every page and what each button does (sits above Settings) */}
           <Link
             href="/guide"

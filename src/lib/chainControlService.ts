@@ -127,7 +127,7 @@ export async function openAcceptTask(tx: Tx, s: ChainSettings, now: Date, t: Tra
 }
 
 const receiverLink = (receiverRole: string) => (receiverRole === 'KITCHEN' ? '/kitchen' : '/production')
-const CASE_LINK = '/director/control'
+const CASE_LINK = '/'
 
 // ------------------------------------------------------------------------------------------ the day's issues
 /**

@@ -894,3 +894,40 @@ html.light .section-subtitle { color: #64748b !important; }
   display: none;
 }
 
+/* Sidebar: one line between every two menu items, a stronger one between the sections */
+.sidebar-lines a + a,
+.sidebar-lines a + h3 {
+  position: relative;
+  margin-top: 9px !important;
+}
+.sidebar-lines a + h3 {
+  margin-top: 17px !important;
+}
+.sidebar-lines a + a::before,
+.sidebar-lines a + h3::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 8px;
+  right: 8px;
+  height: 1px;
+  background: #e2e8f0;
+  pointer-events: none;
+}
+.sidebar-lines a + h3::before {
+  top: -9px;
+  background: #94a3b8;
+}
+.sidebar-lines > div + div {
+  border-top: 1px solid #94a3b8;
+  padding-top: 14px;
+}
+html.dark .sidebar-lines a + a::before {
+  background: rgba(148, 163, 184, 0.22);
+}
+html.dark .sidebar-lines a + h3::before {
+  background: rgba(148, 163, 184, 0.5);
+}
+html.dark .sidebar-lines > div + div {
+  border-top-color: rgba(148, 163, 184, 0.5);
+}

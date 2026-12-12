@@ -134,7 +134,7 @@ export async function loadChainBell(me: ChainActor): Promise<BellNotice[]> {
         titleRu: `Опоздание: ${t.title}`,
         message: `${side} ${late} (${min} daqiqa)`,
         messageRu: `${sideRu} ${lateRu} (${min} мин)`,
-        link: canViewControl(me.role) ? '/director/control' : me.role === 'WAREHOUSE' ? '/outbound' : t.link,
+        link: canViewControl(me.role) ? '/' : me.role === 'WAREHOUSE' ? '/outbound' : t.link,
         announce: true,
       },
     ]
